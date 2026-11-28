@@ -1,4 +1,5 @@
 import './style.css';
+import { ic, installIconSprite, ICON_CREDITS } from './icons';
 import {
   HANDCART, CHAINS, altarCost, ENEMIES, gearItem, strapCost, roadCost, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
@@ -372,7 +373,7 @@ function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
           return `<div class="row unknown"><div><div class="name">❔ Something more ${areaPlace(n.rung)}</div><div class="meta">Explore ${areaTo(n.rung)} to find it.</div></div>${can ? btn(`explore:${n.rung}`, 'Explore') : ''}</div>`;
         }
         // Found but not yet usable: show what it is, where, and what it needs.
-        return `<div class="row unknown"><div><div class="name">${ITEMS[n.item].icon} ${n.name} <span class="meta">· ${areaName(n.rung)}</span></div><div class="lock">${lock}</div></div></div>`;
+        return `<div class="row unknown"><div><div class="name">${ic(n.item)} ${n.name} <span class="meta">· ${areaName(n.rung)}</span></div><div class="lock">${lock}</div></div></div>`;
       }
       const active = isActive('gather', n.id);
       const t = gatherTime(state, n);
@@ -383,7 +384,7 @@ function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
       const bite = n.bite ? (frenzy ? ' · <span class="good">frenzy!</span>' : biting(state, n) ? ' · <span class="good">biting now</span>' : '') : '';
       const meta = `Lv ${n.level} · ${t.toFixed(1)} s each${bite}`;
       const tip = `${areaName(n.rung)} · ${xpPerAction(n.rung).toFixed(1)} XP each · yield ×${gatherYield(state, n).toFixed(3)}${n.bite ? ` · bites best in the ${n.bite.toLowerCase()}` : ''}`;
-      return `<div class="row${active ? ' active' : ''}${nc(`node:${n.id}`)}" title="${tip}"><div><div class="name">${ITEMS[n.item].icon} ${n.name}${nt(`node:${n.id}`)}</div>
+      return `<div class="row${active ? ' active' : ''}${nc(`node:${n.id}`)}" title="${tip}"><div><div class="name">${ic(n.item)} ${n.name}${nt(`node:${n.id}`)}</div>
         <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : slow}</div>
         ${active ? '<span class="meta">Working</span>' : btn(`gather:${n.id}`, 'Gather', { disabled: !!lock, primary: !lock })}</div>`;
     }).join('');
@@ -406,7 +407,7 @@ function renderFarming(): string {
     const status = b.plantedAt === null ? '<span class="meta">Empty</span>'
       : state.farmTime >= ready! ? `<span class="good">Ready: ${b.left} to harvest</span>`
         : `<span class="meta">Growing · <span data-bed-left="${i}"></span></span>`;
-    return `<div class="row"><div><div class="name">${ITEMS[crop.id].icon} Bed ${i + 1}</div><div>${status}</div>
+    return `<div class="row"><div><div class="name">${ic(crop.id)} Bed ${i + 1}</div><div>${status}</div>
       <label class="assign">Crop <select data-bed-crop="${i}" aria-label="Crop for bed ${i + 1}">${opts}</select></label></div></div>`;
   }).join('');
   const bl = bedLock(state);
@@ -439,7 +440,7 @@ function renderCooking(): string {
     const serving = 1 / foodPerFish(fish.rung);
     const meta = `${+serving.toFixed(2)} ${ITEMS[d.fish].name} + ${ITEMS[d.crop].name} + a log · ${cookTime(state, d).toFixed(1)} s`;
     const tip = `Lv ${d.level} · ${(levelCost(d.level) / 80).toFixed(1)} XP · ${burn > 0.3 ? 'burns often' : burn > 0.1 ? 'sometimes burns' : 'rarely burns'} · heals ${healFor(fish.rung, crop.rung).toFixed(1)}`;
-    return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ITEMS[d.id].icon} ${ITEMS[d.id].name} <small class="meta">(you have ${fmt(have(state, d.id))})</small></div>
+    return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ic(d.id)} ${ITEMS[d.id].name} <small class="meta">(you have ${fmt(have(state, d.id))})</small></div>
       <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : short ? `<div class="lock">${short}</div>` : ''}</div>
       ${active ? '<span class="meta">Working</span>' : btn(`cook:${d.id}`, 'Cook', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
   }).join('');
@@ -492,7 +493,7 @@ function recipeRow(r: RecipeDef): string {
   const active = isActive('craft', r.id) || (!!alt && isActive('craft', alt.id));
   const xp = xpPerAction(r.rung) * (r.xpMult ?? 1);
   const altLine = alt ? `<div class="meta">or ${amounts(alt.inputs)}${use === alt ? ' <span class="good">(using rough)</span>' : ''}</div>` : '';
-  return `<div class="row${active ? ' active' : ''}${nc(`recipe:${r.id}`)}" title="Lv ${r.level} · ${xp.toFixed(1)} XP each"><div><div class="name">${ITEMS[Object.keys(r.outputs)[0] as ItemId].icon} ${r.name}${nt(`recipe:${r.id}`)}</div>
+  return `<div class="row${active ? ' active' : ''}${nc(`recipe:${r.id}`)}" title="Lv ${r.level} · ${xp.toFixed(1)} XP each"><div><div class="name">${ic(Object.keys(r.outputs)[0] as ItemId)} ${r.name}${nt(`recipe:${r.id}`)}</div>
     <div class="meta">${amounts(r.inputs)} → ${amounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s</div>${altLine}
     ${short ? `<div class="meta short">${short[0].toUpperCase()}${short.slice(1)}</div>` : ''}
     ${r.note ? `<div class="meta">${r.note}</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
@@ -790,7 +791,7 @@ function renderCommissions(): string {
     ? state.board.list.map((c) => {
       const lock = deliverLock(state, c);
       const rc = rerollCost(c);
-      return `<div class="row${c.rush ? ' rush' : ''}"><div><div class="name">${c.rush ? '<span class="badge">Rush · until Evening</span> ' : ''}${ITEMS[c.item].icon} ${c.qty} × ${ITEMS[c.item].name}</div>
+      return `<div class="row${c.rush ? ' rush' : ''}"><div><div class="name">${c.rush ? '<span class="badge">Rush · until Evening</span> ' : ''}${ic(c.item)} ${c.qty} × ${ITEMS[c.item].name}</div>
         <div class="meta">Pays ${fmt(c.reward)} crowns · you have ${fmt(have(state, c.item))}</div></div>
         <div class="job-btns">${btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock })}${btn(`reroll:${c.id}`, `Reroll (${rc})`, { disabled: state.crowns < rc })}</div></div>`;
     }).join('')
@@ -800,7 +801,7 @@ function renderCommissions(): string {
   // The market stall: only once a stallholder has offered you a pitch (Regular Supplier). Pick items to add; tap one to take it off.
   let sellBox = '';
   if (state.achievements.includes('regularSupplier')) {
-    const listed = state.sellList.map((k) => `<button class="chip" data-act="unsell:${k}" title="Take off the list">${ITEMS[k].icon} ${ITEMS[k].name} <small>${fmt(have(state, k))}</small> ✕</button>`).join('');
+    const listed = state.sellList.map((k) => `<button class="chip" data-act="unsell:${k}" title="Take off the list">${ic(k)} ${ITEMS[k].name} <small>${fmt(have(state, k))}</small> ✕</button>`).join('');
     const addable = state.made.filter((k) => !state.sellList.includes(k))
       .sort((a, b) => ITEMS[a].name.localeCompare(ITEMS[b].name))
       .map((k) => `<option value="${k}">${ITEMS[k].name} (${fmt(have(state, k))})</option>`).join('');
@@ -1134,7 +1135,7 @@ function renderBank(): string {
   const cell = (i: (typeof ITEMS)[ItemId]) => {
     const cap = itemCap(state, i.id);
     const n = have(state, i.id);
-    return `<div class="item${cap !== null && n >= cap ? ' full' : ''}" title="${i.name}"><span class="ic">${i.icon}</span><span class="nm">${i.name}</span>
+    return `<div class="item${cap !== null && n >= cap ? ' full' : ''}" title="${i.name}"><span class="ic">${ic(i.id)}</span><span class="nm">${i.name}</span>
         <span class="ct">${fmtItem(i.id, n)}${cap !== null ? `<small> / ${fmt(cap)}</small>` : ''}</span></div>`;
   };
   // Phones: everything at once, each skill's items under a small header line (the search box filters it).
@@ -1187,7 +1188,7 @@ function put(id: string, html: string): void {
 function render(): void {
   refreshNew();
   put('top-meta', renderTop());
-  put('menu', ui.menuOpen ? `<div class="menu-pop" role="menu"><button data-act="export">Export save</button><button data-act="import">Import save</button><button data-act="reset" class="danger">Reset game…</button></div>` : '');
+  put('menu', ui.menuOpen ? `<div class="menu-pop" role="menu"><button data-act="export">Export save</button><button data-act="import">Import save</button><button data-act="reset" class="danger">Reset game…</button><p class="credits">Material icons by ${ICON_CREDITS.join(', ')} from <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, recoloured.</p></div>` : '');
   put('clock', renderClock());
   if (!banner && state.trials.includes('cobalt') && state.seenEnd !== 'cobalt') {
     banner = '<div class="banner"><div><h3>You\'ve reached the last tier, for now</h3><p>The Cobalt trial is the last tier in this version. Everything keeps running: keep levelling, fill commissions, pave roads, build up your crew and town. Mithril and beyond come in a later version.</p></div><button data-act="seenend">OK</button></div>';
@@ -1422,6 +1423,7 @@ document.addEventListener('click', (e) => {
 });
 
 document.getElementById('ver')!.textContent = `v${__APP_VERSION__}`;
+installIconSprite();
 render();
 requestAnimationFrame(frame);
 
