@@ -51,7 +51,7 @@ export interface Stats {
   shortcuts?: number;
 }
 
-export interface LogEntry { at: number; msg: string; count?: number }
+export interface LogEntry { at: number; msg: string; count?: number; /** A one-time in-world hint, styled apart from plain events. */ hint?: boolean }
 
 export interface GameState {
   version: 1;

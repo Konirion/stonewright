@@ -20,6 +20,14 @@ export function log(s: GameState, msg: string, at = s.lastTick): void {
   if (s.log.length > LOG_MAX) s.log.length = LOG_MAX;
 }
 
+/** An in-world hint, logged every time its event happens. Hints point at mechanics without spelling out numbers. */
+export function hint(s: GameState, msg: string): void {
+  const top = s.log[0];
+  if (top && top.msg === msg) { top.count = (top.count ?? 1) + 1; top.at = s.lastTick; return; }
+  s.log.unshift({ at: s.lastTick, msg, hint: true });
+  if (s.log.length > LOG_MAX) s.log.length = LOG_MAX;
+}
+
 export const level = (s: GameState, skill: SkillId): number => levelFromXp(s.xp[skill]);
 
 export function addXp(s: GameState, skill: SkillId, amount: number): void {
@@ -225,7 +233,7 @@ export function addAgility(s: GameState, xp: number): void {
   const before = agilityLevel(s);
   s.agility += xp;
   const after = agilityLevel(s);
-  if (after > before) log(s, `Agility level ${after}! Shortcut chance ${(shortcutChance(s) * 100).toFixed(1)}%.`);
+  if (after > before) log(s, `Agility level ${after}!`);
 }
 
 export const packCount = (w: Worker): number => Object.values(w.pack).reduce((a, b) => a + (b ?? 0), 0);
@@ -401,7 +409,10 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       if (j.phase !== 'gather' && j.short === undefined) {
         // Agility: each leg may find a shortcut (you only; hirelings have no levels).
         j.short = rules.player && rollUnder(s, shortcutChance(s));
-        if (j.short) s.stats.shortcuts = (s.stats.shortcuts ?? 0) + 1;
+        if (j.short) {
+          s.stats.shortcuts = (s.stats.shortcuts ?? 0) + 1;
+          hint(s, 'You spot a quicker path and take it.');
+        }
       }
       const need = stepDuration(s, j) - j.t;
       if (dt < need) { j.t += dt; dt = 0; break; }
@@ -572,7 +583,10 @@ function runChain(s: GameState, h: GameState['hirelings'][number], dt: number): 
     const reached = h.stepGoal && have(s, h.stepGoal.item) >= h.stepGoal.qty;
     if (!h.step || reached) {
       const next = chooseChainStep(s, job, h.chainTarget);
-      if (!next) { h.step = null; h.stepGoal = null; return; } // nothing short: wait
+      if (!next) { // nothing short: wait
+        if (h.step) hint(s, `${h.name} reports the stockpile is full and waits for orders.`);
+        h.step = null; h.stepGoal = null; return;
+      }
       h.step = next.job;
       h.stepGoal = next.goal;
     }
@@ -710,6 +724,9 @@ export function addLeadership(s: GameState, xp: number): void {
   s.leadership += xp;
   const after = leadershipLevel(s);
   if (after > before) log(s, `Leadership level ${after}!`);
+  if (before < 10 && after >= 10 && s.hirelings.length) {
+    hint(s, `${s.hirelings[0].name} asks whether they could look after a whole job on their own, start to finish.`);
+  }
 }
 
 /** Hirelings: rate = 20% + 0.1 points per Leadership level (+ Mentors later), capped at 40%. */

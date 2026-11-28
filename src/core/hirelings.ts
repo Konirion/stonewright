@@ -1,6 +1,6 @@
 // Hirelings, Leadership and achievements. Design doc: "Hirelings, Leadership and achievements". No DOM.
 import { CHAINS, DISHES, ITEMS, ItemId, METALS, NODES, RECIPES, SKILLS } from './data';
-import { addLeadership, chainLock, cookLock, fedBonusFor, recipeById, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob } from './engine';
+import { addLeadership, chainLock, hint, cookLock, fedBonusFor, recipeById, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob } from './engine';
 import { GameState, Hireling, Job } from './state';
 
 // ---------- Achievements ----------
@@ -46,8 +46,9 @@ export function checkAchievements(s: GameState): void {
     const [cur, goal] = a.progress(s);
     if (cur < goal) continue;
     s.achievements.push(a.id);
-    log(s, `Achievement: ${a.name}. +${a.xp.toLocaleString()} Leadership XP.`);
+    log(s, `Achievement: ${a.name}.`);
     addLeadership(s, a.xp);
+    if (a.id === 'regularSupplier') hint(s, 'A stallholder at the market offers you a pitch, if you can spare someone to mind it.');
   }
 }
 
@@ -235,7 +236,7 @@ export function payWages(s: GameState): void {
         s.crowns -= wage;
         h.fedDays = (h.fedDays ?? 0) - 1;
         s.stats.mealSavings = (s.stats.mealSavings ?? 0) + dailyWage(s, false) - wage;
-        if (h.unpaid) log(s, `Paid ${h.name}; they're back to work.`);
+        if (h.unpaid) log(s, `${h.name} is back at work, coin in pocket.`);
         h.unpaid = false;
         continue;
       }
@@ -244,9 +245,14 @@ export function payWages(s: GameState): void {
     const wage = dailyWage(s, !!meal);
     if (s.crowns >= wage) {
       const varied = !!meal && !!h.lastMeal && meal !== h.lastMeal;
+      const wasFed = !!h.fedBonus;
       h.fedBonus = meal ? fedBonusFor(DISHES.find((d) => d.id === meal)!) + (varied ? VARIETY_BONUS : 0) : 0;
       h.fedDays = meal ? MEAL_DAYS - 1 : 0;
+      if (meal && !wasFed) hint(s, `${h.name} works with a spring in their step after a proper meal.`);
+      if (varied) hint(s, `${h.name} brightens at something new on the plate.`);
+      if (meal && h.lastMeal === meal) hint(s, `${h.name} sighs at the same dish again.`);
       if (meal) h.lastMeal = meal;
+      if (!meal && s.buildings.kitchen) hint(s, `${h.name} ate at the Inn and grumbles about the prices.`);
       if (meal) {
         pay(s, { [meal]: 1 });
         s.stats.meals = (s.stats.meals ?? 0) + 1;
@@ -254,14 +260,13 @@ export function payWages(s: GameState): void {
       }
       else if (s.buildings.kitchen) hungry++;
       s.crowns -= wage;
-      if (h.unpaid) log(s, `Paid ${h.name}; they're back to work.`);
+      if (h.unpaid) log(s, `${h.name} is back at work, coin in pocket.`);
       h.unpaid = false;
     } else if (!h.unpaid) {
       h.unpaid = true;
-      log(s, `Couldn't pay ${h.name} (${wage} crowns). They'll wait until you can.`);
+      log(s, `${h.name} refuses to pick up a tool until they're paid.`);
     }
   }
-  if (hungry) log(s, `No food in the Storehouse: ${hungry} hireling${hungry > 1 ? 's' : ''} ate at the Inn (wage ×1.5).`);
 }
 
 export function payNow(s: GameState, hirelingId: number): string | null {
@@ -271,6 +276,6 @@ export function payNow(s: GameState, hirelingId: number): string | null {
   if (s.crowns < wage) return `Needs ${wage} crowns`;
   s.crowns -= wage;
   h.unpaid = false;
-  log(s, `Paid ${h.name}; they're back to work.`);
+  log(s, `${h.name} is back at work, coin in pocket.`);
   return null;
 }

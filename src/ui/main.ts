@@ -1,20 +1,20 @@
 import './style.css';
 import {
-  HANDCART, BED_YIELD, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
+  HANDCART, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from '../core/data';
 import {
   UNDER_TIER_PENALTY, agilityLevel, assignCart, buildCart, cartLock, freeCarts, hirelingHasCart, nextCartHolder, youHaveCart, shortcutChance, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
   build, buildingLock, canAfford, craftPack, craftTool, gatherTime, gatherYield, have,
-  headHome, itemCap, level, log, withArticle, leadershipLevel, hirelingRate, hirelingRateFor, HIRELING_CARRY, nodeById, nodeLock, packCapacity, packCount, packLock, recipeById, recipeLock,
+  headHome, itemCap, level, log, withArticle, leadershipLevel, hirelingRateFor, HIRELING_CARRY, nodeById, nodeLock, packCapacity, packCount, packLock, recipeById, recipeLock,
   recipeShort, recipeTime, setJob, trialProgress, stepDuration, tiersShort, toolCraftCost, toolCraftLock, toolUpgradeInfo,
   upgradeStorehouse, upgradeTool, upgradeWorkbench, workbenchLock,
 } from '../core/engine';
 import {
-  OFFLINE_LIMIT_S, burnChance, foodPerFish, growthHours, healFor, levelCost, haulEfficiency, levelProgress, storageCap, toolPower, tripTime, workbenchSpeed, xpPerAction,
+  OFFLINE_LIMIT_S, burnChance, foodPerFish, healFor, levelCost, haulEfficiency, levelProgress, storageCap, toolPower, tripTime, workbenchSpeed, xpPerAction,
 } from '../core/formulas';
 import {
-  DAY_S, Phase, TAPROOM_PER_LEVEL, traderBudget, traderShare, advance, boardSlots, taproomIncome, toggleSell, buildProject, displayTrophy,
+  DAY_S, Phase, TAPROOM_PER_LEVEL, advance, boardSlots, taproomIncome, toggleSell, buildProject, displayTrophy,
   projectLock, reroll, rerollCost, trophyLock, calendar, catchUp, deliver, deliverLock, innLock, offlineLimit, secondsToRefresh,
   upgradeInn,
 } from '../core/town';
@@ -196,8 +196,7 @@ function renderFarming(): string {
   const bl = bedLock(state);
   const bc = bedCost(state.beds.length);
   const tending = isActive('farm', '');
-  const cropInfo = CROPS.map((c) => `${c.name} ${growthHours(c.rung).toFixed(1)} h`).join(' · ');
-  return `<div class="rows"><p class="hint">Crops grow in real time, even while you're away. Each bed gives ${BED_YIELD}. Planting gives 12 actions of XP and each harvested item 5. Grow times: ${cropInfo}.</p>
+  return `<div class="rows"><p class="hint">Crops grow while you're away, and wait for you once they're ripe.</p>
     <div class="job-btns">${tending ? '<span class="meta">Tending the farm</span>' : btn('farm', 'Tend the farm', { primary: true })}</div>
     <div class="section-label">Beds (${state.beds.length} of ${maxBeds(fl)})</div>${beds}
     <div class="row"><div><div class="name">Dig a new bed</div><div class="cost">${bl === 'All 12 beds built' ? '' : costHtml(bc)}</div>${bl ? `<div class="lock">${bl}</div>` : ''}</div>
@@ -224,7 +223,7 @@ function renderCooking(): string {
       <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : short ? `<div class="lock">${short}</div>` : ''}</div>
       ${active ? '<span class="meta">Working</span>' : btn(`cook:${d.id}`, 'Cook', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">A dish is a fish serving plus a crop, cooked over a log (Hardwood lasts 2 cooks, Softwood 1). A burnt dish gives 10% XP and is lost. Hirelings eat your best dish (one lasts 2 days) and work faster for it: +4 points, +2 per dish tier above the first, +2 more for variety. Fed hirelings also earn 50% more Leadership XP. Dish commissions pay a 1.6× premium. Without food hirelings eat at the Inn and cost 1.5×.</p>${rows}</div>`;
+  return `<div class="rows"><p class="hint">A dish is a fish and a crop, cooked over a log. Not every attempt goes well. Your crew will happily eat what you make.</p>${rows}</div>`;
 }
 
 const amounts = (c: Cost) => (Object.entries(c) as [ItemId, number][])
@@ -256,7 +255,7 @@ function renderSmithing(): string {
       RECIPES.filter((r) => r.group === 'gear' && r.id.startsWith(`gear-${m.id}-`)).map(recipeRow).join('');
   }).join('');
   return `<div class="rows">${at('furnace', 'Furnace')}${at('anvil', 'Anvil')}
-    <p class="hint">Gear trains Smithing at one action's XP per bar. Combat comes later.</p>${gear}</div>`;
+    <p class="hint">Forging gear trains Smithing, and a full set is a trial of skill.</p>${gear}</div>`;
 }
 
 function renderTools(): string {
@@ -382,7 +381,7 @@ function renderCrafting(): string {
       <div class="meta">+${(eff * 100).toFixed(2)}% ${r.effect}${up ? '' : ` · next +1: <span class="cost">${costHtml(upCost)}</span>`}</div></div>
       <div class="job-btns">${worn ? '' : btn(`wear:${r.id}`, 'Wear', { primary: true })}${btn(`ringup:${r.id}`, 'Upgrade', { disabled: !!up || !canAfford(state, upCost) })}</div></div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">Crafting trains at the Bench. Packs are in the Tools & packs tab. Wear one ring at a time and swap freely; each keeps its own upgrades.</p>${recipes}
+  return `<div class="rows"><p class="hint">Wear one ring at a time; each remembers its own upgrades.</p>${recipes}
     <div class="section-label">Rings</div>${rings}</div>`;
 }
 
@@ -404,7 +403,7 @@ function renderMagic(): string {
     const pct = (enchantBonus(state, t.id) * 100).toFixed(1);
     return `<div class="row"><div><div class="name">✨ ${t.name}</div><div class="meta">E ${E.toFixed(1)} · +${pct}% ${t.effect} (cap +${t.cap * 100}%)</div></div></div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">Each Enchant action spends ${20} raw items of one tier from one pool and adds 1.2^(tier − 1) enchantment to a target. Bonuses grow as cap × (1 − 0.99^E). Your Magic level lets you spend up to tier ${maxTier}, and adds +0.25% of base to every ring per level. Hirelings can't enchant.</p>
+  return `<div class="rows"><p class="hint">Spend raw materials to enchant a target. Deeper Magic lets you draw on rarer ones. Hirelings can't enchant.</p>
     <div class="row"><div>
       <label class="assign">Target <select data-ench="target" aria-label="Enchant target">${targets}</select></label>
       <label class="assign">Spend <select data-ench="pool" aria-label="Pool to spend">${pools}</select> <select data-ench="tier" aria-label="Tier to spend">${tiers}</select></label>
@@ -427,7 +426,7 @@ function renderHerblore(): string {
       <label class="assign">Tier <select data-buff="${b.id}" aria-label="${b.name} buff">${opts.join('')}</select></label></div></div>`;
   }).join('');
   const drain = buffDrain(state);
-  return `<div class="rows"><p class="hint">Brewing turns herbs into potion doses (${(0.5 + 0.01 * hl).toFixed(2)} × 1.2^(herb tier − 1) each at your level). Buffs drain doses every minute; at 0 every buff switches off. Haste speeds your own actions; Burden is pack size.</p>
+  return `<div class="rows"><p class="hint">Brew herbs into potion doses. Buffs use them up while they're on.</p>
     <div class="board-head"><span>🧪 ${fmt(have(state, 'doses'), 1)} doses</span><span class="meta">${drain ? `draining ${drain.toFixed(1)} a minute` : 'no buffs on'}</span></div>
     ${brews}<div class="section-label">Buffs</div>${buffs}</div>`;
 }
@@ -457,8 +456,8 @@ function renderCommissions(): string {
   const traders = state.hirelings.filter((h) => h.job?.kind === 'trade').length;
   const sellable = state.made.map((k) => `<label class="sell"><input type="checkbox" data-sell="${k}"${state.sellList.includes(k) ? ' checked' : ''}> ${ITEMS[k].icon} ${ITEMS[k].name} <small>(${fmt(have(state, k))})</small></label>`).join('');
   const traderNote = state.achievements.includes('regularSupplier')
-    ? `${traders ? `${traders} trader${traders > 1 ? 's' : ''} on duty.` : 'No hireling is on Trader duty. Set one in the Hirelings tab.'} Each Morning a trader sells whole items from this list at a market stall, most valuable first, up to about ${fmt(traderBudget(state) / 10)} crowns' worth of goods a day (a day of their work, so it grows with Leadership). Unused budget carries over for bigger items. They keep ${Math.round((1 - traderShare(state)) * 100)}%${state.projects.includes('marketHall') ? '' : ' (30% once the Market Hall is built)'}. Traders never fill commissions.`
-    : 'Deliver 25 commissions (Regular Supplier) to let a hireling trade for you.';
+    ? `${traders ? `${traders} trader${traders > 1 ? 's' : ''} on duty.` : 'No one is minding the stall.'} Each Morning a trader sells what they can from this list. They keep a cut.`
+    : 'Keep delivering, and someone at the market may offer you a stall.';
   const sellBox = `<div class="section-label">Sell list</div><p class="hint">${traderNote}</p><div class="sell-list">${sellable || '<span class="meta">Nothing made yet.</span>'}</div>`;
   return `<div class="rows"><div class="board-head"><span>👑 ${fmt(state.crowns)} crowns</span>
       <span class="meta">New commissions at ${nextPhase.toLowerCase()}, in <span data-refresh-left></span> · ${boardSlots(state)} slots</span></div>
@@ -489,7 +488,6 @@ function stepLabel(j: NonNullable<GameState['job']>): string {
 }
 
 function renderHirelings(): string {
-  const rate = Math.round(hirelingRate(state) * 1000) / 10;
   const wage = dailyWage(state);
   const jobs = hirelingJobs(state);
   const crew = state.hirelings.map((h) => {
@@ -500,9 +498,9 @@ function renderHirelings(): string {
     const cartNote = hirelingHasCart(state, state.hirelings.indexOf(h)) ? ' · has a Handcart' : '';
     const chainNote = h.job?.kind === 'chain'
       ? ` · ${h.step ? `now: ${stepLabel(h.step)}` : 'waiting: stock is full or inputs are missing'}` : '';
-    const fed = h.fedBonus ? ` · well fed: +${Math.round(h.fedBonus * 100)} points` : state.buildings.kitchen ? ' · ate at the Inn' : '';
+    const fed = h.fedBonus && h.lastMeal ? ` · ate your ${ITEMS[h.lastMeal].name}` : state.buildings.kitchen ? ' · ate at the Inn' : '';
     return `<div class="row"><div><div class="name">🧑‍🔧 ${h.name}</div><div class="meta">${h.name.split(' ')[0]} ${h.story}.</div>
-      <div class="meta">${status} · ${Math.round(hirelingRateFor(state, h) * 1000) / 10}% of your speed${h.job?.kind === 'chain' ? ' (−10% on a chain)' : ''}${fed} · carries ${hirelingHasCart(state, state.hirelings.indexOf(h)) ? HANDCART.carry : HIRELING_CARRY}${cartNote}${chainNote}</div>
+      <div class="meta">${status} · ${Math.round(hirelingRateFor(state, h) * 1000) / 10}% of your speed${fed} · carries ${hirelingHasCart(state, state.hirelings.indexOf(h)) ? HANDCART.carry : HIRELING_CARRY}${cartNote}${chainNote}</div>
       <label class="assign">Job <select data-hire-job="${h.id}" aria-label="Job for ${h.name}">${opts.join('')}</select></label>
       ${h.job?.kind === 'chain' && h.job.chain !== 'kitchen' ? `<label class="assign">Stop at <select data-chain-target="${h.id}" aria-label="Stock target for ${h.name}">${[25, 50, 100, 200, 400, 800].map((n) => `<option value="${n}"${(h.chainTarget ?? (h.job?.kind === 'chain' && h.job.chain === 'sawyer' ? 200 : 100)) === n ? ' selected' : ''}>${n} ${h.job?.kind === 'chain' && h.job.chain === 'sawyer' ? 'planks' : 'bars'}</option>`).join('')}</select></label>` : ''}</div>
       <div class="job-btns">${state.carts > 0 ? hirelingHasCart(state, state.hirelings.indexOf(h)) ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : ''}
@@ -523,7 +521,7 @@ function renderHirelings(): string {
     const list = [...gates, fee].map((g) => `<li class="${g.met ? 'met' : ''}">${g.met ? '✓' : '○'} ${g.label}</li>`).join('');
     return `<div class="row"><div><div class="name">Slot ${i + 1}</div><ul class="gates">${list}</ul></div></div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">Hirelings work one job each at ${rate}% of your speed, use your tools, carry ${HIRELING_CARRY}, and are paid each Morning: ${wage} crowns while they eat at the Inn, ${dailyWage(state, true)} when they eat one of your dishes. A hireling who eats one of your dishes works faster (+4 points, +2 per dish tier above the first, +2 more for a different dish than last time) and earns 50% more Leadership XP. A dish lasts 2 days. Their work trains Leadership. From Leadership 10 a hireling can run a whole chain (Kitchen hand, Smelter, Sawyer): they do whichever step is short and keep going when one input runs out, at 10% less speed, up to a stock target.</p>
+  return `<div class="rows"><p class="hint">Hirelings take one job each, use your tools and expect pay each Morning. Treat them well.</p>
     ${applicant}${crew ? `<div class="section-label">Your hirelings</div>${crew}` : ''}<div class="section-label">Slots</div>${slots}</div>`;
 }
 
@@ -560,7 +558,7 @@ function renderAchievements(): string {
       ${done ? '' : `<div class="bar ach"><i style="width:${pct}%"></i></div><div class="meta">${fmt(Math.min(cur, goal))} / ${fmt(goal)}</div>`}</div>
       ${done ? '<span class="good">Done</span>' : ''}</div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">${state.achievements.length} of ${ACHIEVEMENTS.length} done. Achievements give Leadership XP, and some unlock hireling slots.</p>${rows}</div>`;
+  return `<div class="rows"><p class="hint">${state.achievements.length} of ${ACHIEVEMENTS.length} done.</p>${rows}</div>`;
 }
 
 function renderActions(): string {
@@ -600,7 +598,7 @@ function renderBank(): string {
 }
 
 function renderLog(): string {
-  return `<h2>Log</h2><ul class="log">${state.log.slice(0, 20).map((l) => `<li>${l.msg}${l.count ? ` <small>×${l.count}</small>` : ''}</li>`).join('')}</ul>`;
+  return `<h2>Log</h2><ul class="log">${state.log.slice(0, 20).map((l) => `<li${l.hint ? ' class="hint-line"' : ''}>${l.msg}${l.count ? ` <small>×${l.count}</small>` : ''}</li>`).join('')}</ul>`;
 }
 
 // ---------- Render loop ----------
