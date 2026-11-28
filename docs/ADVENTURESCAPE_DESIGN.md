@@ -315,7 +315,7 @@ Reserved for later ages: Mistmere, the Ashen Steps, Hollowcrown, Emberfall and t
 
 The early game opens out as you make things, in the Kittens Game way:
 - **Camp and Town entries** (buildings, Skill camps, storage containers, the Handcart, town projects) appear once you've held some of every item they cost this run, and then stay. Until the first building appears, Camp shows "Something to build: gather …".
-- **Recipes you haven't the level for** show as "More to learn: keep levelling Smithing; the next comes at Smithing 10", not by name.
+- **Recipes you haven't the level for** show as "More to learn: next unlock at Smithing 10", not by name.
 - **Achievements** show once you've made a start on them. Leadership XP from them isn't shown.
 - **New marks:** a new spot, recipe, building, project, research, achievement or area gets a "New" tag, and the skill or tab that leads to it gets a dot. Leaving that screen marks them seen.
 - **Storage containers:** the storehouse upgrades are Ore crates, Lumber racks, Fish barrels and Crop bins. "Completed" sections sit at the bottom of every menu, and costs always list items in the same order.

@@ -294,7 +294,7 @@ function jobTitle(): { title: string; phase: string } {
     const foeName = j.boss ? enemyByArea(j.area).boss : null;
     const then = j.phase === 'back' && j.then !== undefined ? (j.then === null ? ', then stopping' : ', then switching jobs') : '';
     const phase = j.phase === 'out' ? `Walking out to ${areaTo(j.area)}` : j.phase === 'fight' ? (j.wait ? 'Waiting for the next one' : foeName ? `Fighting ${foeName}!` : `Fighting a ${e.name.toLowerCase()}`)
-      : j.phase === 'rest' ? `Resting at home · HP ${Math.round(state.hp)}/${maxHp(state)}` : j.ko ? 'Being carried home' : `Walking home with the spoils${then}`;
+      : j.phase === 'rest' ? 'Resting at home' : j.ko ? 'Being carried home' : `Walking home with the spoils${then}`;
     return { title: `Fighting: ${e.name}s`, phase };
   }
   const r = recipeById(j.recipe);
@@ -468,7 +468,7 @@ function recipeRow(r: RecipeDef): string {
   // Not yet learned: don't show what it is, just how to get there.
   if (lock && level(state, r.skill) < r.level) {
     const name = SKILLS.find((x) => x.id === r.skill)!.name;
-    return `<div class="row unknown"><div><div class="name">❔ More to learn</div><div class="meta">Keep levelling ${name}: the next comes at ${name} ${r.level}.</div></div></div>`;
+    return `<div class="row unknown"><div><div class="name">❔ More to learn</div><div class="meta">Next unlock at ${name} ${r.level}.</div></div></div>`;
   }
   const short = lock ? null : shortOf(use);
   const active = isActive('craft', r.id) || (!!alt && isActive('craft', alt.id));
@@ -518,7 +518,7 @@ function renderTools(): string {
     const name = `${TOOL_TIERS[t.tier]} ${TOOL_NAMES[slot].toLowerCase()}${t.plus ? ` +${t.plus}` : ''}`;
     const up = toolUpgradeInfo(state, slot);
     let h = `<div class="row"><div><div class="name">${slot === 'pickaxe' ? '⛏️' : '🪓'} ${name}</div>
-      <div class="meta">Power ×${toolPower(t.tier, t.plus).toFixed(3)}${up.lock ? '' : ` · next +1: <span class="cost">${costHtml(up.cost)}</span>`}</div>
+      <div class="meta">Power ×${toolPower(t.tier, t.plus).toFixed(3)}${up.lock ? '' : `, next ×${toolPower(t.tier, t.plus + 1).toFixed(3)} · <span class="cost">${costHtml(up.cost)}</span>`}</div>
       ${up.lock && t.tier > 0 ? `<div class="lock">${up.lock}</div>` : ''}</div>
       ${t.tier > 0 ? btn(`upg:${slot}`, `Upgrade to +${t.plus + 1}`, { disabled: !!up.lock || !canAfford(state, up.cost) }) : ''}</div>`;
     const next = t.tier + 1;
@@ -723,7 +723,7 @@ function renderCombat(): string {
   return `<div class="rows"><p class="hint">Walk out with food, fight until it runs out or your pack is full of spoils, then come home. Better food goes further in a pack.</p>
     <div class="board-head"><span>⚔️ Combat level ${combatLevel(state)} · HP ${Math.round(state.hp)}/${hpMax}${armed ? ` · max hit ${maxHit(state)}` : ''}</span></div>
     ${armed ? '' : '<div class="lock">Wield a weapon to fight.</div>'}
-    <div class="row"><div><label class="assign">Style <select data-style aria-label="Combat style">${styles}</select></label>${gear}
+    <div class="row"><div><div class="equip-grid"><label class="assign">Style <select data-style aria-label="Combat style">${styles}</select></label>${gear}</div>
       <div class="meta">${food ? `Food in the Storehouse: ${food}. You take up to half your pack.` : 'No food in the Storehouse. Cook something, or you\'ll head home whenever you\'re hurt.'}</div></div></div>
     <div class="section-label">Areas</div>${areas}</div>`;
 }
@@ -1272,6 +1272,7 @@ function act(a: string): void {
     case 'sect': ui.open[x] = y !== '1'; break; // y is whether it was open
     case 'btab': ui.bankTab = x as SkillId; break;
     case 'dismiss': banner = ''; break;
+    case 'reload': saveLocal(state); location.reload(); return;
     case 'menu': ui.menuOpen = !ui.menuOpen; break;
     case 'logf': ui.logFilter = x as typeof ui.logFilter; break;
     case 'export': ui.menuOpen = false; exportSave(); break;
@@ -1377,3 +1378,15 @@ document.addEventListener('click', (e) => {
 
 render();
 requestAnimationFrame(frame);
+
+// Installable web app: the service worker (built by vite.config.ts) keeps a copy for playing offline.
+// When a new version arrives it takes over at once; the banner offers a reload to start using it.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  const hadOne = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('./sw.js').catch(() => { /* offline play just isn't available */ });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadOne) return; // the first install, not an update
+    banner = '<div class="banner"><div><h3>A new version is ready</h3><p>Reload to start using it. Your progress is saved.</p></div><button data-act="reload" class="primary">Reload</button><button data-act="dismiss">Later</button></div>';
+    render();
+  });
+}

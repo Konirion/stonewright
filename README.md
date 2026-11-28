@@ -19,3 +19,9 @@ npm run build    # static site in dist/, can be hosted anywhere
 ```
 
 Saves live in the browser's localStorage. Use Export save to back one up.
+
+## Install on a phone
+
+The site is an installable web app. Open https://konirion.github.io/stonewright/ in Chrome on Android, then tap ⋮ → **Add to Home screen** (or **Install app**). It opens full screen with its own icon and plays offline. It shares its save with the site in Chrome, so nothing needs moving.
+
+A service worker (`sw.js`, written by `vite.config.ts` at build time) saves this build's files. Each deploy gets a new cache; the next time the app opens online it fetches the new version and offers a Reload.
