@@ -127,3 +127,48 @@ it('wages rise 1.2x per tier, billed at the best job a hireling did that day', a
   expect(1000 - s.crowns).toBe(dailyWage(s, false, 3));
   expect(s.hirelings[0].dayTier).toBeUndefined();
 });
+
+it('slot 4 needs the Cobalt trial, Leadership 50 and the Bunkhouse extension (it used to need a Bunkhouse level that did not exist)', async () => {
+  const { newGame } = await import('../src/core/state');
+  const { slotGates } = await import('../src/core/hirelings');
+  const { projectLock } = await import('../src/core/town');
+  const s = newGame(0);
+  const labels = slotGates(s, 3).map((g) => g.label);
+  expect(labels).toEqual(expect.arrayContaining(['Cobalt trial', 'Leadership 50', 'Bunkhouse extension (Town tab)']));
+  expect(projectLock(s, 'bunkhouse2')).toMatch(/Bunkhouse/);
+  s.projects = ['bunkhouse'];
+  expect(projectLock(s, 'bunkhouse2')).toMatch(/Titanium trial/);
+});
+
+it('a gathering hireling rests instead of mining into a full Storehouse, and goes back out when there is room', async () => {
+  const { newGame } = await import('../src/core/state');
+  const { tick, itemCap } = await import('../src/core/engine');
+  const s = newGame(0);
+  s.hirelings.push({ id: 1, name: 'Lio Stannard', story: '', job: { kind: 'gather', node: 'stone', phase: 'out', t: 0 }, pack: {}, unpaid: false });
+  s.bank.stone = itemCap(s, 'stone')!;
+  const lead = s.leadership;
+  tick(s, 600);
+  const j = s.hirelings[0].job as { resting?: boolean };
+  expect(j.resting).toBe(true);
+  expect(s.lostToCap).toBe(0);
+  expect(s.leadership).toBe(lead); // no Leadership XP while resting
+  expect(s.log.some((l) => l.hint && l.msg.includes('sits down'))).toBe(true);
+  s.bank.stone = 0;
+  tick(s, 600);
+  expect(j.resting).toBeUndefined();
+  expect(s.leadership).toBeGreaterThan(lead);
+});
+
+it('reassigning a resting hireling switches them straight away (they are already home)', async () => {
+  const { newGame } = await import('../src/core/state');
+  const { tick, itemCap } = await import('../src/core/engine');
+  const { assign } = await import('../src/core/hirelings');
+  const s = newGame(0);
+  s.hirelings.push({ id: 1, name: 'Lio Stannard', story: '', job: { kind: 'gather', node: 'stone', phase: 'out', t: 0 }, pack: {}, unpaid: false });
+  s.bank.stone = itemCap(s, 'stone')!;
+  tick(s, 60);
+  expect(assign(s, 1, 'gather:softwood')).toBeNull();
+  expect(s.hirelings[0].job).toMatchObject({ kind: 'gather', node: 'softwood', phase: 'out' });
+  tick(s, 1800); // hirelings work at about a fifth of your speed: one full pack and a trip home
+  expect(s.bank.softwood ?? 0).toBeGreaterThan(0);
+});

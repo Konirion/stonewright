@@ -61,7 +61,8 @@ export const SLOTS: SlotDef[] = [
   { achievement: 'firstDeal', achievementName: 'First Deal', leadership: 2, fee: 400, inn: 1 },
   { achievement: 'trial-iron', achievementName: 'Iron trial', leadership: 12, fee: 1000, inn: 3 },
   { achievement: 'trial-titanium', achievementName: 'Titanium trial', leadership: 30, fee: 3000, bunkhouse: 1 },
-  { achievement: 'journeyman', achievementName: 'Journeyman', leadership: 50, fee: 12000, bunkhouse: 2 },
+  // Slot 4 (balance review 2026-11-28): the Cobalt trial and the Bunkhouse extension, instead of Journeyman and a Bunkhouse level that didn't exist.
+  { achievement: 'trial-cobalt', achievementName: 'Cobalt trial', leadership: 50, fee: 12000, bunkhouse: 2 },
   { achievement: 'trial-mithril', achievementName: 'Mithril trial', leadership: 70, fee: 25000, bunkhouse: 3 },
 ];
 
@@ -76,6 +77,7 @@ export function slotGates(s: GameState, i: number): Gate[] {
   ];
   if (d.inn) gates.push({ label: `Inn level ${d.inn}`, met: s.inn >= d.inn });
   if (d.bunkhouse === 1) gates.push({ label: 'Bunkhouse (Town tab)', met: s.projects.includes('bunkhouse') });
+  else if (d.bunkhouse === 2) gates.push({ label: 'Bunkhouse extension (Town tab)', met: s.projects.includes('bunkhouse2') });
   else if (d.bunkhouse) gates.push({ label: `Bunkhouse level ${d.bunkhouse} (a later version)`, met: false });
   return gates;
 }

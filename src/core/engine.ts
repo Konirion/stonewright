@@ -386,6 +386,7 @@ function startJob(next: Job | null): Job | null {
 export function setWorkerJob(w: Worker, next: Job | null): void {
   const j = w.job;
   if (j && j.kind === 'fight') { leaveFight(w as GameState, next); return; }
+  if (j && j.kind === 'gather' && j.resting) { w.job = startJob(next); return; } // already at home
   if (j && j.kind === 'gather') {
     const half = tripTime(nodeById(j.node).rung) / 2;
     if (j.phase === 'out') w.job = { ...j, phase: 'back', t: Math.max(0, half * (j.short ? 0.5 : 1) - j.t), then: next, short: j.short };
@@ -487,6 +488,8 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
     }
     if (j.kind === 'gather') {
       const n = nodeById(j.node);
+      // Hirelings don't walk out to fill a pool that's already full: they wait at home until there's room.
+      if (!rules.player && checkResting(s, w, rules.name)) { dt = 0; break; }
       if (j.phase === 'gather') {
         const lock = nodeLock(s, n);
         if (lock) { stop(s, w, rules, `Stopped: ${lock}.`); break; }
@@ -863,6 +866,22 @@ export const LEADERSHIP_ACTIONS_PER_HOUR = 30;
 export const FED_LEADERSHIP_MULT = 1.5;
 
 /** Advance you and every paid, working hireling by dt seconds. Handles any dt, so offline catch-up uses it too. */
+/** A gathering hireling about to walk out to a full pool rests at home instead (with a hint the first time). */
+function checkResting(s: GameState, w: Worker, name: string | null): boolean {
+  const j = w.job;
+  if (!j || j.kind !== 'gather') return false;
+  if (j.phase !== 'out' || j.t !== 0) { j.resting = undefined; return false; }
+  const n = nodeById(j.node);
+  const cap = itemCap(s, n.item);
+  if (cap !== null && have(s, n.item) >= cap - 1) {
+    if (!j.resting) hint(s, `${name ?? 'A hireling'} sits down: the Storehouse has no room for more ${ITEMS[n.item].name.toLowerCase()}.`);
+    j.resting = true;
+    return true;
+  }
+  j.resting = undefined;
+  return false;
+}
+
 export function tick(s: GameState, dt: number): void {
   runWorker(s, s, playerRules(s), dt);
   const racks = 1 + WORKSHOP_STEP * s.workshop.racks;
@@ -870,6 +889,7 @@ export function tick(s: GameState, dt: number): void {
     if (h.unpaid || !h.job) continue;
     const fedMult = h.fedBonus ? FED_LEADERSHIP_MULT : 1;
     const rungJob = h.job.kind === 'chain' ? h.step ?? h.job : h.job;
+    if (checkResting(s, h, h.name)) continue; // resting: no Leadership XP, and it doesn't raise today's wage tier
     h.dayTier = Math.max(h.dayTier ?? 1, jobRung(rungJob)); // wages bill the best job of the day
     addLeadership(s, (LEADERSHIP_ACTIONS_PER_HOUR * fedMult * xpPerAction(jobRung(rungJob)) * dt) / 3600);
     if (h.job.kind === 'chain') runChain(s, h, dt * hirelingRateFor(s, h) * racks * CHAIN_OVERHEAD);

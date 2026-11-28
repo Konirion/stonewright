@@ -650,6 +650,7 @@ function crewStatus(h: GameState['hirelings'][number]): { text: string; tone: st
   if (h.unpaid) return { text: "Unpaid, refuses to work", tone: 'lock' };
   if (!h.job) return { text: 'Idle', tone: 'meta' };
   if (h.job.kind === 'trade') return { text: 'Minding the market stall', tone: 'good' };
+  if (h.job.kind === 'gather' && h.job.resting) return { text: `Resting: no room for more ${ITEMS[nodeById(h.job.node).item].name.toLowerCase()}`, tone: 'meta' };
   if (h.job.kind === 'chain') {
     const name = CHAINS.find((c) => c.id === (h.job as { chain: string }).chain)!.name;
     return h.step ? { text: `${name}: ${stepLabel(h.step)}`, tone: 'good' } : { text: `${name}: waiting (stockpile full or inputs short)`, tone: 'meta' };
@@ -704,7 +705,7 @@ function renderHirelings(): string {
 }
 
 function renderTown(): string {
-  const projects = PROJECTS.map((p) => {
+  const projects = PROJECTS.filter((p) => !p.requires || state.projects.includes(p.requires)).map((p) => {
     const built = state.projects.includes(p.id);
     if (built) return `<div class="row done"><div><div class="name">🏛️ ${p.name}</div><div class="meta">${p.desc}</div></div><span class="good">Built</span></div>`;
     const lock = projectLock(state, p.id);

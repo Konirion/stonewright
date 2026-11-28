@@ -166,6 +166,10 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
     mark('Roads 5', s.roads >= 5);
     mark('Roads 15', s.roads >= 15);
     mark('Journeyman (5 skills at 50)', s.achievements.includes('journeyman'));
+    mark('Woodcutting 45', level(s, 'woodcutting') >= 45);
+    mark('Bunkhouse extension', s.projects.includes('bunkhouse2'));
+    mark('Slot 4 gates (no fee)', slotGates(s, 3).every((g) => g.met));
+    mark('Hired #4', s.hirelings.length >= 4);
     mark('Leadership 50', leadershipLevel(s) >= 50);
     mark('Training Yard', !!s.buildings.yard);
     mark('Attack 10', level(s, 'attack') >= 10);
@@ -280,6 +284,17 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       gatherTo(s, 'titaniumOre', 1e9, 2400);
       gatherTo(s, 'coal', 1e9, 1200);
       craft(s, 'smelt-titanium', () => false, 2400);
+    }
+    // After Cobalt: a Cobalt axe, teak (Woodcutting 45) sawn into planks for the Bunkhouse extension (hireling slot 4).
+    if (s.trials.includes('cobalt')) {
+      if (s.tools.axe.tier < 5) craftTool(s, 'axe', 5);
+      if (level(s, 'woodcutting') < 45) gatherTo(s, 'hardwood', 1e9, 1800);
+      else if (!s.projects.includes('bunkhouse2')) {
+        gatherTo(s, 'exotic', 1e9, 1800);
+        craft(s, 'saw-exotic', () => have(s, 'exoticPlanks') >= 30 || have(s, 'exotic') < 1, 1800);
+      }
+      if (have(s, 'bearings') < 30 && have(s, 'cobaltBar') >= 1) craft(s, 'forge-bearings', () => have(s, 'bearings') >= 30, 600);
+      buildProject(s, 'bunkhouse2');
     }
     // Roads: spend spare crowns on paving (keep a reserve for wages).
     for (let g = 0; g < 25 && !roadLock(s) && s.crowns > roadCost(s.roads).crowns + 1500; g++) {
@@ -401,6 +416,12 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       if (steelOpenH) want = i % 2 === 0 ? 'gather:coal' : 'gather:deepIron';
       if (i === 2) want = s.trials.includes('titanium') && level(s, 'mining') >= 40 ? 'gather:cobaltOre' : s.projects.includes('bridge') && level(s, 'mining') >= 30 ? 'gather:titaniumOre' : 'gather:coal';
       if (trader && i === 1 && s.achievements.includes('regularSupplier')) want = 'trade';
+      // A hireling resting at a full pool: move them to the first gathering job whose pool has room (as a player would on seeing the hint).
+      const room = (node: string) => { const it = nodeById(node).item; const cap = itemCap(s, it); return cap === null || have(s, it) < cap - 20; };
+      if (want.startsWith('gather:') && (!room(want.replace('gather:', '')) || (h.job?.kind === 'gather' && h.job.resting))) {
+        const alt = ['cobaltOre', 'titaniumOre', 'coal', 'deepIron', 'ironOre', 'hardwood', 'softwood', 'bronzeOre'].find((n) => room(n) && assign(s, h.id, `gather:${n}`) === null);
+        if (alt) want = `gather:${alt}`;
+      }
       const cur = h.job ? (h.job.kind === 'gather' ? `gather:${h.job.node}` : h.job.kind) : '';
       if (cur !== want && assign(s, h.id, want) !== null && cur === '') assign(s, h.id, 'gather:softwood');
     });
