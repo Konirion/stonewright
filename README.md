@@ -1,4 +1,4 @@
-# Stonewright v0.0.1
+# Stonewright
 
 *(Working title until 2026-11-28: Adventurescape.)*
 

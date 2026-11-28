@@ -428,6 +428,8 @@ function renderCooking(): string {
   const cl = level(state, 'cooking');
   const rows = nextLockedOnly(DISHES, (d) => !!cookLock(state, d)).map((d) => {
     const lock = cookLock(state, d);
+    const gate = lock && state.buildings.kitchen ? moreToLearn([['cooking', d.level]]) : null;
+    if (gate) return gate;
     const short = lock ? null : cookShort(state, d);
     const active = isActive('cook', d.id);
     const fish = nodeById(d.fish === 'shrimp' ? 'shrimp' : 'salmon');
@@ -461,15 +463,21 @@ function pickRecipe(r: RecipeDef): RecipeDef {
   return alt && recipeShort(state, r) && !recipeShort(state, alt) ? alt : r;
 }
 
+/** A thing you haven't the level for yet: say what level, not what it is. Null if every level is met. */
+function moreToLearn(reqs: [SkillId, number | undefined][]): string | null {
+  const miss = reqs.find(([k, v]) => v !== undefined && level(state, k) < v);
+  if (!miss) return null;
+  const name = SKILLS.find((x) => x.id === miss[0])!.name;
+  return `<div class="row unknown"><div><div class="name">❔ More to learn</div><div class="meta">Next unlock at ${name} ${miss[1]}.</div></div></div>`;
+}
+
 function recipeRow(r: RecipeDef): string {
   const alt = roughOf(r);
   const use = pickRecipe(r);
   const lock = recipeLock(state, use);
   // Not yet learned: don't show what it is, just how to get there.
-  if (lock && level(state, r.skill) < r.level) {
-    const name = SKILLS.find((x) => x.id === r.skill)!.name;
-    return `<div class="row unknown"><div><div class="name">❔ More to learn</div><div class="meta">Next unlock at ${name} ${r.level}.</div></div></div>`;
-  }
+  const gate = lock ? moreToLearn([[r.skill, r.level]]) : null;
+  if (gate) return gate;
   const short = lock ? null : shortOf(use);
   const active = isActive('craft', r.id) || (!!alt && isActive('craft', alt.id));
   const xp = xpPerAction(r.rung) * (r.xpMult ?? 1);
@@ -513,6 +521,8 @@ function renderSmithing(): string {
 
 function renderTools(): string {
   const slots: ToolSlot[] = ['pickaxe', 'axe'];
+  const gates = new Set<string>(); // one "More to learn" per level, not one per tool
+  const once = (g: string | null) => (g && !gates.has(g) ? (gates.add(g), g) : '');
   const rows = slots.map((slot) => {
     const t = state.tools[slot];
     const name = `${TOOL_TIERS[t.tier]} ${TOOL_NAMES[slot].toLowerCase()}${t.plus ? ` +${t.plus}` : ''}`;
@@ -522,7 +532,9 @@ function renderTools(): string {
       ${up.lock && t.tier > 0 ? `<div class="lock">${up.lock}</div>` : ''}</div>
       ${t.tier > 0 ? btn(`upg:${slot}`, `Upgrade to +${t.plus + 1}`, { disabled: !!up.lock || !canAfford(state, up.cost) }) : ''}</div>`;
     const next = t.tier + 1;
-    if (next <= METALS.length) {
+    const toolGate = next <= METALS.length && state.buildings.anvil ? moreToLearn([['smithing', METALS[next - 1].level]]) : null;
+    if (toolGate) h += once(toolGate);
+    else if (next <= METALS.length) {
       const lock = toolCraftLock(state, slot, next);
       const cost = toolCraftCost(next);
       h += `<div class="row"><div><div class="name">Forge a ${TOOL_TIERS[next]} ${TOOL_NAMES[slot].toLowerCase()}</div>
@@ -534,13 +546,18 @@ function renderTools(): string {
   }).join('');
   const packs = nextLockedOnly(PACKS.filter((p) => p.cost && packLock(state, p.id) !== 'Owned'), (p) => !!packLock(state, p.id)).slice(0, 2).map((p) => {
     const lock = packLock(state, p.id);
+    const gate = lock ? moreToLearn([['smithing', p.smithing], ['crafting', p.crafting], ['construction', p.construction]]) : null;
+    if (gate) return gate;
     return `<div class="row"><div><div class="name">🎒 ${p.name} (carry ${p.carry})</div>
       <div class="meta"><span class="cost">${costHtml(p.cost!)}</span></div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${btn(`pack:${p.id}`, 'Make', { disabled: !!lock || !canAfford(state, p.cost!), primary: !lock && canAfford(state, p.cost!) })}</div>`;
   }).join('');
+  let fishGated = false;
   const fishTools = FISH_TOOLS.map((t) => {
     const lock = fishToolLock(state, t.id);
     if (lock === 'Owned') return `<div class="row done"><div><div class="name">🎣 ${t.name}</div><div class="meta">On your tool belt.</div></div></div>`;
+    const gate = lock ? moreToLearn([['smithing', t.smithing]]) : null;
+    if (gate) { if (fishGated) return ''; fishGated = true; return gate; } // only the nearest one
     const ok = !lock && canAfford(state, t.cost);
     return `<div class="row"><div><div class="name">🎣 ${t.name}</div><div class="cost">${costHtml(t.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${btn(`fishtool:${t.id}`, 'Make', { disabled: !ok, primary: ok })}</div>`;
@@ -634,6 +651,8 @@ function renderCrafting(): string {
     const eff = r.base * (1 + 0.05 * (made?.plus ?? 0));
     if (!made) {
       const lock = ringLock(state, r.id);
+      const gate = lock && state.buildings.bench ? moreToLearn([['crafting', r.crafting]]) : null;
+      if (gate) return gate;
       const ok = !lock && canAfford(state, r.cost);
       return `<div class="row"><div><div class="name">💍 ${r.name}</div><div class="meta">+${(r.base * 100).toFixed(1)}% ${r.effect} · Crafting ${r.crafting}</div>
         <div class="cost">${costHtml(r.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn(`ring:${r.id}`, 'Make', { disabled: !ok, primary: ok })}</div>`;
@@ -1146,7 +1165,7 @@ function render(): void {
   put('menu', ui.menuOpen ? `<div class="menu-pop" role="menu"><button data-act="export">Export save</button><button data-act="import">Import save</button><button data-act="reset" class="danger">Reset game…</button></div>` : '');
   put('clock', renderClock());
   if (!banner && state.trials.includes('cobalt') && state.seenEnd !== 'cobalt') {
-    banner = '<div class="banner"><div><h3>You\'ve reached the end of v0.0.1</h3><p>The Cobalt trial is the last tier in this version. Everything keeps running: keep levelling, fill commissions, pave roads, build up your crew and town. Mithril and beyond come in a later version.</p></div><button data-act="seenend">OK</button></div>';
+    banner = '<div class="banner"><div><h3>You\'ve reached the last tier, for now</h3><p>The Cobalt trial is the last tier in this version. Everything keeps running: keep levelling, fill commissions, pave roads, build up your crew and town. Mithril and beyond come in a later version.</p></div><button data-act="seenend">OK</button></div>';
   }
   put('banner', banner);
   put('skills', renderSkills());
@@ -1376,6 +1395,7 @@ document.addEventListener('click', (e) => {
   if (b && !b.disabled) act(b.dataset.act!); // taps on a phone, and keyboard activation
 });
 
+document.getElementById('ver')!.textContent = `v${__APP_VERSION__}`;
 render();
 requestAnimationFrame(frame);
 
