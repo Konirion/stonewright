@@ -108,3 +108,22 @@ describe('Hirelings at work', () => {
     expect(h.unpaid).toBe(false);
   });
 });
+
+it('wages rise 1.2x per tier, billed at the best job a hireling did that day', async () => {
+  const { newGame } = await import('../src/core/state');
+  const { payWages, dailyWage } = await import('../src/core/hirelings');
+  const { tick } = await import('../src/core/engine');
+  const s = newGame(0);
+  s.trials = ['bronze', 'iron', 'steel'];
+  s.xp.mining = 1e7;
+  s.hirelings.push({ id: 1, name: 'Lio Stannard', story: '', job: { kind: 'gather', node: 'coal', phase: 'out', t: 0 }, pack: {}, unpaid: false });
+  tick(s, 60);
+  s.hirelings[0].job = { kind: 'gather', node: 'stone', phase: 'out', t: 0 }; // switched to cheap work before Morning
+  tick(s, 60);
+  expect(s.hirelings[0].dayTier).toBe(3);
+  expect(dailyWage(s, false, 3) / dailyWage(s, false, 1)).toBeCloseTo(1.44, 1); // Steel: 1.2^2
+  s.crowns = 1000;
+  payWages(s);
+  expect(1000 - s.crowns).toBe(dailyWage(s, false, 3));
+  expect(s.hirelings[0].dayTier).toBeUndefined();
+});

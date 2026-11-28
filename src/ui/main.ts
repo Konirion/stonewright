@@ -19,7 +19,7 @@ import {
   upgradeInn,
 } from '../core/town';
 import {
-  ACHIEVEMENTS, SLOTS, assign, dailyWage, hire, hireLock, hirelingJobs, jobId, payNow, slotGates, turnAway,
+  ACHIEVEMENTS, SLOTS, assign, dailyWage, wageTier, mealFor, hire, hireLock, hirelingJobs, jobId, payNow, slotGates, turnAway,
 } from '../core/hirelings';
 import { GameState, clearLocal, deserialize, loadLocal, newGame, saveLocal, serialize } from '../core/state';
 import {
@@ -671,20 +671,20 @@ function renderHirelings(): string {
     const status = `<span class="${st.tone}">${st.text}</span>`;
     const cart = hirelingHasCart(state, state.hirelings.indexOf(h));
     const fed = h.fedBonus && h.lastMeal ? `ate your ${ITEMS[h.lastMeal].name}` : state.buildings.kitchen ? 'ate at the Inn' : '';
-    const details = [`${Math.round(hirelingRateFor(state, h) * 1000) / 10}% of your speed`, fed, cart ? `Handcart (carries ${HANDCART.carry})` : `carries ${HIRELING_CARRY}`].filter(Boolean).join(' · ');
+    const details = [`${Math.round(hirelingRateFor(state, h) * 1000) / 10}% of your speed`, fed, cart ? `Handcart (carries ${HANDCART.carry})` : `carries ${HIRELING_CARRY}`, `today's wage ${dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h))}`].filter(Boolean).join(' · ');
     return `<div class="row"><div><div class="name">🧑‍🔧 ${h.name}</div><div class="crew-status">${status}</div>
       <div class="meta">${details}</div><div class="meta">${h.name.split(' ')[0]} ${h.story}.</div>
       <label class="assign">Job <select data-hire-job="${h.id}" aria-label="Job for ${h.name}">${opts.join('')}</select></label>
       ${h.job?.kind === 'chain' && h.job.chain !== 'kitchen' ? `<label class="assign">Stop at <select data-chain-target="${h.id}" aria-label="Stock target for ${h.name}">${[25, 50, 100, 200, 400, 800].map((n) => `<option value="${n}"${(h.chainTarget ?? (h.job?.kind === 'chain' && h.job.chain === 'sawyer' ? 200 : 100)) === n ? ' selected' : ''}>${n} ${h.job?.kind === 'chain' && h.job.chain === 'sawyer' ? 'planks' : 'bars'}</option>`).join('')}</select></label>` : ''}</div>
       <div class="job-btns">${state.carts > 0 ? hirelingHasCart(state, state.hirelings.indexOf(h)) ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : ''}
-      ${h.unpaid ? btn(`paynow:${h.id}`, `Pay ${wage}`, { disabled: state.crowns < wage, primary: state.crowns >= wage }) : ''}</div></div>`;
+      ${h.unpaid ? btn(`paynow:${h.id}`, `Pay ${dailyWage(state, !!mealFor(state), wageTier(h))}`, { disabled: state.crowns < dailyWage(state, !!mealFor(state), wageTier(h)), primary: state.crowns >= dailyWage(state, !!mealFor(state), wageTier(h)) }) : ''}</div></div>`;
   }).join('');
   let applicant = '';
   if (state.applicant) {
     const a = state.applicant;
     const lock = hireLock(state);
     applicant = `<div class="row active"><div><div class="name">${a.name} is asking for work</div><div class="meta">${a.name.split(' ')[0]} ${a.story}.</div>
-      <div class="meta">Hiring fee ${fmt(SLOTS[a.slot].fee)} crowns, then ${wage} crowns a day.</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+      <div class="meta">Hiring fee ${fmt(SLOTS[a.slot].fee)} crowns, then from ${wage} crowns a day (more for skilled work).</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       <div class="job-btns">${btn('hire', 'Hire', { disabled: !!lock, primary: !lock })}${btn('turnaway', 'Turn away')}</div></div>`;
   }
   const slots = SLOTS.map((d, i) => {

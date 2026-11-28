@@ -210,9 +210,15 @@ export const BOARD_MULT_NO_KITCHEN = 1.5;
  * Wage per in-game day: 30% of the crown value of a day of their work (1 crown = 10 s of work).
  * Without food from your Kitchen they eat at the Inn and the wage is 1.5×.
  */
-export function dailyWage(s: GameState, fed = false): number {
-  return Math.round(0.3 * hirelingRate(s) * (1200 / 10) * (fed ? 1 : BOARD_MULT_NO_KITCHEN));
+/** Wages rise 1.2x per tier of the best job a hireling did that day (a titanium miner asks more than a pine chopper). */
+export const WAGE_TIER_STEP = 1.2;
+
+export function dailyWage(s: GameState, fed = false, tier = 1): number {
+  return Math.round(0.3 * hirelingRate(s) * (1200 / 10) * (fed ? 1 : BOARD_MULT_NO_KITCHEN) * WAGE_TIER_STEP ** (tier - 1));
 }
+
+/** Today's bill for one hireling: their best job's tier so far (or their current job's, at the start of a day). */
+export const wageTier = (h: Hireling): number => h.dayTier ?? 1;
 
 /** The dish a hireling eats today: the best one in the Storehouse (biggest work bonus), once you have a Kitchen. */
 export function mealFor(s: GameState, last?: ItemId): ItemId | null {
@@ -230,19 +236,21 @@ export function payWages(s: GameState): void {
   let hungry = 0;
   for (const h of s.hirelings) {
     // A dish lasts MEAL_DAYS days: between meals the hireling stays fed on the last one.
+    const tier = wageTier(h);
+    h.dayTier = undefined; // a new day's bill starts from the next job they work
     if ((h.fedDays ?? 0) > 0 && h.fedBonus) {
-      const wage = dailyWage(s, true);
+      const wage = dailyWage(s, true, tier);
       if (s.crowns >= wage) {
         s.crowns -= wage;
         h.fedDays = (h.fedDays ?? 0) - 1;
-        s.stats.mealSavings = (s.stats.mealSavings ?? 0) + dailyWage(s, false) - wage;
+        s.stats.mealSavings = (s.stats.mealSavings ?? 0) + dailyWage(s, false, tier) - wage;
         if (h.unpaid) log(s, `${h.name} is back at work, coin in pocket.`);
         h.unpaid = false;
         continue;
       }
     }
     const meal = mealFor(s, h.lastMeal);
-    const wage = dailyWage(s, !!meal);
+    const wage = dailyWage(s, !!meal, tier);
     if (s.crowns >= wage) {
       const varied = !!meal && !!h.lastMeal && meal !== h.lastMeal;
       const wasFed = !!h.fedBonus;
@@ -256,13 +264,14 @@ export function payWages(s: GameState): void {
       if (meal) {
         pay(s, { [meal]: 1 });
         s.stats.meals = (s.stats.meals ?? 0) + 1;
-        s.stats.mealSavings = (s.stats.mealSavings ?? 0) + dailyWage(s, false) - wage;
+        s.stats.mealSavings = (s.stats.mealSavings ?? 0) + dailyWage(s, false, tier) - wage;
       }
       else if (s.buildings.kitchen) hungry++;
       s.crowns -= wage;
       if (h.unpaid) log(s, `${h.name} is back at work, coin in pocket.`);
       h.unpaid = false;
     } else if (!h.unpaid) {
+      h.dayTier = tier; // still owed at that rate
       h.unpaid = true;
       log(s, `${h.name} refuses to pick up a tool until they're paid.`);
     }
@@ -272,7 +281,7 @@ export function payWages(s: GameState): void {
 export function payNow(s: GameState, hirelingId: number): string | null {
   const h = s.hirelings.find((x) => x.id === hirelingId);
   if (!h || !h.unpaid) return null;
-  const wage = dailyWage(s, !!mealFor(s));
+  const wage = dailyWage(s, !!mealFor(s), wageTier(h));
   if (s.crowns < wage) return `Needs ${wage} crowns`;
   s.crowns -= wage;
   h.unpaid = false;

@@ -833,6 +833,7 @@ export function tick(s: GameState, dt: number): void {
     if (h.unpaid || !h.job) continue;
     const fedMult = h.fedBonus ? FED_LEADERSHIP_MULT : 1;
     const rungJob = h.job.kind === 'chain' ? h.step ?? h.job : h.job;
+    h.dayTier = Math.max(h.dayTier ?? 1, jobRung(rungJob)); // wages bill the best job of the day
     addLeadership(s, (LEADERSHIP_ACTIONS_PER_HOUR * fedMult * xpPerAction(jobRung(rungJob)) * dt) / 3600);
     if (h.job.kind === 'chain') runChain(s, h, dt * hirelingRateFor(s, h) * racks * CHAIN_OVERHEAD);
     else runWorker(s, h, hirelingRules(s, s.hirelings.indexOf(h)), dt * hirelingRateFor(s, h) * racks);

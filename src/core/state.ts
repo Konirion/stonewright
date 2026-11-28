@@ -25,6 +25,8 @@ export interface Bed { crop: ItemId; plantedAt: number | null; left: number }
 export interface Commission { id: number; item: ItemId; qty: number; reward: number; /** Market Hall rush order: 1.5× reward, gone at Evening. */ rush?: boolean }
 
 export interface Hireling {
+  /** The highest job tier they worked today; their wage is billed at it each Morning. */
+  dayTier?: number;
   id: number; name: string; story: string;
   job: Job | null; pack: Partial<Record<ItemId, number>>;
   /** True when today's wage couldn't be paid; they wait until it is. */
