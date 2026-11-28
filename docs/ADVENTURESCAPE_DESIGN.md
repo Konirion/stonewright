@@ -297,6 +297,8 @@ In v0.0.1 the Sanctum (30 firebricks, 20 titanium gears, a cut sapphire, Craftin
 
 **Overflow altar.** Once the Sanctum is built you can point its altar at one target. Raw items that would be lost at a full Storehouse (from your trips, hirelings' trips, the farm, and offline time) are drawn into the altar instead, at half the rate of enchanting by hand: 40 items per 1.2^(tier−1) E, with no Magic XP. Only tiers your Magic level can channel are drawn in; anything else is still lost. The altar is the away-from-keyboard sink for surplus, not the main way to enchant: about 70 items an hour overflow late in the sim, about 2 E an hour, while enchanting by hand runs about 300 actions an hour and levels Magic. In-game it says only that the altar is "weaker than enchanting by hand and teaches you nothing".
 
+**Attuning the altar.** The altar has five attunement levels. Each adds 5% of the hand rate, so overflow goes from 50% to 75% of enchanting by hand and never matches it. Level n needs Magic 10n and costs n cut sapphires and 10n titanium bars (15 sapphires and 150 bars in all). Tying it to Magic keeps hand enchanting the way forward, and sapphires keep it slow.
+
 ## Levels and XP
 
 Each skill levels to 100 on one curve, and each material's XP is set so its first level takes 80 actions and its last level of the tier takes about 155. The curve has no linear term: with one, level 9 on Bronze took 1,284 actions in simulation and crushed early pacing.

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { build, craftRing, itemCap, setJob, tick } from '../src/core/engine';
+import { build, craftRing, itemCap, setJob, tick, upgradeAltar } from '../src/core/engine';
 import { ALTAR_ITEMS } from '../src/core/data';
 import { GameState, newGame } from '../src/core/state';
 
@@ -39,4 +39,19 @@ it('without a target, or past your Magic tier, overflow is still lost', () => {
   tick(t, 1800);
   expect(t.altarItems).toBe(0);
   expect(t.lostToCap).toBeGreaterThan(0);
+});
+
+it('attuning the altar needs Magic 10 per level and lifts overflow from 50% to 75% of the hand rate', () => {
+  const s = full(true);
+  expect(upgradeAltar(s)).toMatch(/Magic 10/);
+  s.xp.magic = 1e9;
+  s.bank.cutSapphire = 100;
+  s.bank.titaniumBar = 1000;
+  for (let i = 0; i < 5; i++) expect(upgradeAltar(s)).toBeNull();
+  expect(upgradeAltar(s)).toBe('Maxed');
+  expect(s.bank.cutSapphire).toBe(100 - 15);
+  expect(s.bank.titaniumBar).toBe(1000 - 150);
+  setJob(s, { kind: 'gather', node: 'stone', phase: 'out', t: 0 });
+  tick(s, 1800);
+  expect(s.enchant['tool:pickaxe']).toBeCloseTo((s.altarItems * 0.75) / 20, 9);
 });

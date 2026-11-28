@@ -1,6 +1,6 @@
 // Game rules that change state. No DOM.
 import {
-  AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, ALTAR_ITEMS, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, CHAIN_OVERHEAD, ChainId, CROPS, RINGS, RING_MAX_PLUS, RingId,
+  AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, CHAIN_OVERHEAD, ChainId, CROPS, RINGS, RING_MAX_PLUS, RingId,
   SAPPHIRE, SAWYER_PLANK_TARGET as SAWYER_DEFAULT, SMELTER_BAR_TARGET as SMELTER_DEFAULT, WORKSHOP_MAX, WORKSHOP_TRACKS,
   WorkshopTrack, ringUpgradeCost, workshopCost, Cost, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
@@ -250,6 +250,26 @@ export function setAltar(s: GameState, target: EnchantTarget | null): void {
   s.altar = target;
 }
 
+export function altarLock(s: GameState): string | null {
+  if (!s.buildings.sanctum) return 'Needs the Sanctum';
+  if (s.altarLevel >= ALTAR_MAX) return 'Maxed';
+  const need = 10 * (s.altarLevel + 1);
+  if (level(s, 'magic') < need) return `Needs Magic ${need}`;
+  return null;
+}
+
+/** Attune the altar: overflow turns into a little more enchantment. */
+export function upgradeAltar(s: GameState): string | null {
+  const lock = altarLock(s);
+  if (lock) return lock;
+  const cost = altarCost(s.altarLevel);
+  if (!canAfford(s, cost)) return 'Not enough materials';
+  pay(s, cost);
+  s.altarLevel += 1;
+  log(s, 'The altar glows a little brighter.');
+  return null;
+}
+
 /**
  * Overflow (review #46): items past a raw pool's cap feed the altar if it's set and you can channel their tier,
  * at half the rate of enchanting by hand (1.2^(tier−1) E per 40 items) and with no Magic XP. Returns what was lost.
@@ -258,7 +278,7 @@ function overflow(s: GameState, item: ItemId, n: number): number {
   const target = altarReady(s);
   const tier = rawRung(item);
   if (!target || tier < 1 || tier > magicTier(s)) return n;
-  s.enchant[target] = (s.enchant[target] ?? 0) + (n / ALTAR_ITEMS) * 1.2 ** (tier - 1);
+  s.enchant[target] = (s.enchant[target] ?? 0) + (n * altarEfficiency(s.altarLevel) / ENCHANT_ITEMS) * 1.2 ** (tier - 1);
   s.altarItems += n;
   return 0;
 }

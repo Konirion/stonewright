@@ -397,6 +397,11 @@ export const SHORTCUT_PER_LEVEL = 0.005;
 export const ENCHANT_ITEMS = 20;
 /** Overflow altar (review #46): raw items the Storehouse can't hold feed the altar at half the rate of enchanting by hand, with no Magic XP. */
 export const ALTAR_ITEMS = 2 * ENCHANT_ITEMS;
+/** Altar upgrades: each adds 5% of the hand rate (50% → 75% at level 5). Level n needs Magic 10n. */
+export const ALTAR_MAX = 5;
+export const altarEfficiency = (lv: number): number => 0.5 + 0.05 * lv;
+/** Cost of going from level n to n + 1: cut sapphires and titanium bars. */
+export const altarCost = (n: number): Partial<Record<ItemId, number>> => ({ cutSapphire: n + 1, titaniumBar: 10 * (n + 1) });
 export type EnchantTarget = 'ring:hauler' | 'ring:wayfarer' | 'ring:prospector' | 'tool:pickaxe' | 'tool:axe' | 'pack';
 export const ENCHANT_TARGETS: { id: EnchantTarget; name: string; cap: number; effect: string }[] = [
   { id: 'tool:pickaxe', name: 'Pickaxe', cap: 0.25, effect: 'tool power' },

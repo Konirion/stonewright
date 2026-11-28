@@ -121,6 +121,8 @@ export interface GameState {
   altar: EnchantTarget | null;
   /** Raw items the altar has drawn in. */
   altarItems: number;
+  /** Altar upgrade level (0 to 5). */
+  altarLevel: number;
 }
 
 export function newGame(now = Date.now()): GameState {
@@ -172,6 +174,7 @@ export function newGame(now = Date.now()): GameState {
     lostToCap: 0,
     altar: null,
     altarItems: 0,
+    altarLevel: 0,
   };
 }
 
