@@ -10,7 +10,7 @@ import {
   tripTime, workbenchSpeed, xpPerAction, yieldBonus,
 } from './formulas';
 import { GameState, Job } from './state';
-import { addStrength, fightStep, leaveFight, runFight, strengthLevel } from './combat';
+import { addStrength, fightStep, leaveFight, maxHp, runFight, strengthLevel } from './combat';
 
 const LOG_MAX = 60;
 
@@ -97,7 +97,7 @@ export const UNDER_TIER_PENALTY = 4;
 /** The tier a tool counts as for access: Worn (0) counts as tier 1. */
 const accessTier = (tier: number): number => Math.max(1, tier);
 
-const isFishTool = (t: NodeDef['tool']): t is FishToolId => t === 'net' || t === 'rod';
+const isFishTool = (t: NodeDef['tool']): t is FishToolId => FISH_TOOLS.some((f) => f.id === t); // every tool on the belt, not a hand-kept list
 
 /** How many tiers the equipped tool is below the node (0 = full speed). Fishing tools are per fish, so never short. */
 export function tiersShort(s: GameState, n: NodeDef): number {
@@ -885,6 +885,7 @@ function checkResting(s: GameState, w: Worker, name: string | null): boolean {
 
 export function tick(s: GameState, dt: number): void {
   runWorker(s, s, playerRules(s), dt);
+  if (s.job?.kind !== 'fight') s.hp = maxHp(s); // at home or on any other job you're rested
   const racks = 1 + WORKSHOP_STEP * s.workshop.racks;
   for (const h of s.hirelings) {
     if (h.unpaid || !h.job) continue;

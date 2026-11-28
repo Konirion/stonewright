@@ -97,3 +97,15 @@ describe('Cobalt age', () => {
     expect(total).toBeLessThan(35_000);
   });
 });
+
+it('the tuna banks work like every other fishing spot (the Drift Net counts as a fishing tool)', async () => {
+  const { nodeLock, gatherTime } = await import('../src/core/engine');
+  const s = newGame(0);
+  s.buildings = { dock: true };
+  s.xp.fishing = xpForLevel(40);
+  expect(() => nodeLock(s, nodeById('tuna'))).not.toThrow();
+  expect(nodeLock(s, nodeById('tuna'))).toMatch(/Drift Net/);
+  s.fishTools = ['net', 'driftNet'];
+  expect(nodeLock(s, nodeById('tuna'))).toBeNull();
+  expect(gatherTime(s, nodeById('tuna'))).toBeGreaterThan(0);
+});

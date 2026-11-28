@@ -27,3 +27,33 @@ Played a fresh save and a late-game save (all buildings, a hireling, Titanium do
 11. Clicking a skill in the Skills panel could jump to its actions (this falls out of item 2).
 12. The log mixes plain events and in-world hints well; a small filter ("events / hints / all") would help once it gets busy. Old saves still show the earlier technical lines until they scroll off.
 13. The clock, crowns, tab dots for actionable commissions and applicants, and the light theme all read well; keep them.
+
+# Second pass (2026-11-28, Cobalt build)
+
+Played a copy of a late save with every system open: combat with all five areas, Cobalt, Magic and the altar, Crew, Town with Roads, and the new drops. Checked at desktop width and at phone width (375 px). The real save was restored afterwards.
+
+## Bugs found and fixed in this pass
+
+- **The Crew and Fishing tabs crashed once you owned a Dock.** The Drift Net wasn't recognised as a fishing tool, so checking the tuna banks threw an error and those tabs stopped updating. Fishing tools are now read from the tool list. A test covers it.
+- **HP only refilled after a fighting trip.** The save showed 10/37 HP while idle, so the first trip of a session started hurt. HP is now full whenever you aren't fighting.
+
+## Should fix
+
+1. **The combat screen repeats "Wield a weapon first" on every area,** and shows "max hit 1" with nothing in hand. Say it once at the top ("Wield a weapon to fight") and hide the per-area locks until a weapon is on.
+2. **Cobalt gear lists every piece twice** (cut and rough sapphires): 8 rows for a 4-piece set. Make it one row per piece. Start uses a cut sapphire if you have one and falls back to rough, and the cost line says "1 cut sapphire, or 3 rough and more bars".
+3. **"Not enough materials in the storehouse" appears under almost every recipe** (about 20 times on Smithing). It's noise once you know the screen. Dim the Start button and name what's short ("Short: coal") instead.
+4. **Lists aren't in tier order.** Mining shows the Silver seam (Lv 14) after the Deep iron vein (Lv 20), and the Anvil goes rivets, bearings, gears, hinges, nails. Sort by level within each list.
+5. **The Town tab keeps every built project as a full row** (Trophy Hall, Market Hall, River Bridge, Bunkhouse). Fold built ones into a "Built" line, as the Build tab already does.
+6. **Magic and the altar list rings you haven't made** (the Warrior's Ring shows up with no ruby in sight), which spoils what's ahead. List only what you own.
+7. **The commission board repeats the same item.** With only Bronze gear made, it showed five Bronze sword orders and two Bronze helm orders. Spread orders across everything you've made, and merge same-item orders.
+8. **On a phone the header takes about 190 px** (title, clock, totals and the ⚙ on a row of its own) before the current job. Put the ⚙ beside the clock and shorten the totals line.
+
+## Nice to have
+
+9. The hireling Job dropdown has more than 40 options. Group them (Chains, Mining, Woodcutting, Fishing, Smithing, and so on).
+10. Old-metal rows (smelting Bronze and Iron bars, rivets and nails) stay forever. Fold them under "Older metals" once a newer one is open.
+11. Still open from the first pass: a log filter (events / hints / all), and closing the ⚙ menu when you click elsewhere.
+
+## Working well
+
+The crew strip, the hireling status lines, the "Next" goal, hiding drop uses until found, the "biting now" and "frenzy!" tags, the Roads row and the combat job panel (HP bar, food and spoils) all read clearly. Nothing scrolls sideways at phone width.
