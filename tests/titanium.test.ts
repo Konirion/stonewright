@@ -61,7 +61,7 @@ describe('Town projects', () => {
   it('rerolling costs 10% of the reward and replaces the commission', () => {
     const s = rich();
     s.board.unlocked = true;
-    s.made = ['planks'];
+    s.made = ['planks', 'bricks'];
     advance(s, 1);
     const c = s.board.list[0];
     const cost = rerollCost(c);

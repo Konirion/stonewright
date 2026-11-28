@@ -43,7 +43,7 @@ describe('Commission board', () => {
     setJob(s, { kind: 'craft', recipe: 'gear-bronze-helm', t: 0 });
     advance(s, 24);
     expect(s.board.unlocked).toBe(true);
-    expect(s.board.list).toHaveLength(2);
+    expect(s.board.list).toHaveLength(1); // only one thing made: the board's two orders merge into one bigger one
     expect(s.board.list.every((c) => c.item === 'bronzeHelm')).toBe(true);
 
     const first = s.board.list.map((c) => c.id);
@@ -57,7 +57,7 @@ describe('Commission board', () => {
     s.bank.bronzeHelm = c.qty;
     expect(deliver(s, c.id)).toBeNull();
     expect(s.crowns).toBe(c.reward);
-    expect(s.board.list).toHaveLength(1);
+    expect(s.board.list).toHaveLength(0); // the one (merged) order is filled
     expect(deliver(s, c.id)).toMatch(/gone/);
   });
 
@@ -70,7 +70,7 @@ describe('Commission board', () => {
       for (const c of s.board.list) {
         const work = c.qty * itemValueSeconds(c.item);
         expect(work).toBeGreaterThan(400);
-        expect(work).toBeLessThan(2000);
+        expect(work).toBeLessThan(2000 * 2); // up to two orders merged (two things made, two or more slots)
         expect(c.reward / (c.qty * itemValueCrowns(c.item))).toBeCloseTo(1.25, 1);
       }
     }
@@ -92,4 +92,18 @@ describe('Inn', () => {
     expect(upgradeInn(s)).toBeNull();
     expect(s.crowns).toBe(100 - Math.ceil(40 * 1.15));
   });
+});
+
+it('the board never lists the same item twice: a repeat becomes a bigger order', async () => {
+  const { newGame } = await import('../src/core/state');
+  const { refreshBoard } = await import('../src/core/town');
+  const s = newGame(0);
+  s.board.unlocked = true;
+  s.made = ['bronzeWeapon', 'bronzeHelm'];
+  s.inn = 5;
+  for (let idx = 0; idx < 20; idx++) {
+    refreshBoard(s, idx);
+    const items = s.board.list.map((c) => c.item);
+    expect(new Set(items).size).toBe(items.length);
+  }
 });

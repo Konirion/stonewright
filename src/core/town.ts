@@ -112,8 +112,12 @@ export function refreshBoard(s: GameState, idx: number): void {
   const pool = s.made;
   const list: Commission[] = [];
   for (let i = 0; i < boardSlots(s); i++) {
-    const pick = pool[Math.min(pool.length - 1, Math.floor(Math.sqrt(r()) * pool.length))];
-    list.push(makeCommission(pick, r(), s.board.nextId++));
+    let pick = pool[Math.min(pool.length - 1, Math.floor(Math.sqrt(r()) * pool.length))];
+    // Prefer something not already on the board; with few things made, a repeat becomes a bigger order instead.
+    for (let g = 0; g < 6 && list.some((c) => c.item === pick); g++) pick = pool[Math.floor(r() * pool.length)];
+    const c = makeCommission(pick, r(), s.board.nextId++);
+    const same = list.find((x) => x.item === pick);
+    if (same) { same.qty += c.qty; same.reward += c.reward; } else list.push(c);
   }
   // Market Hall: the Morning posting carries one rush order.
   if (s.projects.includes('marketHall') && idx % 2 === 0 && list.length) {

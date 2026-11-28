@@ -259,7 +259,7 @@ function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
     return `<div class="rows"><p class="hint">Build a Dock (Build tab) to start Fishing${lock ? `: ${lock.toLowerCase()}` : ''}.</p></div>`;
   }
   const group = () =>
-    nextLockedOnly(NODES.filter((n) => n.skill === skill), (n) => !!nodeLock(state, n)).map((n) => {
+    nextLockedOnly(NODES.filter((n) => n.skill === skill).sort((a, b) => a.level - b.level), (n) => !!nodeLock(state, n)).map((n) => {
       const lock = nodeLock(state, n);
       if (lock) {
         const where = skill === 'mining' ? 'deeper in the hills' : skill === 'woodcutting' ? 'further into the woods' : 'further along the shore';
@@ -335,15 +335,33 @@ function renderCooking(): string {
 const amounts = (c: Cost) => (Object.entries(c) as [ItemId, number][])
   .map(([k, v]) => `${v < 1 && Number.isInteger(1 / v) ? `1/${1 / v}` : Number.isInteger(v) ? fmt(v) : String(+v.toFixed(2))} ${ITEMS[k].name}`).join(' + ');
 
+/** What a recipe is short of, by name ("coal, titanium ore"), or the full-storehouse reason. */
+function shortOf(r: RecipeDef): string | null {
+  const why = recipeShort(state, r);
+  if (!why) return null;
+  const missing = (Object.entries(r.inputs) as [ItemId, number][]).filter(([k, v]) => have(state, k) < v - 1e-9).map(([k]) => ITEMS[k].name.toLowerCase());
+  return missing.length ? `short of ${missing.join(', ')}` : why;
+}
+
+/** The recipe to run for a gear piece: the cut-gem one if you can, else the rough-gem fallback (soft gates). */
+const roughOf = (r: RecipeDef): RecipeDef | undefined => RECIPES.find((x) => x.id === `${r.id}-rough`);
+function pickRecipe(r: RecipeDef): RecipeDef {
+  const alt = roughOf(r);
+  return alt && recipeShort(state, r) && !recipeShort(state, alt) ? alt : r;
+}
+
 function recipeRow(r: RecipeDef): string {
-  const lock = recipeLock(state, r);
-  const short = lock ? null : recipeShort(state, r);
-  const active = isActive('craft', r.id);
+  const alt = roughOf(r);
+  const use = pickRecipe(r);
+  const lock = recipeLock(state, use);
+  const short = lock ? null : shortOf(use);
+  const active = isActive('craft', r.id) || (!!alt && isActive('craft', alt.id));
   const xp = xpPerAction(r.rung) * (r.xpMult ?? 1);
+  const altLine = alt ? `<div class="meta">or ${amounts(alt.inputs)}${use === alt ? ' <span class="good">(using rough)</span>' : ''}</div>` : '';
   return `<div class="row${active ? ' active' : ''}" title="Lv ${r.level} · ${xp.toFixed(1)} XP each"><div><div class="name">${ITEMS[Object.keys(r.outputs)[0] as ItemId].icon} ${r.name}</div>
-    <div class="meta">${amounts(r.inputs)} → ${amounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s</div>
-    ${r.note ? `<div class="meta">${r.note}</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : short ? `<div class="lock">${short}</div>` : ''}</div>
-    ${active ? '<span class="meta">Working</span>' : btn(`craft:${r.id}`, 'Start', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
+    <div class="meta">${amounts(r.inputs)} → ${amounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s${short ? ` · <span class="short">${short}</span>` : ''}</div>${altLine}
+    ${r.note ? `<div class="meta">${r.note}</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    ${active ? '<span class="meta">Working</span>' : btn(`craft:${use.id}`, 'Start', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
 }
 
 function renderSmithing(): string {
@@ -352,13 +370,13 @@ function renderSmithing(): string {
     return `<div class="rows"><p class="hint">Build a Furnace (Build tab) to start Smithing${lock ? `: ${lock.toLowerCase()}` : ''}.</p></div>`;
   }
   const at = (station: BuildingId, label: string) => {
-    const rows = nextLockedOnly(RECIPES.filter((r) => r.skill === 'smithing' && r.station === station && r.group !== 'gear'), (r) => !!recipeLock(state, r));
+    const rows = nextLockedOnly(RECIPES.filter((r) => r.skill === 'smithing' && r.station === station && r.group !== 'gear').sort((a, b) => a.level - b.level || a.rung - b.rung), (r) => !!recipeLock(state, r));
     return rows.length ? section(`smith-${station}`, label, rows.map(recipeRow).join('')) : '';
   };
   // Gear: finished trials fold into one line; locked metals show only the next one.
   const metals = nextLockedOnly(METALS, (m) => !!m.level && !!recipeLock(state, RECIPES.find((r) => r.id === `gear-${m.id}-weapon`)!));
   const gear = metals.map((m) => {
-    const recipes = RECIPES.filter((r) => r.group === 'gear' && r.id.startsWith(`gear-${m.id}-`));
+    const recipes = RECIPES.filter((r) => r.group === 'gear' && r.id.startsWith(`gear-${m.id}-`) && !r.id.endsWith('-rough'));
     const lock = recipeLock(state, recipes[0]);
     if (lock) return `<div class="row unknown"><div><div class="name">${m.name} gear</div><div class="lock">${lock}</div></div></div>`;
     if (state.trials.includes(m.id)) return section(`gear-${m.id}`, `${m.name} gear · trial done`, recipes.map(recipeRow).join(''), false);
@@ -515,13 +533,15 @@ function renderMagic(): string {
   }
   const maxTier = magicTier(state);
   if (ui.enchTier > maxTier) ui.enchTier = maxTier;
-  const targets = ENCHANT_TARGETS.map((t) => `<option value="${t.id}"${ui.enchTarget === t.id ? ' selected' : ''}>${t.name}</option>`).join('');
+  const owned = ENCHANT_TARGETS.filter((t) => !t.id.startsWith('ring:') || !!state.rings[t.id.slice(5) as RingId] || (state.enchant[t.id] ?? 0) > 0);
+  if (!owned.some((t) => t.id === ui.enchTarget)) ui.enchTarget = owned[0].id;
+  const targets = owned.map((t) => `<option value="${t.id}"${ui.enchTarget === t.id ? ' selected' : ''}>${t.name}</option>`).join('');
   const pools = (Object.keys(POOL_NAMES) as PoolId[]).map((p) => `<option value="${p}"${ui.enchPool === p ? ' selected' : ''}>${POOL_NAMES[p]}</option>`).join('');
   const tiers = Array.from({ length: maxTier }, (_, i) => `<option value="${i + 1}"${ui.enchTier === i + 1 ? ' selected' : ''}>Tier ${i + 1}</option>`).join('');
   const lock = enchantLock(state, ui.enchTarget, ui.enchPool, ui.enchTier);
   const stock = rawOfTier(state, ui.enchPool, ui.enchTier).map((x) => `${fmt(x.have)} ${ITEMS[x.item].name}`).join(', ') || 'nothing of this tier';
   const active = state.job?.kind === 'enchant';
-  const list = ENCHANT_TARGETS.map((t) => {
+  const list = owned.map((t) => {
     const E = state.enchant[t.id] ?? 0;
     const pct = (enchantBonus(state, t.id) * 100).toFixed(1);
     return `<div class="row"><div><div class="name">✨ ${t.name}</div><div class="meta">E ${E.toFixed(1)} · +${pct}% ${t.effect} (cap +${t.cap * 100}%)</div></div></div>`;
@@ -535,7 +555,7 @@ function renderMagic(): string {
       ${active ? '<span class="meta">Enchanting</span>' : btn('enchant', 'Enchant', { disabled: !!lock, primary: !lock })}</div>
     <div class="row${altarReady(state) ? ' active' : ''}"><div><div class="name">🕯️ Overflow altar</div>
       <div class="meta">Raw items the Storehouse can't hold are drawn into the altar instead of lost, if you can channel their tier. It's weaker than enchanting by hand and teaches you nothing.</div>
-      <label class="assign">Feeds <select data-altar aria-label="Overflow altar target"><option value="">Nothing (overflow is lost)</option>${ENCHANT_TARGETS.map((t) => `<option value="${t.id}"${state.altar === t.id ? ' selected' : ''}>${t.name}</option>`).join('')}</select></label>
+      <label class="assign">Feeds <select data-altar aria-label="Overflow altar target"><option value="">Nothing (overflow is lost)</option>${owned.map((t) => `<option value="${t.id}"${state.altar === t.id ? ' selected' : ''}>${t.name}</option>`).join('')}</select></label>
       ${state.altar && !altarReady(state) ? '<div class="lock">Make that ring first</div>' : ''}${state.altarItems >= 1 ? `<div class="meta">Drawn in so far: ${fmt(state.altarItems)} items.</div>` : ''}
       ${altarRow()}</div>${altarLock(state) === 'Maxed' ? '' : btn('altarup', 'Attune', { disabled: !!altarLock(state) || !canAfford(state, altarCost(state.altarLevel)) })}</div>
     <div class="section-label">Enchantments</div>${list}</div>`;
@@ -563,16 +583,18 @@ function renderCombat(): string {
     return `<label class="assign">${slot} <select data-equip="${slot}" aria-label="${slot}"><option value="">Nothing</option>${opts}</select></label>`;
   }).join('');
   const food = DISHES.filter((d) => have(state, d.id) >= 1).map((d) => `${fmt(have(state, d.id))} ${ITEMS[d.id].name} (heals ${dishHeal(d.id).toFixed(1)})`).join(', ');
+  const armed = !!state.equip.Weapon;
   const areas = nextLockedOnly(ENEMIES, (e) => !!fightLock(state, e.area) && fightLock(state, e.area) !== 'Wield a weapon first').map((e) => {
-    const lock = fightLock(state, e.area);
+    const lock = armed ? fightLock(state, e.area) : null; // without a weapon, one notice at the top says so
     if (lock && lock !== 'Wield a weapon first') return `<div class="row unknown"><div><div class="name">❔ Something across the river</div><div class="lock">${lock}</div></div></div>`;
     const active = isActive('fight', String(e.area));
     const tip = `You hit ${Math.round(hitChance(state, e) * 100)}% of the time; they hit you ${Math.round(theirHitChance(state, e) * 100)}% of the time`;
     return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">⚔️ ${e.name}</div><div class="meta">Lv ${e.level} · area ${e.area} · hits up to ${e.maxHit}${state.bosses[e.area] ? ` · beat ${e.boss}${state.bosses[e.area] > 1 ? ` ×${state.bosses[e.area]}` : ''}` : ''}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
-      ${active ? '<span class="meta">Fighting</span>' : btn(`fight:${e.area}`, 'Fight', { disabled: !!lock, primary: !lock })}</div>`;
+      ${active ? '<span class="meta">Fighting</span>' : btn(`fight:${e.area}`, 'Fight', { disabled: !!lock || !armed, primary: !lock && armed })}</div>`;
   }).join('');
   return `<div class="rows"><p class="hint">Walk out with food, fight until it runs out or your pack is full of spoils, then come home. Better food goes further in a pack.</p>
-    <div class="board-head"><span>⚔️ Combat level ${combatLevel(state)} · HP ${Math.round(state.hp)}/${hpMax} · max hit ${maxHit(state)}</span></div>
+    <div class="board-head"><span>⚔️ Combat level ${combatLevel(state)} · HP ${Math.round(state.hp)}/${hpMax}${armed ? ` · max hit ${maxHit(state)}` : ''}</span></div>
+    ${armed ? '' : '<div class="lock">Wield a weapon to fight.</div>'}
     <div class="row"><div><label class="assign">Style <select data-style aria-label="Combat style">${styles}</select></label>${gear}
       <div class="meta">${food ? `Food in the Storehouse: ${food}. You take up to half your pack.` : 'No food in the Storehouse. Cook something, or you\'ll head home whenever you\'re hurt.'}</div></div></div>
     <div class="section-label">Areas</div>${areas}</div>`;
@@ -705,9 +727,10 @@ function renderHirelings(): string {
 }
 
 function renderTown(): string {
-  const projects = PROJECTS.filter((p) => !p.requires || state.projects.includes(p.requires)).map((p) => {
-    const built = state.projects.includes(p.id);
-    if (built) return `<div class="row done"><div><div class="name">🏛️ ${p.name}</div><div class="meta">${p.desc}</div></div><span class="good">Built</span></div>`;
+  const shownProjects = PROJECTS.filter((p) => !p.requires || state.projects.includes(p.requires));
+  const builtRows = shownProjects.filter((p) => state.projects.includes(p.id))
+    .map((p) => `<div class="row done"><div><div class="name">🏛️ ${p.name}</div><div class="meta">${p.desc}</div></div><span class="good">Built</span></div>`).join('');
+  const projects = shownProjects.filter((p) => !state.projects.includes(p.id)).map((p) => {
     const lock = projectLock(state, p.id);
     const ok = !lock && state.crowns >= p.crowns && canAfford(state, p.items);
     return `<div class="row"><div><div class="name">🏗️ ${p.name}</div><div class="meta">${p.desc}</div>
@@ -730,7 +753,7 @@ function renderTown(): string {
       <div class="meta">Paved roads make every trip a little shorter, for you and your crew.</div>${rl === 'Every road is paved' ? '' : `<div class="cost">👑 ${fmt(rc.crowns)} · ${costHtml(rc.items)}</div>`}${rl && rl !== 'Every road is paved' ? `<div class="lock">${rl}</div>` : ''}</div>
       ${rl === 'Every road is paved' ? '<span class="good">Done</span>' : btn('road', 'Pave', { disabled: !!rl || state.crowns < rc.crowns || !canAfford(state, rc.items) })}</div>` : '';
   return `<div class="rows"><p class="hint">Town projects are one-time builds paid in crowns and materials. Each adds something permanent to the town.</p>
-    <div class="board-head"><span>👑 ${fmt(state.crowns)} crowns</span></div>${projects}${roads}${trophies}</div>`;
+    <div class="board-head"><span>👑 ${fmt(state.crowns)} crowns</span></div>${projects}${roads}${builtRows ? section('built-projects', `Built (${state.projects.length})`, builtRows, false) : ''}${trophies}</div>`;
 }
 
 function renderAchievements(): string {

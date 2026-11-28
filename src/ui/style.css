@@ -235,3 +235,12 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .crew-chip.good { color: var(--ink); }
 @media (max-width: 640px) { .menu-pop { right: auto; left: 0; } }
 .bar.hp i { background: var(--bad); }
+
+.short { color: var(--bad); }
+@media (max-width: 640px) {
+  .top { gap: 8px 12px; padding: 10px 16px; }
+  .logo { font-size: 20px; }
+  .top-actions { order: 2; margin-left: auto; }
+  .clock { order: 3; margin-left: 0; }
+  .top-meta { order: 4; flex: 1 1 140px; flex-basis: auto; font-size: 12px; }
+}

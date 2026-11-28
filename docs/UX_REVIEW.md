@@ -39,6 +39,16 @@ Played a copy of a late save with every system open: combat with all five areas,
 
 ## Should fix
 
+*Items 1 to 8 are done (2026-11-28):*
+- Combat says "Wield a weapon to fight." once.
+- Cobalt gear is one row per piece that falls back to rough sapphires on its own ("(using rough)").
+- Recipes name what's short ("short of coal") instead of "Not enough materials".
+- Mining, Furnace and Anvil lists are in level order.
+- Built town projects fold into "Built (n)".
+- Magic and the altar list only rings you own.
+- The board merges a repeated item into one bigger order.
+- The phone header is down from about 190 px to 129 px (title and ⚙ on one line).
+
 1. **The combat screen repeats "Wield a weapon first" on every area,** and shows "max hit 1" with nothing in hand. Say it once at the top ("Wield a weapon to fight") and hide the per-area locks until a weapon is on.
 2. **Cobalt gear lists every piece twice** (cut and rough sapphires): 8 rows for a 4-piece set. Make it one row per piece. Start uses a cut sapphire if you have one and falls back to rough, and the cost line says "1 cut sapphire, or 3 rough and more bars".
 3. **"Not enough materials in the storehouse" appears under almost every recipe** (about 20 times on Smithing). It's noise once you know the screen. Dim the Start button and name what's short ("Short: coal") instead.

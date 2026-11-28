@@ -11,12 +11,12 @@ function readyForSlot1(seed = 7): GameState {
   s.buildings = { furnace: true, anvil: true, sawpit: true };
   s.inn = 1;
   s.board.unlocked = true;
-  s.made = ['planks'];
+  s.made = ['planks', 'bricks', 'rivets']; // a few things, so orders stay one item each (the board merges repeats)
   advance(s, 1); // posts the first board
   while (leadershipLevel(s) < 2) {
     if (!s.board.list.length) advance(s, 600 - (s.time % 600) + 1);
     const c = s.board.list[0];
-    s.bank.planks = c.qty;
+    s.bank[c.item] = c.qty;
     expect(deliver(s, c.id)).toBeNull();
   }
   return s;
