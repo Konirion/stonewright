@@ -75,7 +75,7 @@ export function slotGates(s: GameState, i: number): Gate[] {
     { label: `Leadership ${d.leadership}`, met: leadershipLevel(s) >= d.leadership },
   ];
   if (d.inn) gates.push({ label: `Inn level ${d.inn}`, met: s.inn >= d.inn });
-  if (d.bunkhouse === 1) gates.push({ label: 'Bunkhouse (Town projects)', met: s.projects.includes('bunkhouse') });
+  if (d.bunkhouse === 1) gates.push({ label: 'Bunkhouse (Town tab)', met: s.projects.includes('bunkhouse') });
   else if (d.bunkhouse) gates.push({ label: `Bunkhouse level ${d.bunkhouse} (a later version)`, met: false });
   return gates;
 }

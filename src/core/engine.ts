@@ -111,7 +111,7 @@ export const withArticle = (word: string): string => `${/^[AEIOU]/i.test(word) ?
 
 /** Why a node can't be gathered, or null. */
 export function nodeLock(s: GameState, n: NodeDef): string | null {
-  if (n.project && !s.projects.includes(n.project)) return 'Needs the River Bridge (Town projects)';
+  if (n.project && !s.projects.includes(n.project)) return 'Needs the River Bridge (Town tab)';
   if (n.building && !s.buildings[n.building]) return `Needs the ${BUILDINGS.find((b) => b.id === n.building)!.name}`;
   if (level(s, n.skill) < n.level) return `Needs ${SKILL_LABEL[n.skill]} ${n.level}`;
   if (isFishTool(n.tool)) {
