@@ -426,6 +426,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
     }
 
     // Town: board, Inn, hiring.
+    if (s.inn < 1 && s.board.unlocked) { if (have(s, 'planks') < 25) { gatherTo(s, 'softwood', 40); craft(s, 'saw-softwood', () => have(s, 'planks') >= 25, 1200); } upgradeInn(s); } // the Inn first: charcoal and other builds eat its planks
     workTheBoard(s);
     if (s.inn < 1) upgradeInn(s);
     else if (s.hirelings.length >= 1 && s.inn < 3 && s.crowns >= innCost(s.inn).crowns + 50) upgradeInn(s);

@@ -301,14 +301,24 @@ The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds t
 
 Reserved for later ages: Mistmere, the Ashen Steps, Hollowcrown, Emberfall and the Last Seam.
 
-**Exploration.** Only Kettle Hollow is known at the start. Explore is a job, opened from Agility in the skills list (or a gathering tab's "Something more…" row). Each stretch takes 2 minutes in the Greyback Hills and 1.4× longer for each area further out. Each stretch finds the next thing in that area 1 time in 4, and the 6th stretch always does. It gives 10 trips' worth of Agility XP, so exploring is how Agility is mainly trained.
+**Exploration.** At the start you know only the quarry, the clay bank and the pine stand in Kettle Hollow. Copper and tin are the first find (the First Forge quest's first step), and they always turn up on your first stretch. Explore is a job, opened from Agility in the skills list (or a gathering tab's "Something more…" row). Each stretch takes 1 minute in Kettle Hollow, 2 minutes in the Greyback Hills and 1.4× longer for each area further out. Each stretch finds the next thing in that area 1 time in 4, and the 6th stretch always does. It gives 10 trips' worth of Agility XP, so exploring is how Agility is mainly trained.
 - **Discoveries come in order:** each area's spots, its hunting ground, and two crossings. The Far Bank's first find is "a place to cross the river", which makes the River Bridge project appear. Its last is "an island on the horizon", which makes the Ferry appear.
+- **You only find what you could use (added 2026-11-28):** a spot once you have its level and building (the shrimp shallows after the Dock, iron at Mining 15), hunting grounds once you can fight there (the Yard from the Cinder Pits on), the crossing after the Steel trial and the island after Titanium. A further area opens once you've found something of your own in the one before. "Something more…" rows with an Explore button show only when there's something you could find; otherwise the row just says the level it needs.
 - **Finding a spot doesn't unlock it.** Level, tool and project requirements still apply ("Coal seam · Needs Mining 20"), so exploring ahead lets you plan.
 - **The Ferry:** 2,500 crowns, 80 hardwood planks, 40 hinges, 30 titanium gears and 100 stone, at Construction 20. It uses no cobalt or teak, since those are on the island.
 - **Hirelings don't explore.**
 - **Old saves** count every spot already reachable by level, every item held, and the crossings (after Steel and Titanium) as found.
 
 **Sim check:** early milestones barely move (Iron trial about 8 h, Steel trial about 33–34 h). The crossing is found around the Steel trial, and the island and the Ferry around the Titanium trial, after the Bunkhouse. The Cobalt trial lands in 6 of 9 runs, at hours 154–197.
+
+## Reveals and New marks (built 2026-11-28)
+
+The early game opens out as you make things, in the Kittens Game way:
+- **Camp and Town entries** (buildings, Skill camps, storage containers, the Handcart, town projects) appear once you've held some of every item they cost this run, and then stay. Until the first building appears, Camp shows "Something to build: gather …".
+- **Recipes you haven't the level for** show as "More to learn: keep levelling Smithing; the next comes at Smithing 10", not by name.
+- **Achievements** show once you've made a start on them. Leadership XP from them isn't shown.
+- **New marks:** a new spot, recipe, building, project, research, achievement or area gets a "New" tag, and the skill or tab that leads to it gets a dot. Leaving that screen marks them seen.
+- **Storage containers:** the storehouse upgrades are Ore crates, Lumber racks, Fish barrels and Crop bins. "Completed" sections sit at the bottom of every menu, and costs always list items in the same order.
 
 ## The Cobalt age (built 2026-11-28)
 

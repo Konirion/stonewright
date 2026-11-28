@@ -11,6 +11,8 @@ describe('Exploration', () => {
     expect(areaName(5)).toBe('Bluewater Isle');
     const s = newGame(0);
     expect(s.discovered).toEqual(STARTING_DISCOVERIES);
+    expect(exploreLock(s, 2)).toMatch(/closer to home/);
+    expect(nextDiscovery(s, 1)?.id).toBe('bronzeOre');
     s.xp.mining = xpForLevel(20);
     expect(nodeLock(s, nodeById('ironOre'))).toMatch(/Not found yet: explore the Greyback Hills/);
   });
@@ -20,6 +22,8 @@ describe('Exploration', () => {
     expect(exploreSeconds(3)).toBeCloseTo(168, 6);
     const s = newGame(0);
     s.seed = 3;
+    s.discovered.push('bronzeOre'); // copper and tin open the Greyback Hills
+    s.xp.mining = xpForLevel(15); // you only find what you have the level for
     setJob(s, { kind: 'explore', area: 2, t: 0 });
     tick(s, EXPLORE.pity * exploreSeconds(2) + 1);
     expect(s.discovered).toContain('ironOre'); // the pity guarantees it
@@ -30,6 +34,9 @@ describe('Exploration', () => {
     const s = newGame(0);
     s.xp.construction = xpForLevel(30);
     s.discovered.push('coal');
+    expect(nextDiscovery(s, 4)).toBeNull(); // the crossing turns up after the Steel trial
+    s.trials = ['bronze', 'iron', 'steel'];
+    s.xp.mining = xpForLevel(30);
     expect(projectLock(s, 'bridge')).toMatch(/Not found yet/);
     expect(nextDiscovery(s, 4)?.id).toBe('crossing');
     s.discovered.push('crossing');

@@ -25,7 +25,7 @@ import { GameState, clearLocal, deserialize, loadLocal, newGame, saveLocal, seri
 import {
   DIARIES, EVENTS, QUESTS, RESEARCH, SECRETS, SEASON_TEXT, Step, currentQuest, diaryDone, doResearch, eventOn, questDone, researchLock, researched, season, stepDone,
 } from '../core/journal';
-import { AREAS, DISCOVERIES, areaName, areaPlace, areaTo, discovered, exploreLock, exploredCount, knownAreas } from '../core/explore';
+import { AREAS, DISCOVERIES, areaName, canFind, areaPlace, areaTo, discovered, exploreLock, exploredCount, knownAreas } from '../core/explore';
 import {
   HEIRLOOMS, buildStrongroom, buyHeirloom, hasHeirloom, keepBook, keepBookCost, legacyBonus, retire, retireLock, retirePoints, strongroomCap, strongroomCost,
   strongroomLock,
@@ -70,6 +70,70 @@ function nextLockedOnly<T>(items: T[], locked: (x: T) => boolean): T[] {
   });
 }
 
+// ---------- Reveals and New marks ----------
+
+/** You've held some of every item in this cost this run (now or before). */
+const heldAll = (c: Cost): boolean => (Object.keys(c) as ItemId[]).every((k) => have(state, k) > 0 || (state.tally[k] ?? 0) > 0);
+/** Camp and Town entries appear once you've held some of everything they cost, and then stay. */
+function revealedBy(key: string, c: Cost): boolean {
+  if (state.revealed.includes(key)) return true;
+  if (!heldAll(c)) return false;
+  state.revealed.push(key);
+  return true;
+}
+const campBuildings = () => nextLockedOnly(BUILDINGS.filter((x) => !state.buildings[x.id] && revealedBy(`bld:${x.id}`, x.cost)), (x) => !!buildingLock(state, x.id));
+const campBenches = () => WORKBENCH_SKILLS.filter((k) => skillOpen(k) && (state.workbench[k] > 0 || revealedBy(`bench:${k}`, workbenchCost(0))));
+/** Storehouse capacity: each pool's own kind of storage. */
+const POOL_ROWS: [PoolId, string][] = [['ore', 'Ore crates'], ['timber', 'Lumber racks'], ['fish', 'Fish barrels'], ['farm', 'Crop bins']];
+const campPools = () => POOL_ROWS.filter(([p]) => (p === 'ore' || p === 'timber' || (p === 'fish' && state.buildings.dock) || (p === 'farm' && state.buildings.plot))
+  && (state.storehouse[p] > 0 || revealedBy(`store:${p}`, storehouseCost(p, 0))));
+const campCart = () => state.carts > 0 || (level(state, 'construction') >= 20 && revealedBy('cart', HANDCART.cost));
+const townProjects = () => PROJECTS.filter((p) => (!p.requires || state.projects.includes(p.requires)) && (!p.discovery || discovered(state, p.discovery))
+  && (state.projects.includes(p.id) || revealedBy(`proj:${p.id}`, p.items)));
+/** Achievements show once you've made a start on them (past where a new game starts: total level 12 isn't a start). */
+const ACH_START = new Map(ACHIEVEMENTS.map((a) => [a.id, a.progress(newGame(0))[0]]));
+const achievementShown = (a: (typeof ACHIEVEMENTS)[number]) => state.achievements.includes(a.id) || a.progress(state)[0] > (ACH_START.get(a.id) ?? 0);
+
+/** Which screen you're on, for New marks: 'work:mining', 'explore', 'build', 'town', 'crew', 'journal', 'store'. */
+const viewOf = (): string => ui.mobileStore ? 'store' : ui.actionsTab === 'work' ? (ui.explorePage ? 'explore' : `work:${ui.skill}`) : ui.actionsTab;
+const skillView = (k: SkillId) => (k === 'construction' ? 'build' : `work:${k}`);
+/** Everything that can carry a New mark right now, and the screen it's on. Leaving a screen marks its things seen. */
+function liveKeys(): [string, string][] {
+  const out: [string, string][] = [];
+  for (const k of SKILLS) if (skillOpen(k.id)) out.push([`skill:${k.id}`, skillView(k.id)]);
+  for (const n of NODES) if (!nodeLock(state, n)) out.push([`node:${n.id}`, skillView(n.skill)]);
+  for (const r of RECIPES) if (skillOpen(r.skill) && !recipeLock(state, r)) out.push([`recipe:${r.id}`, skillView(r.skill)]);
+  for (const b of campBuildings()) out.push([`bld:${b.id}`, 'build']);
+  for (const k of campBenches()) out.push([`bench:${k}`, 'build']);
+  for (const [p] of campPools()) out.push([`store:${p}`, 'build']);
+  if (campCart()) out.push(['cart', 'build']);
+  if (state.board.unlocked) for (const p of townProjects()) out.push([`proj:${p.id}`, 'town']);
+  for (const r of RESEARCH) if (!researched(state, r.id) && stepDone(state, r.gate)) out.push([`study:${r.id}`, 'journal']);
+  for (const a of ACHIEVEMENTS) if (achievementShown(a)) out.push([`ach:${a.id}`, 'journal']);
+  for (const a of knownAreas(state)) out.push([`area:${a}`, 'explore']);
+  return out;
+}
+let newKeys = new Map<string, string>();
+/** Work out what's new (once per render, before drawing). The first time, everything already there counts as seen. */
+function refreshNew(): void {
+  const live = liveKeys();
+  if (!state.seenInit) { state.seen = live.map(([k]) => k); state.seenInit = true; }
+  const seen = new Set(state.seen);
+  newKeys = new Map(live.filter(([k]) => !seen.has(k)));
+}
+/** Leaving a screen: what was new on it has now been seen. */
+function markSeen(view: string): void {
+  const done = [...newKeys].filter(([, v]) => v === view).map(([k]) => k);
+  if (done.length) state.seen.push(...done);
+}
+const isNew = (key: string) => newKeys.has(key);
+/** " new" for a row's class list, and the small tag after its name. */
+const nc = (key: string) => (isNew(key) ? ' new' : '');
+const nt = (key: string) => (isNew(key) ? ' <span class="tag-new">New</span>' : '');
+/** A dot on a tab or skill when something on another screen is new. */
+const hasNew = (test: (view: string) => boolean) => [...newKeys.values()].some((v) => v !== viewOf() && test(v));
+const ndot = (on: boolean) => (on ? '<b class="ndot" aria-label="something new"></b>' : '');
+
 /** A section with a heading that folds it away. `open` is the default until the player toggles it. */
 function section(id: string, label: string, body: string, open = true): string {
   const isOpen = ui.open[id] ?? open;
@@ -95,12 +159,16 @@ const skillOpen = (id: SkillId): boolean => {
 /** A short pointer at what to do next; vague on purpose. */
 function nextGoal(): string | null {
   const b = state.buildings;
-  const need = (c: Cost) => (Object.entries(c) as [ItemId, number][])
+  const need = (c: Cost) => ordered(c)
     .map(([k, v]) => `${ITEMS[k].name.toLowerCase()} ${fmt(Math.min(have(state, k), v))}/${fmt(v)}`).join(', ');
   if (!b.furnace) return `Build a Furnace: ${need(BUILDINGS.find((x) => x.id === 'furnace')!.cost)}.`;
   if (!b.sawpit) return 'Build a Sawpit so you can saw planks.';
+  if (!discovered(state, 'bronzeOre')) return 'Explore Kettle Hollow (tap Agility) to find copper and tin.';
   if (!b.anvil) return 'Burn some logs into charcoal, smelt a few Bronze bars, and build an Anvil.';
   if (state.tools.pickaxe.tier < 1) return 'Forge a Bronze pickaxe.';
+  // Something new you could use, waiting to be found close to home.
+  if (b.dock && !discovered(state, 'shrimp')) return 'Explore Kettle Hollow for somewhere to fish.';
+  if (canFight(state) && !discovered(state, 'enemy:1')) return 'Explore Kettle Hollow for something to fight.';
   if (!state.trials.includes('bronze')) return 'Forge one of each piece of Bronze gear.';
   if (state.stats.commissions === 0) return 'Someone in town wants your work. Deliver a commission.';
   if (state.inn < 1) return 'Build the Inn.';
@@ -154,8 +222,11 @@ function dur(s: number): string {
 const isBar = (k: ItemId) => k.endsWith('Bar') || k === 'hardPlanks'; // items that come in fractions
 const fmtItem = (k: ItemId, n: number) => (isBar(k) ? fmt(n, 2) : fmt(n));
 
+/** A cost's items in one fixed order everywhere (the item list's order: raw first, then bars, then parts). */
+const ITEM_ORDER = new Map(Object.keys(ITEMS).map((k, i) => [k, i]));
+const ordered = (c: Cost) => (Object.entries(c) as [ItemId, number][]).sort(([a], [b]) => (ITEM_ORDER.get(a) ?? 0) - (ITEM_ORDER.get(b) ?? 0));
 function costHtml(c: Cost): string {
-  return (Object.entries(c) as [ItemId, number][])
+  return ordered(c)
     .map(([k, v]) => `<span class="${have(state, k) + 1e-9 < v ? 'short' : ''}">${fmt(v, isBar(k) ? 2 : 0)} ${ITEMS[k].name}</span>`)
     .join(', ');
 }
@@ -181,12 +252,12 @@ function renderSkills(): string {
     const lv = level(state, s.id);
     const on = (ui.actionsTab === 'work' && ui.skill === s.id) || (s.id === 'construction' && ui.actionsTab === 'build');
     return `<button class="skill skill-nav${on ? ' on' : ''}" data-act="skill:${s.id}" title="${fmt(state.xp[s.id])} XP">
-      <span>${s.name}</span><span class="lv">${lv}</span>
+      <span>${s.name}${ndot(hasNew((v) => v === skillView(s.id)))}</span><span class="lv">${lv}</span>
       <div class="bar"><i data-xp="${s.id}"></i></div></button>`;
   }).join('');
   const lead = `<div class="skill attr" title="${fmt(state.leadership)} XP"><span>Leadership</span><span class="lv">${leadershipLevel(state)}</span>
     <div class="bar"><i data-lead></i></div></div>`;
-  const agi = `<button class="skill skill-nav${ui.explorePage && ui.actionsTab === 'work' ? ' on' : ''}" data-act="explorepage" title="${fmt(state.agility)} XP · ${(shortcutChance(state) * 100).toFixed(1)}% shortcut chance per trip leg"><span>Agility</span><span class="lv">${agilityLevel(state)}</span>
+  const agi = `<button class="skill skill-nav${ui.explorePage && ui.actionsTab === 'work' ? ' on' : ''}" data-act="explorepage" title="${fmt(state.agility)} XP · ${(shortcutChance(state) * 100).toFixed(1)}% shortcut chance per trip leg"><span>Agility${ndot(hasNew((v) => v === 'explore'))}</span><span class="lv">${agilityLevel(state)}</span>
     <div class="bar"><i data-agi></i></div></button>`;
   const str = `<div class="skill attr" title="${fmt(state.strength)} XP · sets your max hit and adds to your carry"><span>Strength</span><span class="lv">${strengthLevel(state)}</span>
     <div class="bar"><i data-str></i></div></div>`;
@@ -289,8 +360,14 @@ function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
     nextLockedOnly(NODES.filter((n) => n.skill === skill).sort((a, b) => a.level - b.level), (n) => !!nodeLock(state, n)).map((n) => {
       const lock = nodeLock(state, n);
       if (lock) {
+        if (lock.startsWith('Not found yet') && !canFind(state, n.id)) {
+          // Not something you could look for yet: just say what it takes.
+          const where = skill === 'mining' ? 'deeper in the hills' : skill === 'woodcutting' ? 'further into the woods' : 'further along the shore';
+          const need = level(state, n.skill) < n.level ? `Needs ${SKILLS.find((x) => x.id === n.skill)!.name} ${n.level}` : 'Keep going: there is more out there';
+          return `<div class="row unknown"><div><div class="name">❔ Something ${where}</div><div class="lock">${need}</div></div></div>`;
+        }
         if (lock.startsWith('Not found yet')) {
-          const can = !exploreLock(state, n.rung);
+          const can = true;
           return `<div class="row unknown"><div><div class="name">❔ Something more ${areaPlace(n.rung)}</div><div class="meta">Explore ${areaTo(n.rung)} to find it.</div></div>${can ? btn(`explore:${n.rung}`, 'Explore') : ''}</div>`;
         }
         // Found but not yet usable: show what it is, where, and what it needs.
@@ -305,7 +382,7 @@ function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
       const bite = n.bite ? (frenzy ? ' · <span class="good">frenzy!</span>' : biting(state, n) ? ' · <span class="good">biting now</span>' : '') : '';
       const meta = `Lv ${n.level} · ${t.toFixed(1)} s each${bite}`;
       const tip = `${areaName(n.rung)} · ${xpPerAction(n.rung).toFixed(1)} XP each · yield ×${gatherYield(state, n).toFixed(3)}${n.bite ? ` · bites best in the ${n.bite.toLowerCase()}` : ''}`;
-      return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ITEMS[n.item].icon} ${n.name}</div>
+      return `<div class="row${active ? ' active' : ''}${nc(`node:${n.id}`)}" title="${tip}"><div><div class="name">${ITEMS[n.item].icon} ${n.name}${nt(`node:${n.id}`)}</div>
         <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : slow}</div>
         ${active ? '<span class="meta">Working</span>' : btn(`gather:${n.id}`, 'Gather', { disabled: !!lock, primary: !lock })}</div>`;
     }).join('');
@@ -366,7 +443,7 @@ function renderCooking(): string {
   return `<div class="rows"><p class="hint">A dish is a fish and a crop, cooked over a log. Not every attempt goes well. Your crew will happily eat what you make.</p>${rows}</div>`;
 }
 
-const amounts = (c: Cost) => (Object.entries(c) as [ItemId, number][])
+const amounts = (c: Cost) => ordered(c)
   .map(([k, v]) => `${v < 1 && Number.isInteger(1 / v) ? `1/${1 / v}` : Number.isInteger(v) ? fmt(v) : String(+v.toFixed(2))} ${ITEMS[k].name}`).join(' + ');
 
 /** What a recipe is short of, by name ("coal, titanium ore"), or the full-storehouse reason. */
@@ -388,11 +465,16 @@ function recipeRow(r: RecipeDef): string {
   const alt = roughOf(r);
   const use = pickRecipe(r);
   const lock = recipeLock(state, use);
+  // Not yet learned: don't show what it is, just how to get there.
+  if (lock && level(state, r.skill) < r.level) {
+    const name = SKILLS.find((x) => x.id === r.skill)!.name;
+    return `<div class="row unknown"><div><div class="name">❔ More to learn</div><div class="meta">Keep levelling ${name}: the next comes at ${name} ${r.level}.</div></div></div>`;
+  }
   const short = lock ? null : shortOf(use);
   const active = isActive('craft', r.id) || (!!alt && isActive('craft', alt.id));
   const xp = xpPerAction(r.rung) * (r.xpMult ?? 1);
   const altLine = alt ? `<div class="meta">or ${amounts(alt.inputs)}${use === alt ? ' <span class="good">(using rough)</span>' : ''}</div>` : '';
-  return `<div class="row${active ? ' active' : ''}" title="Lv ${r.level} · ${xp.toFixed(1)} XP each"><div><div class="name">${ITEMS[Object.keys(r.outputs)[0] as ItemId].icon} ${r.name}</div>
+  return `<div class="row${active ? ' active' : ''}${nc(`recipe:${r.id}`)}" title="Lv ${r.level} · ${xp.toFixed(1)} XP each"><div><div class="name">${ITEMS[Object.keys(r.outputs)[0] as ItemId].icon} ${r.name}${nt(`recipe:${r.id}`)}</div>
     <div class="meta">${amounts(r.inputs)} → ${amounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s</div>${altLine}
     ${short ? `<div class="meta short">${short[0].toUpperCase()}${short.slice(1)}</div>` : ''}
     ${r.note ? `<div class="meta">${r.note}</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
@@ -419,6 +501,7 @@ function renderSmithing(): string {
   const gear = metals.map((m) => {
     const recipes = RECIPES.filter((r) => r.group === 'gear' && r.id.startsWith(`gear-${m.id}-`) && !r.id.endsWith('-rough'));
     const lock = recipeLock(state, recipes[0]);
+    if (lock && level(state, 'smithing') < recipes[0].level) return recipeRow(recipes[0]); // "More to learn"
     if (lock) return `<div class="row unknown"><div><div class="name">${m.name} gear</div><div class="lock">${lock}</div></div></div>`;
     if (state.trials.includes(m.id)) return section(`gear-${m.id}`, `${m.name} gear · trial done`, recipes.map(recipeRow).join(''), false);
     const n = trialProgress(state, m.id);
@@ -467,42 +550,45 @@ function renderTools(): string {
 
 function renderConstruction(): string {
   const saw = nextLockedOnly(RECIPES.filter((r) => r.skill === 'construction'), (r) => !!recipeLock(state, r)).map(recipeRow).join('');
-  const unbuilt = nextLockedOnly(BUILDINGS.filter((x) => !state.buildings[x.id]), (x) => !!buildingLock(state, x.id));
+  const unbuilt = campBuildings();
   const built = BUILDINGS.filter((x) => state.buildings[x.id])
     .map((x) => `<div class="row done"><div><div class="name">${x.name}</div><div class="meta">${x.desc}</div></div><span class="meta">Built</span></div>`).join('');
   const b = unbuilt.map((x) => {
     const lock = buildingLock(state, x.id);
     const ok = !lock && canAfford(state, x.cost);
-    return `<div class="row"><div><div class="name">${x.name}</div><div class="meta">${x.desc}</div>
+    return `<div class="row${nc(`bld:${x.id}`)}"><div><div class="name">${x.name}${nt(`bld:${x.id}`)}</div><div class="meta">${x.desc}</div>
       <div class="cost">${costHtml(x.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${btn(`build:${x.id}`, 'Build', { disabled: !ok, primary: ok })}</div>`;
   }).join('');
-  const benches = WORKBENCH_SKILLS.map((k) => {
+  const benchRows = campBenches().map((k) => {
     const n = state.workbench[k];
     const cost = workbenchCost(n);
     const lock = workbenchLock(state, k);
     const name = SKILLS.find((x) => x.id === k)!.name;
-    return `<div class="row"><div><div class="name">${WORKBENCH_NAMES[k]} · level ${n}</div>
+    return `<div class="row${nc(`bench:${k}`)}"><div><div class="name">${WORKBENCH_NAMES[k]} · level ${n}${nt(`bench:${k}`)}</div>
       <div class="meta">${name} speed +${((workbenchSpeed(n) - 1) * 100).toFixed(1)}% → +${((workbenchSpeed(n + 1) - 1) * 100).toFixed(1)}%</div>
       <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${btn(`bench:${k}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
   }).join('');
-  const pools: [PoolId, string][] = [['ore', 'Ore storehouse'], ['timber', 'Timber storehouse'], ['fish', 'Fish storehouse'], ['farm', 'Crop storehouse']];
-  const shownPools = pools.filter(([p]) => p === 'ore' || p === 'timber' || (p === 'fish' && state.buildings.dock) || (p === 'farm' && state.buildings.plot));
-  const storehouse = shownPools.map(([p, name]) => {
+  const storehouse = campPools().map(([p, name]) => {
     const n = state.storehouse[p];
     const cost = storehouseCost(p, n);
-    return `<div class="row"><div><div class="name">${name} · level ${n}</div>
+    return `<div class="row${nc(`store:${p}`)}"><div><div class="name">${name} · level ${n}${nt(`store:${p}`)}</div>
       <div class="meta">Holds ${fmt(storageCap(n))} of each → ${fmt(storageCap(n + 1))}</div><div class="cost">${costHtml(cost)}</div></div>
       ${btn(`store:${p}`, 'Upgrade', { disabled: !canAfford(state, cost) })}</div>`;
   }).join('');
-  const benchSkills = WORKBENCH_SKILLS.filter((k) => skillOpen(k));
-  const benchRows = benches.split('<div class="row">').filter(Boolean).filter((_, i) => benchSkills.includes(WORKBENCH_SKILLS[i])).map((r) => `<div class="row">${r}`).join('');
-  const vehicles = state.carts > 0 || level(state, 'construction') >= 20 ? renderVehicles() : '';
-  return `<div class="rows">${section('saw', 'Sawpit', saw)}${b ? section('build', 'Buildings', b) : ''}
-    ${section('storehouse', 'Storehouse capacity', storehouse)}${section('benches', `Skill camps (${benchSkills.length})`, benchRows, false)}${vehicles}${renderWorkshop()}
-    ${built ? section('built', `Built (${BUILDINGS.filter((x) => state.buildings[x.id]).length})`, built, false) : ''}
-    ${renderTools()}</div>`;
+  const nBench = campBenches().length;
+  const vehicles = campCart() ? renderVehicles() : '';
+  // The next building whose materials you haven't held yet: a nudge, not a plan.
+  const nextHidden = BUILDINGS.find((x) => !state.buildings[x.id] && !state.revealed.includes(`bld:${x.id}`) && (!x.requires || state.buildings[x.requires]));
+  const missing = nextHidden ? (Object.keys(nextHidden.cost) as ItemId[]).filter((k) => !heldAll({ [k]: 1 })).map((k) => ITEMS[k].name.toLowerCase()) : [];
+  const teaser = !b && missing.length
+    ? `<div class="row unknown"><div><div class="name">❔ Something to build</div><div class="meta">Gather ${missing.join(', ')} and plans will come to you.</div></div></div>` : '';
+  const saws = state.buildings.sawpit ? section('saw', 'Sawpit', saw) : '';
+  return `<div class="rows">${saws}${b ? section('build', 'Buildings', b) : teaser}
+    ${storehouse ? section('storehouse', 'Storehouse capacity', storehouse) : ''}${nBench ? section('benches', `Skill camps (${nBench})`, benchRows, false) : ''}${vehicles}${renderWorkshop()}
+    ${renderTools()}
+    ${built ? section('built', `Completed (${BUILDINGS.filter((x) => state.buildings[x.id]).length})`, built, false) : ''}</div>`;
 }
 
 function renderVehicles(): string {
@@ -516,7 +602,7 @@ function renderVehicles(): string {
   const mine = state.carts > 0
     ? youHaveCart(state) ? btn('cartme:take', 'Give yours up') : btn('cartme:give', 'Use one yourself', { disabled: free <= 0 })
     : '';
-  return `<div class="section-label">Vehicles</div><div class="row"><div><div class="name">🛒 Handcart × ${state.carts}</div>
+  return `<div class="section-label">Vehicles</div><div class="row${nc('cart')}"><div><div class="name">🛒 Handcart × ${state.carts}${nt('cart')}</div>
     <div class="meta">Carry ${HANDCART.carry}, trips −${Math.round((1 - HANDCART.tripMult) * 100)}%. In use by ${who}${free > 0 ? ` · ${free} free in the shed` : ''}. A new one goes to ${next}. Give or take carts on hireling cards.</div>
     <div class="cost">${costHtml(HANDCART.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
     <div class="job-btns">${mine}${btn('cart', 'Build', { disabled: !ok, primary: ok })}</div></div>`;
@@ -776,13 +862,13 @@ function renderHirelings(): string {
 }
 
 function renderTown(): string {
-  const shownProjects = PROJECTS.filter((p) => (!p.requires || state.projects.includes(p.requires)) && (!p.discovery || discovered(state, p.discovery)));
+  const shownProjects = townProjects();
   const builtRows = shownProjects.filter((p) => state.projects.includes(p.id))
     .map((p) => `<div class="row done"><div><div class="name">🏛️ ${p.name}</div><div class="meta">${p.desc}</div></div><span class="good">Built</span></div>`).join('');
   const projects = shownProjects.filter((p) => !state.projects.includes(p.id)).map((p) => {
     const lock = projectLock(state, p.id);
     const ok = !lock && state.crowns >= p.crowns && canAfford(state, p.items);
-    return `<div class="row"><div><div class="name">🏗️ ${p.name}</div><div class="meta">${p.desc}</div>
+    return `<div class="row${nc(`proj:${p.id}`)}"><div><div class="name">🏗️ ${p.name}${nt(`proj:${p.id}`)}</div><div class="meta">${p.desc}</div>
       <div class="cost"><span class="${state.crowns < p.crowns ? 'short' : ''}">${fmt(p.crowns)} crowns</span>, ${costHtml(p.items)}</div>
       ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn(`project:${p.id}`, 'Build', { disabled: !ok, primary: ok })}</div>`;
   }).join('');
@@ -808,7 +894,7 @@ function renderTown(): string {
       <div class="meta">When you retire, it keeps bars and parts first, then raw items, most valuable first. No gear, tools or crowns.</div>${sl === 'As big as it gets' ? '' : `<div class="cost">👑 ${fmt(sc.crowns)} · ${costHtml(sc.items)}</div>`}${sl && sl !== 'As big as it gets' ? `<div class="lock">${sl}</div>` : ''}</div>
       ${sl === 'As big as it gets' ? '<span class="good">Done</span>' : btn('strongroom', state.strongroom ? 'Enlarge' : 'Build', { disabled: !!sl || state.crowns < sc.crowns || !canAfford(state, sc.items) })}</div>` : '';
   return `<div class="rows"><p class="hint">Town projects are one-time builds paid in crowns and materials. Each adds something permanent to the town.</p>
-    <div class="board-head"><span>👑 ${fmt(state.crowns)} crowns</span></div>${projects}${roads}${strong}${builtRows ? section('built-projects', `Built (${state.projects.length})`, builtRows, false) : ''}${trophies}</div>`;
+    <div class="board-head"><span>👑 ${fmt(state.crowns)} crowns</span></div>${projects || '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${roads}${strong}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}</div>`;
 }
 
 const stepRow = (st: Step): string => {
@@ -825,7 +911,7 @@ function renderJournal(): string {
         <div class="meta">${METALS[METALS.findIndex((m) => m.id === q.metal) + 1] ? `Finishing it unlocks ${METALS[METALS.findIndex((m) => m.id === q.metal) + 1].name}.` : 'This is the last quest in this version.'}</div></div></div>`
     : '<p class="hint">Every quest in this version is done.</p>';
   const finished = QUESTS.filter((x) => questDone(state, x));
-  const done = finished.length ? section('quests-done', `Finished quests (${finished.length})`, finished.map((x) => `<div class="row done"><div><div class="name">📜 ${x.name}</div><div class="meta">${x.outro}</div></div><span class="good">Done</span></div>`).join(''), false) : '';
+  const done = finished.length ? section('quests-done', `Completed quests (${finished.length})`, finished.map((x) => `<div class="row done"><div><div class="name">📜 ${x.name}</div><div class="meta">${x.outro}</div></div><span class="good">Done</span></div>`).join(''), false) : '';
   // Diaries: only for areas you've reached (you can gather there).
   const reached = Math.max(1, ...NODES.filter((n) => !nodeLock(state, n)).map((n) => n.rung));
   const diaries = DIARIES.filter((d) => d.area <= reached).map((d) => {
@@ -839,7 +925,7 @@ function renderJournal(): string {
   const studied = RESEARCH.filter((r) => researched(state, r.id));
   const research = open.map((r) => {
     const ok = !researchLock(state, r) && state.crowns >= r.crowns && canAfford(state, r.items);
-    return `<div class="row"><div><div class="name">📖 ${r.name}</div><div class="meta">${r.desc}</div>
+    return `<div class="row${nc(`study:${r.id}`)}"><div><div class="name">📖 ${r.name}${nt(`study:${r.id}`)}</div><div class="meta">${r.desc}</div>
       <div class="cost"><span class="${state.crowns < r.crowns ? 'short' : ''}">${fmt(r.crowns)} crowns</span>, ${costHtml(r.items)}</div></div>${btn(`study:${r.id}`, 'Study', { disabled: !ok, primary: ok })}</div>`;
   }).join('') + (locked.length ? `<div class="row unknown"><div><div class="name">❔ More to learn</div><div class="lock">Next: ${locked[0].gate.label}</div></div></div>` : '')
     + (studied.length ? section('studied', `Studied (${studied.length})`, studied.map((r) => `<div class="row done"><div><div class="name">📖 ${r.name}</div><div class="meta">${r.desc}</div></div></div>`).join(''), false) : '');
@@ -848,9 +934,9 @@ function renderJournal(): string {
     : '';
   return `<div class="rows"><div class="section-label">Quest</div>${quest}${done}
     <div class="section-label">Area diaries</div>${diaries}
-    <div class="section-label">Research</div>${research}${secrets}
+    ${open.length || studied.length ? `<div class="section-label">Research</div>${research}` : ''}${secrets}
     ${renderLegacy()}
-    ${section('achievements', `Achievements (${state.achievements.length} of ${ACHIEVEMENTS.length})`, renderAchievements(), false)}</div>`;
+    ${ACHIEVEMENTS.some(achievementShown) ? section('achievements', `Achievements (${state.achievements.length} done)`, renderAchievements(), false) : ''}</div>`;
 }
 
 /** Legacy: points held (the bonus), heirlooms and kept books to spend them on, masteries, and Retirement. */
@@ -882,16 +968,18 @@ function renderLegacy(): string {
 }
 
 function renderAchievements(): string {
-  const rows = ACHIEVEMENTS.map((a) => {
+  const shown = ACHIEVEMENTS.filter(achievementShown);
+  const rows = shown.map((a) => {
     const done = state.achievements.includes(a.id);
     const [cur, goal] = a.progress(state);
     const pct = Math.min(100, (cur / goal) * 100);
-    return `<div class="row${done ? ' done' : ''}"><div><div class="name">${done ? '🏆' : '·'} ${a.name}</div>
-      <div class="meta">${a.desc} · +${fmt(a.xp)} Leadership XP</div>
+    return `<div class="row${done ? ' done' : ''}${nc(`ach:${a.id}`)}"><div><div class="name">${done ? '🏆' : '·'} ${a.name}${nt(`ach:${a.id}`)}</div>
+      <div class="meta">${a.desc}</div>
       ${done ? '' : `<div class="bar ach"><i style="width:${pct}%"></i></div><div class="meta">${fmt(Math.min(cur, goal))} / ${fmt(goal)}</div>`}</div>
       ${done ? '<span class="good">Done</span>' : ''}</div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">${state.achievements.length} of ${ACHIEVEMENTS.length} done.</p>${rows}</div>`;
+  const hidden = ACHIEVEMENTS.length - shown.length;
+  return `<div class="rows">${rows}${hidden ? '<p class="hint">More appear as you make a start on them.</p>' : ''}</div>`;
 }
 
 /** Exploring: each known area, how much of it you've found, and a button to explore it. */
@@ -901,7 +989,7 @@ function renderExplore(): string {
     const [f, t] = exploredCount(state, a);
     const lock = exploreLock(state, a);
     const found = DISCOVERIES[a].filter((d) => discovered(state, d.id)).map((d) => d.label).join(', ');
-    return `<div class="row${active === a ? ' active' : ''}"><div><div class="name">🧭 ${areaName(a)} <span class="meta">· ${f} of ${t} found</span></div>
+    return `<div class="row${active === a ? ' active' : ''}${nc(`area:${a}`)}"><div><div class="name">🧭 ${areaName(a)}${nt(`area:${a}`)} <span class="meta">· ${f} of ${t} found</span></div>
       ${found ? `<div class="meta">Found ${found}.</div>` : ''}${lock && lock !== 'Nothing more to find here for now' ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active === a ? '<span class="meta">Exploring</span>' : lock ? (f === t ? '<span class="good">Done</span>' : '') : btn(`explore:${a}`, 'Explore', { primary: true })}</div>`;
   }).join('');
@@ -946,7 +1034,7 @@ function renderMobileNav(): string {
   // The latest two log lines sit just above the tabs; tap them for the full log (More).
   const recent = state.log.slice(0, 2).map((l) => `<span class="${l.hint ? 'hint-line' : ''}">${l.msg}${l.count ? ` ×${l.count}` : ''}</span>`).join('');
   return `<button class="mlog" data-act="mtab:more" aria-label="Latest log, open the full log">${recent}</button>
-    <div class="mtabs">${items.map(([id, icon, label, d]) => `<button class="${active === id ? 'on' : ''}" data-act="mtab:${id}" aria-label="${label}"><span aria-hidden="true">${icon}</span>${label}${dot(d)}</button>`).join('')}</div>`;
+    <div class="mtabs">${items.map(([id, icon, label, d]) => `<button class="${active === id ? 'on' : ''}" data-act="mtab:${id}" aria-label="${label}"><span aria-hidden="true">${icon}</span>${label}${d ? dot(d) : ndot(hasNew((v) => (id === 'work' ? v.startsWith('work:') || v === 'explore' : id === 'more' ? v === 'journal' : v === id)))}</button>`).join('')}</div>`;
 }
 
 /** Phones only: the current job pinned at the top, with its progress and the buttons to stop or head home. */
@@ -962,7 +1050,7 @@ function renderMobileTop(): string {
 /** Phones: every skill you've unlocked in a 3-wide grid, each with a bar to its next level. Tap one to open it. */
 function renderSkillGrid(): string {
   const cell = (id: SkillId, name: string, lv: number, data: string) =>
-    `<button class="sg-cell" data-act="skill:${id}"><span class="sg-name">${name}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span></button>`;
+    `<button class="sg-cell" data-act="skill:${id}"><span class="sg-name">${name}${ndot(hasNew((v) => v === skillView(id)))}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span></button>`;
   const skills = SKILLS.filter((s) => skillOpen(s.id)).map((s) => cell(s.id, s.name, level(state, s.id), `data-xp="${s.id}"`)).join('');
   const attr = (name: string, lv: number, data: string) =>
     `<div class="sg-cell"><span class="sg-name">${name}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span></div>`;
@@ -972,7 +1060,7 @@ function renderSkillGrid(): string {
 /** Phones only: the skills you've discovered as a swipeable row of chips at the top of Work. */
 function renderSkillChips(): string {
   return `<div class="skill-chips">${SKILLS.filter((s) => skillOpen(s.id)).map((s) =>
-    `<button class="${!ui.explorePage && ui.skill === s.id && ui.actionsTab === 'work' ? 'on' : ''}" data-act="skill:${s.id}">${s.name} <span>${level(state, s.id)}</span></button>`).join('')}<button class="${ui.explorePage ? 'on' : ''}" data-act="explorepage">Explore <span>${agilityLevel(state)}</span></button></div>`;
+    `<button class="${!ui.explorePage && ui.skill === s.id && ui.actionsTab === 'work' ? 'on' : ''}" data-act="skill:${s.id}">${s.name}${ndot(hasNew((v) => v === skillView(s.id)))} <span>${level(state, s.id)}</span></button>`).join('')}<button class="${ui.explorePage ? 'on' : ''}" data-act="explorepage">Explore${ndot(hasNew((v) => v === 'explore'))} <span>${agilityLevel(state)}</span></button></div>`;
 }
 
 function renderActions(): string {
@@ -984,7 +1072,7 @@ function renderActions(): string {
   }
   tabs.push(['journal', 'Journal']);
   if (!tabs.some(([id]) => id === ui.actionsTab) && ui.actionsTab !== 'skills') ui.actionsTab = 'work';
-  const tabHtml = `<div class="tabs" role="tablist">${tabs.map(([id, l]) => `<button role="tab" aria-selected="${ui.actionsTab === id}" class="${ui.actionsTab === id ? 'on' : ''}" data-act="atab:${id}">${l}</button>`).join('')}</div>`;
+  const tabHtml = `<div class="tabs" role="tablist">${tabs.map(([id, l]) => `<button role="tab" aria-selected="${ui.actionsTab === id}" class="${ui.actionsTab === id ? 'on' : ''}" data-act="atab:${id}">${l}${id === 'work' ? '' : ndot(hasNew((v) => v === id))}</button>`).join('')}</div>`;
   const t = ui.actionsTab;
   const body = t === 'skills' ? renderSkillGrid() : t === 'build' ? renderConstruction() : t === 'town' ? renderCommissions() + renderTown() : t === 'crew' ? renderHirelings() : t === 'journal' ? renderJournal() : renderWork();
   return tabHtml + (t === 'work' ? renderSkillChips() : '') + body;
@@ -1053,6 +1141,7 @@ function put(id: string, html: string): void {
 }
 
 function render(): void {
+  refreshNew();
   put('top-meta', renderTop());
   put('menu', ui.menuOpen ? `<div class="menu-pop" role="menu"><button data-act="export">Export save</button><button data-act="import">Import save</button><button data-act="reset" class="danger">Reset game…</button></div>` : '');
   put('clock', renderClock());
@@ -1117,6 +1206,7 @@ window.addEventListener('beforeunload', () => saveLocal(state));
 function act(a: string): void {
   const [cmd, x, y] = a.split(':');
   let err: string | null = null;
+  const viewBefore = viewOf();
   switch (cmd) {
     case 'gather': setJob(state, { kind: 'gather', node: x, phase: 'out', t: 0 }); break;
     case 'craft': setJob(state, { kind: 'craft', recipe: x, t: 0 }); break;
@@ -1194,6 +1284,7 @@ function act(a: string): void {
       break;
   }
   if (err) log(state, err, Date.now());
+  if (viewOf() !== viewBefore) markSeen(viewBefore);
   saveLocal(state);
   render();
 }

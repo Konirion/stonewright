@@ -29,6 +29,7 @@ export const QUESTS: QuestDef[] = [
     intro: 'The old smith by the quarry says anyone can bang metal. Making something worth keeping is another matter.',
     outro: 'The smith turns your bronze helm over in his hands, grunts, and points you at the iron in the hills.',
     steps: [
+      { label: 'Explore Kettle Hollow for copper and tin', progress: (s) => [s.discovered.includes('bronzeOre') ? 1 : 0, 1] },
       { label: 'Build a Furnace and an Anvil', progress: (s) => [(s.buildings.furnace ? 1 : 0) + (s.buildings.anvil ? 1 : 0), 2] },
       { label: 'Forge a Bronze pickaxe', progress: (s) => [Math.min(1, s.tools.pickaxe.tier), 1] },
       set('bronze'),

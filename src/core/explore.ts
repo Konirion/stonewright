@@ -2,8 +2,10 @@
 // Things in an area start hidden. Exploring takes time; each stretch has a chance to turn up the next thing there.
 // Finding a spot doesn't unlock it: level, tool and project requirements still apply.
 import { GameState } from './state';
-import { hint, log } from './engine';
+import { hint, level, log } from './engine';
 import { xpPerAction } from './formulas';
+import { NODES } from './data';
+import { canFight } from './combat';
 
 export interface AreaDef { rung: number; name: string; short: string; place: string }
 /** The valley, from the village outwards. `place` reads in a sentence: "in Kettle Hollow", "on the Far Bank". */
@@ -26,9 +28,10 @@ export const areaTo = (rung: number): string => {
 /** What exploring each area turns up, in order. Node ids, `enemy:N` for a hunting ground, and two crossings. */
 export interface Discovery { id: string; label: string }
 export const DISCOVERIES: Record<number, Discovery[]> = {
+  // The quarry, the clay bank and the pines are known from the start; copper and tin are the first thing to find.
   1: [
-    { id: 'stone', label: 'the quarry' }, { id: 'clay', label: 'a clay bank' }, { id: 'bronzeOre', label: 'copper and tin' },
-    { id: 'softwood', label: 'a pine stand' }, { id: 'shrimp', label: 'the shrimp shallows' }, { id: 'enemy:1', label: 'rats in the quarry' },
+    { id: 'stone', label: 'the quarry' }, { id: 'clay', label: 'a clay bank' }, { id: 'softwood', label: 'a pine stand' },
+    { id: 'bronzeOre', label: 'copper and tin' }, { id: 'shrimp', label: 'the shrimp shallows' }, { id: 'enemy:1', label: 'rats in the quarry' },
   ],
   2: [{ id: 'ironOre', label: 'an iron vein' }, { id: 'silverOre', label: 'a silver seam' }, { id: 'enemy:2', label: 'boar tracks' }],
   3: [
@@ -42,28 +45,48 @@ export const DISCOVERIES: Record<number, Discovery[]> = {
   5: [{ id: 'cobaltOre', label: 'a black-rock cobalt seam' }, { id: 'exotic', label: 'a teak forest' }, { id: 'tuna', label: 'the tuna grounds' }, { id: 'enemy:5', label: 'lurkers on the reef' }],
 };
 export const ALL_DISCOVERIES: string[] = Object.values(DISCOVERIES).flat().map((d) => d.id);
-/** Everything in Kettle Hollow is known from the start. */
-export const STARTING_DISCOVERIES: string[] = DISCOVERIES[1].map((d) => d.id);
+/** Known from the start: the quarry, the clay bank and the pine stand. */
+export const STARTING_DISCOVERIES: string[] = ['stone', 'clay', 'softwood'];
 
 export const discovered = (s: GameState, id: string): boolean => s.discovered.includes(id);
 /** Which area a node or hunting ground is found in. */
 export const discoveryArea = (id: string): number => Number(Object.entries(DISCOVERIES).find(([, ds]) => ds.some((d) => d.id === id))?.[0] ?? 1);
 
-/** On the Far Bank, everything past the crossing needs the River Bridge; Bluewater Isle needs the Ferry. */
+/**
+ * You only find what you could use: a spot once you have the level (and building) for it, hunting grounds once you
+ * can fight there, the river crossing after the Steel trial and the island after Titanium. On the Far Bank,
+ * everything past the crossing needs the River Bridge; Bluewater Isle needs the Ferry.
+ */
 function reachable(s: GameState, area: number, d: Discovery): boolean {
-  if (area === 4 && d.id !== 'crossing') return s.projects.includes('bridge');
-  if (area === 5) return s.projects.includes('ferry');
-  return true;
+  if (area === 4 && d.id !== 'crossing' && !s.projects.includes('bridge')) return false;
+  if (area === 5 && !s.projects.includes('ferry')) return false;
+  if (d.id === 'crossing') return s.trials.includes('steel');
+  if (d.id === 'island') return s.trials.includes('titanium');
+  if (d.id.startsWith('enemy:')) return canFight(s) && (area <= 2 || !!s.buildings.yard);
+  const n = NODES.find((x) => x.id === d.id);
+  if (!n) return true;
+  if (n.building && !s.buildings[n.building]) return false;
+  return level(s, n.skill) >= n.level;
 }
+/** Could exploring turn this up right now (you've the level and the way there)? */
+export const canFind = (s: GameState, id: string): boolean => {
+  const area = discoveryArea(id);
+  const d = (DISCOVERIES[area] ?? []).find((x) => x.id === id);
+  return !!d && !discovered(s, id) && reachable(s, area, d) && !exploreLock(s, area);
+};
+/** Further areas open once you've found something of your own in the one before (copper and tin, in Kettle Hollow). */
+const openedFrom = (s: GameState, area: number): boolean =>
+  (DISCOVERIES[area - 1] ?? []).some((d) => !STARTING_DISCOVERIES.includes(d.id) && discovered(s, d.id));
 /** What exploring this area could find next, or null. */
 export function nextDiscovery(s: GameState, area: number): Discovery | null {
   return (DISCOVERIES[area] ?? []).find((d) => !discovered(s, d.id) && reachable(s, area, d)) ?? null;
 }
 export function exploreLock(s: GameState, area: number): string | null {
-  if (area > 1 && !(DISCOVERIES[area - 1] ?? []).some((d) => discovered(s, d.id))) return 'Explore closer to home first';
+  if (area > 1 && !openedFrom(s, area)) return 'Explore closer to home first';
   if (area === 5 && !s.projects.includes('ferry')) return 'Needs the Ferry (Town tab)';
   if (nextDiscovery(s, area)) return null;
   if (area === 4 && !s.projects.includes('bridge')) return 'Build the River Bridge to explore further';
+  if (exploredCount(s, area)[0] < (DISCOVERIES[area] ?? []).length) return 'Nothing more you could use here yet';
   return 'Nothing more to find here for now';
 }
 /** How many of an area's discoveries you've made, of how many. */
@@ -71,12 +94,12 @@ export const exploredCount = (s: GameState, area: number): [number, number] => {
   const ds = DISCOVERIES[area] ?? [];
   return [ds.filter((d) => discovered(s, d.id)).length, ds.length];
 };
-/** Areas you can see: Kettle Hollow, plus every area next to one you've found something in. */
-export const knownAreas = (s: GameState): number[] =>
-  AREAS.map((a) => a.rung).filter((r) => r === 1 || (DISCOVERIES[r - 1] ?? []).some((d) => discovered(s, d.id)));
+/** Areas on the Explore page: Kettle Hollow, plus any where you've found something or could find something now. */
+export const knownAreas = (s: GameState): number[] => AREAS.map((a) => a.rung)
+  .filter((r) => r === 1 || (openedFrom(s, r) && (exploredCount(s, r)[0] > 0 || !!nextDiscovery(s, r))));
 
-/** A stretch of exploring: 2 minutes in the Greyback Hills, 1.4x longer for each area further out. */
-export const exploreSeconds = (area: number): number => 120 * 1.4 ** Math.max(0, area - 2);
+/** A stretch of exploring: 1 minute in Kettle Hollow, 2 in the Greyback Hills, 1.4x longer for each area further out. */
+export const exploreSeconds = (area: number): number => (area <= 1 ? 60 : 120 * 1.4 ** (area - 2));
 /** Each stretch finds the next thing 1 time in 4, and the 6th stretch always does. */
 export const EXPLORE = { chance: 0.25, pity: 6, agilityActions: 10 };
 
@@ -86,13 +109,15 @@ export function finishStretch(s: GameState, area: number, roll: () => number, ad
   const d = nextDiscovery(s, area);
   if (!d) return true;
   s.explorePity[area] = (s.explorePity[area] ?? 0) + 1;
-  if (s.explorePity[area] >= EXPLORE.pity || roll() < EXPLORE.chance) {
+  // Copper and tin always turn up on your first stretch: it's the tutorial's find.
+  if (d.id === 'bronzeOre' || s.explorePity[area] >= EXPLORE.pity || roll() < EXPLORE.chance) {
     s.explorePity[area] = 0;
     s.discovered.push(d.id);
     hint(s, `Exploring ${areaPlace(area)}, you find ${d.label}.`);
     if (d.id === 'crossing') log(s, 'There may be a way across the river. The town could build a bridge (Town tab).');
     if (d.id === 'island') log(s, 'An island lies out past the Far Bank. With a ferry, you could reach it (Town tab).');
   }
+  if (d.id === 'bronzeOre' && discovered(s, d.id)) log(s, 'Copper and tin: mine them for Bronze (Mining tab).');
   if (!nextDiscovery(s, area)) {
     hint(s, `You've found all there is ${areaPlace(area)} for now.`);
     return true;

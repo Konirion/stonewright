@@ -310,3 +310,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sg-cell .bar { grid-column: 1 / -1; display: block; height: 4px; }
 .sg-attr { background: transparent; }
 @media (max-width: 640px) { .mtabs button { font-size: 10px; } }
+
+/* New things: a soft glow on the row, a small tag after its name, and a dot on the tab or skill that leads to it. */
+.row.new { border-color: var(--good); box-shadow: 0 0 0 1px var(--good) inset; }
+.tag-new { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 8px; font-size: 10px; font-weight: 700; line-height: 16px; vertical-align: 1px; background: var(--good); color: var(--bg); text-transform: uppercase; letter-spacing: 0.04em; }
+.ndot { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: var(--good); vertical-align: 2px; }
+@media (max-width: 640px) { .mtabs .ndot { position: absolute; top: 6px; right: calc(50% - 16px); margin: 0; } }

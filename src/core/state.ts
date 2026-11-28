@@ -190,6 +190,12 @@ export interface GameState {
   /** Exploration: nodes, hunting grounds and crossings you've found; stretches since the last find, per area. */
   discovered: string[];
   explorePity: Record<number, number>;
+  /** Camp and Town entries that have appeared (once you've held some of everything they cost). They stay shown. */
+  revealed: string[];
+  /** Things the player has already looked at, so only newer ones get a "New" mark (ui/main.ts). */
+  seen: string[];
+  /** False until the first screen marks everything already visible as seen. */
+  seenInit: boolean;
 }
 
 export function newGame(now = Date.now()): GameState {
@@ -265,6 +271,9 @@ export function newGame(now = Date.now()): GameState {
     freeHireUsed: false,
     discovered: [...STARTING_DISCOVERIES],
     explorePity: {},
+    revealed: [],
+    seen: [],
+    seenInit: false,
   };
 }
 
