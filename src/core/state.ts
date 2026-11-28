@@ -16,7 +16,7 @@ export type Job =
   /** Hirelings only: keep a production chain going (Kitchen hand, Smelter, Sawyer). */
   | { kind: 'chain'; chain: ChainId; metal?: string; t: number }
   /** Combat: walk out with food, fight until it runs out or the pack is full, walk home and deposit. */
-  | { kind: 'fight'; area: number; phase: 'out' | 'fight' | 'back'; t: number; foe?: number; wait?: number; eating?: boolean;
+  | { kind: 'fight'; area: number; phase: 'out' | 'fight' | 'back' | 'rest'; t: number; foe?: number; wait?: number; eating?: boolean;
       packed?: boolean; ko?: boolean; then?: Job | null; /** The area's boss is the one in front of you. */ boss?: boolean };
 
 /** A farm bed: its chosen crop, when it was planted (game seconds) and how many items are left to harvest. */

@@ -49,6 +49,13 @@ const FIRST_FIND: Partial<Record<ItemId, string>> = {
   lurkerScale: 'A pale, cold scale. It hums faintly near anything enchanted.',
 };
 
+/** HP back per second while you're not fighting: 1 every 6 s, twice as fast with the Training Yard's cots. */
+export const REST_HP_PER_S = 1 / 6;
+export const restRate = (s: GameState): number => REST_HP_PER_S * (s.buildings.yard ? 2 : 1);
+/** Combat opens with your first weapon (the barebones start), or the Training Yard. */
+export const canFight = (s: GameState): boolean =>
+  !!s.buildings.yard || !!s.equip.Weapon || METALS.some((m) => s.made.includes(`${m.id}Weapon` as ItemId) || (s.bank[`${m.id}Weapon` as ItemId] ?? 0) >= 1);
+
 export const enemyByArea = (area: number): EnemyDef => ENEMIES.find((e) => e.area === area)!;
 /** The area's boss: the same beast, much bigger. */
 export const bossOf = (area: number): EnemyDef => {
@@ -156,7 +163,9 @@ export const areaLoot = (area: number): ItemId[] => [
 
 export function fightLock(s: GameState, area: number): string | null {
   const e = enemyByArea(area);
-  if (!s.buildings.yard) return 'Needs the Training Yard';
+  // Early combat: once you've forged a weapon, the quarry and the hills (areas 1 and 2) are open. The Training Yard opens the rest.
+  if (!s.buildings.yard && area > 2) return 'Needs the Training Yard';
+  if (!s.buildings.yard && !canFight(s)) return 'Forge a weapon first';
   if (e.project && !s.projects.includes(e.project)) return 'Needs the River Bridge (Town tab)';
   if (!s.equip.Weapon) return 'Wield a weapon first';
   return null;
@@ -175,6 +184,7 @@ function legTime(s: GameState, j: FightJob): number {
 /** Seconds the current fight step takes (for progress bars). */
 export function fightStep(s: GameState, j: FightJob): number {
   if (j.phase === 'fight') return j.wait ? RESPAWN : SWING;
+  if (j.phase === 'rest') return j.t + Math.max(0, maxHp(s) - s.hp) / restRate(s);
   return legTime(s, j);
 }
 
@@ -281,6 +291,16 @@ export function runFight(s: GameState, dt: number): number {
       packFood(s);
       j.packed = true;
     }
+    if (j.phase === 'rest') {
+      const rate = restRate(s);
+      const left = Math.max(0, maxHp(s) - s.hp) / rate;
+      if (dt < left) { s.hp += dt * rate; j.t += dt; dt = 0; break; }
+      dt -= left;
+      s.hp = maxHp(s);
+      j.phase = 'out';
+      j.t = 0;
+      continue;
+    }
     const need = fightStep(s, j) - j.t;
     if (dt < need) { j.t += dt; dt = 0; break; }
     dt -= need;
@@ -304,10 +324,11 @@ export function runFight(s: GameState, dt: number): number {
         deposit(s, s, { name: null, carry: packCapacity(s), player: true });
         addAgility(s, AGILITY_ACTIONS_PER_TRIP * xpPerAction(j.area));
       }
-      s.hp = maxHp(s);
       if (j.then !== undefined) { const next = j.then; s.job = null; setWorkerJob(s, next); continue; }
-      j.phase = 'out';
+      // Rest at home until you're whole again (slow without food; the Training Yard's cots halve it).
+      j.phase = s.hp < maxHp(s) ? 'rest' : 'out';
       j.packed = false;
+      if (j.phase === 'rest') hint(s, 'You rest up at home before heading out again.');
       continue;
     }
     // Fighting.
@@ -345,6 +366,7 @@ export function runFight(s: GameState, dt: number): number {
 export function leaveFight(s: GameState, next: Job | null): void {
   const j = s.job as FightJob;
   if (j.phase === 'back') { j.then = next; return; }
+  if (j.phase === 'rest') { s.job = null; setWorkerJob(s, next); return; } // already home
   const walked = j.phase === 'out' ? j.t : legTime(s, j);
   j.phase = 'back';
   j.t = Math.max(0, legTime(s, j) - walked);

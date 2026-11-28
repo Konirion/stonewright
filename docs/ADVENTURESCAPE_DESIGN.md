@@ -821,7 +821,11 @@ At about 15 signature drops an hour, an hour of fighting goblins keeps Fury runn
 
 **Bosses.** Each area has a named boss, the same beast made big: Old Gnawtooth (quarry rat), Ironbristle (hill boar), Greymaw (pit wolf) and Chief Skabble (goblin). On each trip out there's a 4% chance the boss is waiting when you arrive, so you meet one every 25 trips or so (about every 4 to 8 hours of fighting). A boss has 5x the HP, 1.5x the max hit and accuracy, and +10 defence. If you run out of food it gets away. Beating one gives 3 of the area's signature drop, 10x the area in crowns, and a sapphire from area 3, and the Combat screen remembers who you've beaten.
 
-**Unlock.** The Training Yard (Titanium age: 6 titanium bars, 20 firebricks, 30 hardwood planks, Cooking 5 and a weapon to train with, after the Kitchen) opens combat. You arrive with Strength already in the 20s or 30s from gathering, so the first areas go quickly. Saves from before Strength existed start it at 1.
+**Early combat (2026-11-28).** Combat opens with your first weapon, so the Bronze gear you forge early has a use. Attack and Defence appear, and the quarry and the hills (areas 1 and 2) are open.
+- **Resting:** between trips you rest at home at 1 HP every 6 seconds until you're whole, so fighting without food is slow but possible. HP also heals at that rate on any other job, so switching jobs doesn't skip the rest. Food is what lets you stay out longer.
+- **The Training Yard** is now the step up rather than the gate. It opens area 3 and beyond, and its cots halve resting time.
+
+**Training Yard.** The Training Yard (Titanium age: 6 titanium bars, 20 firebricks, 30 hardwood planks, Cooking 5 and a weapon to train with, after the Kitchen) opens the deeper areas. By then most players have fought in areas 1 and 2, and Strength is already in the 20s or 30s from gathering. Saves from before Strength existed start it at 1.
 
 **Pacing review (2026-11-28).** The 200-hour scripted player (`tests/hireling-sim.test.ts`) now has two runs that farm, cook and fight after the Titanium trial, playing 4 hours a day while crops keep growing. What it found and what changed:
 

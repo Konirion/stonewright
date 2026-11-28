@@ -283,7 +283,7 @@ export const BUILDINGS: BuildingDef[] = [
   // Titanium age: the Sanctum (firebricks, titanium gears, a Hauler's Ring and a cut sapphire). Opens Magic.
   { id: 'sanctum', name: 'Sanctum', desc: "Opens Magic: enchant rings, tools and packs with surplus raw materials. Uses up a Hauler's Ring.", cost: { firebricks: 30, gears: 20, cutSapphire: 1 }, skills: { crafting: 30, construction: 20 } },
   // Titanium age (Skills and unlocks): the Training Yard (titanium bars, firebricks, Cooking 10, a weapon). Opens combat.
-  { id: 'yard', name: 'Training Yard', desc: 'Opens combat: Attack and Defence. You need a weapon to train with.', cost: { titaniumBar: 6, firebricks: 20, hardPlanks: 30 }, skills: { cooking: 5 }, requires: 'kitchen' },
+  { id: 'yard', name: 'Training Yard', desc: 'Opens the deeper hunting grounds (area 3 on), and its cots halve the time you need to rest between fights.', cost: { titaniumBar: 6, firebricks: 20, hardPlanks: 30 }, skills: { cooking: 5 }, requires: 'kitchen' },
   // Workshop: global hireling upgrades (Tool Racks, Harnesses, Mentors).
   { id: 'workshop', name: 'Workshop', desc: 'Upgrades for every hireling: Tool Racks (speed), Harnesses (carry), Mentors (rate).', cost: { hardPlanks: 40, hinges: 20, bricks: 40 }, skills: { construction: 15 } },
 ];

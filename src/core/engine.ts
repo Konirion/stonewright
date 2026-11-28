@@ -10,7 +10,7 @@ import {
   tripTime, workbenchSpeed, xpPerAction, yieldBonus,
 } from './formulas';
 import { GameState, Job } from './state';
-import { addStrength, fightStep, leaveFight, maxHp, runFight, strengthLevel } from './combat';
+import { addStrength, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel } from './combat';
 import { checkMastery, hasHeirloom, legacyBonus, masteryXpMult } from './legacy';
 import { areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally } from './journal';
 
@@ -954,7 +954,8 @@ function checkResting(s: GameState, w: Worker, name: string | null): boolean {
 
 export function tick(s: GameState, dt: number): void {
   runWorker(s, s, playerRules(s), dt);
-  if (s.job?.kind !== 'fight') s.hp = maxHp(s); // at home or on any other job you're rested
+  // Away from a fight you heal slowly (resting); switching jobs doesn't skip it.
+  if (s.job?.kind !== 'fight') s.hp = Math.min(maxHp(s), s.hp + dt * restRate(s));
   const racks = 1 + WORKSHOP_STEP * s.workshop.racks;
   for (const h of s.hirelings) {
     if (h.unpaid || !h.job) continue;

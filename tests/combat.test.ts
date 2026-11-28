@@ -227,3 +227,35 @@ describe('Bosses', () => {
     expect(met / trips).toBeLessThan(0.1);
   });
 });
+
+describe('Early combat', () => {
+  it('your first weapon opens the quarry and the hills; the Training Yard opens the rest', async () => {
+    const { fightLock, canFight } = await import('../src/core/combat');
+    const s = newGame(0);
+    expect(canFight(s)).toBe(false);
+    s.made = ['bronzeWeapon'];
+    s.bank.bronzeWeapon = 1;
+    expect(equip(s, 'Weapon', 'bronze')).toBeNull();
+    expect(fightLock(s, 1)).toBeNull();
+    expect(fightLock(s, 2)).toBeNull();
+    expect(fightLock(s, 3)).toMatch(/Training Yard/);
+  });
+
+  it('between trips you rest at home: 1 HP every 6 s, twice as fast with the Training Yard', async () => {
+    const { REST_HP_PER_S, restRate } = await import('../src/core/combat');
+    const s = newGame(0);
+    s.made = ['bronzeWeapon'];
+    s.bank.bronzeWeapon = 1;
+    equip(s, 'Weapon', 'bronze');
+    s.hp = 4;
+    s.job = { kind: 'fight', area: 1, phase: 'rest', t: 0 };
+    tick(s, 12);
+    expect(s.hp).toBeCloseTo(4 + 12 * REST_HP_PER_S, 6);
+    expect(s.job?.phase).toBe('rest');
+    tick(s, 60);
+    expect(s.hp).toBe(maxHp(s));
+    expect(s.job?.phase).not.toBe('rest');
+    s.buildings.yard = true;
+    expect(restRate(s)).toBeCloseTo(2 * REST_HP_PER_S, 9);
+  });
+});

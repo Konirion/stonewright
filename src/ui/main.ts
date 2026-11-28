@@ -30,7 +30,7 @@ import {
   strongroomLock,
 } from '../core/legacy';
 import {
-  GearSlot, STYLES, Style, combatLevel, foeOf, dishHeal, enemyByArea, equip, equipLock, fightJob, fightLock, foodIn, hitChance, maxHit, maxHp,
+  GearSlot, STYLES, Style, canFight, combatLevel, foeOf, dishHeal, enemyByArea, equip, equipLock, fightJob, fightLock, foodIn, hitChance, maxHit, maxHp,
   strengthLevel, theirHitChance,
 } from '../core/combat';
 
@@ -76,10 +76,10 @@ function section(id: string, label: string, body: string, open = true): string {
 /** The building that opens each skill. Mining, Woodcutting and Construction are open from the start. */
 const SKILL_BUILDING: Partial<Record<SkillId, BuildingId>> = {
   smithing: 'furnace', farming: 'plot', fishing: 'dock', cooking: 'kitchen', crafting: 'bench', herblore: 'still', magic: 'sanctum',
-  attack: 'yard', defence: 'yard',
 };
 const skillOpen = (id: SkillId): boolean => {
   if (state.xp[id] > 0) return true; // anything you've trained stays visible
+  if (id === 'attack' || id === 'defence') return canFight(state); // your first weapon opens combat
   const b = SKILL_BUILDING[id];
   if (id === 'cooking') {
     // Every dish needs a fish: Cooking appears once there's a Kitchen and something to cook.
@@ -187,7 +187,7 @@ function renderSkills(): string {
     <div class="bar"><i data-agi></i></div></div>`;
   const str = `<div class="skill attr" title="${fmt(state.strength)} XP · sets your max hit and adds to your carry"><span>Strength</span><span class="lv">${strengthLevel(state)}</span>
     <div class="bar"><i data-str></i></div></div>`;
-  return `<h2>Skills</h2><div class="list">${rows}</div><div class="section-label">Attributes</div>${str}${agi}${lead}`;
+  return `<h2>Skills</h2><div class="list">${rows}${str}${agi}${lead}</div>`;
 }
 
 function jobTitle(): { title: string; phase: string } {
@@ -216,7 +216,7 @@ function jobTitle(): { title: string; phase: string } {
     const foeName = j.boss ? enemyByArea(j.area).boss : null;
     const then = j.phase === 'back' && j.then !== undefined ? (j.then === null ? ', then stopping' : ', then switching jobs') : '';
     const phase = j.phase === 'out' ? `Walking out to area ${j.area}` : j.phase === 'fight' ? (j.wait ? 'Waiting for the next one' : foeName ? `Fighting ${foeName}!` : `Fighting a ${e.name.toLowerCase()}`)
-      : j.ko ? 'Being carried home' : `Walking home with the spoils${then}`;
+      : j.phase === 'rest' ? `Resting at home · HP ${Math.round(state.hp)}/${maxHp(state)}` : j.ko ? 'Being carried home' : `Walking home with the spoils${then}`;
     return { title: `Fighting: ${e.name}s`, phase };
   }
   const r = recipeById(j.recipe);
@@ -615,8 +615,9 @@ function renderCombat(): string {
   const food = DISHES.filter((d) => have(state, d.id) >= 1).map((d) => `${fmt(have(state, d.id))} ${ITEMS[d.id].name} (heals ${dishHeal(d.id).toFixed(1)})`).join(', ');
   const armed = !!state.equip.Weapon;
   const areas = nextLockedOnly(ENEMIES, (e) => !!fightLock(state, e.area) && fightLock(state, e.area) !== 'Wield a weapon first').map((e) => {
-    const lock = armed ? fightLock(state, e.area) : null; // without a weapon, one notice at the top says so
-    if (lock && lock !== 'Wield a weapon first') return `<div class="row unknown"><div><div class="name">❔ Something across the river</div><div class="lock">${lock}</div></div></div>`;
+    const raw = fightLock(state, e.area);
+    const lock = raw === 'Wield a weapon first' ? null : raw; // without a weapon, one notice at the top says so
+    if (lock) return `<div class="row unknown"><div><div class="name">❔ ${e.project ? 'Something across the river' : 'Something deeper in the wilds'}</div><div class="lock">${lock}</div></div></div>`;
     const active = isActive('fight', String(e.area));
     const tip = `You hit ${Math.round(hitChance(state, e) * 100)}% of the time; they hit you ${Math.round(theirHitChance(state, e) * 100)}% of the time`;
     return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">⚔️ ${e.name}</div><div class="meta">Lv ${e.level} · area ${e.area} · hits up to ${e.maxHit}${state.bosses[e.area] ? ` · beat ${e.boss}${state.bosses[e.area] > 1 ? ` ×${state.bosses[e.area]}` : ''}` : ''}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
@@ -938,9 +939,8 @@ function renderSkillGrid(): string {
     `<button class="sg-cell" data-act="skill:${id}"><span class="sg-name">${name}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span></button>`;
   const skills = SKILLS.filter((s) => skillOpen(s.id)).map((s) => cell(s.id, s.name, level(state, s.id), `data-xp="${s.id}"`)).join('');
   const attr = (name: string, lv: number, data: string) =>
-    `<div class="sg-cell sg-attr"><span class="sg-name">${name}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span></div>`;
-  return `<div class="skill-grid">${skills}</div><div class="section-label">Attributes</div>
-    <div class="skill-grid">${attr('Strength', strengthLevel(state), 'data-str')}${attr('Agility', agilityLevel(state), 'data-agi')}${attr('Leadership', leadershipLevel(state), 'data-lead')}</div>`;
+    `<div class="sg-cell"><span class="sg-name">${name}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span></div>`;
+  return `<div class="skill-grid">${skills}${attr('Strength', strengthLevel(state), 'data-str')}${attr('Agility', agilityLevel(state), 'data-agi')}${attr('Leadership', leadershipLevel(state), 'data-lead')}</div>`;
 }
 
 /** Phones only: the skills you've discovered as a swipeable row of chips at the top of Work. */
