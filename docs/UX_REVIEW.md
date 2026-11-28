@@ -60,6 +60,12 @@ Played a copy of a late save with every system open: combat with all five areas,
 
 ## Nice to have
 
+*Items 9 to 11 are done (2026-11-28):*
+- The hireling Job dropdown is grouped by skill (Chains and duties, Mining, Smithing and so on).
+- Bars and parts of metals two or more tiers behind your newest fold under "Older metals".
+- The log has All / Events / Hints buttons.
+- The ⚙ menu closes when you click anywhere else.
+
 9. The hireling Job dropdown has more than 40 options. Group them (Chains, Mining, Woodcutting, Fishing, Smithing, and so on).
 10. Old-metal rows (smelting Bronze and Iron bars, rivets and nails) stay forever. Fold them under "Older metals" once a newer one is open.
 11. Still open from the first pass: a log filter (events / hints / all), and closing the ⚙ menu when you click elsewhere.

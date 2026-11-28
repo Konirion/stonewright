@@ -39,6 +39,7 @@ const ui = {
   /** Collapsible sections the player has toggled (id → open). */
   open: {} as Record<string, boolean>,
   menuOpen: false,
+  logFilter: 'all' as 'all' | 'events' | 'hints',
 };
 
 // ---------- Layout helpers ----------
@@ -371,7 +372,13 @@ function renderSmithing(): string {
   }
   const at = (station: BuildingId, label: string) => {
     const rows = nextLockedOnly(RECIPES.filter((r) => r.skill === 'smithing' && r.station === station && r.group !== 'gear').sort((a, b) => a.level - b.level || a.rung - b.rung), (r) => !!recipeLock(state, r));
-    return rows.length ? section(`smith-${station}`, label, rows.map(recipeRow).join('')) : '';
+    // Bars and parts of metals two or more tiers behind your newest fold away under "Older metals".
+    const top = Math.max(1, ...METALS.filter((m) => !recipeLock(state, recipeById(`smelt-${m.id}`))).map((m) => m.rung));
+    const old = (r: RecipeDef) => /^(smelt|forge)-/.test(r.id) && METALS.some((m) => m.rung === r.rung && (r.inputs[m.bar] !== undefined || r.outputs[m.bar] !== undefined)) && r.rung <= top - 2;
+    const fresh = rows.filter((r) => !old(r)).map(recipeRow).join('');
+    const older = rows.filter(old);
+    const olderHtml = older.length ? section(`smith-${station}-old`, `Older metals (${older.length})`, older.map(recipeRow).join(''), false) : '';
+    return rows.length ? section(`smith-${station}`, label, fresh + olderHtml) : '';
   };
   // Gear: finished trials fold into one line; locked metals show only the next one.
   const metals = nextLockedOnly(METALS, (m) => !!m.level && !!recipeLock(state, RECIPES.find((r) => r.id === `gear-${m.id}-weapon`)!));
@@ -693,7 +700,13 @@ function renderHirelings(): string {
   const jobs = hirelingJobs(state);
   const crew = state.hirelings.map((h) => {
     const current = jobId(h.job);
-    const opts = [`<option value="">Idle</option>`, ...jobs.map((o) => `<option value="${o.id}"${o.id === current ? ' selected' : ''}>${o.label}</option>`)];
+    const groups = new Map<string, string[]>();
+    for (const o of jobs) {
+      const g = jobGroup(o.job);
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g)!.push(`<option value="${o.id}"${o.id === current ? ' selected' : ''}>${o.label}</option>`);
+    }
+    const opts = [`<option value="">Idle</option>`, ...[...groups].map(([g, os]) => `<optgroup label="${g}">${os.join('')}</optgroup>`)];
     if (current && !jobs.some((o) => o.id === current)) opts.push(`<option value="${current}" selected>${current}</option>`);
     const st = crewStatus(h);
     const status = `<span class="${st.tone}">${st.text}</span>`;
@@ -823,8 +836,23 @@ function renderBank(): string {
   return (q ? '' : tabs) + grid;
 }
 
+/** The heading a hireling job sits under in the Job dropdown. */
+function jobGroup(j: NonNullable<GameState['job']>): string {
+  if (j.kind === 'chain' || j.kind === 'trade') return 'Chains and duties';
+  if (j.kind === 'gather') return SKILLS.find((x) => x.id === nodeById(j.node).skill)!.name;
+  if (j.kind === 'farm') return 'Farming';
+  if (j.kind === 'cook') return 'Cooking';
+  if (j.kind === 'craft') return SKILLS.find((x) => x.id === recipeById(j.recipe).skill)!.name;
+  return 'Other';
+}
+
+// 3. Log filter: everything, just events, or just the in-world hints.
+const LOG_FILTERS = [['all', 'All'], ['events', 'Events'], ['hints', 'Hints']] as const;
 function renderLog(): string {
-  return `<h2>Log</h2><ul class="log">${state.log.slice(0, 20).map((l) => `<li${l.hint ? ' class="hint-line"' : ''}>${l.msg}${l.count ? ` <small>×${l.count}</small>` : ''}</li>`).join('')}</ul>`;
+  const f = ui.logFilter;
+  const lines = state.log.filter((l) => f === 'all' || (f === 'hints' ? l.hint : !l.hint)).slice(0, 20);
+  const tabs = `<div class="tabs log-tabs">${LOG_FILTERS.map(([id, label]) => `<button class="${f === id ? 'on' : ''}" data-act="logf:${id}">${label}</button>`).join('')}</div>`;
+  return `<h2>Log</h2>${tabs}<ul class="log">${lines.map((l) => `<li${l.hint ? ' class="hint-line"' : ''}>${l.msg}${l.count ? ` <small>×${l.count}</small>` : ''}</li>`).join('') || '<li class="meta">Nothing yet.</li>'}</ul>`;
 }
 
 // ---------- Render loop ----------
@@ -950,6 +978,7 @@ function act(a: string): void {
     case 'btab': ui.bankTab = x as SkillId; break;
     case 'dismiss': banner = ''; break;
     case 'menu': ui.menuOpen = !ui.menuOpen; break;
+    case 'logf': ui.logFilter = x as typeof ui.logFilter; break;
     case 'export': ui.menuOpen = false; exportSave(); break;
     case 'import': ui.menuOpen = false; importSave(); break;
     case 'reset':
@@ -986,6 +1015,7 @@ function importSave(): void {
 let pointerAt = 0;
 document.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
+  if (ui.menuOpen && !(e.target as HTMLElement).closest('.top-actions')) { ui.menuOpen = false; render(); }
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]');
   if (!b || b.disabled) return;
   pointerAt = performance.now();
