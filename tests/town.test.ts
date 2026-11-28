@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { setJob } from '../src/core/engine';
-import { newGame } from '../src/core/state';
+import { newGame as freshGame } from '../src/core/state';
 import {
   DAY_S, advance, boardSlots, calendar, deliver, itemValueCrowns, itemValueSeconds, offlineLimit, upgradeInn,
 } from '../src/core/town';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 describe('Calendar', () => {
   it('20-minute days, four phases, 365-day years', () => {

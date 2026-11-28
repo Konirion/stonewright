@@ -1,5 +1,8 @@
 import { expect, it } from 'vitest';
-import { deserialize, newGame, serialize } from '../src/core/state';
+import { deserialize, newGame as freshGame, serialize } from '../src/core/state';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 it('old saves: Steel ore becomes iron ore, and jobs at removed nodes are dropped', () => {
   const old = JSON.parse(serialize(newGame(0)));

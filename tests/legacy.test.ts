@@ -3,7 +3,10 @@ import { addXp, gatherTime, nodeById } from '../src/core/engine';
 import { buildStrongroom, buyHeirloom, keepBook, keepBookCost, legacyBonus, retire, retireLock, retirePoints, strongroomKeeps } from '../src/core/legacy';
 import { hireFee } from '../src/core/hirelings';
 import { xpForLevel } from '../src/core/formulas';
-import { newGame } from '../src/core/state';
+import { newGame as freshGame } from '../src/core/state';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 function midRun() {
   const s = newGame(0);

@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { have, nodeById, nodeLock, recipeById, recipeLock, setJob, tick, toolCraftLock } from '../src/core/engine';
 import { coalPerBar, orePerBar, smeltActionTime } from '../src/core/formulas';
 import { slotGates } from '../src/core/hirelings';
-import { GameState, newGame } from '../src/core/state';
+import { GameState, newGame as freshGame } from '../src/core/state';
 import {
   DAY_S, RUSH_MULT, advance, buildProject, displayTrophy, reroll, rerollCost, trophyLock,
 } from '../src/core/town';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 const rich = (): GameState => {
   const s = newGame(0);

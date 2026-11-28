@@ -6,6 +6,7 @@ import { GameState, Job } from './state';
 import { addXp, buffEffect, deposit, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility } from './engine';
 import { AGILITY_ACTIONS_PER_TRIP } from './data';
 import { areaTripMult, eventOn, researchAmount, secretChance, secretFound, tally } from './journal';
+import { areaTo } from './explore';
 import { xpPerAction } from './formulas';
 
 export type GearSlot = (typeof GEAR_PIECES)[number]['slot'];
@@ -166,7 +167,8 @@ export function fightLock(s: GameState, area: number): string | null {
   // Early combat: once you've forged a weapon, the quarry and the hills (areas 1 and 2) are open. The Training Yard opens the rest.
   if (!s.buildings.yard && area > 2) return 'Needs the Training Yard';
   if (!s.buildings.yard && !canFight(s)) return 'Forge a weapon first';
-  if (e.project && !s.projects.includes(e.project)) return 'Needs the River Bridge (Town tab)';
+  if (!s.discovered.includes(`enemy:${area}`)) return `Not found yet: explore ${areaTo(area)}`;
+  if (e.project && !s.projects.includes(e.project)) return e.project === 'ferry' ? 'Needs the Ferry (Town tab)' : 'Needs the River Bridge (Town tab)';
   if (!s.equip.Weapon) return 'Wield a weapon first';
   return null;
 }

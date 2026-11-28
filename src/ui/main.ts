@@ -25,6 +25,7 @@ import { GameState, clearLocal, deserialize, loadLocal, newGame, saveLocal, seri
 import {
   DIARIES, EVENTS, QUESTS, RESEARCH, SECRETS, SEASON_TEXT, Step, currentQuest, diaryDone, doResearch, eventOn, questDone, researchLock, researched, season, stepDone,
 } from '../core/journal';
+import { AREAS, DISCOVERIES, areaName, areaPlace, areaTo, discovered, exploreLock, exploredCount, knownAreas } from '../core/explore';
 import {
   HEIRLOOMS, buildStrongroom, buyHeirloom, hasHeirloom, keepBook, keepBookCost, legacyBonus, retire, retireLock, retirePoints, strongroomCap, strongroomCost,
   strongroomLock,
@@ -46,6 +47,8 @@ const ui = {
   /** Collapsible sections the player has toggled (id → open). */
   open: {} as Record<string, boolean>,
   menuOpen: false,
+  /** The Work tab shows exploring instead of a skill (opened from Agility). */
+  explorePage: false,
   /** Phones: the Storehouse is its own section of the bottom bar. */
   mobileStore: false,
   logFilter: 'all' as 'all' | 'events' | 'hints',
@@ -107,7 +110,7 @@ function nextGoal(): string | null {
   if (!state.trials.includes('steel')) return 'Master Steel.';
   if (!state.projects.includes('bridge')) return 'The far bank needs a bridge.';
   if (!state.trials.includes('titanium')) return 'Master Titanium.';
-  if (!state.trials.includes('cobalt')) return 'Find cobalt in the deep caves and master it.';
+  if (!state.trials.includes('cobalt')) return discovered(state, 'island') ? 'Cross to Bluewater Isle, find cobalt and master it.' : 'Explore the Far Bank: sailors say there is an island out there.';
   return null;
 }
 let banner = '';
@@ -183,8 +186,8 @@ function renderSkills(): string {
   }).join('');
   const lead = `<div class="skill attr" title="${fmt(state.leadership)} XP"><span>Leadership</span><span class="lv">${leadershipLevel(state)}</span>
     <div class="bar"><i data-lead></i></div></div>`;
-  const agi = `<div class="skill attr" title="${fmt(state.agility)} XP · ${(shortcutChance(state) * 100).toFixed(1)}% shortcut chance per trip leg"><span>Agility</span><span class="lv">${agilityLevel(state)}</span>
-    <div class="bar"><i data-agi></i></div></div>`;
+  const agi = `<button class="skill skill-nav${ui.explorePage && ui.actionsTab === 'work' ? ' on' : ''}" data-act="explorepage" title="${fmt(state.agility)} XP · ${(shortcutChance(state) * 100).toFixed(1)}% shortcut chance per trip leg"><span>Agility</span><span class="lv">${agilityLevel(state)}</span>
+    <div class="bar"><i data-agi></i></div></button>`;
   const str = `<div class="skill attr" title="${fmt(state.strength)} XP · sets your max hit and adds to your carry"><span>Strength</span><span class="lv">${strengthLevel(state)}</span>
     <div class="bar"><i data-str></i></div></div>`;
   return `<h2>Skills</h2><div class="list">${rows}${str}${agi}${lead}</div>`;
@@ -199,7 +202,7 @@ function jobTitle(): { title: string; phase: string } {
     const then = j.phase === 'back' && j.then !== undefined
       ? j.then === null ? ', then stopping' : ', then switching jobs' : '';
     const sc = j.short ? ' · shortcut!' : '';
-    const phase = j.phase === 'out' ? `Walking out to area ${n.rung}${sc}` : j.phase === 'gather' ? `Gathering into your pack${j.frenzy ? ' · frenzy!' : ''}` : `Walking back to the storehouse${then}${sc}`;
+    const phase = j.phase === 'out' ? `Walking out to ${areaTo(n.rung)}${sc}` : j.phase === 'gather' ? `Gathering into your pack${j.frenzy ? ' · frenzy!' : ''}` : `Walking back to the storehouse${then}${sc}`;
     return { title: `${verb}: ${n.name}`, phase };
   }
   if (j.kind === 'trade') return { title: 'Trading', phase: 'At the market stall' };
@@ -211,11 +214,15 @@ function jobTitle(): { title: string; phase: string } {
   if (j.kind === 'cook') return { title: `Cooking ${ITEMS[j.dish].name}`, phase: 'At the Kitchen' };
   if (j.kind === 'chain') return { title: 'Chain', phase: '' };
   if (j.kind === 'enchant') return { title: `Enchanting: ${ENCHANT_TARGETS.find((t) => t.id === j.target)!.name}`, phase: `At the Sanctum · tier ${j.tier} ${POOL_NAMES[j.pool].toLowerCase()}` };
+  if (j.kind === 'explore') {
+    const [f, t] = exploredCount(state, j.area);
+    return { title: `Exploring ${areaTo(j.area)}`, phase: `${f} of ${t} found here` };
+  }
   if (j.kind === 'fight') {
     const e = enemyByArea(j.area);
     const foeName = j.boss ? enemyByArea(j.area).boss : null;
     const then = j.phase === 'back' && j.then !== undefined ? (j.then === null ? ', then stopping' : ', then switching jobs') : '';
-    const phase = j.phase === 'out' ? `Walking out to area ${j.area}` : j.phase === 'fight' ? (j.wait ? 'Waiting for the next one' : foeName ? `Fighting ${foeName}!` : `Fighting a ${e.name.toLowerCase()}`)
+    const phase = j.phase === 'out' ? `Walking out to ${areaTo(j.area)}` : j.phase === 'fight' ? (j.wait ? 'Waiting for the next one' : foeName ? `Fighting ${foeName}!` : `Fighting a ${e.name.toLowerCase()}`)
       : j.phase === 'rest' ? `Resting at home · HP ${Math.round(state.hp)}/${maxHp(state)}` : j.ko ? 'Being carried home' : `Walking home with the spoils${then}`;
     return { title: `Fighting: ${e.name}s`, phase };
   }
@@ -282,8 +289,12 @@ function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
     nextLockedOnly(NODES.filter((n) => n.skill === skill).sort((a, b) => a.level - b.level), (n) => !!nodeLock(state, n)).map((n) => {
       const lock = nodeLock(state, n);
       if (lock) {
-        const where = skill === 'mining' ? 'deeper in the hills' : skill === 'woodcutting' ? 'further into the woods' : 'further along the shore';
-        return `<div class="row unknown"><div><div class="name">❔ Something ${where}</div><div class="lock">${lock}</div></div></div>`;
+        if (lock.startsWith('Not found yet')) {
+          const can = !exploreLock(state, n.rung);
+          return `<div class="row unknown"><div><div class="name">❔ Something more ${areaPlace(n.rung)}</div><div class="meta">Explore ${areaTo(n.rung)} to find it.</div></div>${can ? btn(`explore:${n.rung}`, 'Explore') : ''}</div>`;
+        }
+        // Found but not yet usable: show what it is, where, and what it needs.
+        return `<div class="row unknown"><div><div class="name">${ITEMS[n.item].icon} ${n.name} <span class="meta">· ${areaName(n.rung)}</span></div><div class="lock">${lock}</div></div></div>`;
       }
       const active = isActive('gather', n.id);
       const t = gatherTime(state, n);
@@ -293,7 +304,7 @@ function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
       const frenzy = state.job?.kind === 'gather' && state.job.node === n.id && state.job.frenzy && biting(state, n);
       const bite = n.bite ? (frenzy ? ' · <span class="good">frenzy!</span>' : biting(state, n) ? ' · <span class="good">biting now</span>' : '') : '';
       const meta = `Lv ${n.level} · ${t.toFixed(1)} s each${bite}`;
-      const tip = `Area ${n.rung} · ${xpPerAction(n.rung).toFixed(1)} XP each · yield ×${gatherYield(state, n).toFixed(3)}${n.bite ? ` · bites best in the ${n.bite.toLowerCase()}` : ''}`;
+      const tip = `${areaName(n.rung)} · ${xpPerAction(n.rung).toFixed(1)} XP each · yield ×${gatherYield(state, n).toFixed(3)}${n.bite ? ` · bites best in the ${n.bite.toLowerCase()}` : ''}`;
       return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ITEMS[n.item].icon} ${n.name}</div>
         <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : slow}</div>
         ${active ? '<span class="meta">Working</span>' : btn(`gather:${n.id}`, 'Gather', { disabled: !!lock, primary: !lock })}</div>`;
@@ -433,7 +444,7 @@ function renderTools(): string {
       const cost = toolCraftCost(next);
       h += `<div class="row"><div><div class="name">Forge a ${TOOL_TIERS[next]} ${TOOL_NAMES[slot].toLowerCase()}</div>
         <div class="meta">Power ×${toolPower(next, 0).toFixed(3)} · <span class="cost">${costHtml(cost)}</span>
-        ${slot === 'pickaxe' ? ` · full speed in area ${next}` : ''}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+        ${slot === 'pickaxe' && next <= AREAS.length ? ` · full speed ${areaPlace(next)}` : ''}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
         ${btn(`tool:${slot}:${next}`, 'Forge', { disabled: !!lock || !canAfford(state, cost), primary: !lock && canAfford(state, cost) })}</div>`;
     }
     return h;
@@ -620,7 +631,7 @@ function renderCombat(): string {
     if (lock) return `<div class="row unknown"><div><div class="name">❔ ${e.project ? 'Something across the river' : 'Something deeper in the wilds'}</div><div class="lock">${lock}</div></div></div>`;
     const active = isActive('fight', String(e.area));
     const tip = `You hit ${Math.round(hitChance(state, e) * 100)}% of the time; they hit you ${Math.round(theirHitChance(state, e) * 100)}% of the time`;
-    return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">⚔️ ${e.name}</div><div class="meta">Lv ${e.level} · area ${e.area} · hits up to ${e.maxHit}${state.bosses[e.area] ? ` · beat ${e.boss}${state.bosses[e.area] > 1 ? ` ×${state.bosses[e.area]}` : ''}` : ''}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">⚔️ ${e.name}</div><div class="meta">Lv ${e.level} · ${areaName(e.area)} · hits up to ${e.maxHit}${state.bosses[e.area] ? ` · beat ${e.boss}${state.bosses[e.area] > 1 ? ` ×${state.bosses[e.area]}` : ''}` : ''}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? '<span class="meta">Fighting</span>' : btn(`fight:${e.area}`, 'Fight', { disabled: !!lock || !armed, primary: !lock && armed })}</div>`;
   }).join('');
   return `<div class="rows"><p class="hint">Walk out with food, fight until it runs out or your pack is full of spoils, then come home. Better food goes further in a pack.</p>
@@ -765,7 +776,7 @@ function renderHirelings(): string {
 }
 
 function renderTown(): string {
-  const shownProjects = PROJECTS.filter((p) => !p.requires || state.projects.includes(p.requires));
+  const shownProjects = PROJECTS.filter((p) => (!p.requires || state.projects.includes(p.requires)) && (!p.discovery || discovered(state, p.discovery)));
   const builtRows = shownProjects.filter((p) => state.projects.includes(p.id))
     .map((p) => `<div class="row done"><div><div class="name">🏛️ ${p.name}</div><div class="meta">${p.desc}</div></div><span class="good">Built</span></div>`).join('');
   const projects = shownProjects.filter((p) => !state.projects.includes(p.id)).map((p) => {
@@ -883,7 +894,22 @@ function renderAchievements(): string {
   return `<div class="rows"><p class="hint">${state.achievements.length} of ${ACHIEVEMENTS.length} done.</p>${rows}</div>`;
 }
 
+/** Exploring: each known area, how much of it you've found, and a button to explore it. */
+function renderExplore(): string {
+  const active = state.job?.kind === 'explore' ? state.job.area : null;
+  const rows = knownAreas(state).map((a) => {
+    const [f, t] = exploredCount(state, a);
+    const lock = exploreLock(state, a);
+    const found = DISCOVERIES[a].filter((d) => discovered(state, d.id)).map((d) => d.label).join(', ');
+    return `<div class="row${active === a ? ' active' : ''}"><div><div class="name">🧭 ${areaName(a)} <span class="meta">· ${f} of ${t} found</span></div>
+      ${found ? `<div class="meta">Found ${found}.</div>` : ''}${lock && lock !== 'Nothing more to find here for now' ? `<div class="lock">${lock}</div>` : ''}</div>
+      ${active === a ? '<span class="meta">Exploring</span>' : lock ? (f === t ? '<span class="good">Done</span>' : '') : btn(`explore:${a}`, 'Explore', { primary: true })}</div>`;
+  }).join('');
+  return `<div class="rows"><p class="hint">Exploring takes time, and now and then turns up something new. The further out, the longer it takes. It's how you train Agility.</p>${rows}</div>`;
+}
+
 function renderWork(): string {
+  if (ui.explorePage) return renderExplore();
   const sk = ui.skill;
   if (!skillOpen(sk)) {
     const bId = SKILL_BUILDING[sk]!;
@@ -940,17 +966,17 @@ function renderSkillGrid(): string {
   const skills = SKILLS.filter((s) => skillOpen(s.id)).map((s) => cell(s.id, s.name, level(state, s.id), `data-xp="${s.id}"`)).join('');
   const attr = (name: string, lv: number, data: string) =>
     `<div class="sg-cell"><span class="sg-name">${name}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span></div>`;
-  return `<div class="skill-grid">${skills}${attr('Strength', strengthLevel(state), 'data-str')}${attr('Agility', agilityLevel(state), 'data-agi')}${attr('Leadership', leadershipLevel(state), 'data-lead')}</div>`;
+  return `<div class="skill-grid">${skills}${attr('Strength', strengthLevel(state), 'data-str')}<button class="sg-cell" data-act="explorepage"><span class="sg-name">Agility</span><span class="sg-lv">${agilityLevel(state)}</span><span class="bar"><i data-agi></i></span></button>${attr('Leadership', leadershipLevel(state), 'data-lead')}</div>`;
 }
 
 /** Phones only: the skills you've discovered as a swipeable row of chips at the top of Work. */
 function renderSkillChips(): string {
   return `<div class="skill-chips">${SKILLS.filter((s) => skillOpen(s.id)).map((s) =>
-    `<button class="${ui.skill === s.id && ui.actionsTab === 'work' ? 'on' : ''}" data-act="skill:${s.id}">${s.name} <span>${level(state, s.id)}</span></button>`).join('')}</div>`;
+    `<button class="${!ui.explorePage && ui.skill === s.id && ui.actionsTab === 'work' ? 'on' : ''}" data-act="skill:${s.id}">${s.name} <span>${level(state, s.id)}</span></button>`).join('')}<button class="${ui.explorePage ? 'on' : ''}" data-act="explorepage">Explore <span>${agilityLevel(state)}</span></button></div>`;
 }
 
 function renderActions(): string {
-  const skillName = SKILLS.find((x) => x.id === ui.skill)!.name;
+  const skillName = ui.explorePage ? 'Explore' : SKILLS.find((x) => x.id === ui.skill)!.name;
   const tabs: [string, string][] = [['work', skillName], ['build', 'Camp']];
   if (state.board.unlocked) {
     tabs.push(['town', `Town${state.board.list.some((c) => !deliverLock(state, c)) ? ' •' : ''}`]);
@@ -1144,7 +1170,9 @@ function act(a: string): void {
     case 'pack': err = craftPack(state, x); break;
     case 'store': err = upgradeStorehouse(state, x as PoolId); break;
     case 'atab': ui.actionsTab = x; ui.mobileStore = false; break;
-    case 'skill': ui.skill = x as SkillId; ui.actionsTab = x === 'construction' ? 'build' : 'work'; ui.mobileStore = false; break;
+    case 'explorepage': ui.explorePage = true; ui.actionsTab = 'work'; ui.mobileStore = false; break;
+    case 'explore': setJob(state, { kind: 'explore', area: Number(x), t: 0 }); break;
+    case 'skill': ui.explorePage = false; ui.skill = x as SkillId; ui.actionsTab = x === 'construction' ? 'build' : 'work'; ui.mobileStore = false; break;
     case 'mtab':
       // Phones: the bottom bar. Store shows the Storehouse; More is the Journal plus the log.
       ui.mobileStore = x === 'store';

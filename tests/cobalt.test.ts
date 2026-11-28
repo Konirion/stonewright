@@ -3,12 +3,16 @@ import { craftFishTool, craftTool, have, nodeById, recipeById, recipeLock, setJo
 import { buildRoad, roadLock } from '../src/core/town';
 import { roadCost } from '../src/core/data';
 import { tripTime, xpForLevel } from '../src/core/formulas';
-import { GameState, newGame } from '../src/core/state';
+import { GameState, newGame as freshGame } from '../src/core/state';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 function smith(): GameState {
   const s = newGame(0);
   s.buildings = { furnace: true, anvil: true, sawpit: true, bench: true, dock: true };
   s.trials = ['bronze', 'iron', 'steel', 'titanium'];
+  s.projects = ['bridge', 'ferry']; // Bluewater Isle
   for (const k of ['mining', 'smithing', 'crafting', 'construction', 'fishing', 'woodcutting'] as const) s.xp[k] = xpForLevel(50);
   return s;
 }
@@ -65,7 +69,7 @@ describe('Cobalt age', () => {
     expect(have(s, 'sapphire')).toBe(0);
   });
 
-  it('a Cobalt pickaxe opens the deep-cave seam, where rubies turn up from Mining 47', () => {
+  it('a Cobalt pickaxe opens the black-rock seam on Bluewater Isle, where rubies turn up from Mining 47', () => {
     const s = smith();
     s.bank = { cobaltBar: 4 };
     expect(craftTool(s, 'pickaxe', 5)).toBeNull();
@@ -107,6 +111,7 @@ it('the tuna banks work like every other fishing spot (the Drift Net counts as a
   const s = newGame(0);
   s.buildings = { dock: true };
   s.xp.fishing = xpForLevel(40);
+  s.projects = ['ferry'];
   expect(() => nodeLock(s, nodeById('tuna'))).not.toThrow();
   expect(nodeLock(s, nodeById('tuna'))).toMatch(/Drift Net/);
   s.fishTools = ['net', 'driftNet'];

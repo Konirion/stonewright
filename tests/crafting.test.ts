@@ -5,7 +5,10 @@ import {
 } from '../src/core/engine';
 import { ringUpgradeCost, workshopCost } from '../src/core/data';
 import { earlyXpBoost, tripTime, xpPerAction } from '../src/core/formulas';
-import { GameState, newGame } from '../src/core/state';
+import { GameState, newGame as freshGame } from '../src/core/state';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 function crafter(): GameState {
   const s = newGame(0);

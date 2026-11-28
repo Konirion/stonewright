@@ -11,6 +11,7 @@ import { GameState, newGame } from '../src/core/state';
 import { combatLevel, equip, fightJob, fightLock, strengthLevel } from '../src/core/combat';
 import { ENEMIES } from '../src/core/data';
 import { currentQuest } from '../src/core/journal';
+import { discovered, discoveryArea, exploreLock } from '../src/core/explore';
 import { advance, buildProject, buildRoad, deliver, displayTrophy, roadLock, toggleSell, upgradeInn } from '../src/core/town';
 
 const STEP = 30;
@@ -30,7 +31,19 @@ const SKILLS_AT = (s: GameState) => (Object.keys(s.xp) as (keyof GameState['xp']
 
 function settle(s: GameState) { setJob(s, null); let g = 0; while (s.job && g++ < 100) advance(s, 5); }
 
+/** Explore an area until `until` is true, it runs out of things to find, or maxS passes. */
+function explore(s: GameState, area: number, until: () => boolean, maxS = 3600) {
+  if (exploreLock(s, area)) return;
+  setJob(s, { kind: 'explore', area, t: 0 });
+  let t = 0;
+  while (s.job && !until() && t < maxS) { advance(s, STEP); t += STEP; }
+  settle(s);
+}
+/** Find a spot before using it (a node, a hunting ground, or a crossing). */
+const ensureFound = (s: GameState, id: string) => { if (!discovered(s, id)) explore(s, discoveryArea(id), () => discovered(s, id)); };
+
 function gatherTo(s: GameState, node: string, target: number, maxS = 3600) {
+  ensureFound(s, node);
   const item = nodeById(node).item as ItemId;
   const goal = Math.min(target, (itemCap(s, item) ?? Infinity) - 15);
   if (have(s, item) >= goal) return;
@@ -101,6 +114,8 @@ function fight(s: GameState, maxS = 1800) {
   }
   const a = level(s, 'attack'), d = level(s, 'defence'), st = strengthLevel(s);
   s.style = a <= d && a <= st ? 'accurate' : d <= st ? 'defensive' : 'aggressive';
+  const want = [...ENEMIES].reverse().find((e) => e.level <= combatLevel(s) + 4 && (!e.project || s.projects.includes(e.project)));
+  if (want && !discovered(s, `enemy:${want.area}`)) ensureFound(s, `enemy:${want.area}`);
   const area = [...ENEMIES].reverse().find((e) => !fightLock(s, e.area) && e.level <= combatLevel(s) + 4)?.area ?? 1;
   if (fightLock(s, area)) return;
   setJob(s, fightJob(area));
@@ -166,6 +181,9 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
     mark('Cobalt trial', s.trials.includes('cobalt'));
     mark('Roads 5', s.roads >= 5);
     mark('Roads 15', s.roads >= 15);
+    mark('Found the crossing', discovered(s, 'crossing'));
+    mark('Found the island', discovered(s, 'island'));
+    mark('Ferry', s.projects.includes('ferry'));
     mark('Journeyman (5 skills at 50)', s.achievements.includes('journeyman'));
     mark('Woodcutting 45', level(s, 'woodcutting') >= 45);
     mark('Bunkhouse extension', s.projects.includes('bunkhouse2'));
@@ -387,7 +405,18 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
 
     // Town projects, in the order they matter.
     if (s.hirelings.length >= 2) {
-      if (s.trials.includes('steel')) buildProject(s, 'bridge'); // the gate to Titanium comes first
+      if (s.trials.includes('steel')) { ensureFound(s, 'crossing'); buildProject(s, 'bridge'); } // the gate to Titanium comes first
+      if (s.trials.includes('titanium') && s.projects.includes('bridge') && s.projects.includes('bunkhouse') && !s.projects.includes('ferry')) { // Bluewater Isle, for Cobalt (after the Bunkhouse)
+        ensureFound(s, 'island');
+        if (have(s, 'gears') < 30 && have(s, 'titaniumBar') < 3) {
+          gatherTo(s, 'titaniumOre', 1e9, 1800);
+          craft(s, 'smelt-titanium', () => have(s, 'titaniumBar') >= 3, 1800);
+        }
+        if (have(s, 'gears') < 30) craft(s, 'forge-gears', () => have(s, 'gears') >= 30, 900);
+        if (have(s, 'hinges') < 40) craft(s, 'forge-hinges', () => have(s, 'hinges') >= 40, 600);
+        if (have(s, 'hardPlanks') < 80) craft(s, 'saw-hardwood', () => have(s, 'hardPlanks') >= 80, 900);
+        buildProject(s, 'ferry');
+      }
       if (s.trials.includes('titanium')) buildProject(s, 'bunkhouse'); // then lodging for hireling 3
       if (s.projects.includes('bunkhouse') || (s.projects.includes('bridge') && !s.trials.includes('titanium'))) buildProject(s, 'marketHall');
       if (s.projects.includes('bunkhouse') && s.hirelings.length >= 3) {

@@ -3,7 +3,10 @@ import { setJob, tick, have, packCount, gatherTime, nodeById, itemCap } from '..
 import { DIARIES, QUESTS, checkDiaries, checkQuests, currentQuest, doResearch, rollMorning, season } from '../src/core/journal';
 import { advance } from '../src/core/town';
 import { xpForLevel } from '../src/core/formulas';
-import { newGame } from '../src/core/state';
+import { newGame as freshGame } from '../src/core/state';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 describe('Journal', () => {
   it('each tier trial is a quest: every step must be done, and finishing it unlocks the next metal', () => {

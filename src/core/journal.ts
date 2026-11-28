@@ -43,11 +43,11 @@ export const QUESTS: QuestDef[] = [
     steps: [made('Mine 100 coal', ['coal'], 100), made('Smelt 10 steel bars', ['steelBar'], 10), set('steel')] },
   { metal: 'titanium', name: 'Across the River', crowns: 500,
     intro: 'The far bank holds a pale, stubborn metal. First, the town needs a way across.',
-    outro: 'Miners talk of a seam of blue stone in the deep caves, and of things that live down there.',
+    outro: 'Sailors on the Far Bank talk of an island out past the reef, where the rocks run blue.',
     steps: [{ label: 'Build the River Bridge', progress: (s) => [s.projects.includes('bridge') ? 1 : 0, 1] }, { label: 'Forge a Titanium pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 4 ? 1 : 0, 1] }, set('titanium')] },
   { metal: 'cobalt', name: 'Into the Deep', crowns: 1200,
     intro: 'Cobalt is cold to the touch and hard to set. Every piece wants a gem to hold its shape.',
-    outro: 'The deep caves go deeper still. That is a story for another day.',
+    outro: 'Beyond Bluewater Isle there is only open sea, for now. That is a story for another day.',
     steps: [made('Forge 40 cobalt bearings', ['bearings'], 40), { label: 'Forge a Cobalt pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 5 ? 1 : 0, 1] }, set('cobalt')] },
 ];
 
@@ -74,16 +74,16 @@ const beat = (area: number, boss: string): Step => ({ label: `Beat ${boss}`, pro
 // (it applies everywhere, and survives retirement).
 const rare = (label: string, key: string): Step => ({ label, progress: (s) => [Math.min(1, s.tally[key] ?? 0), 1] });
 export const DIARIES: DiaryDef[] = [
-  { area: 1, name: 'Quarry and Pines', reward: 'Every trip, anywhere, is 2% shorter.',
+  { area: 1, name: 'Kettle Hollow', reward: 'Every trip, anywhere, is 2% shorter.',
     tasks: [made('Mine 500 stone, clay or copper and tin', ['stone', 'clay', 'bronzeOre'], 500), made('Chop 300 softwood logs', ['softwood'], 300), beat(1, 'Old Gnawtooth'), rare('Catch shrimp in a frenzy', 'frenzy:shrimp')] },
-  { area: 2, name: 'The Hills', reward: 'Everything you gather comes in 1% heavier.',
-    tasks: [made('Mine 300 iron ore', ['ironOre'], 300), made('Harvest 100 wheat', ['wheat'], 100), beat(2, 'Ironbristle'), rare('Mine in the hills while a tinker is in town', 'tinker:hills')] },
-  { area: 3, name: 'The Coal Pits', reward: 'You learn 1% faster in every skill.',
-    tasks: [made('Mine 300 coal', ['coal'], 300), made('Catch 100 salmon', ['salmon'], 100), beat(3, 'Greymaw'), rare('Find a sapphire in the coal pits', 'gem:sapphire:3')] },
+  { area: 2, name: 'The Greyback Hills', reward: 'Everything you gather comes in 1% heavier.',
+    tasks: [made('Mine 300 iron ore', ['ironOre'], 300), made('Harvest 100 wheat', ['wheat'], 100), beat(2, 'Ironbristle'), rare('Mine in the Greyback Hills while a tinker is in town', 'tinker:hills')] },
+  { area: 3, name: 'The Cinder Pits', reward: 'You learn 1% faster in every skill.',
+    tasks: [made('Mine 300 coal', ['coal'], 300), made('Catch 100 salmon', ['salmon'], 100), beat(3, 'Greymaw'), rare('Find a sapphire in the Cinder Pits', 'gem:sapphire:3')] },
   { area: 4, name: 'The Far Bank', reward: 'Every hireling gains 1 point of work rate.',
-    tasks: [made('Mine 200 titanium ore', ['titaniumOre'], 200), made('Harvest 100 tomatoes', ['tomato'], 100), beat(4, 'Chief Skabble'), rare('Win a fight on the far bank during a storm', 'storm:4')] },
-  { area: 5, name: 'The Deep Caves', reward: 'Gems turn up 10% more often, everywhere.',
-    tasks: [made('Mine 200 cobalt ore', ['cobaltOre'], 200), made('Catch 100 tuna', ['tuna'], 100), beat(5, 'The Pale Lurker'), rare('Find a ruby in the deep caves', 'gem:ruby:5')] },
+    tasks: [made('Mine 200 titanium ore', ['titaniumOre'], 200), made('Harvest 100 tomatoes', ['tomato'], 100), beat(4, 'Chief Skabble'), rare('Win a fight on the Far Bank during a storm', 'storm:4')] },
+  { area: 5, name: 'Bluewater Isle', reward: 'Gems turn up 10% more often, everywhere.',
+    tasks: [made('Mine 200 cobalt ore', ['cobaltOre'], 200), made('Catch 100 tuna', ['tuna'], 100), beat(5, 'The Pale Lurker'), rare('Find a ruby on Bluewater Isle', 'gem:ruby:5')] },
 ];
 export const diaryDone = (s: GameState, area: number): boolean => s.diaries.includes(area);
 

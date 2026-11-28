@@ -3,7 +3,10 @@ import { build, have, packCapacity, recipeById, recipeLock, setJob, tick } from 
 import { combatLevel, equip, fightJob, hitChance, maxHit, maxHp, strengthLevel, theirHitChance, xpPerDamage } from '../src/core/combat';
 import { ENEMIES } from '../src/core/data';
 import { xpForLevel } from '../src/core/formulas';
-import { GameState, newGame } from '../src/core/state';
+import { GameState, newGame as freshGame } from '../src/core/state';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 /** A fighter at combat level L in a full set of one metal, with plenty of Shrimp Hash and a 40-slot Backpack. */
 function fighter(L: number, metal: 'bronze' | 'iron' | 'steel' | 'titanium' = 'bronze'): GameState {

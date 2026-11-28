@@ -6,8 +6,11 @@ import { BED_YIELD, FOOD_CROP_PER_PICK } from '../src/core/data';
 import { xpForLevel, burnChance, xpPerAction } from '../src/core/formulas';
 import { dailyWage, mealFor, payWages } from '../src/core/hirelings';
 import { hirelingRate, hirelingRateFor } from '../src/core/engine';
-import { GameState, newGame } from '../src/core/state';
+import { GameState, newGame as freshGame } from '../src/core/state';
 import { FOOD_PREMIUM, advance, catchUp, itemValueSeconds, makeCommission } from '../src/core/town';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 const HOUR = 3600;
 

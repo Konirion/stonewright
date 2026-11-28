@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { nodeById, nodeLock, setJob, tick } from '../src/core/engine';
+import { DISCOVERIES, EXPLORE, STARTING_DISCOVERIES, areaName, exploreLock, exploreSeconds, nextDiscovery } from '../src/core/explore';
+import { projectLock } from '../src/core/town';
+import { deserialize, newGame, serialize } from '../src/core/state';
+import { xpForLevel } from '../src/core/formulas';
+
+describe('Exploration', () => {
+  it('areas have names, and only Kettle Hollow is known at the start', () => {
+    expect(areaName(1)).toBe('Kettle Hollow');
+    expect(areaName(5)).toBe('Bluewater Isle');
+    const s = newGame(0);
+    expect(s.discovered).toEqual(STARTING_DISCOVERIES);
+    s.xp.mining = xpForLevel(20);
+    expect(nodeLock(s, nodeById('ironOre'))).toMatch(/Not found yet: explore the Greyback Hills/);
+  });
+
+  it('each stretch takes longer further out, finds the next spot 1 time in 4, and always by the 6th', () => {
+    expect(exploreSeconds(2)).toBe(120);
+    expect(exploreSeconds(3)).toBeCloseTo(168, 6);
+    const s = newGame(0);
+    s.seed = 3;
+    setJob(s, { kind: 'explore', area: 2, t: 0 });
+    tick(s, EXPLORE.pity * exploreSeconds(2) + 1);
+    expect(s.discovered).toContain('ironOre'); // the pity guarantees it
+    expect(s.agility).toBeGreaterThan(0); // exploring trains Agility
+  });
+
+  it('the Far Bank needs its crossing found before the River Bridge shows, and the Ferry needs the island', () => {
+    const s = newGame(0);
+    s.xp.construction = xpForLevel(30);
+    s.discovered.push('coal');
+    expect(projectLock(s, 'bridge')).toMatch(/Not found yet/);
+    expect(nextDiscovery(s, 4)?.id).toBe('crossing');
+    s.discovered.push('crossing');
+    expect(projectLock(s, 'bridge')).toBeNull();
+    expect(exploreLock(s, 4)).toMatch(/River Bridge/);
+    s.projects.push('bridge');
+    expect(nextDiscovery(s, 4)?.id).toBe('titaniumOre');
+    expect(exploreLock(s, 5)).toMatch(/Ferry/);
+    expect(DISCOVERIES[5].map((d) => d.id)).toContain('cobaltOre');
+  });
+
+  it('old saves count everything already reached as found', () => {
+    const s = newGame(0);
+    s.xp.mining = xpForLevel(25);
+    s.trials = ['bronze', 'iron', 'steel'];
+    const raw = JSON.parse(serialize(s));
+    delete raw.discovered;
+    const back = deserialize(JSON.stringify(raw))!;
+    expect(back.discovered).toEqual(expect.arrayContaining(['ironOre', 'coal', 'deepIron', 'silverOre', 'crossing', 'enemy:2', 'enemy:3']));
+    expect(back.discovered).not.toContain('titaniumOre');
+  });
+});

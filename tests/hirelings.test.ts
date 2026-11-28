@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { LEADERSHIP_ACTIONS_PER_HOUR, have, hirelingRate, leadershipLevel } from '../src/core/engine';
 import { SLOTS, assign, dailyWage, hire, hireLock, slotGates, turnAway } from '../src/core/hirelings';
-import { GameState, newGame } from '../src/core/state';
+import { GameState, newGame as freshGame } from '../src/core/state';
 import { DAY_S, LEADERSHIP_PER_CROWN, advance, deliver, taproomIncome } from '../src/core/town';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 /** A save with the board open and the Inn built, delivering commissions until Leadership 2 (usually 1 or 2). */
 function readyForSlot1(seed = 7): GameState {

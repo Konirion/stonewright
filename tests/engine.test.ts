@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { UNDER_TIER_PENALTY, upgradeWorkbench, recipeById, recipeLock, toolCraftLock, build, craftTool, gatherTime, have, level, nodeById, nodeLock, setJob, tick, upgradeStorehouse } from '../src/core/engine';
-import { newGame } from '../src/core/state';
+import { newGame as freshGame } from '../src/core/state';
 import { catchUp } from '../src/core/town';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 const runGather = (s: ReturnType<typeof newGame>, node: string, seconds: number) => {
   setJob(s, { kind: 'gather', node, phase: 'out', t: 0 });

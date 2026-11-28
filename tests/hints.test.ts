@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest';
 import { hint } from '../src/core/engine';
 import { payWages } from '../src/core/hirelings';
-import { newGame } from '../src/core/state';
+import { newGame as freshGame } from '../src/core/state';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 it('hints log every time their event happens (repeats collapse); wages and meals speak in character', () => {
   const s = newGame(0);

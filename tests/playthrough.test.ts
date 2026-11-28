@@ -4,7 +4,10 @@ import {
   build, canAfford, craftPack, upgradeWorkbench, craftTool, have, itemCap, level, nodeById, setJob, tick, upgradeStorehouse, upgradeTool,
 } from '../src/core/engine';
 import { ItemId, storehouseCost, workbenchCost } from '../src/core/data';
-import { GameState, newGame } from '../src/core/state';
+import { GameState, newGame as freshGame } from '../src/core/state';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 const STEP = 30;
 

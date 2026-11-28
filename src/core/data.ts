@@ -174,13 +174,13 @@ export const NODES: NodeDef[] = [
   { id: 'titaniumOre', name: 'Far-bank titanium lode', skill: 'mining', item: 'titaniumOre', level: 30, rung: 4, tool: 'pickaxe', project: 'bridge' },
   { id: 'softwood', name: 'Pine stand', skill: 'woodcutting', item: 'softwood', level: 1, rung: 1, tool: 'axe' },
   { id: 'hardwood', name: 'Oak grove', skill: 'woodcutting', item: 'hardwood', level: 20, rung: 3, tool: 'axe' },
-  // The Cobalt age: area 5. Rubies drop while mining tier-5 nodes from Mining 47.
-  { id: 'cobaltOre', name: 'Deep-cave cobalt seam', skill: 'mining', item: 'cobaltOre', level: 40, rung: 5, tool: 'pickaxe' },
-  { id: 'exotic', name: 'Teak grove', skill: 'woodcutting', item: 'exotic', level: 45, rung: 5, tool: 'axe' },
+  // The Cobalt age: Bluewater Isle (area 5), reached by the Ferry. Rubies drop while mining tier-5 nodes from Mining 47.
+  { id: 'cobaltOre', name: 'Black-rock cobalt seam', skill: 'mining', item: 'cobaltOre', level: 40, rung: 5, tool: 'pickaxe', project: 'ferry' },
+  { id: 'exotic', name: 'Teak forest', skill: 'woodcutting', item: 'exotic', level: 45, rung: 5, tool: 'axe', project: 'ferry' },
   // Fishing: each fish has its own tool at its metal tier.
   { id: 'shrimp', name: 'Shrimp shallows', skill: 'fishing', item: 'shrimp', level: 1, rung: 1, tool: 'net', building: 'dock', bite: 'Day' },
   { id: 'salmon', name: 'Salmon run', skill: 'fishing', item: 'salmon', level: 20, rung: 3, tool: 'rod', building: 'dock', bite: 'Morning' },
-  { id: 'tuna', name: 'Tuna banks', skill: 'fishing', item: 'tuna', level: 40, rung: 5, tool: 'driftNet', building: 'dock', bite: 'Night' },
+  { id: 'tuna', name: 'Tuna grounds', skill: 'fishing', item: 'tuna', level: 40, rung: 5, tool: 'driftNet', building: 'dock', bite: 'Night', project: 'ferry' },
 ];
 
 export interface FishToolDef { id: FishToolId; name: string; tier: number; cost: Cost; smithing: number; trial?: MetalDef['id'] }
@@ -429,12 +429,14 @@ export const SELLABLE: ItemId[] = [
 ];
 
 /** Town projects: one-time builds paid in crowns and materials (Town: town projects). */
-export type ProjectId = 'trophyHall' | 'marketHall' | 'bridge' | 'bunkhouse' | 'bunkhouse2';
-export interface ProjectDef { id: ProjectId; name: string; desc: string; crowns: number; items: Cost; construction: number; /** Another project that must come first. */ requires?: ProjectId; /** A tier trial that must be done first. */ trial?: MetalDef['id'] }
+export type ProjectId = 'trophyHall' | 'marketHall' | 'bridge' | 'bunkhouse' | 'bunkhouse2' | 'ferry';
+export interface ProjectDef { id: ProjectId; name: string; desc: string; crowns: number; items: Cost; construction: number; /** Another project that must come first. */ requires?: ProjectId; /** A tier trial that must be done first. */ trial?: MetalDef['id']; /** Something you must find by exploring first. */ discovery?: string }
 export const PROJECTS: ProjectDef[] = [
   { id: 'trophyHall', name: 'Trophy Hall', desc: 'Display each full gear set you forge.', crowns: 1000, items: { planks: 40, stone: 80, bricks: 20 }, construction: 5 },
   { id: 'marketHall', name: 'Market Hall', desc: 'Every Morning one commission is a rush order: 1.5× reward, gone at Evening.', crowns: 1500, items: { planks: 60, stone: 100, nails: 30, bricks: 40 }, construction: 10 },
-  { id: 'bridge', name: 'River Bridge', desc: 'Opens the far bank, where Titanium ore is.', crowns: 2000, items: { hardPlanks: 60, hinges: 30, nails: 60, stone: 150 }, construction: 15 },
+  { id: 'bridge', name: 'River Bridge', desc: 'Opens the Far Bank, where Titanium ore is.', crowns: 2000, items: { hardPlanks: 60, hinges: 30, nails: 60, stone: 150 }, construction: 15, discovery: 'crossing' },
+  // Bluewater Isle: built from what the mainland has (no cobalt or teak, which are on the island).
+  { id: 'ferry', name: 'The Ferry', desc: 'A boat and a jetty on the Far Bank. Opens Bluewater Isle, where Cobalt is.', crowns: 2500, items: { hardPlanks: 80, hinges: 40, gears: 30, stone: 100 }, construction: 20, discovery: 'island' },
   { id: 'bunkhouse', name: 'Bunkhouse', desc: 'Lodges hirelings 3 to 5. Opens hireling slot 3.', crowns: 3000, items: { hardPlanks: 40, hinges: 24, firebricks: 30, stone: 100 }, construction: 20 },
   // Cobalt age: the Bunkhouse extension (teak planks and bearings) opens hireling slot 4.
   { id: 'bunkhouse2', name: 'Bunkhouse extension', desc: 'More bunks, built from teak. Opens hireling slot 4.', crowns: 6000, items: { exoticPlanks: 30, bearings: 30, firebricks: 40, hardPlanks: 60 }, construction: 25, requires: 'bunkhouse', trial: 'titanium' },
@@ -592,7 +594,7 @@ export const ENEMIES: EnemyDef[] = [
   { area: 2, name: 'Hill boar', level: 15, hp: 15, maxHit: 3, accuracy: 5, defence: 15, drop: 'boarHide', boss: 'Ironbristle' },
   { area: 3, name: 'Pit wolf', level: 25, hp: 26, maxHit: 5, accuracy: 5, defence: 25, drop: 'wolfFang', boss: 'Greymaw' },
   { area: 4, name: 'Far-bank goblin', level: 35, hp: 45, maxHit: 6, accuracy: 5, defence: 35, project: 'bridge', drop: 'goblinEar', boss: 'Chief Skabble' },
-  { area: 5, name: 'Cave lurker', level: 45, hp: 70, maxHit: 7, accuracy: 5, defence: 45, drop: 'lurkerScale', boss: 'The Pale Lurker' },
+  { area: 5, name: 'Reef lurker', level: 45, hp: 70, maxHit: 7, accuracy: 5, defence: 45, project: 'ferry', drop: 'lurkerScale', boss: 'The Pale Lurker' },
 ];
 export const SIGNATURE_DROP = { chance: 1 / 8, pity: 16 };
 /**

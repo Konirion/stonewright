@@ -4,8 +4,11 @@ import {
   setJob, tick,
 } from '../src/core/engine';
 import { xpPerAction } from '../src/core/formulas';
-import { GameState, newGame } from '../src/core/state';
+import { GameState, newGame as freshGame } from '../src/core/state';
 import { buildProject, upgradeInn } from '../src/core/town';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 function mage(): GameState {
   const s = newGame(0);

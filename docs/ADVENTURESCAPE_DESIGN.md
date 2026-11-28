@@ -287,17 +287,40 @@ The most a ring can reach is about 2.75× its base, so the Hauler's Ring tops ou
 
 The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds the three hireling tracks from Camps: Tool Racks (+0.25% hireling speed a level), Harnesses (+0.25% hireling carry) and Mentors (+0.25 points of hireling rate), 40 levels each. Level n costs `400 × 1.15^n` item-equivalents: half planks, half signature parts of tier T(n) = 1 + floor(n/4) and below (lower tiers weighted 0.75^(T−t)). Level 10 costs about 1,600.
 
+## Areas and exploration (built 2026-11-28)
+
+**Area names.** The valley runs outward from the village:
+
+| Rung | Area | What's there |
+|---|---|---|
+| 1 | Kettle Hollow | The quarry, clay bank, copper and tin, pine stand, shrimp shallows, quarry rats |
+| 2 | The Greyback Hills | Iron and silver, hill boars |
+| 3 | The Cinder Pits | Coal, the deep iron vein, the oak grove, the salmon run, pit wolves |
+| 4 | The Far Bank | Across the River Bridge: titanium, gold, goblins |
+| 5 | Bluewater Isle | By the Ferry: the black-rock cobalt seam, the teak forest, the tuna grounds, reef lurkers |
+
+Reserved for later ages: Mistmere, the Ashen Steps, Hollowcrown, Emberfall and the Last Seam.
+
+**Exploration.** Only Kettle Hollow is known at the start. Explore is a job, opened from Agility in the skills list (or a gathering tab's "Something more…" row). Each stretch takes 2 minutes in the Greyback Hills and 1.4× longer for each area further out. Each stretch finds the next thing in that area 1 time in 4, and the 6th stretch always does. It gives 10 trips' worth of Agility XP, so exploring is how Agility is mainly trained.
+- **Discoveries come in order:** each area's spots, its hunting ground, and two crossings. The Far Bank's first find is "a place to cross the river", which makes the River Bridge project appear. Its last is "an island on the horizon", which makes the Ferry appear.
+- **Finding a spot doesn't unlock it.** Level, tool and project requirements still apply ("Coal seam · Needs Mining 20"), so exploring ahead lets you plan.
+- **The Ferry:** 2,500 crowns, 80 hardwood planks, 40 hinges, 30 titanium gears and 100 stone, at Construction 20. It uses no cobalt or teak, since those are on the island.
+- **Hirelings don't explore.**
+- **Old saves** count every spot already reachable by level, every item held, and the crossings (after Steel and Titanium) as found.
+
+**Sim check:** early milestones barely move (Iron trial about 8 h, Steel trial about 33–34 h). The crossing is found around the Steel trial, and the island and the Ferry around the Titanium trial, after the Bunkhouse. The Cobalt trial lands in 6 of 9 runs, at hours 154–197.
+
 ## The Cobalt age (built 2026-11-28)
 
-The fifth tier, unlocked by the Titanium trial at level 40, in the deep caves (area 5). Numbers follow the Tiers, Smithing and Gathering tables above.
+The fifth tier, unlocked by the Titanium trial at level 40, on Bluewater Isle (area 5), reached by the Ferry. Numbers follow the Tiers, Smithing and Gathering tables above.
 
-- **Cobalt:** the Deep-cave cobalt seam at Mining 40. A bar is 16 smelting slices, 31.25 ore and 48 coal in all (Smithing 40). Bearings are forged 10 from a bar.
+- **Cobalt:** the black-rock cobalt seam at Mining 40. A bar is 16 smelting slices, 31.25 ore and 48 coal in all (Smithing 40). Bearings are forged 10 from a bar.
 - **Tools:** a Cobalt pickaxe and axe cost 4 bars each, and +n upgrades are paid in bearings.
 - **Gear:** a Cobalt set (24 bars plus 25% of the Titanium bars per piece) needs **one cut sapphire per piece**, or three rough sapphires and 1.5× the Cobalt bars if you haven't trained Crafting (soft gates). The full set is the Cobalt trial, which is the last tier in this version.
 - **Teak:** the Teak grove at Woodcutting 45 needs a Cobalt axe. Teak saws into teak planks at 0.512 a log (Construction 35).
 - **Tuna:** the Tuna banks at Fishing 40 need a **Cobalt Drift Net** (2 cobalt bars and 20 rope). Rope is twisted from **hemp** (Farming 35) at the Bench at 0.8 a hemp (Crafting 25). Tuna Croquettes, Tuna Flatbread and Tomato-Seared Tuna are Cooking 40.
 - **Rubies:** 1 in 40 actions at tier-5 mining nodes from Mining 47, guaranteed by the 80th. They're cut at Crafting 50 and set into the **Warrior's Ring** (Crafting 52: 3 gold bars and a cut ruby, +4% melee damage). Combat area 5 drops rubies instead of sapphires.
-- **Combat area 5:** the Cave lurker (level 45, 70 HP, hits up to 7). Its boss is The Pale Lurker. Its signature drop, the **lurker scale**, can be set into an enchant to make it 50% stronger. The Magic tab shows that switch once you've found a scale.
+- **Combat area 5:** the Reef lurker (level 45, 70 HP, hits up to 7). Its boss is The Pale Lurker. Its signature drop, the **lurker scale**, can be set into an enchant to make it 50% stronger. The Magic tab shows that switch once you've found a scale.
 - **Roads:** a levelled town build from the Titanium trial and Construction 25. Each level cuts every trip leg by 1% for you and your hirelings, up to 25 levels (−25%). Level n + 1 costs 300 × 1.1^n crowns, 5 + n bearings and 50 stone, about 29,500 crowns for all 25. This is the late crown sink.
 - **Bunkhouse extension:** a town project after the Bunkhouse and the Titanium trial. It costs 6,000 crowns, 30 teak planks, 30 bearings, 40 firebricks and 60 hardwood planks, at Construction 25, and opens hireling slot 4. Slot 4 used to need Journeyman (five skills at 50) and "Bunkhouse level 2", which never existed, so it could never open. It now needs the Cobalt trial, Leadership 50, the extension and the 12,000-crown fee. In the sim, Leadership 50 lands around hours 105–115 but teak (Woodcutting 45) only at hours 199–208, so slot 4 comes just after hour 200.
 - **Not built yet:** the Ox cart (Construction 40: bearings, hinges and teak planks), and anything for teak planks beyond the commission board.

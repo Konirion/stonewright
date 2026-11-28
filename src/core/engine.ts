@@ -12,6 +12,7 @@ import {
 import { GameState, Job } from './state';
 import { addStrength, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel } from './combat';
 import { checkMastery, hasHeirloom, legacyBonus, masteryXpMult } from './legacy';
+import { areaTo, exploreLock, exploreSeconds, finishStretch } from './explore';
 import { areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally } from './journal';
 
 const LOG_MAX = 60;
@@ -119,7 +120,8 @@ export const withArticle = (word: string): string => `${/^[AEIOU]/i.test(word) ?
 
 /** Why a node can't be gathered, or null. */
 export function nodeLock(s: GameState, n: NodeDef): string | null {
-  if (n.project && !s.projects.includes(n.project)) return 'Needs the River Bridge (Town tab)';
+  if (!s.discovered.includes(n.id)) return `Not found yet: explore ${areaTo(n.rung)}`;
+  if (n.project && !s.projects.includes(n.project)) return n.project === 'ferry' ? 'Needs the Ferry (Town tab)' : 'Needs the River Bridge (Town tab)';
   if (n.building && !s.buildings[n.building]) return `Needs the ${BUILDINGS.find((b) => b.id === n.building)!.name}`;
   if (level(s, n.skill) < n.level) return `Needs ${SKILL_LABEL[n.skill]} ${n.level}`;
   if (isFishTool(n.tool)) {
@@ -361,6 +363,8 @@ function baseStepDuration(s: GameState, job: Job): number {
       return actionTime(BASE_ACTION.smithing, job.tier) / speedFor(s, 'magic');
     case 'fight':
       return fightStep(s, job);
+    case 'explore':
+      return exploreSeconds(job.area);
   }
 }
 
@@ -370,7 +374,7 @@ export const jobRung = (job: Job): number =>
     : job.kind === 'gather' ? nodeById(job.node).rung
     : job.kind === 'craft' ? recipeById(job.recipe).rung
       : job.kind === 'cook' ? rungForLevel(dishById(job.dish).level)
-        : job.kind === 'enchant' ? job.tier : job.kind === 'fight' ? job.area : 1;
+        : job.kind === 'enchant' ? job.tier : job.kind === 'fight' || job.kind === 'explore' ? job.area : 1;
 
 /** Seconds in an in-game day (town.ts owns the calendar; this avoids importing it here). */
 const DAY_SECONDS = 1200;
@@ -451,6 +455,17 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         if (rules.player) addXp(s, 'farming', 12 * xpPerAction(crop.rung));
       }
       j.task = undefined;
+      continue;
+    }
+    if (j.kind === 'explore') {
+      if (!rules.player) { stop(s, w, rules, "Hirelings don't explore."); break; }
+      const why = exploreLock(s, j.area);
+      if (why) { stop(s, w, rules, `Stopped exploring: ${why}.`); break; }
+      const need = stepDuration(s, j) - j.t;
+      if (dt < need) { j.t += dt; dt = 0; break; }
+      dt -= need;
+      j.t = 0;
+      if (finishStretch(s, j.area, () => rand01(s), addAgility)) { w.job = null; break; }
       continue;
     }
     if (j.kind === 'enchant') {
@@ -903,6 +918,7 @@ export function jobKind(j: Job): string {
   if (j.kind === 'farm') return 'farming';
   if (j.kind === 'cook') return 'cooking';
   if (j.kind === 'trade') return 'trading';
+  if (j.kind === 'explore') return 'odd jobs';
   return 'odd jobs';
 }
 const TITLE_RANKS: [number, string][] = [[1, 'Green'], [5, 'Steady'], [10, 'Seasoned'], [15, 'Veteran'], [20, 'Master']];

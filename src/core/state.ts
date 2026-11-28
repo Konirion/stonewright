@@ -1,3 +1,5 @@
+import { STARTING_DISCOVERIES, migrateDiscoveries } from './explore';
+import { levelFromXp } from './formulas';
 import { BuffId, BuildingId, EnchantTarget, MetalDef, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId, RECIPES, SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
 
 export type Job =
@@ -15,6 +17,8 @@ export type Job =
   | { kind: 'cook'; dish: ItemId; t: number }
   /** Hirelings only: keep a production chain going (Kitchen hand, Smelter, Sawyer). */
   | { kind: 'chain'; chain: ChainId; metal?: string; t: number }
+  /** Exploring an area: each stretch may turn up the next thing there (explore.ts). */
+  | { kind: 'explore'; area: number; t: number }
   /** Combat: walk out with food, fight until it runs out or the pack is full, walk home and deposit. */
   | { kind: 'fight'; area: number; phase: 'out' | 'fight' | 'back' | 'rest'; t: number; foe?: number; wait?: number; eating?: boolean;
       packed?: boolean; ko?: boolean; then?: Job | null; /** The area's boss is the one in front of you. */ boss?: boolean };
@@ -183,6 +187,9 @@ export interface GameState {
   strongroom: number;
   /** This run's free first hire has been used (heirloom). */
   freeHireUsed: boolean;
+  /** Exploration: nodes, hunting grounds and crossings you've found; stretches since the last find, per area. */
+  discovered: string[];
+  explorePity: Record<number, number>;
 }
 
 export function newGame(now = Date.now()): GameState {
@@ -256,6 +263,8 @@ export function newGame(now = Date.now()): GameState {
     legacy: { held: 0, earned: 0, retirements: 0, heirlooms: [], keptResearch: [], masteries: [], diariesCounted: 0, achievementsCounted: 0 },
     strongroom: 0,
     freeHireUsed: false,
+    discovered: [...STARTING_DISCOVERIES],
+    explorePity: {},
   };
 }
 
@@ -294,7 +303,7 @@ export function deserialize(raw: string): GameState | null {
     const data = JSON.parse(raw);
     if (!data || data.version !== 1) return null;
     const base = newGame(data.lastTick ?? Date.now());
-    return {
+    const out: GameState = {
       ...base,
       ...data,
       xp: { ...base.xp, ...data.xp },
@@ -316,6 +325,9 @@ export function deserialize(raw: string): GameState | null {
       // Saves from before the Journal: start the tally from what's in the Storehouse, so quests don't start from zero.
       tally: data.tally ?? Object.fromEntries(Object.entries(migrateBank(data.bank ?? {})).map(([k, v]) => [k, Math.floor(v as number)])),
     };
+    // Saves from before exploration: count everything already reached as found.
+    if (!data.discovered) out.discovered = migrateDiscoveries(out, (k) => levelFromXp(out.xp[k as SkillId] ?? 0), NODES);
+    return out;
   } catch {
     return null;
   }

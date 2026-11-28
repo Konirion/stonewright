@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { assign, hirelingJobs } from '../src/core/hirelings';
-import { GameState, newGame } from '../src/core/state';
+import { GameState, newGame as freshGame } from '../src/core/state';
 import { DAY_S, TRADER_SHARE, advance, itemValueSeconds, toggleSell, traderBudget, traderShare } from '../src/core/town';
 import { have, hirelingRate } from '../src/core/engine';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 const toMorning = (s: GameState) => advance(s, DAY_S - (s.time % DAY_S) + 1);
 

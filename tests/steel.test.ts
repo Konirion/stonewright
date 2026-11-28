@@ -4,8 +4,11 @@ import {
   toolCraftLock,
 } from '../src/core/engine';
 import { coalPerBar, orePerBar, smeltActionTime, smeltSlicesPerBar } from '../src/core/formulas';
-import { newGame } from '../src/core/state';
+import { newGame as freshGame } from '../src/core/state';
 import { itemValueSeconds } from '../src/core/town';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 describe('Steel tier', () => {
   it('is locked behind Mining/Smithing 20 and the Iron trial', () => {

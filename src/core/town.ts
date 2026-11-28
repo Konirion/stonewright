@@ -237,6 +237,7 @@ export const projectById = (id: ProjectId) => PROJECTS.find((p) => p.id === id)!
 export function projectLock(s: GameState, id: ProjectId): string | null {
   const p = projectById(id);
   if (s.projects.includes(id)) return 'Built';
+  if (p.discovery && !s.discovered.includes(p.discovery)) return 'Not found yet: keep exploring';
   if (p.requires && !s.projects.includes(p.requires)) return `Needs the ${projectById(p.requires).name}`;
   if (p.trial && !s.trials.includes(p.trial)) return `Needs the ${p.trial[0].toUpperCase()}${p.trial.slice(1)} trial`;
   if (level(s, 'construction') < p.construction) return `Needs Construction ${p.construction}`;

@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest';
 import { build, craftRing, itemCap, setJob, tick, upgradeAltar } from '../src/core/engine';
 import { ALTAR_ITEMS } from '../src/core/data';
-import { GameState, newGame } from '../src/core/state';
+import { GameState, newGame as freshGame } from '../src/core/state';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 function full(altar: boolean): GameState {
   const s = newGame(0);

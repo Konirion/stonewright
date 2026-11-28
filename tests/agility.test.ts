@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { agilityLevel, gatherTime, nodeById, setJob, shortcutChance, stepDuration, tick } from '../src/core/engine';
 import { tripTime, xpPerAction, xpForLevel } from '../src/core/formulas';
-import { newGame } from '../src/core/state';
+import { newGame as freshGame } from '../src/core/state';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 describe('Agility and shortcuts', () => {
   it('shortcut chance is 0.5% per Agility level (49.5% at 99), and a shortcut halves the leg', () => {

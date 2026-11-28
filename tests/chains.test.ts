@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { chainLock, have } from '../src/core/engine';
 import { assign, hirelingJobs } from '../src/core/hirelings';
-import { GameState, Job, newGame } from '../src/core/state';
+import { GameState, Job, newGame as freshGame } from '../src/core/state';
 import { DAY_S, advance } from '../src/core/town';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+/** These tests aren't about exploring: start with every spot already found. */
+const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 const HOUR = 3600;
 
