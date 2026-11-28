@@ -567,7 +567,7 @@ function innCostView(): string {
 
 /** One clear status for a hireling: what they're doing, or why they aren't. */
 function crewStatus(h: GameState['hirelings'][number]): { text: string; tone: string } {
-  if (h.unpaid) return { text: "Unpaid: won't work until you pay them", tone: 'lock' };
+  if (h.unpaid) return { text: "Unpaid, refuses to work", tone: 'lock' };
   if (!h.job) return { text: 'Idle', tone: 'meta' };
   if (h.job.kind === 'trade') return { text: 'Minding the market stall', tone: 'good' };
   if (h.job.kind === 'chain') {
