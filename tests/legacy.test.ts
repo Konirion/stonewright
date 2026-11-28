@@ -68,8 +68,10 @@ describe('Retirement', () => {
   });
 
   it('kept books cost more for deeper research and are known at the start of every run', () => {
-    expect(keepBookCost('almanac')).toBe(2);
-    expect(keepBookCost('deepCharts')).toBe(8);
+    expect(keepBookCost('almanac')).toBe(2); // tier 1
+    expect(keepBookCost('ledgers')).toBe(4); // tier 2
+    expect(keepBookCost('surveying')).toBe(8); // tier 3
+    expect(keepBookCost('deepCharts')).toBe(16); // tier 4
     const s = midRun();
     s.legacy.held = 10;
     expect(keepBook(s, 'bellows')).toMatch(/Study it first/);
@@ -108,6 +110,7 @@ describe('Retirement', () => {
     expect(Object.values(keeps).reduce((a, b) => a + (b ?? 0), 0)).toBe(200); // full: the most valuable bars and parts first
     expect(keeps.bearings).toBeGreaterThan(0);
     const n = retire(s, 0);
+    expect(n.strongroom).toBe(1); // the building stays
     expect(n.bank.ironBar).toBe(keeps.ironBar);
     expect(n.bank.bearings).toBe(keeps.bearings);
   });

@@ -936,12 +936,13 @@ It applies after every other bonus. Held points also add 10 minutes of offline t
 - A starting Satchel: 2 points.
 - One extra starting farm bed: 2 points.
 - Start knowing the Almanac: 2 points.
-- **Keep a book of research for good:** 2 points per research tier. Tier 1 books (the Almanac, Whetstones, Better Bellows) cost 2, and tier 4 (Storehouse Shelving, Deep-Mine Charts) cost 8. You must have studied it this run. A kept book is known at the start of every future run, so over several retirements you build up a library and start each run further along.
+- **Keep a book of research for good:** the price doubles each research tier: 2, 4, 8 and 16 points. Tier 1 books (the Almanac, Whetstones, Better Bellows) cost 2, and tier 4 (Storehouse Shelving, Deep-Mine Charts) cost 16. You must have studied it this run. A kept book is known at the start of every future run, so over several retirements you build up a library and start each run further along.
 - Your first hireling's fee waived: 3 points.
 - Keep one hireling through retirement, with their level: 8 points. (Hirelings now level up as they work; see Hirelings.)
 - **The Strongroom deed:** 5 points. See below.
 
 **Carrying stock forward: the Strongroom.** With the deed, you can build a Strongroom in each new run. Anything you put in it before you retire is waiting in the next run. This is meant to be real work:
+- **It stands through retirement:** you build it once and enlarge it over several runs. Only what's inside changes hands.
 - **Building it** costs Cobalt-age materials (bearings, teak planks, firebricks) and 5,000 crowns.
 - **It starts holding 200 items in all.** Each upgrade adds half again, costs more of the same materials, and needs Construction.
 - **Anything you store** is gone from the current run.

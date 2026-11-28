@@ -50,12 +50,12 @@ export const HEIRLOOMS: HeirloomDef[] = [
 ];
 export const hasHeirloom = (s: GameState, id: string): boolean => s.legacy.heirlooms.includes(id);
 
-/** Research tiers set the price of keeping a book for good: 2 points per tier. */
+/** Research tiers set the price of keeping a book for good, doubling each tier: 2, 4, 8, 16 points. */
 export const RESEARCH_TIER: Record<string, number> = {
   almanac: 1, whetstones: 1, bellows: 1, ledgers: 2, tideTables: 2, kitchenNotes: 2, herbal: 2,
   surveying: 3, drills: 3, foreman: 3, shelving: 4, deepCharts: 4,
 };
-export const keepBookCost = (id: string): number => 2 * (RESEARCH_TIER[id] ?? 2);
+export const keepBookCost = (id: string): number => 2 ** (RESEARCH_TIER[id] ?? 2);
 
 export function buyHeirloom(s: GameState, id: string): string | null {
   const h = HEIRLOOMS.find((x) => x.id === id)!;
@@ -163,6 +163,8 @@ export function retire(s: GameState, now = Date.now()): GameState {
     next.hirelings = [kept];
     next.nextHirelingId = 2;
   }
+  // The Strongroom stands through retirement (the building and its size); only what's inside changes hands.
+  next.strongroom = s.strongroom;
   if (s.strongroom > 0) {
     const kept = strongroomKeeps(s);
     for (const [k, v] of Object.entries(kept) as [ItemId, number][]) next.bank[k] = (next.bank[k] ?? 0) + v;
