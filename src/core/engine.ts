@@ -1,6 +1,6 @@
 // Game rules that change state. No DOM.
 import {
-  AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, CHAIN_OVERHEAD, ChainId, CROPS, RINGS, RING_MAX_PLUS, RingId,
+  AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, ALTAR_ITEMS, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, CHAIN_OVERHEAD, ChainId, CROPS, RINGS, RING_MAX_PLUS, RingId,
   SAPPHIRE, SAWYER_PLANK_TARGET as SAWYER_DEFAULT, SMELTER_BAR_TARGET as SMELTER_DEFAULT, WORKSHOP_MAX, WORKSHOP_TRACKS,
   WorkshopTrack, ringUpgradeCost, workshopCost, Cost, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
@@ -238,13 +238,43 @@ export function addAgility(s: GameState, xp: number): void {
 
 export const packCount = (w: Worker): number => Object.values(w.pack).reduce((a, b) => a + (b ?? 0), 0);
 
-/** Deposit a pack into the Storehouse. Raw items above their cap are lost. */
+/** Where the altar's overflow can go: the Sanctum is built and the target exists. */
+export function altarReady(s: GameState): EnchantTarget | null {
+  const t = s.altar;
+  if (!t || !s.buildings.sanctum) return null;
+  if (t.startsWith('ring:') && !s.rings[t.slice(5) as RingId]) return null;
+  return t;
+}
+
+export function setAltar(s: GameState, target: EnchantTarget | null): void {
+  s.altar = target;
+}
+
+/**
+ * Overflow (review #46): items past a raw pool's cap feed the altar if it's set and you can channel their tier,
+ * at half the rate of enchanting by hand (1.2^(tier−1) E per 40 items) and with no Magic XP. Returns what was lost.
+ */
+function overflow(s: GameState, item: ItemId, n: number): number {
+  const target = altarReady(s);
+  const tier = rawRung(item);
+  if (!target || tier < 1 || tier > magicTier(s)) return n;
+  s.enchant[target] = (s.enchant[target] ?? 0) + (n / ALTAR_ITEMS) * 1.2 ** (tier - 1);
+  s.altarItems += n;
+  return 0;
+}
+
+/** Deposit a pack into the Storehouse. Raw items above their cap feed the altar, or are lost. */
 function deposit(s: GameState, w: Worker, rules: WorkerRules): void {
   let lost = 0;
+  let drawn = 0;
   for (const [k, v] of Object.entries(w.pack) as [ItemId, number][]) {
     const cap = itemCap(s, k) ?? Infinity;
     const next = have(s, k) + v;
-    if (next > cap) lost += next - cap;
+    if (next > cap) {
+      const l = overflow(s, k, next - cap);
+      lost += l;
+      drawn += next - cap - l;
+    }
     s.bank[k] = Math.min(cap, next);
   }
   w.pack = {};
@@ -252,6 +282,8 @@ function deposit(s: GameState, w: Worker, rules: WorkerRules): void {
   if (lost >= 1) {
     s.lostToCap += lost;
     log(s, 'Storehouse full: items left on the ground. Upgrade the storehouse or use them up.');
+  } else if (drawn >= 1) {
+    hint(s, "The altar hums, drawing in what the Storehouse can't hold.");
   }
 }
 
@@ -473,10 +505,12 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
 // ---------- Magic ----------
 
 /** Raw items of a pool at a tier (their gathering rung), with how many you have. */
+/** A raw item's tier: the rung of the node or crop it comes from (0 if neither). */
+const rawRung = (item: ItemId): number => NODES.find((n) => n.item === item)?.rung ?? CROPS.find((c) => c.id === item)?.rung ?? 0;
+
 export function rawOfTier(s: GameState, pool: PoolId, tier: number): { item: ItemId; have: number }[] {
-  const rung = (item: ItemId) => NODES.find((n) => n.item === item)?.rung ?? CROPS.find((c) => c.id === item)?.rung ?? 0;
   return (Object.keys(ITEMS) as ItemId[])
-    .filter((k) => ITEMS[k].pool === pool && rung(k) === tier)
+    .filter((k) => ITEMS[k].pool === pool && rawRung(k) === tier)
     .map((k) => ({ item: k, have: have(s, k) }));
 }
 
@@ -607,11 +641,11 @@ export const growthSeconds = (crop: ItemId): number => growthHours(cropById(crop
 export const bedReadyAt = (b: { crop: ItemId; plantedAt: number | null }): number | null =>
   b.plantedAt === null ? null : b.plantedAt + growthSeconds(b.crop);
 
-/** Put items straight into the Storehouse (no trip): the farm is at home. Overflow past the cap is lost. */
+/** Put items straight into the Storehouse (no trip): the farm is at home. Overflow feeds the altar or is lost. */
 function addToStorehouse(s: GameState, item: ItemId, n: number): void {
   const cap = itemCap(s, item) ?? Infinity;
   const next = have(s, item) + n;
-  if (next > cap) s.lostToCap += next - cap;
+  if (next > cap) s.lostToCap += overflow(s, item, next - cap);
   s.bank[item] = Math.min(cap, next);
 }
 

@@ -117,6 +117,10 @@ export interface GameState {
   log: LogEntry[];
   lastTick: number;
   lostToCap: number;
+  /** Where overflow goes once the Sanctum is built (null: it's lost). */
+  altar: EnchantTarget | null;
+  /** Raw items the altar has drawn in. */
+  altarItems: number;
 }
 
 export function newGame(now = Date.now()): GameState {
@@ -166,6 +170,8 @@ export function newGame(now = Date.now()): GameState {
     log: [{ at: now, msg: 'You arrive with a worn pickaxe, a worn axe and empty pockets.' }],
     lastTick: now,
     lostToCap: 0,
+    altar: null,
+    altarItems: 0,
   };
 }
 

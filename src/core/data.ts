@@ -395,6 +395,8 @@ export const SHORTCUT_PER_LEVEL = 0.005;
  * one target. The tier you can spend is one per 10 Magic levels. bonus = cap × (1 − 0.99^E).
  */
 export const ENCHANT_ITEMS = 20;
+/** Overflow altar (review #46): raw items the Storehouse can't hold feed the altar at half the rate of enchanting by hand, with no Magic XP. */
+export const ALTAR_ITEMS = 2 * ENCHANT_ITEMS;
 export type EnchantTarget = 'ring:hauler' | 'ring:wayfarer' | 'ring:prospector' | 'tool:pickaxe' | 'tool:axe' | 'pack';
 export const ENCHANT_TARGETS: { id: EnchantTarget; name: string; cap: number; effect: string }[] = [
   { id: 'tool:pickaxe', name: 'Pickaxe', cap: 0.25, effect: 'tool power' },

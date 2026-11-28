@@ -4,7 +4,7 @@ import {
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from '../core/data';
 import {
-  UNDER_TIER_PENALTY, agilityLevel, assignCart, buildCart, cartLock, freeCarts, hirelingHasCart, nextCartHolder, youHaveCart, shortcutChance, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
+  UNDER_TIER_PENALTY, agilityLevel, assignCart, buildCart, cartLock, freeCarts, hirelingHasCart, nextCartHolder, youHaveCart, shortcutChance, altarReady, setAltar, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
   build, buildingLock, canAfford, craftPack, craftTool, gatherTime, gatherYield, have,
   headHome, itemCap, level, log, withArticle, leadershipLevel, hirelingRateFor, HIRELING_CARRY, nodeById, nodeLock, packCapacity, packCount, packLock, recipeById, recipeLock,
   recipeShort, recipeTime, setJob, trialProgress, stepDuration, tiersShort, toolCraftCost, toolCraftLock, toolUpgradeInfo,
@@ -87,7 +87,7 @@ function nextGoal(): string | null {
 let banner = '';
 
 function offlineCatchUp(now = Date.now()): void {
-  const before = { crowns: state.crowns, lost: state.lostToCap, bank: { ...state.bank }, lv: Object.fromEntries(SKILLS.map((s) => [s.id, level(state, s.id)])) };
+  const before = { crowns: state.crowns, lost: state.lostToCap, altar: state.altarItems, bank: { ...state.bank }, lv: Object.fromEntries(SKILLS.map((s) => [s.id, level(state, s.id)])) };
   const awayS = (now - state.lastTick) / 1000;
   const sim = catchUp(state, now);
   if (sim < 60) return;
@@ -102,6 +102,7 @@ function offlineCatchUp(now = Date.now()): void {
     ...lvls.map((l) => `Reached ${l}.`),
     gains.length ? gains.join(', ') + '.' : 'Nothing changed.',
     lost >= 1 ? `${fmt(lost)} items didn't fit in the storehouse.` : '',
+    state.altarItems - before.altar >= 1 ? `The altar drew in ${fmt(state.altarItems - before.altar)} more.` : '',
     Math.abs(state.crowns - before.crowns) >= 1
       ? `Crowns ${state.crowns >= before.crowns ? '+' : ''}${fmt(state.crowns - before.crowns)} (taproom, traders and wages).` : '',
     state.board.unlocked ? 'The commission board has new orders.' : '',
@@ -495,6 +496,10 @@ function renderMagic(): string {
       <label class="assign">Spend <select data-ench="pool" aria-label="Pool to spend">${pools}</select> <select data-ench="tier" aria-label="Tier to spend">${tiers}</select></label>
       <div class="meta">You have ${stock}.</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? '<span class="meta">Enchanting</span>' : btn('enchant', 'Enchant', { disabled: !!lock, primary: !lock })}</div>
+    <div class="row${altarReady(state) ? ' active' : ''}"><div><div class="name">🕯️ Overflow altar</div>
+      <div class="meta">Raw items the Storehouse can't hold are drawn into the altar instead of lost, if you can channel their tier. It's weaker than enchanting by hand and teaches you nothing.</div>
+      <label class="assign">Feeds <select data-altar aria-label="Overflow altar target"><option value="">Nothing (overflow is lost)</option>${ENCHANT_TARGETS.map((t) => `<option value="${t.id}"${state.altar === t.id ? ' selected' : ''}>${t.name}</option>`).join('')}</select></label>
+      ${state.altar && !altarReady(state) ? '<div class="lock">Make that ring first</div>' : ''}${state.altarItems >= 1 ? `<div class="meta">Drawn in so far: ${fmt(state.altarItems)} items.</div>` : ''}</div></div>
     <div class="section-label">Enchantments</div>${list}</div>`;
 }
 
@@ -874,6 +879,11 @@ document.addEventListener('pointerdown', (e) => {
   act(b.dataset.act!);
 });
 document.addEventListener('change', (e) => {
+  const altarSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-altar]');
+  if (altarSel) {
+    setAltar(state, altarSel.value === '' ? null : altarSel.value as EnchantTarget);
+    saveLocal(state); render(); return;
+  }
   const enchSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-ench]');
   if (enchSel) {
     if (enchSel.dataset.ench === 'target') ui.enchTarget = enchSel.value as EnchantTarget;
