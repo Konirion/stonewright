@@ -172,6 +172,12 @@ If the first two hours of waiting feel slow in playtesting, make only tier 1 gro
 41. **An end-of-version note** appears once the Titanium trial is done.
 26. *Resolved: packs (Satchel 20, Backpack 40, Pack Frame 80) are in.*
 
+## Found finishing the Titanium age
+
+42. **Construction XP gaps closed.** Inn levels and town projects gave no Construction XP, though they're the biggest builds. They now give 5 + n and 50 actions respectively, and the Handcart 30.
+43. **The Sanctum uses up the Hauler's Ring.** The doc lists the ring as a building material, so it's spent; you can make another.
+44. **Magic and the Handcart aren't in the hireling sim yet.** Construction 30 for the Handcart is beyond where the sim's player gets by hour 200 (Construction 22 to 27), so Handcarts arrive late in practice unless you saw a lot of hardwood. The sim's Iron-age Crafting also now stops at Crafting 10 (Backpack) and goes to 20 after Steel; slot 2 arrives at hour 40 to 56.
+
 ## Smaller suggestions
 
 - Add placeholder rows for rungs 8 and 10 to the Tiers table so code can index by rung without special cases.
@@ -191,6 +197,7 @@ The Bronze age, ending at the first Iron tools:
 - Farming: the Plot (50 nails, 40 planks, 40 stone; Mining 10, Smithing 10, Woodcutting 5) with 3 beds, +1 bed every 8 Farming levels (planks, stone, nails). Potato, Flax, Wheat (15) and Tomato (30) grow in real time (2 to 3.9 h) on a farm clock that keeps running past the offline limit. "Tend the farm" harvests ready beds and replants empty ones; XP is 12 actions per planting and 5 per harvested item (review #4). Flax spins into cord at the Plot. In the real game, tending as crops ripen reaches Farming 5 at 4.1 h and Farming 10 at 10.3 h (`tests/food.test.ts`), matching the review #4 target.
 - Fishing: the Dock (80 nails, 20 cord, 40 planks; Farming 5). Shrimp (Fishing 1, Bronze Net: 2 bronze bars + 8 cord) and Salmon (Fishing 20, area 3, Steel Rod: 2 steel bars + 4 cord + 1 plank, after the Iron trial). Fish go in a capped Fish pool and use the usual pack and trip.
 - Cooking: the Kitchen (16 hinges, 40 bricks, 60 planks; Smithing 20). Six dishes from shrimp or salmon plus potato, wheat or tomato, with burning (50% at the dish level, 1.2 points better per level above), 10% XP when burnt, a log of fuel per cook (Hardwood lasts 2), and heal values for later. Hirelings eat one dish a day and cost the base wage; without food they eat at the Inn at 1.5×. Achievements: Green Thumb, Angler, Chef.
+- Titanium age: Magic at the Sanctum (enchant tools, packs and rings with 20 raw items of a tier per action) and the Handcart (Construction 30: 8 gears, 20 nails, 24 hardwood planks; carry 150).
 - Titanium age: the River Bridge opens a far-bank Titanium lode (Mining 30, rung 4). Titanium bars (8 slices of 1.5625 ore + 2 coal), Titanium gears, Titanium tools and gear (the Steel trial unlocks it). Clay recipes: bricks, fire clay and firebricks. Gears and firebricks feed Inn level 7+ and Storehouse/Workbench level 20+.
 - Town projects (Trophy Hall, Market Hall with daily rush orders, River Bridge, Bunkhouse), commission rerolls (10% of the reward), and Collector and Town Builder achievements. The Bunkhouse opens hireling slot 3.
 - Steel age: Coal (Mining 20, area 3) and a Deep iron vein (Mining 20, area 3), Oak/Hardwood (Woodcutting 20), Steel bars from iron ore and coal (4 slices of 1.25 iron ore + 2 coal), Steel hinges, Hardwood planks (0.8 per log, Construction 15), Steel pickaxe and axe, and Steel gear. The Iron trial unlocks it. Inn level 4+ uses hardwood planks and hinges; Storehouse and Workbench level 15+ use them too.

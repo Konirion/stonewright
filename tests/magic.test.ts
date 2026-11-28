@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import {
+  build, buildingLock, craftPack, craftRing, enchantBonus, enchantLock, gatherTime, have, nodeById, packCapacity, ringEffect,
+  setJob, tick,
+} from '../src/core/engine';
+import { xpPerAction } from '../src/core/formulas';
+import { GameState, newGame } from '../src/core/state';
+import { buildProject, upgradeInn } from '../src/core/town';
+
+function mage(): GameState {
+  const s = newGame(0);
+  s.buildings = { furnace: true, anvil: true, sawpit: true, bench: true };
+  s.xp.crafting = s.xp.construction = 1e6;
+  s.bank = { firebricks: 30, gears: 40, cutSapphire: 1, silverBar: 10, stone: 200, clay: 200, nails: 100, hardPlanks: 100 };
+  return s;
+}
+
+describe('Magic', () => {
+  it("the Sanctum needs Crafting 30, Construction 20 and uses up a Hauler's Ring", () => {
+    expect(buildingLock(newGame(0), 'sanctum')).toMatch(/Crafting 30/);
+    const s = mage();
+    expect(build(s, 'sanctum')).toMatch(/Hauler's Ring/);
+    craftRing(s, 'hauler');
+    expect(build(s, 'sanctum')).toBeNull();
+    expect(s.rings.hauler).toBeUndefined();
+    expect(s.ringOn).toBeNull();
+  });
+
+  it('each Enchant action spends 20 raw items of one tier and adds 1.2^(tier − 1) enchantment', () => {
+    const s = mage();
+    craftRing(s, 'hauler');
+    build(s, 'sanctum');
+    expect(enchantLock(s, 'tool:pickaxe', 'ore', 2)).toMatch(/Magic 10/);
+    const before = gatherTime(s, nodeById('stone'));
+    setJob(s, { kind: 'enchant', target: 'tool:pickaxe', pool: 'ore', tier: 1, t: 0 });
+    tick(s, 12 * 5 + 0.1);
+    expect(s.enchant['tool:pickaxe']).toBeCloseTo(5, 9);
+    expect(have(s, 'stone') + have(s, 'clay')).toBe(400 - 5 * 20);
+    expect(s.xp.magic).toBeCloseTo(5 * xpPerAction(1), 9);
+    expect(enchantBonus(s, 'tool:pickaxe')).toBeCloseTo(0.25 * (1 - 0.99 ** 5), 9);
+    expect(gatherTime(s, nodeById('stone'))).toBeCloseTo(before / (1 + enchantBonus(s, 'tool:pickaxe')), 9);
+  });
+
+  it('pack and ring enchantments add to carry and to the ring effect; Magic level adds to rings', () => {
+    const s = mage();
+    craftRing(s, 'hauler');
+    build(s, 'sanctum');
+    craftRing(s, 'prospector'); // no gold: stays unmade
+    s.bank.cutSapphire = 1;
+    craftRing(s, 'wayfarer');
+    s.enchant.pack = 300;
+    s.packId = 'satchel';
+    expect(packCapacity(s)).toBe(Math.floor(20 * (1 + 0.25 * (1 - 0.99 ** 300))));
+    s.ringOn = 'wayfarer';
+    s.enchant['ring:wayfarer'] = 100;
+    s.xp.magic = 1e6; // Magic well past 1
+    expect(ringEffect(s, 'trip time')).toBeGreaterThan(0.02 * (1 + 0.5 * (1 - 0.99 ** 100)));
+  });
+});
+
+describe('Handcart and Construction XP', () => {
+  it('the Handcart needs Construction 30 and carries 150', () => {
+    const s = mage();
+    s.xp.construction = 0;
+    expect(craftPack(s, 'handcart')).toMatch(/Construction 30/);
+    s.xp.construction = 1e6;
+    expect(craftPack(s, 'handcart')).toBeNull();
+    expect(packCapacity(s)).toBe(150);
+  });
+
+  it('Inn levels and town projects now give Construction XP', () => {
+    const s = mage();
+    s.xp.construction = 1e6;
+    s.crowns = 1e5;
+    s.bank = { planks: 9999, stone: 9999, bricks: 999, nails: 999 };
+    const x0 = s.xp.construction;
+    upgradeInn(s);
+    const x1 = s.xp.construction;
+    expect(x1).toBeGreaterThan(x0);
+    buildProject(s, 'trophyHall');
+    expect(s.xp.construction).toBeGreaterThan(x1);
+  });
+});

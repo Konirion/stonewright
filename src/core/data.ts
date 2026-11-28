@@ -15,7 +15,7 @@ export const SKILLS: { id: SkillId; name: string; enabled: boolean }[] = [
   { id: 'cooking', name: 'Cooking', enabled: true },
   { id: 'herblore', name: 'Herblore', enabled: true },
   { id: 'crafting', name: 'Crafting', enabled: true },
-  { id: 'magic', name: 'Magic', enabled: false },
+  { id: 'magic', name: 'Magic', enabled: true },
 ];
 
 export type PoolId = 'ore' | 'timber' | 'fish' | 'farm';
@@ -201,7 +201,7 @@ export const TOOL_BARS = 4; // a new pickaxe or axe costs 4 bars at every tier
 
 export type Cost = Partial<Record<ItemId, number>>;
 
-export type BuildingId = 'furnace' | 'anvil' | 'sawpit' | 'plot' | 'dock' | 'kitchen' | 'bench' | 'workshop' | 'still';
+export type BuildingId = 'furnace' | 'anvil' | 'sawpit' | 'plot' | 'dock' | 'kitchen' | 'bench' | 'workshop' | 'still' | 'sanctum';
 export interface BuildingDef {
   id: BuildingId; name: string; desc: string; cost: Cost; requires?: BuildingId;
   /** Skill levels needed to build it (Skills and unlocks). */
@@ -221,6 +221,8 @@ export const BUILDINGS: BuildingDef[] = [
   { id: 'bench', name: 'Bench', desc: 'Opens Crafting: packs, jewelry, gem cutting and rings.', cost: { ironBar: 4, planks: 30 }, skills: { construction: 5 }, requires: 'anvil' },
   // Still (iron pipes, Farming 10). Opens Herblore.
   { id: 'still', name: 'Still', desc: 'Opens Herblore: brew herbs into potion doses for buffs.', cost: { pipes: 20, planks: 30, stone: 30 }, skills: { farming: 10 }, requires: 'plot' },
+  // Titanium age: the Sanctum (firebricks, titanium gears, a Hauler's Ring and a cut sapphire). Opens Magic.
+  { id: 'sanctum', name: 'Sanctum', desc: "Opens Magic: enchant rings, tools and packs with surplus raw materials. Uses up a Hauler's Ring.", cost: { firebricks: 30, gears: 20, cutSapphire: 1 }, skills: { crafting: 30, construction: 20 } },
   // Workshop: global hireling upgrades (Tool Racks, Harnesses, Mentors).
   { id: 'workshop', name: 'Workshop', desc: 'Upgrades for every hireling: Tool Racks (speed), Harnesses (carry), Mentors (rate).', cost: { hardPlanks: 40, hinges: 20, bricks: 40 }, skills: { construction: 15 } },
 ];
@@ -352,7 +354,7 @@ export function innCost(n: number): { items: Cost; crowns: number; construction:
 }
 
 /** Camps: one Workbench per skill, +1.5% action speed per level, level capped at your Construction level. */
-export const WORKBENCH_SKILLS = ['mining', 'woodcutting', 'smithing', 'construction', 'farming', 'fishing', 'cooking', 'crafting', 'herblore'] as const;
+export const WORKBENCH_SKILLS = ['mining', 'woodcutting', 'smithing', 'construction', 'farming', 'fishing', 'cooking', 'crafting', 'herblore', 'magic'] as const;
 export type WorkbenchSkill = (typeof WORKBENCH_SKILLS)[number];
 export function workbenchCost(n: number): Cost {
   const g = (b: number) => Math.ceil(b * 1.15 ** n);
@@ -365,13 +367,30 @@ export function workbenchCost(n: number): Cost {
 }
 
 /** Packs. Review #2: Pockets 10 to start, a riveted Sack as the pre-Satchel step; Crafting makes the rest at the Bench. */
-export interface PackDef { id: string; name: string; carry: number; cost?: Cost; smithing?: number; crafting?: number; needs?: BuildingId }
+export interface PackDef { id: string; name: string; carry: number; cost?: Cost; smithing?: number; crafting?: number; construction?: number; needs?: BuildingId }
 export const PACKS: PackDef[] = [
   { id: 'pockets', name: 'Pockets', carry: 10 },
   { id: 'sack', name: 'Riveted sack', carry: 15, cost: { rivets: 10, softwood: 10 }, smithing: 5, needs: 'anvil' },
   { id: 'satchel', name: 'Satchel', carry: 20, cost: { cord: 12 }, crafting: 1, needs: 'bench' },
   { id: 'backpack', name: 'Backpack', carry: 40, cost: { cord: 24, rivets: 20 }, crafting: 10, needs: 'bench' },
   { id: 'packFrame', name: 'Pack Frame', carry: 80, cost: { cord: 30, hardPlanks: 8, hinges: 12 }, crafting: 20, needs: 'bench' },
+  // Vehicles are built with Construction and need Smithing parts; the planks are the long pole.
+  { id: 'handcart', name: 'Handcart', carry: 150, cost: { gears: 8, nails: 20, hardPlanks: 24 }, construction: 30, needs: 'sawpit' },
+];
+
+/**
+ * Magic: an Enchant action spends 20 raw items of one tier from one raw pool and adds enchantment E = 1.2^(tier−1) to
+ * one target. The tier you can spend is one per 10 Magic levels. bonus = cap × (1 − 0.99^E).
+ */
+export const ENCHANT_ITEMS = 20;
+export type EnchantTarget = 'ring:hauler' | 'ring:wayfarer' | 'ring:prospector' | 'tool:pickaxe' | 'tool:axe' | 'pack';
+export const ENCHANT_TARGETS: { id: EnchantTarget; name: string; cap: number; effect: string }[] = [
+  { id: 'tool:pickaxe', name: 'Pickaxe', cap: 0.25, effect: 'tool power' },
+  { id: 'tool:axe', name: 'Axe', cap: 0.25, effect: 'tool power' },
+  { id: 'pack', name: 'Pack', cap: 0.25, effect: 'carry' },
+  { id: 'ring:hauler', name: "Hauler's Ring", cap: 0.5, effect: "of the ring's base effect" },
+  { id: 'ring:wayfarer', name: "Wayfarer's Ring", cap: 0.5, effect: "of the ring's base effect" },
+  { id: 'ring:prospector', name: "Prospector's Ring", cap: 0.5, effect: "of the ring's base effect" },
 ];
 
 /** Jewelry: one ring per stone; wear one at a time and swap freely. +n upgrades (to +20) add 5% of the base each. */

@@ -1,9 +1,9 @@
 // Calendar, item values, the commission board and the Inn. No DOM.
 // Design doc: "Town: calendar, commissions and crowns".
 import { BED_YIELD, CROPS, DISHES, GEAR_PIECES, INN_MAX_SLOT_LEVELS, PLANT_SECONDS, ITEMS, ItemId, METALS, NODES, PROJECTS, ProjectId, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
-import { addLeadership, canAfford, have, hirelingRate, hirelingRateFor, level, log, pay, tick } from './engine';
+import { addLeadership, addXp, canAfford, have, hirelingRate, hirelingRateFor, level, log, pay, tick } from './engine';
 import { checkAchievements, checkApplicant, payWages } from './hirelings';
-import { BASE_ACTION, OFFLINE_LIMIT_S, actionTime, foodPerFish, rungForLevel } from './formulas';
+import { BASE_ACTION, OFFLINE_LIMIT_S, actionTime, foodPerFish, rungForLevel, xpPerAction } from './formulas';
 import { Commission, GameState } from './state';
 
 // ---------- Calendar ----------
@@ -238,6 +238,8 @@ export function buildProject(s: GameState, id: ProjectId): string | null {
   s.crowns -= p.crowns;
   pay(s, p.items);
   s.projects.push(id);
+  // Town projects are the biggest builds: 50 actions' Construction XP at the project's level.
+  addXp(s, 'construction', 50 * xpPerAction(rungForLevel(p.construction)));
   log(s, `The town finished the ${p.name}. ${p.desc}`);
   checkAchievements(s);
   return null;
@@ -290,6 +292,7 @@ export function upgradeInn(s: GameState): string | null {
   pay(s, c.items);
   s.crowns -= c.crowns;
   s.inn += 1;
+  addXp(s, 'construction', (5 + s.inn) * xpPerAction(rungForLevel(c.construction)));
   log(s, s.inn === 1 ? 'Built the Inn: one more commission on the board.' : `Inn level ${s.inn}.`);
   checkAchievements(s);
   return null;

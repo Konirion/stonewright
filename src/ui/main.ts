@@ -1,10 +1,10 @@
 import './style.css';
 import {
-  BED_YIELD, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
+  BED_YIELD, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from '../core/data';
 import {
-  UNDER_TIER_PENALTY, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
+  UNDER_TIER_PENALTY, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
   build, buildingLock, canAfford, craftPack, craftTool, gatherTime, gatherYield, have,
   headHome, itemCap, level, log, withArticle, leadershipLevel, hirelingRate, hirelingRateFor, HIRELING_CARRY, nodeById, nodeLock, packCapacity, packCount, packLock, recipeById, recipeLock,
   recipeShort, recipeTime, setJob, trialProgress, stepDuration, tiersShort, toolCraftCost, toolCraftLock, toolUpgradeInfo,
@@ -26,7 +26,8 @@ import { GameState, clearLocal, deserialize, loadLocal, newGame, saveLocal, seri
 // ---------- State and boot ----------
 
 let state: GameState = loadLocal() ?? newGame();
-const ui = { actionsTab: 'gather', bankTab: 'mining' as SkillId, search: '' };
+const POOL_NAMES: Record<PoolId, string> = { ore: 'Ore and stone', timber: 'Timber', fish: 'Fish', farm: 'Crops and herbs' };
+const ui = { enchTarget: 'tool:pickaxe' as EnchantTarget, enchPool: 'ore' as PoolId, enchTier: 1, actionsTab: 'gather', bankTab: 'mining' as SkillId, search: '' };
 let banner = '';
 
 function offlineCatchUp(now = Date.now()): void {
@@ -117,6 +118,7 @@ function jobTitle(): { title: string; phase: string } {
   }
   if (j.kind === 'cook') return { title: `Cooking ${ITEMS[j.dish].name}`, phase: 'At the Kitchen' };
   if (j.kind === 'chain') return { title: 'Chain', phase: '' };
+  if (j.kind === 'enchant') return { title: `Enchanting: ${ENCHANT_TARGETS.find((t) => t.id === j.target)!.name}`, phase: `At the Sanctum · tier ${j.tier} ${POOL_NAMES[j.pool].toLowerCase()}` };
   const r = recipeById(j.recipe);
   return { title: r.name, phase: `At the ${BUILDINGS.find((b) => b.id === r.station)!.name}` };
 }
@@ -363,6 +365,33 @@ function renderCrafting(): string {
     <div class="section-label">Rings</div>${rings}</div>`;
 }
 
+function renderMagic(): string {
+  if (!state.buildings.sanctum) {
+    const lock = buildingLock(state, 'sanctum');
+    return `<div class="rows"><p class="hint">Build the Sanctum (Construction tab) to start Magic${lock ? `: ${lock.toLowerCase()}` : ''}. It takes firebricks, titanium gears, a cut sapphire and a Hauler's Ring, which is set into the altar.</p></div>`;
+  }
+  const maxTier = magicTier(state);
+  if (ui.enchTier > maxTier) ui.enchTier = maxTier;
+  const targets = ENCHANT_TARGETS.map((t) => `<option value="${t.id}"${ui.enchTarget === t.id ? ' selected' : ''}>${t.name}</option>`).join('');
+  const pools = (Object.keys(POOL_NAMES) as PoolId[]).map((p) => `<option value="${p}"${ui.enchPool === p ? ' selected' : ''}>${POOL_NAMES[p]}</option>`).join('');
+  const tiers = Array.from({ length: maxTier }, (_, i) => `<option value="${i + 1}"${ui.enchTier === i + 1 ? ' selected' : ''}>Tier ${i + 1}</option>`).join('');
+  const lock = enchantLock(state, ui.enchTarget, ui.enchPool, ui.enchTier);
+  const stock = rawOfTier(state, ui.enchPool, ui.enchTier).map((x) => `${fmt(x.have)} ${ITEMS[x.item].name}`).join(', ') || 'nothing of this tier';
+  const active = state.job?.kind === 'enchant';
+  const list = ENCHANT_TARGETS.map((t) => {
+    const E = state.enchant[t.id] ?? 0;
+    const pct = (enchantBonus(state, t.id) * 100).toFixed(1);
+    return `<div class="row"><div><div class="name">✨ ${t.name}</div><div class="meta">E ${E.toFixed(1)} · +${pct}% ${t.effect} (cap +${t.cap * 100}%)</div></div></div>`;
+  }).join('');
+  return `<div class="rows"><p class="hint">Each Enchant action spends ${20} raw items of one tier from one pool and adds 1.2^(tier − 1) enchantment to a target. Bonuses grow as cap × (1 − 0.99^E). Your Magic level lets you spend up to tier ${maxTier}, and adds +0.25% of base to every ring per level. Hirelings can't enchant.</p>
+    <div class="row"><div>
+      <label class="assign">Target <select data-ench="target" aria-label="Enchant target">${targets}</select></label>
+      <label class="assign">Spend <select data-ench="pool" aria-label="Pool to spend">${pools}</select> <select data-ench="tier" aria-label="Tier to spend">${tiers}</select></label>
+      <div class="meta">You have ${stock}.</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+      ${active ? '<span class="meta">Enchanting</span>' : btn('enchant', 'Enchant', { disabled: !!lock, primary: !lock })}</div>
+    <div class="section-label">Enchantments</div>${list}</div>`;
+}
+
 function renderHerblore(): string {
   if (!state.buildings.still) {
     const lock = buildingLock(state, 'still');
@@ -517,6 +546,7 @@ function renderActions(): string {
   if (state.buildings.kitchen) tabs.push(['cooking', 'Cooking']);
   if (state.buildings.bench || !buildingLock(state, 'bench')) tabs.push(['crafting', 'Crafting']);
   if (state.buildings.still || !buildingLock(state, 'still')) tabs.push(['herblore', 'Herblore']);
+  if (state.buildings.sanctum || !buildingLock(state, 'sanctum')) tabs.push(['magic', 'Magic']);
   if (state.board.unlocked) {
     tabs.push(['commissions', `Commissions${state.board.list.some((c) => !deliverLock(state, c)) ? ' •' : ''}`]);
     tabs.push(['hirelings', `Hirelings${state.applicant ? ' •' : ''}`]);
@@ -524,7 +554,7 @@ function renderActions(): string {
   }
   tabs.push(['achievements', 'Achievements']);
   const tabHtml = `<div class="tabs" role="tablist">${tabs.map(([id, l]) => `<button role="tab" aria-selected="${ui.actionsTab === id}" class="${ui.actionsTab === id ? 'on' : ''}" data-act="atab:${id}">${l}</button>`).join('')}</div>`;
-  const body = ui.actionsTab === 'crafting' ? renderCrafting() : ui.actionsTab === 'herblore' ? renderHerblore() : ui.actionsTab === 'farming' ? renderFarming() : ui.actionsTab === 'cooking' ? renderCooking() : ui.actionsTab === 'gather' ? renderGather() : ui.actionsTab === 'smithing' ? renderSmithing() : ui.actionsTab === 'tools' ? renderTools() : ui.actionsTab === 'commissions' ? renderCommissions() : ui.actionsTab === 'hirelings' ? renderHirelings() : ui.actionsTab === 'achievements' ? renderAchievements() : ui.actionsTab === 'town' ? renderTown() : renderConstruction();
+  const body = ui.actionsTab === 'magic' ? renderMagic() : ui.actionsTab === 'crafting' ? renderCrafting() : ui.actionsTab === 'herblore' ? renderHerblore() : ui.actionsTab === 'farming' ? renderFarming() : ui.actionsTab === 'cooking' ? renderCooking() : ui.actionsTab === 'gather' ? renderGather() : ui.actionsTab === 'smithing' ? renderSmithing() : ui.actionsTab === 'tools' ? renderTools() : ui.actionsTab === 'commissions' ? renderCommissions() : ui.actionsTab === 'hirelings' ? renderHirelings() : ui.actionsTab === 'achievements' ? renderAchievements() : ui.actionsTab === 'town' ? renderTown() : renderConstruction();
   return tabHtml + body;
 }
 
@@ -636,6 +666,7 @@ function act(a: string): void {
     case 'wear': wearRing(state, x as RingId); break;
     case 'workshop': err = upgradeWorkshop(state, x as WorkshopTrack); break;
     case 'seenend': state.seenEnd = true; banner = ''; break;
+    case 'enchant': setJob(state, { kind: 'enchant', target: ui.enchTarget, pool: ui.enchPool, tier: ui.enchTier, t: 0 }); break;
     case 'deliver': err = deliver(state, Number(x)); break;
     case 'inn': err = upgradeInn(state); break;
     case 'hire': err = hire(state); break;
@@ -697,6 +728,13 @@ document.addEventListener('pointerdown', (e) => {
   act(b.dataset.act!);
 });
 document.addEventListener('change', (e) => {
+  const enchSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-ench]');
+  if (enchSel) {
+    if (enchSel.dataset.ench === 'target') ui.enchTarget = enchSel.value as EnchantTarget;
+    if (enchSel.dataset.ench === 'pool') ui.enchPool = enchSel.value as PoolId;
+    if (enchSel.dataset.ench === 'tier') ui.enchTier = Number(enchSel.value);
+    render(); return;
+  }
   const buffSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-buff]');
   if (buffSel) {
     const err = setBuff(state, buffSel.dataset.buff as BuffId, buffSel.value === '' ? null : Number(buffSel.value));

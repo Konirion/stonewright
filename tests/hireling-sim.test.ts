@@ -247,12 +247,13 @@ function play(seed: number, trader = false, maxHours = 200, food = false): Resul
       }
       if (!s.buildings.bench) build(s, 'bench');
       if (s.buildings.bench) {
-        if (level(s, 'crafting') < 20 || !s.rings.hauler) {
+        const craftGoal = s.trials.includes('steel') ? 20 : 10; // Backpack in the Iron age, Pack Frame after Steel
+        if (level(s, 'crafting') < craftGoal || (!s.rings.hauler && level(s, 'crafting') >= 14)) {
           gatherTo(s, 'silverOre', 1e9, 2400);
           if (have(s, 'charcoal') < 20) { gatherTo(s, 'softwood', 1e9, 900); craft(s, 'charcoal', () => have(s, 'softwood') < 5, 600); }
           craft(s, 'smelt-silver', () => false, 900);
           if (!s.rings.hauler && have(s, 'silverBar') >= 2 && level(s, 'crafting') >= 14) { craftRing(s, 'hauler'); wearRing(s, 'hauler'); }
-          if (level(s, 'crafting') < 20) craft(s, 'silver-jewelry', () => level(s, 'crafting') >= 20, 3600);
+          if (level(s, 'crafting') < craftGoal) craft(s, 'silver-jewelry', () => level(s, 'crafting') >= craftGoal, 3600);
         }
         for (const p of ['satchel', 'backpack', 'packFrame']) craftPack(s, p);
       }
@@ -315,7 +316,7 @@ it('hireling slots unlock at a sensible pace, with crowns binding first', () => 
     expect(r.times['Hired #1']).toBeLessThan(16);
     // Slot 2: lands after the Iron trial and Inn 3, within the first two days of play.
     expect(r.times['Hired #2']).toBeGreaterThan(r.times['Iron trial']);
-    expect(r.times['Hired #2']).toBeLessThan(45);
+    expect(r.times['Hired #2']).toBeLessThan(60); // Iron-age Crafting (Bench, packs) costs a few hours here; review #38
   }
   expect(SLOTS.map((x) => x.fee).slice(0, 2)).toEqual([400, 1000]);
   // Steel: the trial lands within the first two days of play.

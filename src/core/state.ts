@@ -1,4 +1,4 @@
-import { BuffId, BuildingId, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId, RECIPES, SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
+import { BuffId, BuildingId, EnchantTarget, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId, RECIPES, SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
 
 export type Job =
   /** Gathering: walk out (half the round trip), gather until the pack is full, walk back and deposit. */
@@ -9,6 +9,8 @@ export type Job =
   | { kind: 'trade'; t: number }
   /** Tend the farm: harvest ready beds, then replant empty ones. */
   | { kind: 'farm'; t: number; bed?: number; task?: 'plant' | 'harvest' }
+  /** Enchant one target, spending 20 raw items of one tier from one pool each action. */
+  | { kind: 'enchant'; target: EnchantTarget; pool: PoolId; tier: number; t: number }
   /** Cook one dish over and over at the Kitchen. */
   | { kind: 'cook'; dish: ItemId; t: number }
   /** Hirelings only: keep a production chain going (Kitchen hand, Smelter, Sawyer). */
@@ -68,6 +70,8 @@ export interface GameState {
   workshop: Record<WorkshopTrack, number>;
   /** Herblore buffs switched on, by tier index (0 = tier I). */
   buffs: Partial<Record<BuffId, number>>;
+  /** Enchantment points per target (Magic). */
+  enchant: Partial<Record<EnchantTarget, number>>;
   /** Mining actions since the last sapphire (pity counter). */
   sapphirePity: number;
   /** The end-of-version note has been shown. */
@@ -125,6 +129,7 @@ export function newGame(now = Date.now()): GameState {
     workshop: { racks: 0, harness: 0, mentors: 0 },
     buffs: {},
     sapphirePity: 0,
+    enchant: {},
     seenEnd: false,
     farmTime: 0,
     storehouse: { ore: 0, timber: 0, fish: 0, farm: 0 },

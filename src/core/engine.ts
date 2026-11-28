@@ -1,6 +1,6 @@
 // Game rules that change state. No DOM.
 import {
-  BED_YIELD, BUFF_TIERS, BUILDINGS, BuffId, BuildingId, CHAINS, CHAIN_OVERHEAD, ChainId, CROPS, RINGS, RING_MAX_PLUS, RingId,
+  BED_YIELD, BUFF_TIERS, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, CHAIN_OVERHEAD, ChainId, CROPS, RINGS, RING_MAX_PLUS, RingId,
   SAPPHIRE, SAWYER_PLANK_TARGET as SAWYER_DEFAULT, SMELTER_BAR_TARGET as SMELTER_DEFAULT, WORKSHOP_MAX, WORKSHOP_TRACKS,
   WorkshopTrack, ringUpgradeCost, workshopCost, Cost, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
@@ -47,7 +47,7 @@ export const itemCap = (s: GameState, item: ItemId): number | null => {
 };
 
 export const packCapacity = (s: GameState): number =>
-  Math.floor(PACKS.find((p) => p.id === s.packId)!.carry * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden')));
+  Math.floor(PACKS.find((p) => p.id === s.packId)!.carry * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack')));
 
 /** The worn ring's effect: base × (1 + 0.05 × plus). Only one ring at a time. */
 export function ringEffect(s: GameState, effect: string): number {
@@ -55,7 +55,16 @@ export function ringEffect(s: GameState, effect: string): number {
   if (!id) return 0;
   const def = RINGS.find((r) => r.id === id)!;
   if (def.effect !== effect) return 0;
-  return def.base * (1 + 0.05 * (s.rings[id]?.plus ?? 0));
+  // effect = base × (1 + 0.05n + 0.0025 × (magicLevel − 1) + 0.5 × (1 − 0.99^E)); Magic only counts once you have the Sanctum.
+  const magic = s.buildings.sanctum ? 0.0025 * (level(s, 'magic') - 1) : 0;
+  return def.base * (1 + 0.05 * (s.rings[id]?.plus ?? 0) + magic + enchantBonus(s, `ring:${id}` as EnchantTarget));
+}
+
+/** Enchantment bonus for a target: cap × (1 − 0.99^E). */
+export function enchantBonus(s: GameState, target: EnchantTarget): number {
+  const E = s.enchant[target] ?? 0;
+  const cap = ENCHANT_TARGETS.find((t) => t.id === target)!.cap;
+  return cap * (1 - 0.99 ** E);
 }
 
 /** A Herblore buff's effect while it's on (and there are doses left). */
@@ -112,7 +121,8 @@ export function gatherTime(s: GameState, n: NodeDef): number {
   }
   const tool = s.tools[n.tool];
   const penalty = tiersShort(s, n) === 1 ? UNDER_TIER_PENALTY : 1;
-  return (actionTime(BASE_ACTION.gather, n.rung) * penalty) / toolPower(tool.tier, tool.plus) / speedFor(s, n.skill);
+  const enchanted = 1 + enchantBonus(s, `tool:${n.tool}` as EnchantTarget);
+  return (actionTime(BASE_ACTION.gather, n.rung) * penalty) / (toolPower(tool.tier, tool.plus) * enchanted) / speedFor(s, n.skill);
 }
 
 export const gatherYield = (s: GameState, n: NodeDef): number =>
@@ -226,6 +236,8 @@ function baseStepDuration(s: GameState, job: Job): number {
     }
     case 'cook':
       return cookTime(s, dishById(job.dish));
+    case 'enchant':
+      return actionTime(BASE_ACTION.smithing, job.tier) / speedFor(s, 'magic');
   }
 }
 
@@ -234,7 +246,8 @@ export const jobRung = (job: Job): number =>
   job.kind === 'chain' ? 1
     : job.kind === 'gather' ? nodeById(job.node).rung
     : job.kind === 'craft' ? recipeById(job.recipe).rung
-      : job.kind === 'cook' ? rungForLevel(dishById(job.dish).level) : 1;
+      : job.kind === 'cook' ? rungForLevel(dishById(job.dish).level)
+        : job.kind === 'enchant' ? job.tier : 1;
 
 /** Seconds in an in-game day (town.ts owns the calendar; this avoids importing it here). */
 const DAY_SECONDS = 1200;
@@ -305,6 +318,18 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         if (rules.player) addXp(s, 'farming', 12 * xpPerAction(crop.rung));
       }
       j.task = undefined;
+      continue;
+    }
+    if (j.kind === 'enchant') {
+      const why = enchantLock(s, j.target, j.pool, j.tier);
+      if (why) { stop(s, w, rules, `Stopped enchanting: ${why}.`); break; }
+      const need = stepDuration(s, j) - j.t;
+      if (dt < need) { j.t += dt; dt = 0; break; }
+      dt -= need;
+      j.t = 0;
+      spendForEnchant(s, j.pool, j.tier);
+      s.enchant[j.target] = (s.enchant[j.target] ?? 0) + 1.2 ** (j.tier - 1);
+      if (rules.player) addXp(s, 'magic', xpPerAction(j.tier));
       continue;
     }
     if (j.kind === 'cook') {
@@ -384,6 +409,39 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
     }
   }
   return dt;
+}
+
+// ---------- Magic ----------
+
+/** Raw items of a pool at a tier (their gathering rung), with how many you have. */
+export function rawOfTier(s: GameState, pool: PoolId, tier: number): { item: ItemId; have: number }[] {
+  const rung = (item: ItemId) => NODES.find((n) => n.item === item)?.rung ?? CROPS.find((c) => c.id === item)?.rung ?? 0;
+  return (Object.keys(ITEMS) as ItemId[])
+    .filter((k) => ITEMS[k].pool === pool && rung(k) === tier)
+    .map((k) => ({ item: k, have: have(s, k) }));
+}
+
+/** The highest tier your Magic level lets you spend: one per 10 levels. */
+export const magicTier = (s: GameState): number => rungForLevel(level(s, 'magic'));
+
+export function enchantLock(s: GameState, target: EnchantTarget, pool: PoolId, tier: number): string | null {
+  if (!s.buildings.sanctum) return 'Needs the Sanctum';
+  if (tier > magicTier(s)) return `Tier ${tier} needs Magic ${(tier - 1) * 10}`;
+  if (target.startsWith('ring:') && !s.rings[target.slice(5) as RingId]) return 'Make that ring first';
+  const total = rawOfTier(s, pool, tier).reduce((a, x) => a + x.have, 0);
+  if (total < ENCHANT_ITEMS) return `Needs ${ENCHANT_ITEMS} tier-${tier} items from that pool`;
+  return null;
+}
+
+/** Spend 20 items of the tier, from whichever you have most of. */
+function spendForEnchant(s: GameState, pool: PoolId, tier: number): void {
+  let left = ENCHANT_ITEMS;
+  for (const x of rawOfTier(s, pool, tier).sort((a, b) => b.have - a.have)) {
+    const take = Math.min(left, Math.floor(x.have));
+    s.bank[x.item] = x.have - take;
+    left -= take;
+    if (left <= 0) break;
+  }
 }
 
 // ---------- Hireling chains ----------
@@ -756,7 +814,9 @@ export function build(s: GameState, id: BuildingId): string | null {
   const lock = buildingLock(s, id);
   if (lock) return fail(lock);
   if (!canAfford(s, b.cost)) return fail('Not enough materials');
+  if (id === 'sanctum' && !s.rings.hauler) return fail("Needs a Hauler's Ring to set in the altar");
   pay(s, b.cost);
+  if (id === 'sanctum') { delete s.rings.hauler; if (s.ringOn === 'hauler') s.ringOn = null; }
   s.buildings[id] = true;
   if (id === 'plot') s.beds = Array.from({ length: 3 }, () => ({ crop: 'potato' as ItemId, plantedAt: null, left: 0 }));
   addXp(s, 'construction', 20 * xpPerAction(1));
@@ -818,6 +878,7 @@ export function packLock(s: GameState, id: string): string | null {
   if (p.needs && !s.buildings[p.needs]) return `Needs ${BUILDINGS.find((b) => b.id === p.needs)!.name}`;
   if (p.smithing && level(s, 'smithing') < p.smithing) return `Needs Smithing ${p.smithing}`;
   if (p.crafting && level(s, 'crafting') < p.crafting) return `Needs Crafting ${p.crafting}`;
+  if (p.construction && level(s, 'construction') < p.construction) return `Needs Construction ${p.construction}`;
   return null;
 }
 
@@ -829,6 +890,7 @@ export function craftPack(s: GameState, id: string): string | null {
   if (p.cost) pay(s, p.cost);
   s.packId = id;
   if (p.crafting) addXp(s, 'crafting', 10 * xpPerAction(rungForLevel(p.crafting)));
+  if (p.construction) addXp(s, 'construction', 30 * xpPerAction(rungForLevel(p.construction)));
   log(s, `You now carry a ${p.name.toLowerCase()} (${p.carry}).`);
   return null;
 }

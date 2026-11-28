@@ -293,7 +293,7 @@ Bonuses have diminishing returns, shown here as a share of the cap:
 | Packs | +25% carry | Adds to Strength |
 | Gear | +25% weapon and armor power | Matters once Combat exists |
 
-The design intent is that enchanting spends raw materials, so it is where surplus goes when a pool is capped or you are away and the offline limit has filled the Storehouse. Gathering time per item and E per action both grow 1.2× per tier, so effort per point of E stays the same at every tier. Old tiers stay useful for E, and higher tiers are needed to level Magic at the usual pace. Hirelings cannot enchant.
+In v0.0.1 the Sanctum (30 firebricks, 20 titanium gears, a cut sapphire, Crafting 30, Construction 20) takes the Hauler's Ring as part of its cost, so you give the ring up. Magic's +0.25% of base per level applies to rings only once the Sanctum is built, and the Gear target waits for Combat. Tools, packs and the three rings can be enchanted. The design intent is that enchanting spends raw materials, so it is where surplus goes when a pool is capped or you are away and the offline limit has filled the Storehouse. Gathering time per item and E per action both grow 1.2× per tier, so effort per point of E stays the same at every tier. Old tiers stay useful for E, and higher tiers are needed to level Magic at the usual pace. Hirelings cannot enchant.
 
 ## Levels and XP
 
@@ -400,7 +400,7 @@ Every skill has a camp with the same three parts. Costs rise exponentially while
 | Storehouse | Raises the raw pool cap (gathering camps only) | Cap `200 × 1.09^n` |
 | Specialty | +0.5% input saving or luck | Smithing, Cooking, Herblore and Crafting use it for saving inputs |
 
-Construction levels from sawing planks at the Sawpit (its repeatable action, 12 s × 1.2^(rung − 1)) and from building and upgrading camps. Each level gives −0.2% camp cost, and the Inn (+6 minutes offline per level) and Roads (−1% trip time per level, −25% cap) belong to it.
+Construction levels from sawing planks at the Sawpit (its repeatable action, 12 s × 1.2^(rung − 1); hardwood from Construction 15) and from one-off builds: each building gives 20 actions of XP, Storehouse, Workbench and Workshop levels 5 + n, Inn levels 5 + n at the Inn's tier, town projects 50 actions at the project's level, and vehicles 30. Each level gives −0.2% camp cost, and the Inn (+6 minutes offline per level) and Roads (−1% trip time per level, −25% cap) belong to it.
 
 **Tools.** Each gather skill has one tool slot. See the tool rule under Gathering ladders: same tier is full speed, one tier below is ×4 time, two below can't gather.
 
