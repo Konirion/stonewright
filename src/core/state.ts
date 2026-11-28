@@ -1,4 +1,4 @@
-import { BuffId, BuildingId, EnchantTarget, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId, RECIPES, SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
+import { BuffId, BuildingId, EnchantTarget, MetalDef, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId, RECIPES, SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
 
 export type Job =
   /** Gathering: walk out (half the round trip), gather until the pack is full, walk back and deposit. */
@@ -14,7 +14,10 @@ export type Job =
   /** Cook one dish over and over at the Kitchen. */
   | { kind: 'cook'; dish: ItemId; t: number }
   /** Hirelings only: keep a production chain going (Kitchen hand, Smelter, Sawyer). */
-  | { kind: 'chain'; chain: ChainId; metal?: string; t: number };
+  | { kind: 'chain'; chain: ChainId; metal?: string; t: number }
+  /** Combat: walk out with food, fight until it runs out or the pack is full, walk home and deposit. */
+  | { kind: 'fight'; area: number; phase: 'out' | 'fight' | 'back'; t: number; foe?: number; wait?: number; eating?: boolean;
+      packed?: boolean; ko?: boolean; then?: Job | null };
 
 /** A farm bed: its chosen crop, when it was planted (game seconds) and how many items are left to harvest. */
 export interface Bed { crop: ItemId; plantedAt: number | null; left: number }
@@ -48,6 +51,8 @@ export interface Stats {
   crops: number; fish: number; dishes: number;
   /** Dishes eaten by hirelings, and the crowns that saved on wages. */
   meals?: number; mealSavings?: number;
+  /** Combat: kills, dishes eaten and knockouts. */
+  kills?: number; eaten?: number; knockouts?: number;
   shortcuts?: number;
 }
 
@@ -123,6 +128,16 @@ export interface GameState {
   altarItems: number;
   /** Altar upgrade level (0 to 5). */
   altarLevel: number;
+  /** Strength attribute XP (10% of gathering XP, plus combat). */
+  strength: number;
+  /** Current hit points. */
+  hp: number;
+  /** Worn combat gear: the metal in each slot. */
+  equip: Partial<Record<'Weapon' | 'Body' | 'Shield' | 'Helm', MetalDef['id']>>;
+  /** Combat style: which skill the damage you deal trains. */
+  style: 'accurate' | 'aggressive' | 'defensive' | 'controlled';
+  /** Kills in areas 3+ since the last sapphire. */
+  combatGemPity: number;
 }
 
 export function newGame(now = Date.now()): GameState {
@@ -175,6 +190,11 @@ export function newGame(now = Date.now()): GameState {
     altar: null,
     altarItems: 0,
     altarLevel: 0,
+    strength: 0,
+    hp: 10,
+    equip: {},
+    style: 'accurate',
+    combatGemPity: 0,
   };
 }
 

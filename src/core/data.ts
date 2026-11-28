@@ -3,7 +3,7 @@
 
 export type SkillId =
   | 'mining' | 'woodcutting' | 'fishing' | 'farming' | 'smithing'
-  | 'cooking' | 'herblore' | 'construction' | 'crafting' | 'magic';
+  | 'cooking' | 'herblore' | 'construction' | 'crafting' | 'magic' | 'attack' | 'defence';
 
 export const SKILLS: { id: SkillId; name: string; enabled: boolean }[] = [
   { id: 'mining', name: 'Mining', enabled: true },
@@ -16,6 +16,9 @@ export const SKILLS: { id: SkillId; name: string; enabled: boolean }[] = [
   { id: 'herblore', name: 'Herblore', enabled: true },
   { id: 'crafting', name: 'Crafting', enabled: true },
   { id: 'magic', name: 'Magic', enabled: true },
+  // Combat (design doc: Combat): Attack is accuracy, Defence is avoiding hits. Strength is an attribute.
+  { id: 'attack', name: 'Attack', enabled: true },
+  { id: 'defence', name: 'Defence', enabled: true },
 ];
 
 export type PoolId = 'ore' | 'timber' | 'fish' | 'farm';
@@ -201,7 +204,7 @@ export const TOOL_BARS = 4; // a new pickaxe or axe costs 4 bars at every tier
 
 export type Cost = Partial<Record<ItemId, number>>;
 
-export type BuildingId = 'furnace' | 'anvil' | 'sawpit' | 'plot' | 'dock' | 'kitchen' | 'bench' | 'workshop' | 'still' | 'sanctum';
+export type BuildingId = 'furnace' | 'anvil' | 'sawpit' | 'plot' | 'dock' | 'kitchen' | 'bench' | 'workshop' | 'still' | 'sanctum' | 'yard';
 export interface BuildingDef {
   id: BuildingId; name: string; desc: string; cost: Cost; requires?: BuildingId;
   /** Skill levels needed to build it (Skills and unlocks). */
@@ -223,6 +226,8 @@ export const BUILDINGS: BuildingDef[] = [
   { id: 'still', name: 'Still', desc: 'Opens Herblore: brew herbs into potion doses for buffs.', cost: { pipes: 20, planks: 30, stone: 30 }, skills: { farming: 10 }, requires: 'plot' },
   // Titanium age: the Sanctum (firebricks, titanium gears, a Hauler's Ring and a cut sapphire). Opens Magic.
   { id: 'sanctum', name: 'Sanctum', desc: "Opens Magic: enchant rings, tools and packs with surplus raw materials. Uses up a Hauler's Ring.", cost: { firebricks: 30, gears: 20, cutSapphire: 1 }, skills: { crafting: 30, construction: 20 } },
+  // Titanium age (Skills and unlocks): the Training Yard (titanium bars, firebricks, Cooking 10, a weapon). Opens combat.
+  { id: 'yard', name: 'Training Yard', desc: 'Opens combat: Attack and Defence. You need a weapon to train with.', cost: { titaniumBar: 6, firebricks: 20, hardPlanks: 30 }, skills: { cooking: 10 }, requires: 'kitchen' },
   // Workshop: global hireling upgrades (Tool Racks, Harnesses, Mentors).
   { id: 'workshop', name: 'Workshop', desc: 'Upgrades for every hireling: Tool Racks (speed), Harnesses (carry), Mentors (rate).', cost: { hardPlanks: 40, hinges: 20, bricks: 40 }, skills: { construction: 15 } },
 ];
@@ -402,11 +407,12 @@ export const ALTAR_MAX = 5;
 export const altarEfficiency = (lv: number): number => 0.5 + 0.05 * lv;
 /** Cost of going from level n to n + 1: cut sapphires and titanium bars. */
 export const altarCost = (n: number): Partial<Record<ItemId, number>> => ({ cutSapphire: n + 1, titaniumBar: 10 * (n + 1) });
-export type EnchantTarget = 'ring:hauler' | 'ring:wayfarer' | 'ring:prospector' | 'tool:pickaxe' | 'tool:axe' | 'pack';
+export type EnchantTarget = 'ring:hauler' | 'ring:wayfarer' | 'ring:prospector' | 'tool:pickaxe' | 'tool:axe' | 'pack' | 'gear';
 export const ENCHANT_TARGETS: { id: EnchantTarget; name: string; cap: number; effect: string }[] = [
   { id: 'tool:pickaxe', name: 'Pickaxe', cap: 0.25, effect: 'tool power' },
   { id: 'tool:axe', name: 'Axe', cap: 0.25, effect: 'tool power' },
   { id: 'pack', name: 'Pack', cap: 0.25, effect: 'carry' },
+  { id: 'gear', name: 'Combat gear', cap: 0.25, effect: 'weapon and armour power' },
   { id: 'ring:hauler', name: "Hauler's Ring", cap: 0.5, effect: "of the ring's base effect" },
   { id: 'ring:wayfarer', name: "Wayfarer's Ring", cap: 0.5, effect: "of the ring's base effect" },
   { id: 'ring:prospector', name: "Prospector's Ring", cap: 0.5, effect: "of the ring's base effect" },
@@ -470,3 +476,16 @@ export function storehouseCost(pool: PoolId, n: number): Cost {
   if (n >= 20) c.gears = g(1);
   return c;
 }
+
+/**
+ * Combat (design doc: Combat): one enemy per area at the area's unlock level + 5, tuned in sim/sim8_combat.py to
+ * about 18 s a kill (8% longer per area), a max hit of 15% of a same-level player's HP, and food eaten at about 40%
+ * of an hour of cooking at that tier. `accuracy` is their accuracy rating; `defence` is a level.
+ */
+export interface EnemyDef { area: number; name: string; level: number; hp: number; maxHit: number; accuracy: number; defence: number; project?: ProjectId }
+export const ENEMIES: EnemyDef[] = [
+  { area: 1, name: 'Quarry rat', level: 6, hp: 8, maxHit: 2, accuracy: 9, defence: 6 },
+  { area: 2, name: 'Hill boar', level: 15, hp: 15, maxHit: 3, accuracy: 8, defence: 15 },
+  { area: 3, name: 'Pit wolf', level: 25, hp: 26, maxHit: 5, accuracy: 8, defence: 25 },
+  { area: 4, name: 'Far-bank brigand', level: 35, hp: 45, maxHit: 6, accuracy: 9, defence: 35, project: 'bridge' },
+];

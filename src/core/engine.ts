@@ -10,6 +10,7 @@ import {
   tripTime, workbenchSpeed, xpPerAction, yieldBonus,
 } from './formulas';
 import { GameState, Job } from './state';
+import { addStrength, fightStep, leaveFight, runFight, strengthLevel } from './combat';
 
 const LOG_MAX = 60;
 
@@ -55,7 +56,10 @@ export const itemCap = (s: GameState, item: ItemId): number | null => {
 };
 
 export const packCapacity = (s: GameState): number =>
-  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack')));
+  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (strengthLevel(s) - 1)));
+
+/** Strength: +0.5% pack capacity per level (Attributes). */
+export const STRENGTH_CARRY = 0.005;
 
 /** The worn ring's effect: base × (1 + 0.05 × plus). Only one ring at a time. */
 export function ringEffect(s: GameState, effect: string): number {
@@ -104,6 +108,7 @@ export function tiersShort(s: GameState, n: NodeDef): number {
 const SKILL_LABEL: Record<string, string> = {
   mining: 'Mining', woodcutting: 'Woodcutting', fishing: 'Fishing', farming: 'Farming', smithing: 'Smithing',
   cooking: 'Cooking', construction: 'Construction', crafting: 'Crafting', herblore: 'Herblore', magic: 'Magic',
+  attack: 'Attack', defence: 'Defence',
 };
 
 /** "a Bronze", "an Iron". */
@@ -187,7 +192,7 @@ export function recipeShort(s: GameState, r: RecipeDef): string | null {
 
 /** Anyone who can work a job. GameState is your own worker; each hireling is another. */
 export interface Worker { job: Job | null; pack: Partial<Record<ItemId, number>> }
-interface WorkerRules { name: string | null; carry: number; player: boolean; quiet?: boolean; /** Trip-time multiplier from a vehicle. */ tripMult?: number }
+export interface WorkerRules { name: string | null; carry: number; player: boolean; quiet?: boolean; /** Trip-time multiplier from a vehicle. */ tripMult?: number }
 
 /** Hirelings carry a hired satchel (Hirelings: hauling). */
 export const HIRELING_CARRY = 20;
@@ -284,7 +289,7 @@ function overflow(s: GameState, item: ItemId, n: number): number {
 }
 
 /** Deposit a pack into the Storehouse. Raw items above their cap feed the altar, or are lost. */
-function deposit(s: GameState, w: Worker, rules: WorkerRules): void {
+export function deposit(s: GameState, w: Worker, rules: WorkerRules): void {
   let lost = 0;
   let drawn = 0;
   for (const [k, v] of Object.entries(w.pack) as [ItemId, number][]) {
@@ -314,6 +319,7 @@ export function stepDuration(s: GameState, job: Job, player = true): number {
 
 function stepDurationFor(s: GameState, job: Job, player: boolean, tripMult = 1): number {
   let d = baseStepDuration(s, job);
+  if (job.kind === 'fight') return fightStep(s, job);
   if (job.kind === 'gather' && job.phase !== 'gather') d *= tripMult * (job.short ? 0.5 : 1);
   if (!player) return d;
   const trip = job.kind === 'gather' && job.phase !== 'gather' ? 1 - ringEffect(s, 'trip time') : 1;
@@ -339,6 +345,8 @@ function baseStepDuration(s: GameState, job: Job): number {
       return cookTime(s, dishById(job.dish));
     case 'enchant':
       return actionTime(BASE_ACTION.smithing, job.tier) / speedFor(s, 'magic');
+    case 'fight':
+      return fightStep(s, job);
   }
 }
 
@@ -348,7 +356,7 @@ export const jobRung = (job: Job): number =>
     : job.kind === 'gather' ? nodeById(job.node).rung
     : job.kind === 'craft' ? recipeById(job.recipe).rung
       : job.kind === 'cook' ? rungForLevel(dishById(job.dish).level)
-        : job.kind === 'enchant' ? job.tier : 1;
+        : job.kind === 'enchant' ? job.tier : job.kind === 'fight' ? job.area : 1;
 
 /** Seconds in an in-game day (town.ts owns the calendar; this avoids importing it here). */
 const DAY_SECONDS = 1200;
@@ -361,6 +369,7 @@ function startJob(next: Job | null): Job | null {
 /** Switch a worker to a new job. If they're out gathering, they walk home and deposit first. */
 export function setWorkerJob(w: Worker, next: Job | null): void {
   const j = w.job;
+  if (j && j.kind === 'fight') { leaveFight(w as GameState, next); return; }
   if (j && j.kind === 'gather') {
     const half = tripTime(nodeById(j.node).rung) / 2;
     if (j.phase === 'out') w.job = { ...j, phase: 'back', t: Math.max(0, half * (j.short ? 0.5 : 1) - j.t), then: next, short: j.short };
@@ -393,6 +402,11 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
   while (dt > 1e-9 && w.job && guard++ < 1_000_000) {
     const j = w.job;
     if (j.kind === 'trade' || j.kind === 'chain') break; // traders work at Morning; chains run through runChain
+    if (j.kind === 'fight') {
+      if (!rules.player) { stop(s, w, rules, "Hirelings don't fight yet."); break; }
+      dt = runFight(s, dt);
+      continue;
+    }
     if (j.kind === 'farm') {
       if (!s.buildings.plot) { stop(s, w, rules, 'Stopped: needs the Plot.'); break; }
       if (j.task === undefined || j.bed === undefined || !farmTaskValid(s, j.bed, j.task)) {
@@ -485,7 +499,10 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
             log(s, `${rules.name ? `${rules.name} found` : 'You found'} a sapphire!`);
           }
         }
-        if (rules.player) addXp(s, n.skill, xpPerAction(n.rung));
+        if (rules.player) {
+          addXp(s, n.skill, xpPerAction(n.rung));
+          addStrength(s, 0.1 * xpPerAction(n.rung)); // Strength: 10% of every gathering action's XP
+        }
         if (packCount(w) >= rules.carry) { j.phase = 'back'; j.short = undefined; }
       } else {
         deposit(s, w, rules);
@@ -761,12 +778,16 @@ export function cookShort(s: GameState, d: DishDef): string | null {
   return canAfford(s, cookInputs(s, d)) ? null : 'Not enough fish, crops or logs';
 }
 
-/** Reproducible random roll for cooking (seeded by the save and an attempt counter). */
-function rollUnder(s: GameState, p: number): boolean {
+/** Reproducible random number in [0, 1) (seeded by the save and a roll counter). */
+export function rand01(s: GameState): number {
   let t = (s.seed ^ Math.imul(++s.cookRolls, 2654435761)) >>> 0;
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296 < p;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+function rollUnder(s: GameState, p: number): boolean {
+  return rand01(s) < p;
 }
 
 // ---------- Leadership and hirelings ----------
@@ -963,6 +984,7 @@ export function build(s: GameState, id: BuildingId): string | null {
   if (lock) return fail(lock);
   if (!canAfford(s, b.cost)) return fail('Not enough materials');
   if (id === 'sanctum' && !s.rings.hauler) return fail("Needs a Hauler's Ring to set in the altar");
+  if (id === 'yard' && !s.equip.Weapon && !METALS.some((m) => have(s, gearItem(m.id, 'Weapon')) >= 1)) return fail('Needs a weapon to train with');
   pay(s, b.cost);
   if (id === 'sanctum') { delete s.rings.hauler; if (s.ringOn === 'hauler') s.ringOn = null; }
   s.buildings[id] = true;

@@ -18,7 +18,7 @@ Run sims with `python3 -I`.
 
 ## Decisions that are settled
 
-- Ten skills: Mining, Woodcutting, Fishing, Farming, Smithing, Cooking, Herblore, Construction, Crafting, Magic. Combat is later and only has hooks.
+- Twelve skills: Mining, Woodcutting, Fishing, Farming, Smithing, Cooking, Herblore, Construction, Crafting, Magic, plus Attack and Defence for melee combat (added 2026-11-28). Strength, Agility and Leadership are attributes.
 - Eight metals on ten rungs (Bronze, Iron, Steel, Titanium, Cobalt, Mithril, Adamantine, Orichalcum). Levels 70 and 90 have no new metal.
 - One active job at a time, up to 5 hirelings later at reduced rates, no hireling levels.
 - Four capped raw pools, uncapped crafted goods, offline limit 4 hours.

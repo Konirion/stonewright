@@ -4,7 +4,7 @@
 
 ## Overview
 
-Adventurescape is a slow, Kittens-style idle game with RuneScape-style tiers: one active job at a time, capped raw stockpiles, uncapped crafted goods, and every percentage bonus earned slowly. Simulated, a single skill takes about 57 hours of active play to reach level 100 (gathering) and up to 143 hours (Crafting), or about 885 active hours for all ten skills before hirelings, potions and ascension. Farming runs alongside on real-time growth and takes about 9 to 12 days of check-ins to reach 100.
+Adventurescape is a slow, Kittens-style idle game with RuneScape-style tiers: one active job at a time, capped raw stockpiles, uncapped crafted goods, and every percentage bonus earned slowly. Simulated, a single skill takes about 57 hours of active play to reach level 100 (gathering) and up to 143 hours (Crafting), or about 885 active hours for the ten non-combat skills before hirelings, potions and ascension, plus about 160 for Attack and Defence. Farming runs alongside on real-time growth and takes about 9 to 12 days of check-ins to reach 100.
 
 **Pillars**
 
@@ -322,7 +322,7 @@ levelCost(L) = 150 \times 1.075^{L-1} \qquad xpPerAction(tier) = \frac{levelCost
 | Smithing, Herblore, Construction | 3.8 | 9.2 | 16 | 32 | 115 |
 | Crafting | 4.8 | 12 | 19 | 41 | 143 |
 
-All ten skills to 100 take about 885 active hours (926 with Farming counted as a gathering skill, as the earlier sims did) before hirelings, potions, ascension bonuses and overlap. Gathering the inputs for a processing skill trains the gathering skill at the same time, so real totals run lower.
+The ten non-combat skills to 100 take about 885 active hours (Attack and Defence add about 160 more; see Combat) (926 with Farming counted as a gathering skill, as the earlier sims did) before hirelings, potions, ascension bonuses and overlap. Gathering the inputs for a processing skill trains the gathering skill at the same time, so real totals run lower.
 
 ## Gathering, hauling and travel
 
@@ -353,7 +353,7 @@ Three stats run 1 to 99 on the same XP curve as skills, and you never train them
 
 | Stat | Gains XP from | Effect per level | At level 99 |
 |---|---|---|---|
-| Strength | 10% of every gathering action's XP, plus a share of combat XP | +0.5% pack capacity and +0.5% melee damage | about ×1.5 carry |
+| Strength | 10% of every gathering action's XP, plus combat XP (all of it on Aggressive, 10% on other styles) | +0.5% pack capacity and +0.5% melee damage | about ×1.5 carry |
 | Agility | Each trip walked (5 actions' XP at the area's tier) | +0.5% chance per trip leg to find a shortcut that halves that leg | 49.5% chance, averaging −24.5% |
 | Leadership | Hours your hirelings work, commissions and achievements | +0.1 points of hireling rate, and unlocks hireling slots 2 to 5 | +9.8 points |
 
@@ -654,11 +654,11 @@ burn = clamp\left(0.5 - 0.012 \times (cookingLevel - dishLevel),\ 0.01,\ 0.5\rig
 
 A new dish's first level takes about 145 attempts instead of 80. The Kitchen's Specialty part cuts burn by 0.5 points per level.
 
-## Combat (proposed 2026-11-28, not built)
+## Combat
 
 Melee only, fought as a job like everything else: pick an area, walk out with food in your pack, fight until the food runs out or the pack is full of loot, walk home and deposit. Numbers come from `sim/sim8_combat.py`.
 
-**Skills.** Two new skills, **Attack** (accuracy) and **Defence** (avoiding hits), on the usual curve. **Strength** stays an attribute and sets your max hit. That makes twelve skills, which changes a settled decision, so it needs your OK. Hitpoints stay derived, not trained:
+**Skills.** Two skills, **Attack** (accuracy) and **Defence** (avoiding hits), on the usual curve, which makes twelve skills (decided 2026-11-28). **Strength** stays an attribute and sets your max hit. Hitpoints stay derived, not trained:
 
 ```latex
 combatLevel = \lfloor (Attack + Strength + Defence) / 3 \rfloor \qquad HP = 10 + \lfloor 0.9 \times (combatLevel - 1) \rfloor
@@ -720,17 +720,19 @@ Kills and food an hour include walking and eating, at 85% efficiency, with a 50-
 
 **Food and the pack.** Food and loot share your pack. The pack is what makes better dishes worth cooking: in area 9, Shrimp Hash lets you fight 59% of each trip and the best dish 68%, and you eat 43 dishes an hour instead of 13. Strength, packs, the Handcart and the Burden potion all help combat for the same reason.
 
-**Getting knocked out.** At 0 HP you're carried home. You keep your gear, and the loot in your pack is lost. When the food runs out you walk home on your own and the job stops, with an in-world log line ("You've run out of food and head home.").
+**Getting knocked out.** At 0 HP you're carried home. You keep your gear, and everything in your pack is lost. When you're below half HP with no food left, you walk home on your own ("You've run out of food and head home."), deposit, heal, pack more food if the Storehouse has any, and go back out. HP refills whenever you get home. Worn gear leaves the Storehouse, so commissions and traders can't take it.
 
 **Loot.** Each kill drops one item into your pack:
 
 - Mostly raw items of that area's tier (ore, logs, fish, crops and herb seeds), which go into the capped pools. Overflow goes to the altar as usual.
-- A few crowns, small next to commissions.
+- Crowns: 1 kill in 4 drops the area's number of crowns, about a quarter of what commissions pay for the same time.
 - Gems as rare drops: sapphire from area 3, ruby from area 5, with a pity counter like Mining's.
 
 Nothing new to gather or sell is added.
 
-**Unlock.** The Training Yard (Titanium age: titanium bars, firebricks, Cooking 10 and a weapon) opens combat. You arrive with Strength already in the 20s or 30s from gathering, so the first areas go quickly.
+**Unlock.** The Training Yard (Titanium age: 6 titanium bars, 20 firebricks, 30 hardwood planks, Cooking 10 and a weapon to train with, after the Kitchen) opens combat. You arrive with Strength already in the 20s or 30s from gathering, so the first areas go quickly. Saves from before Strength existed start it at 1.
+
+**In v0.0.1** areas 1 to 4 are open: the Quarry rat, Hill boar, Pit wolf and Far-bank brigand (across the River Bridge). You bring up to half your pack in your best dishes. The engine's rates land close to the sim: an hour at matched level gives 136 kills and 75 dishes in area 2 (sim: 133 and 71), and 115 kills in area 4 (sim: 109). Strength's +0.5% carry per level is live too.
 
 **Later.** Hooks only for now:
 
@@ -769,12 +771,12 @@ These numbers ignore hirelings, potions and the Inn, so real runs will be shorte
 
 ## Open questions
 
-- [ ] Is 926 hours for all ten skills (57 hours for a gathering skill) the right size? Lower the 80 actions per level to shorten it.
+- [ ] Is 926 hours for the ten non-combat skills (57 hours for a gathering skill) the right size? Lower the 80 actions per level to shorten it.
 - [ ] Should ascension keep camps, or reset them too?
 - [x] Decimal bars or whole-bar batches when smelting? Decimal (slices), as the Smelting section describes.
 - [ ] Should hirelings auto-haul stash to the storehouse once you own a cart?
 - [ ] Whether levels 70 and 90 should ever get a new metal.
-- [ ] Combat (proposed in the Combat section): OK the two new skills (Attack, Defence), then enemy names, bosses and hireling guards.
+- [ ] Combat: areas 5 to 10 and their enemies (with Cobalt and later), bosses, hireling guards and ranged.
 - [ ] Should crafted goods have any sink besides tier trials, enchanting and Workshop levels?
 - [ ] Should crafted goods (bars, food, potions) also show x/y caps in the Storehouse, or stay uncapped?
 - [ ] Should buffs switch off at 0 doses, or fade instead?

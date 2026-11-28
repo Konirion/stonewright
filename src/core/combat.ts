@@ -1,0 +1,282 @@
+// Combat (design doc: Combat). Melee only, fought as a job: walk out with food, fight until the food runs out or the
+// pack is full of loot, walk home and deposit. Numbers are tuned in sim/sim8_combat.py. No DOM.
+import { ENEMIES, EnemyDef, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem } from './data';
+import { healFor, levelFromXp, tripTime } from './formulas';
+import { GameState, Job } from './state';
+import { addXp, deposit, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility } from './engine';
+import { AGILITY_ACTIONS_PER_TRIP } from './data';
+import { xpPerAction } from './formulas';
+
+export type GearSlot = (typeof GEAR_PIECES)[number]['slot'];
+export type Style = 'accurate' | 'aggressive' | 'defensive' | 'controlled';
+export const STYLES: { id: Style; name: string; trains: string }[] = [
+  { id: 'accurate', name: 'Accurate', trains: 'Attack' },
+  { id: 'aggressive', name: 'Aggressive', trains: 'Strength' },
+  { id: 'defensive', name: 'Defensive', trains: 'Defence' },
+  { id: 'controlled', name: 'Controlled', trains: 'all three' },
+];
+
+/** Both sides swing every 2.4 s; a new enemy turns up 3 s after a kill. */
+export const SWING = 2.4;
+export const RESPAWN = 3;
+/** XP per point of damage dealt: 0.46 × 1.25^(area − 1). */
+export const xpPerDamage = (area: number): number => 0.46 * 1.25 ** (area - 1);
+/** Metal power from Tiers: 1.15^(rung − 1). */
+export const power = (rung: number): number => 1.15 ** (rung - 1);
+/** Armour shares of a full set. */
+export const ARMOUR_SHARE: Record<Exclude<GearSlot, 'Weapon'>, number> = { Body: 0.5, Shield: 0.3, Helm: 0.2 };
+/** Gem drops in combat: sapphires from area 3, with a pity counter. */
+/** Chance a kill drops crowns (the area's number of them). */
+export const CROWN_CHANCE = 0.25;
+export const COMBAT_GEM = { minArea: 3, chance: 1 / 200, pity: 400 };
+
+export const enemyByArea = (area: number): EnemyDef => ENEMIES.find((e) => e.area === area)!;
+const metal = (id: MetalDef['id']) => METALS.find((m) => m.id === id)!;
+
+// ---------- Strength (an attribute: 10% of gathering XP, plus combat XP) ----------
+
+export const strengthLevel = (s: GameState): number => Math.min(99, levelFromXp(s.strength));
+
+export function addStrength(s: GameState, xp: number): void {
+  const before = strengthLevel(s);
+  s.strength += xp;
+  const after = strengthLevel(s);
+  if (after > before) log(s, `Strength level ${after}!`);
+}
+
+// ---------- Stats ----------
+
+export const combatLevel = (s: GameState): number => Math.floor((level(s, 'attack') + strengthLevel(s) + level(s, 'defence')) / 3);
+export const maxHp = (s: GameState): number => 10 + Math.floor(0.9 * (combatLevel(s) - 1));
+
+const gearMult = (s: GameState): number => 1 + enchantBonus(s, 'gear');
+export const weaponPower = (s: GameState): number => (s.equip.Weapon ? power(metal(s.equip.Weapon).rung) * gearMult(s) : 0);
+export function armour(s: GameState): number {
+  let a = 0;
+  for (const [slot, share] of Object.entries(ARMOUR_SHARE) as [Exclude<GearSlot, 'Weapon'>, number][]) {
+    const m = s.equip[slot];
+    if (m) a += share * power(metal(m).rung);
+  }
+  return a * gearMult(s);
+}
+export const accuracy = (s: GameState): number => (level(s, 'attack') + 8) * weaponPower(s);
+export const defenceRating = (s: GameState): number => (level(s, 'defence') + 8) * (1 + 0.25 * armour(s));
+export const maxHit = (s: GameState): number => Math.floor(1 + ((strengthLevel(s) + 8) * weaponPower(s) / 4) * (1 + ringEffect(s, 'melee damage')));
+export const enemyDefence = (e: EnemyDef): number => (e.defence + 8) * (1 + 0.25 * power(e.area));
+export const hitChance = (s: GameState, e: EnemyDef): number => {
+  const a = accuracy(s);
+  return a / (a + enemyDefence(e));
+};
+export const theirHitChance = (s: GameState, e: EnemyDef): number => e.accuracy / (e.accuracy + defenceRating(s));
+
+// ---------- Equipment ----------
+
+/** Wielding needs Attack at the metal's level; armour needs Defence. */
+export function equipLock(s: GameState, slot: GearSlot, m: MetalDef['id']): string | null {
+  const def = metal(m);
+  const skill = slot === 'Weapon' ? 'attack' : 'defence';
+  if (level(s, skill) < def.level) return `Needs ${skill === 'attack' ? 'Attack' : 'Defence'} ${def.level}`;
+  if (s.equip[slot] !== m && have(s, gearItem(m, slot)) < 1) return 'You have none';
+  return null;
+}
+
+/** Wear a piece (it leaves the Storehouse) or take it off (null). */
+export function equip(s: GameState, slot: GearSlot, m: MetalDef['id'] | null): string | null {
+  if (m && s.equip[slot] === m) return null;
+  if (m) {
+    const lock = equipLock(s, slot, m);
+    if (lock) return lock;
+  }
+  if (s.job?.kind === 'fight' && s.job.phase !== 'back' && slot === 'Weapon' && !m) return 'Not mid-fight';
+  const old = s.equip[slot];
+  if (old) s.bank[gearItem(old, slot)] = have(s, gearItem(old, slot)) + 1;
+  if (m) {
+    s.bank[gearItem(m, slot)] = have(s, gearItem(m, slot)) - 1;
+    s.equip[slot] = m;
+  } else delete s.equip[slot];
+  return null;
+}
+
+// ---------- Food and loot ----------
+
+const fishRung = (fish: ItemId) => NODES.find((n) => n.item === fish)!.rung;
+const cropRung = (crop: ItemId) => CROPS.find((c) => c.id === crop)!.rung;
+export const dishHeal = (dish: ItemId): number => {
+  const d = DISHES.find((x) => x.id === dish)!;
+  return healFor(fishRung(d.fish), cropRung(d.crop));
+};
+const foods = (): ItemId[] => DISHES.map((d) => d.id).sort((a, b) => dishHeal(b) - dishHeal(a));
+export const foodIn = (bag: Partial<Record<ItemId, number>>): number => foods().reduce((a, f) => a + Math.floor(bag[f] ?? 0), 0);
+
+/** Before each trip: bring up to half your pack in your best dishes. */
+function packFood(s: GameState): void {
+  let room = Math.floor(packCapacity(s) / 2) - foodIn(s.pack);
+  for (const f of foods()) {
+    if (room <= 0) break;
+    const take = Math.min(room, Math.floor(have(s, f)));
+    if (take <= 0) continue;
+    s.bank[f] = have(s, f) - take;
+    s.pack[f] = (s.pack[f] ?? 0) + take;
+    room -= take;
+  }
+}
+
+/** Raw items of the area's tier: ore, logs, fish and crops. */
+export const areaLoot = (area: number): ItemId[] => [
+  ...new Set([...NODES.filter((n) => n.rung === area).map((n) => n.item), ...CROPS.filter((c) => c.rung === area).map((c) => c.id)]),
+];
+
+// ---------- Areas and the fight job ----------
+
+export function fightLock(s: GameState, area: number): string | null {
+  const e = enemyByArea(area);
+  if (!s.buildings.yard) return 'Needs the Training Yard';
+  if (e.project && !s.projects.includes(e.project)) return 'Needs the River Bridge (Town projects)';
+  if (!s.equip.Weapon) return 'Wield a weapon first';
+  return null;
+}
+
+export const fightJob = (area: number): Job => ({ kind: 'fight', area, phase: 'out', t: 0 });
+
+type FightJob = Extract<Job, { kind: 'fight' }>;
+
+function legTime(s: GameState, j: FightJob): number {
+  // The same trips as gathering, with the Handcart, the Wayfarer's Ring and Haste.
+  const cart = s.cartHolders.includes('you') ? 0.85 : 1;
+  return (tripTime(j.area) / 2) * cart * (1 - ringEffect(s, 'trip time'));
+}
+
+/** Seconds the current fight step takes (for progress bars). */
+export function fightStep(s: GameState, j: FightJob): number {
+  if (j.phase === 'fight') return j.wait ? RESPAWN : SWING;
+  return legTime(s, j);
+}
+
+function giveXp(s: GameState, dmg: number, area: number): void {
+  const x = dmg * xpPerDamage(area);
+  switch (s.style) {
+    case 'accurate': addXp(s, 'attack', x); addStrength(s, 0.1 * x); break;
+    case 'aggressive': addStrength(s, x); break;
+    case 'defensive': addXp(s, 'defence', x); addStrength(s, 0.1 * x); break;
+    case 'controlled': addXp(s, 'attack', x / 3); addXp(s, 'defence', x / 3); addStrength(s, x / 3); break;
+  }
+}
+
+function eat(s: GameState): boolean {
+  for (const f of foods()) {
+    if ((s.pack[f] ?? 0) >= 1) {
+      s.pack[f] = (s.pack[f] ?? 0) - 1;
+      if ((s.pack[f] ?? 0) <= 1e-9) delete s.pack[f];
+      s.hp = Math.min(maxHp(s), s.hp + dishHeal(f));
+      s.stats.eaten = (s.stats.eaten ?? 0) + 1;
+      return true;
+    }
+  }
+  return false;
+}
+
+function goHome(j: FightJob): void {
+  j.phase = 'back';
+  j.t = 0;
+  j.foe = undefined;
+  j.wait = undefined;
+}
+
+function kill(s: GameState, j: FightJob, e: EnemyDef): void {
+  s.stats.kills = (s.stats.kills ?? 0) + 1;
+  const loot = areaLoot(j.area);
+  const item = loot[Math.floor(rand01(s) * loot.length)];
+  s.pack[item] = (s.pack[item] ?? 0) + 1;
+  // A few crowns, about a quarter of what commissions pay for the same time (1 in 4 kills drops the area's number).
+  if (rand01(s) < CROWN_CHANCE) s.crowns += j.area;
+  if (j.area >= COMBAT_GEM.minArea) {
+    s.combatGemPity += 1;
+    if (s.combatGemPity >= COMBAT_GEM.pity || rand01(s) < COMBAT_GEM.chance) {
+      s.combatGemPity = 0;
+      s.bank.sapphire = have(s, 'sapphire') + 1;
+      log(s, `The ${e.name.toLowerCase()} dropped a sapphire!`);
+    }
+  }
+  j.foe = undefined;
+  j.wait = RESPAWN;
+}
+
+/** Run the player's fight job for dt seconds. Returns leftover time if the job stopped. */
+export function runFight(s: GameState, dt: number): number {
+  let guard = 0;
+  while (dt > 1e-9 && s.job?.kind === 'fight' && guard++ < 1_000_000) {
+    const j = s.job;
+    const e = enemyByArea(j.area);
+    if (j.phase === 'out' && j.t === 0 && !j.packed) {
+      const lock = fightLock(s, j.area);
+      if (lock) { log(s, `Stopped fighting: ${lock}.`); s.job = null; break; }
+      packFood(s);
+      j.packed = true;
+    }
+    const need = fightStep(s, j) - j.t;
+    if (dt < need) { j.t += dt; dt = 0; break; }
+    dt -= need;
+    j.t = 0;
+    if (j.phase === 'out') {
+      j.phase = 'fight';
+      continue;
+    }
+    if (j.phase === 'back') {
+      if (j.ko) {
+        // Knocked out: carried home, the loot in your pack is lost (food you hadn't eaten too).
+        s.pack = {};
+        j.ko = undefined;
+      } else {
+        deposit(s, s, { name: null, carry: packCapacity(s), player: true });
+        addAgility(s, AGILITY_ACTIONS_PER_TRIP * xpPerAction(j.area));
+      }
+      s.hp = maxHp(s);
+      if (j.then !== undefined) { const next = j.then; s.job = null; setWorkerJob(s, next); continue; }
+      j.phase = 'out';
+      j.packed = false;
+      continue;
+    }
+    // Fighting.
+    if (j.wait) { j.wait = undefined; continue; }
+    if (j.foe === undefined) j.foe = e.hp;
+    if (j.eating) j.eating = false;
+    else if (rand01(s) < hitChance(s, e)) {
+      const dmg = Math.min(j.foe, 1 + Math.floor(rand01(s) * maxHit(s)));
+      j.foe -= dmg;
+      giveXp(s, dmg, j.area);
+      if (j.foe <= 0) {
+        kill(s, j, e);
+        if (packCount(s) >= packCapacity(s)) { hint(s, 'Your pack is full of spoils. You head home.'); goHome(j); }
+        continue;
+      }
+    }
+    if (rand01(s) < theirHitChance(s, e)) s.hp -= 1 + Math.floor(rand01(s) * e.maxHit);
+    if (s.hp <= 0) {
+      s.hp = 0;
+      s.stats.knockouts = (s.stats.knockouts ?? 0) + 1;
+      log(s, `The ${e.name.toLowerCase()} knocked you out. You wake up at home; the spoils in your pack are gone.`);
+      goHome(j);
+      j.ko = true;
+      continue;
+    }
+    if (s.hp < maxHp(s) / 2) {
+      if (eat(s)) j.eating = true;
+      else { hint(s, "You've run out of food and head home."); goHome(j); }
+    }
+  }
+  return dt;
+}
+
+/** Leaving a fight for another job: walk home first (the loot comes with you). */
+export function leaveFight(s: GameState, next: Job | null): void {
+  const j = s.job as FightJob;
+  if (j.phase === 'back') { j.then = next; return; }
+  const walked = j.phase === 'out' ? j.t : legTime(s, j);
+  j.phase = 'back';
+  j.t = Math.max(0, legTime(s, j) - walked);
+  j.foe = undefined;
+  j.wait = undefined;
+  j.then = next;
+}
+
+export const itemName = (id: ItemId) => ITEMS[id].name;

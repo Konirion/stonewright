@@ -1,6 +1,6 @@
 import './style.css';
 import {
-  HANDCART, CHAINS, altarCost, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
+  HANDCART, CHAINS, altarCost, ENEMIES, gearItem, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from '../core/data';
 import {
@@ -22,6 +22,10 @@ import {
   ACHIEVEMENTS, SLOTS, assign, dailyWage, hire, hireLock, hirelingJobs, jobId, payNow, slotGates, turnAway,
 } from '../core/hirelings';
 import { GameState, clearLocal, deserialize, loadLocal, newGame, saveLocal, serialize } from '../core/state';
+import {
+  GearSlot, STYLES, Style, combatLevel, dishHeal, enemyByArea, equip, equipLock, fightJob, fightLock, foodIn, hitChance, maxHit, maxHp,
+  strengthLevel, theirHitChance,
+} from '../core/combat';
 
 // ---------- State and boot ----------
 
@@ -58,6 +62,7 @@ function section(id: string, label: string, body: string, open = true): string {
 /** The building that opens each skill. Mining, Woodcutting and Construction are open from the start. */
 const SKILL_BUILDING: Partial<Record<SkillId, BuildingId>> = {
   smithing: 'furnace', farming: 'plot', fishing: 'dock', cooking: 'kitchen', crafting: 'bench', herblore: 'still', magic: 'sanctum',
+  attack: 'yard', defence: 'yard',
 };
 const skillOpen = (id: SkillId): boolean => {
   const b = SKILL_BUILDING[id];
@@ -158,7 +163,9 @@ function renderSkills(): string {
     <div class="bar"><i data-lead></i></div></div>`;
   const agi = `<div class="skill attr" title="${fmt(state.agility)} XP · ${(shortcutChance(state) * 100).toFixed(1)}% shortcut chance per trip leg"><span>Agility</span><span class="lv">${agilityLevel(state)}</span>
     <div class="bar"><i data-agi></i></div></div>`;
-  return `<h2>Skills</h2><div class="list">${rows}</div><div class="section-label">Attributes</div>${lead}${agi}`;
+  const str = `<div class="skill attr" title="${fmt(state.strength)} XP · sets your max hit and adds to your carry"><span>Strength</span><span class="lv">${strengthLevel(state)}</span>
+    <div class="bar"><i data-str></i></div></div>`;
+  return `<h2>Skills</h2><div class="list">${rows}</div><div class="section-label">Attributes</div>${str}${agi}${lead}`;
 }
 
 function jobTitle(): { title: string; phase: string } {
@@ -182,6 +189,13 @@ function jobTitle(): { title: string; phase: string } {
   if (j.kind === 'cook') return { title: `Cooking ${ITEMS[j.dish].name}`, phase: 'At the Kitchen' };
   if (j.kind === 'chain') return { title: 'Chain', phase: '' };
   if (j.kind === 'enchant') return { title: `Enchanting: ${ENCHANT_TARGETS.find((t) => t.id === j.target)!.name}`, phase: `At the Sanctum · tier ${j.tier} ${POOL_NAMES[j.pool].toLowerCase()}` };
+  if (j.kind === 'fight') {
+    const e = enemyByArea(j.area);
+    const then = j.phase === 'back' && j.then !== undefined ? (j.then === null ? ', then stopping' : ', then switching jobs') : '';
+    const phase = j.phase === 'out' ? `Walking out to area ${j.area}` : j.phase === 'fight' ? (j.wait ? 'Waiting for the next one' : `Fighting a ${e.name.toLowerCase()}`)
+      : j.ko ? 'Being carried home' : `Walking home with the spoils${then}`;
+    return { title: `Fighting: ${e.name}s`, phase };
+  }
   const r = recipeById(j.recipe);
   return { title: r.name, phase: `At the ${BUILDINGS.find((b) => b.id === r.station)!.name}` };
 }
@@ -201,8 +215,18 @@ function renderJob(): string {
         <div class="bar big pack"><i style="width:${Math.min(100, (packCount(state) / cap) * 100)}%"></i></div></div>
         <div class="job-row-label"><span>Hauling efficiency here</span><span>${Math.round(eff * 100)}% · trip ${dur(tripTime(n.rung))}</span></div>`;
     }
+    if (j.kind === 'fight') {
+      const cap = packCapacity(state);
+      const hpMax = maxHp(state);
+      const foe = j.phase === 'fight' && j.foe !== undefined ? ` · their HP ${j.foe}/${enemyByArea(j.area).hp}` : '';
+      body += `<div><div class="job-row-label"><span>Hitpoints</span><span>${Math.max(0, Math.round(state.hp))} / ${hpMax}${foe}</span></div>
+        <div class="bar big hp"><i style="width:${Math.max(0, Math.min(100, (state.hp / hpMax) * 100))}%"></i></div></div>
+        <div><div class="job-row-label"><span>Pack</span><span>${fmt(foodIn(state.pack))} food · ${fmt(packCount(state) - foodIn(state.pack))} spoils · ${cap} slots</span></div>
+        <div class="bar big pack"><i style="width:${Math.min(100, (packCount(state) / cap) * 100)}%"></i></div></div>`;
+    }
     body += '</div><div class="job-btns">';
     if (j.kind === 'gather' && j.phase !== 'back') body += btn('home', 'Head home and deposit');
+    if (j.kind === 'fight' && j.phase !== 'back') body += btn('home', 'Head home');
     body += btn('stop', 'Stop') + '</div>';
   }
   const goal = nextGoal();
@@ -222,6 +246,7 @@ function isActive(kind: string, id: string): boolean {
   if (j.kind === 'craft' && kind === 'craft') return j.recipe === id;
   if (j.kind === 'cook' && kind === 'cook') return j.dish === id;
   if (j.kind === 'farm' && kind === 'farm') return true;
+  if (j.kind === 'fight' && kind === 'fight') return String(j.area) === id && j.then === undefined;
   return false;
 }
 
@@ -511,6 +536,36 @@ function altarRow(): string {
   return `${lv}<div class="cost">Attune: ${costHtml(altarCost(state.altarLevel))}</div>${lock ? `<div class="lock">${lock}</div>` : ''}`;
 }
 
+const GEAR_SLOTS: GearSlot[] = ['Weapon', 'Body', 'Shield', 'Helm'];
+
+function renderCombat(): string {
+  const hpMax = maxHp(state);
+  const styles = STYLES.map((st) => `<option value="${st.id}"${state.style === st.id ? ' selected' : ''}>${st.name} (trains ${st.trains})</option>`).join('');
+  const gear = GEAR_SLOTS.map((slot) => {
+    const opts = METALS.map((m) => {
+      const owned = state.equip[slot] === m.id || have(state, gearItem(m.id, slot)) >= 1;
+      if (!owned) return '';
+      const lock = state.equip[slot] === m.id ? null : equipLock(state, slot, m.id);
+      return `<option value="${m.id}"${state.equip[slot] === m.id ? ' selected' : ''}${lock ? ' disabled' : ''}>${m.name}${lock ? ` (${lock})` : ''}</option>`;
+    }).join('');
+    return `<label class="assign">${slot} <select data-equip="${slot}" aria-label="${slot}"><option value="">Nothing</option>${opts}</select></label>`;
+  }).join('');
+  const food = DISHES.filter((d) => have(state, d.id) >= 1).map((d) => `${fmt(have(state, d.id))} ${ITEMS[d.id].name} (heals ${dishHeal(d.id).toFixed(1)})`).join(', ');
+  const areas = nextLockedOnly(ENEMIES, (e) => !!fightLock(state, e.area) && fightLock(state, e.area) !== 'Wield a weapon first').map((e) => {
+    const lock = fightLock(state, e.area);
+    if (lock && lock !== 'Wield a weapon first') return `<div class="row unknown"><div><div class="name">❔ Something across the river</div><div class="lock">${lock}</div></div></div>`;
+    const active = isActive('fight', String(e.area));
+    const tip = `You hit ${Math.round(hitChance(state, e) * 100)}% of the time; they hit you ${Math.round(theirHitChance(state, e) * 100)}% of the time`;
+    return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">⚔️ ${e.name}</div><div class="meta">Lv ${e.level} · area ${e.area} · hits up to ${e.maxHit}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+      ${active ? '<span class="meta">Fighting</span>' : btn(`fight:${e.area}`, 'Fight', { disabled: !!lock, primary: !lock })}</div>`;
+  }).join('');
+  return `<div class="rows"><p class="hint">Walk out with food, fight until it runs out or your pack is full of spoils, then come home. Better food goes further in a pack.</p>
+    <div class="board-head"><span>⚔️ Combat level ${combatLevel(state)} · HP ${Math.round(state.hp)}/${hpMax} · max hit ${maxHit(state)}</span></div>
+    <div class="row"><div><label class="assign">Style <select data-style aria-label="Combat style">${styles}</select></label>${gear}
+      <div class="meta">${food ? `Food in the Storehouse: ${food}. You take up to half your pack.` : 'No food in the Storehouse. Cook something, or you\'ll head home whenever you\'re hurt.'}</div></div></div>
+    <div class="section-label">Areas</div>${areas}</div>`;
+}
+
 function renderHerblore(): string {
   if (!state.buildings.still) {
     const lock = buildingLock(state, 'still');
@@ -687,6 +742,7 @@ function renderWork(): string {
   if (sk === 'crafting') return renderCrafting();
   if (sk === 'herblore') return renderHerblore();
   if (sk === 'magic') return renderMagic();
+  if (sk === 'attack' || sk === 'defence') return renderCombat();
   return renderConstruction();
 }
 
@@ -756,6 +812,8 @@ function render(): void {
   put('bank-body', renderBank());
   put('log', renderLog());
   // Continuous bars are set directly so the panels above only rebuild on real changes.
+  const strBar = document.querySelector<HTMLElement>('[data-str]');
+  if (strBar) strBar.style.width = `${levelProgress(state.strength) * 100}%`;
   const agiBar = document.querySelector<HTMLElement>('[data-agi]');
   if (agiBar) agiBar.style.width = `${levelProgress(state.agility) * 100}%`;
   const leadBar = document.querySelector<HTMLElement>('[data-lead]');
@@ -818,6 +876,7 @@ function act(a: string): void {
     case 'wear': wearRing(state, x as RingId); break;
     case 'workshop': err = upgradeWorkshop(state, x as WorkshopTrack); break;
     case 'altarup': err = upgradeAltar(state); break;
+    case 'fight': setJob(state, fightJob(Number(x))); break;
     case 'seenend': state.seenEnd = true; banner = ''; break;
     case 'cart': err = buildCart(state); break;
     case 'cartme': err = assignCart(state, 'you', x === 'give'); break;
@@ -888,6 +947,14 @@ document.addEventListener('pointerdown', (e) => {
   act(b.dataset.act!);
 });
 document.addEventListener('change', (e) => {
+  const equipSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-equip]');
+  if (equipSel) {
+    const err = equip(state, equipSel.dataset.equip as GearSlot, equipSel.value === '' ? null : equipSel.value as (typeof METALS)[number]['id']);
+    if (err) log(state, err, Date.now());
+    saveLocal(state); render(); return;
+  }
+  const styleSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-style]');
+  if (styleSel) { state.style = styleSel.value as Style; saveLocal(state); render(); return; }
   const altarSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-altar]');
   if (altarSel) {
     setAltar(state, altarSel.value === '' ? null : altarSel.value as EnchantTarget);

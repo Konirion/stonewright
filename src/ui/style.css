@@ -234,3 +234,4 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .crew-chip.meta { color: var(--muted); }
 .crew-chip.good { color: var(--ink); }
 @media (max-width: 640px) { .menu-pop { right: auto; left: 0; } }
+.bar.hp i { background: var(--bad); }
