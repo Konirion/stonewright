@@ -73,3 +73,13 @@ Played a copy of a late save with every system open: combat with all five areas,
 ## Working well
 
 The crew strip, the hireling status lines, the "Next" goal, hiding drop uses until found, the "biting now" and "frenzy!" tags, the Roads row and the combat job panel (HP bar, food and spoils) all read clearly. Nothing scrolls sideways at phone width.
+
+# Phone layout (2026-11-28)
+
+Chosen: a bottom bar with skill chips (option B of two mockups; the other was a Kittens-style side rail). On screens 640 px and narrower:
+- **Bottom bar:** a fixed bar with Work, Build, Town, Crew, Store and More (the Journal and the log). Town and Crew show a dot when a commission or an applicant needs you. Only the chosen section shows, so the Storehouse and log no longer sit at the bottom of a long scroll.
+- **Skill chips:** the skills you've discovered are a swipeable row of chips at the top of Work, replacing the Skills panel on phones.
+- **Current job:** a one-line strip just above the bar, with its progress, is always visible. Tap it to jump back to Work.
+- **Bigger buttons:** row buttons, tabs and the bar are at least 44 px tall.
+- **Taps, not scrolls:** buttons act only on a tap, not when a scroll starts on them.
+- **Desktop and tablet** keep the three-column layout.

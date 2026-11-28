@@ -46,6 +46,8 @@ const ui = {
   /** Collapsible sections the player has toggled (id → open). */
   open: {} as Record<string, boolean>,
   menuOpen: false,
+  /** Phones: the Storehouse is its own section of the bottom bar. */
+  mobileStore: false,
   logFilter: 'all' as 'all' | 'events' | 'hints',
 };
 
@@ -898,6 +900,31 @@ function renderWork(): string {
   return renderConstruction();
 }
 
+/** Phones only (CSS hides it on wider screens): the current job in one line, then the bottom bar. */
+function renderMobileNav(): string {
+  const { title, phase } = jobTitle();
+  const active = ui.mobileStore ? 'store' : ui.actionsTab === 'journal' ? 'more' : ui.actionsTab;
+  const dot = (on: boolean) => (on ? '<b class="mdot" aria-label="needs you"></b>' : '');
+  const items: [string, string, string, boolean][] = [
+    ['work', '⛏️', 'Work', false],
+    ['build', '🏗️', 'Build', false],
+    ...(state.board.unlocked ? [
+      ['town', '🏘️', 'Town', state.board.list.some((c) => !deliverLock(state, c))] as [string, string, string, boolean],
+      ['crew', '🧑‍🔧', 'Crew', !!state.applicant] as [string, string, string, boolean],
+    ] : []),
+    ['store', '📦', 'Store', false],
+    ['more', '📜', 'More', false],
+  ];
+  return `<button class="mjob" data-act="mtab:work" aria-label="Current job: ${title}"><span class="mjob-title">${title}</span><span class="mjob-phase">${phase}</span><span class="bar"><i data-step></i></span></button>
+    <div class="mtabs">${items.map(([id, icon, label, d]) => `<button class="${active === id ? 'on' : ''}" data-act="mtab:${id}" aria-label="${label}"><span aria-hidden="true">${icon}</span>${label}${dot(d)}</button>`).join('')}</div>`;
+}
+
+/** Phones only: the skills you've discovered as a swipeable row of chips at the top of Work. */
+function renderSkillChips(): string {
+  return `<div class="skill-chips">${SKILLS.filter((s) => skillOpen(s.id)).map((s) =>
+    `<button class="${ui.skill === s.id && ui.actionsTab === 'work' ? 'on' : ''}" data-act="skill:${s.id}">${s.name} <span>${level(state, s.id)}</span></button>`).join('')}</div>`;
+}
+
 function renderActions(): string {
   const skillName = SKILLS.find((x) => x.id === ui.skill)!.name;
   const tabs: [string, string][] = [['work', skillName], ['build', 'Build']];
@@ -910,7 +937,7 @@ function renderActions(): string {
   const tabHtml = `<div class="tabs" role="tablist">${tabs.map(([id, l]) => `<button role="tab" aria-selected="${ui.actionsTab === id}" class="${ui.actionsTab === id ? 'on' : ''}" data-act="atab:${id}">${l}</button>`).join('')}</div>`;
   const t = ui.actionsTab;
   const body = t === 'build' ? renderConstruction() : t === 'town' ? renderCommissions() + renderTown() : t === 'crew' ? renderHirelings() : t === 'journal' ? renderJournal() : renderWork();
-  return tabHtml + body;
+  return tabHtml + (t === 'work' ? renderSkillChips() : '') + body;
 }
 
 const BANK_TABS: SkillId[] = ['mining', 'woodcutting', 'fishing', 'farming', 'smithing', 'cooking', 'crafting', 'herblore', 'construction', 'attack'];
@@ -980,6 +1007,8 @@ function render(): void {
   put('actions', renderActions());
   put('bank-body', renderBank());
   put('log', renderLog());
+  put('mnav', renderMobileNav());
+  document.body.dataset.mtab = ui.mobileStore ? 'store' : ui.actionsTab === 'journal' ? 'more' : ui.actionsTab;
   // Continuous bars are set directly so the panels above only rebuild on real changes.
   const strBar = document.querySelector<HTMLElement>('[data-str]');
   if (strBar) strBar.style.width = `${levelProgress(state.strength) * 100}%`;
@@ -1000,10 +1029,10 @@ function render(): void {
   if (refreshLeft) refreshLeft.textContent = dur(secondsToRefresh(state.time));
   const hand = document.querySelector<HTMLElement>('[data-dayhand]');
   if (hand) hand.style.transform = `rotate(${(state.time % DAY_S) / DAY_S * 360}deg)`;
-  const step = document.querySelector<HTMLElement>('[data-step]');
-  if (step && state.job) {
+  const steps = document.querySelectorAll<HTMLElement>('[data-step]'); // the job panel, and the phone's job strip
+  if (steps.length && state.job) {
     const d = stepDuration(state, state.job);
-    step.style.width = `${Math.min(100, (state.job.t / d) * 100)}%`;
+    steps.forEach((el) => { el.style.width = `${Math.min(100, (state.job!.t / d) * 100)}%`; });
     const lbl = document.querySelector<HTMLElement>('[data-step-label]');
     if (lbl) lbl.textContent = `${Math.max(0, d - state.job.t).toFixed(1)} s left`;
   }
@@ -1085,8 +1114,14 @@ function act(a: string): void {
     case 'upg': err = upgradeTool(state, x as ToolSlot); break;
     case 'pack': err = craftPack(state, x); break;
     case 'store': err = upgradeStorehouse(state, x as PoolId); break;
-    case 'atab': ui.actionsTab = x; break;
-    case 'skill': ui.skill = x as SkillId; ui.actionsTab = x === 'construction' ? 'build' : 'work'; break;
+    case 'atab': ui.actionsTab = x; ui.mobileStore = false; break;
+    case 'skill': ui.skill = x as SkillId; ui.actionsTab = x === 'construction' ? 'build' : 'work'; ui.mobileStore = false; break;
+    case 'mtab':
+      // Phones: the bottom bar. Store shows the Storehouse; More is the Journal plus the log.
+      ui.mobileStore = x === 'store';
+      if (x !== 'store') ui.actionsTab = x === 'more' ? 'journal' : x;
+      window.scrollTo({ top: 0 });
+      break;
     case 'sect': ui.open[x] = y !== '1'; break; // y is whether it was open
     case 'btab': ui.bankTab = x as SkillId; break;
     case 'dismiss': banner = ''; break;
