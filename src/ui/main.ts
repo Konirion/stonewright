@@ -77,8 +77,14 @@ const SKILL_BUILDING: Partial<Record<SkillId, BuildingId>> = {
   attack: 'yard', defence: 'yard',
 };
 const skillOpen = (id: SkillId): boolean => {
+  if (state.xp[id] > 0) return true; // anything you've trained stays visible
   const b = SKILL_BUILDING[id];
-  return !b || !!state.buildings[b] || level(state, id) > 1;
+  if (id === 'cooking') {
+    // Every dish needs a fish: Cooking appears once there's a Kitchen and something to cook.
+    const fish = NODES.filter((n) => n.skill === 'fishing').some((n) => have(state, n.item) >= 1);
+    return !!state.buildings.kitchen && (fish || state.stats.fish > 0);
+  }
+  return !b || !!state.buildings[b];
 };
 
 /** A short pointer at what to do next; vague on purpose. */
@@ -165,12 +171,12 @@ function renderTop(): string {
 }
 
 function renderSkills(): string {
-  const rows = SKILLS.map((s) => {
-    const open = skillOpen(s.id);
+  // Skills you haven't discovered yet don't show at all; they appear once their building is up.
+  const rows = SKILLS.filter((s) => skillOpen(s.id)).map((s) => {
     const lv = level(state, s.id);
     const on = (ui.actionsTab === 'work' && ui.skill === s.id) || (s.id === 'construction' && ui.actionsTab === 'build');
-    return `<button class="skill skill-nav${open ? '' : ' off'}${on ? ' on' : ''}" data-act="skill:${s.id}" title="${open ? fmt(state.xp[s.id]) + ' XP' : 'Not discovered yet'}">
-      <span>${s.name}</span><span class="lv">${open ? lv : '?'}</span>
+    return `<button class="skill skill-nav${on ? ' on' : ''}" data-act="skill:${s.id}" title="${fmt(state.xp[s.id])} XP">
+      <span>${s.name}</span><span class="lv">${lv}</span>
       <div class="bar"><i data-xp="${s.id}"></i></div></button>`;
   }).join('');
   const lead = `<div class="skill attr" title="${fmt(state.leadership)} XP"><span>Leadership</span><span class="lv">${leadershipLevel(state)}</span>
@@ -909,13 +915,15 @@ function renderActions(): string {
 
 const BANK_TABS: SkillId[] = ['mining', 'woodcutting', 'fishing', 'farming', 'smithing', 'cooking', 'crafting', 'herblore', 'construction', 'attack'];
 function renderBank(): string {
-  const held = BANK_TABS.filter((t) => Object.values(ITEMS).some((i) => i.tab === t && state.bank[i.id] !== undefined));
+  // Raw items (capped pools) show even at 0, so you can see the cap; everything else only while you have some.
+  const shown = (i: (typeof ITEMS)[ItemId]) => state.bank[i.id] !== undefined && (!!i.pool || have(state, i.id) >= 0.01);
+  const held = BANK_TABS.filter((t) => Object.values(ITEMS).some((i) => i.tab === t && shown(i)));
   if (held.length && !held.includes(ui.bankTab)) ui.bankTab = held[0];
   const tabs = held.length > 1 ? `<div class="tabs">${held.map((t) => `<button class="${ui.bankTab === t ? 'on' : ''}" data-act="btab:${t}">${SKILLS.find((s) => s.id === t)!.name}</button>`).join('')}</div>` : '';
   const q = ui.search.trim().toLowerCase();
   const items = (Object.values(ITEMS))
     .filter((i) => (q ? i.name.toLowerCase().includes(q) : i.tab === ui.bankTab))
-    .filter((i) => state.bank[i.id] !== undefined);
+    .filter((i) => shown(i));
   const grid = items.length
     ? `<div class="items">${items.map((i) => {
       const cap = itemCap(state, i.id);
@@ -1121,6 +1129,9 @@ let pointerAt = 0;
 document.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   if (ui.menuOpen && !(e.target as HTMLElement).closest('.top-actions')) { ui.menuOpen = false; render(); }
+  // Mouse clicks act on press, so a button that re-renders under the cursor still registers. Touch and pen wait
+  // for the click event below, which the browser only fires for a tap, not a scroll or a drag.
+  if (e.pointerType !== 'mouse') return;
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]');
   if (!b || b.disabled) return;
   pointerAt = performance.now();
@@ -1178,7 +1189,7 @@ document.addEventListener('change', (e) => {
 document.addEventListener('click', (e) => {
   if (performance.now() - pointerAt < 800) return;
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]');
-  if (b && !b.disabled) act(b.dataset.act!); // keyboard activation
+  if (b && !b.disabled) act(b.dataset.act!); // taps on a phone, and keyboard activation
 });
 
 render();
