@@ -178,7 +178,7 @@ The game is played ironman: nothing is traded or sold, and every item comes from
 
 Building costs in parts: Plot 50 nails (5 iron bars), Dock 80 nails (8 bars), Still 20 pipes (5 bars), Kitchen 16 hinges (2 steel bars), Bunkhouse 24 hinges (3 steel bars).
 
-**Vehicles.** Packs come from Crafting, but vehicles are built with Construction and need Smithing parts. Their metal is cheap next to gear; the planks are the long pole.
+**Vehicles.** Packs come from Crafting, but vehicles are built with Construction and need Smithing parts. Their metal is cheap next to gear; the planks are the long pole. **In v0.0.1 vehicles add a little carry and mostly cut travel time**, because shorter trips are what keeps far areas efficient: the Handcart carries 100 and makes trips 15% shorter. Each Handcart you build goes to you first, then to your hirelings in order, which is where most of its value is (a hireling with a cart gathers about 25 to 30% more in areas 3 and 4). The carry figures in the table below are the original draft and should be revisited the same way for later vehicles.
 
 | Vehicle | Construction level | Recipe | Carry | Ore hours |
 |---|---|---|---|---|
@@ -350,7 +350,7 @@ Three stats run 1 to 99 on the same XP curve as skills, and you never train them
 | Stat | Gains XP from | Effect per level | At level 99 |
 |---|---|---|---|
 | Strength | 10% of every gathering action's XP, plus a share of combat XP | +0.5% pack capacity and +0.5% melee damage | about ×1.5 carry |
-| Agility | Each trip walked | −0.25% trip time, stacking with Roads | −24.5% |
+| Agility | Each trip walked (5 actions' XP at the area's tier) | +0.5% chance per trip leg to find a shortcut that halves that leg | 49.5% chance, averaging −24.5% |
 | Leadership | Hours your hirelings work, commissions and achievements | +0.1 points of hireling rate, and unlocks hireling slots 2 to 5 | +9.8 points |
 
 Gathering alone gets Strength to about level 86 by the time all four gathering skills reach 100 (a hand estimate, not simulated), and combat finishes it. Strength applies to the packs you carry. Hirelings have no levels, so they use Harnesses (a Workshop track) instead. Leadership's XP sources and slot gates are in Hirelings, Leadership and achievements.

@@ -34,6 +34,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'greenThumb', name: 'Green Thumb', desc: 'Harvest 500 crops', xp: 300, progress: (s) => [s.stats.crops, 500] },
   { id: 'angler', name: 'Angler', desc: 'Catch 500 fish', xp: 300, progress: (s) => [s.stats.fish, 500] },
   { id: 'chef', name: 'Chef', desc: 'Cook 250 dishes', xp: 300, progress: (s) => [s.stats.dishes, 250] },
+  { id: 'pathfinder', name: 'Pathfinder', desc: 'Take 100 shortcuts', xp: 300, progress: (s) => [s.stats.shortcuts ?? 0, 100] },
   { id: 'collector', name: 'Collector', desc: 'Display 3 gear sets in the Trophy Hall', xp: 1000, progress: (s) => [s.trophies.length, 3] },
   { id: 'townBuilder', name: 'Town Builder', desc: 'Finish all four town projects', xp: 2000, progress: (s) => [s.projects.length, 4] },
   { id: 'yearOne', name: 'Year One', desc: 'Reach Year 2 on the calendar', xp: 500, progress: (s) => [Math.floor(s.time / (1200 * 365)), 1] },

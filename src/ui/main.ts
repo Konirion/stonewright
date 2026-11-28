@@ -1,10 +1,10 @@
 import './style.css';
 import {
-  BED_YIELD, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
+  HANDCART, BED_YIELD, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from '../core/data';
 import {
-  UNDER_TIER_PENALTY, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
+  UNDER_TIER_PENALTY, agilityLevel, buildCart, cartLock, hirelingHasCart, shortcutChance, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
   build, buildingLock, canAfford, craftPack, craftTool, gatherTime, gatherYield, have,
   headHome, itemCap, level, log, withArticle, leadershipLevel, hirelingRate, hirelingRateFor, HIRELING_CARRY, nodeById, nodeLock, packCapacity, packCount, packLock, recipeById, recipeLock,
   recipeShort, recipeTime, setJob, trialProgress, stepDuration, tiersShort, toolCraftCost, toolCraftLock, toolUpgradeInfo,
@@ -84,7 +84,8 @@ function renderTop(): string {
   const ring = state.ringOn ? ` · 💍 ${RINGS.find((r) => r.id === state.ringOn)!.name}${state.rings[state.ringOn]?.plus ? ` +${state.rings[state.ringOn]!.plus}` : ''}` : '';
   const on = (Object.keys(state.buffs) as BuffId[]);
   const buffs = on.length ? ` · 🧪 ${on.map((b) => `${BUFFS.find((x) => x.id === b)!.name} ${'I II III IV V'.split(' ')[state.buffs[b]!]}`).join(', ')} (${fmt(have(state, 'doses'))} doses)` : '';
-  return `Total level ${total} · Carry ${packCapacity(state)} (${PACKS.find((p) => p.id === state.packId)!.name})${crowns}${ring}${buffs}`;
+  const carrier = state.carts >= 1 ? HANDCART.name : PACKS.find((p) => p.id === state.packId)!.name;
+  return `Total level ${total} · Carry ${packCapacity(state)} (${carrier})${crowns}${ring}${buffs}`;
 }
 
 function renderSkills(): string {
@@ -96,7 +97,9 @@ function renderSkills(): string {
   }).join('');
   const lead = `<div class="skill attr" title="${fmt(state.leadership)} XP"><span>Leadership</span><span class="lv">${leadershipLevel(state)}</span>
     <div class="bar"><i data-lead></i></div></div>`;
-  return `<h2>Skills</h2><div class="list">${rows}</div><div class="section-label">Attributes</div>${lead}`;
+  const agi = `<div class="skill attr" title="${fmt(state.agility)} XP · ${(shortcutChance(state) * 100).toFixed(1)}% shortcut chance per trip leg"><span>Agility</span><span class="lv">${agilityLevel(state)}</span>
+    <div class="bar"><i data-agi></i></div></div>`;
+  return `<h2>Skills</h2><div class="list">${rows}</div><div class="section-label">Attributes</div>${lead}${agi}`;
 }
 
 function jobTitle(): { title: string; phase: string } {
@@ -107,7 +110,8 @@ function jobTitle(): { title: string; phase: string } {
     const verb = n.skill === 'mining' ? 'Mining' : n.skill === 'fishing' ? 'Fishing' : 'Chopping';
     const then = j.phase === 'back' && j.then !== undefined
       ? j.then === null ? ', then stopping' : ', then switching jobs' : '';
-    const phase = j.phase === 'out' ? `Walking out to area ${n.rung}` : j.phase === 'gather' ? 'Gathering into your pack' : `Walking back to the storehouse${then}`;
+    const sc = j.short ? ' · shortcut!' : '';
+    const phase = j.phase === 'out' ? `Walking out to area ${n.rung}${sc}` : j.phase === 'gather' ? 'Gathering into your pack' : `Walking back to the storehouse${then}${sc}`;
     return { title: `${verb}: ${n.name}`, phase };
   }
   if (j.kind === 'trade') return { title: 'Trading', phase: 'At the market stall' };
@@ -322,7 +326,18 @@ function renderConstruction(): string {
       ${btn(`store:${p}`, 'Upgrade', { disabled: !canAfford(state, cost) })}</div>`;
   }).join('');
   return `<div class="rows"><div class="section-label">Sawpit</div>${saw}<div class="section-label">Buildings</div>${b}
-    <div class="section-label">Storehouse capacity</div>${st}<div class="section-label">Workbenches</div>${benches}${renderWorkshop()}</div>`;
+    <div class="section-label">Storehouse capacity</div>${st}<div class="section-label">Workbenches</div>${benches}${renderVehicles()}${renderWorkshop()}</div>`;
+}
+
+function renderVehicles(): string {
+  const lock = cartLock(state);
+  const ok = !lock && canAfford(state, HANDCART.cost);
+  const crew = Math.max(0, state.carts - 1);
+  const who = state.carts === 0 ? 'none yet' : `you${crew ? ` and ${crew} hireling${crew > 1 ? 's' : ''}` : ''}`;
+  const next = state.carts === 0 ? 'you' : state.hirelings[state.carts - 1]?.name ?? 'your next hireling';
+  return `<div class="section-label">Vehicles</div><div class="row"><div><div class="name">🛒 Handcart × ${state.carts}</div>
+    <div class="meta">Carry ${HANDCART.carry}, trips −${Math.round((1 - HANDCART.tripMult) * 100)}%. In use by ${who}. The next one goes to ${next}.</div>
+    <div class="cost">${costHtml(HANDCART.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn('cart', 'Build', { disabled: !ok, primary: ok })}</div>`;
 }
 
 function renderWorkshop(): string {
@@ -476,11 +491,12 @@ function renderHirelings(): string {
     const opts = [`<option value="">Idle</option>`, ...jobs.map((o) => `<option value="${o.id}"${o.id === current ? ' selected' : ''}>${o.label}</option>`)];
     if (current && !jobs.some((o) => o.id === current)) opts.push(`<option value="${current}" selected>${current}</option>`);
     const status = h.unpaid ? '<span class="lock">Unpaid: waiting for their wage</span>' : h.job ? '<span class="good">Working</span>' : '<span class="meta">Idle</span>';
+    const cartNote = hirelingHasCart(state, state.hirelings.indexOf(h)) ? ' · has a Handcart' : '';
     const chainNote = h.job?.kind === 'chain'
       ? ` · ${h.step ? `now: ${stepLabel(h.step)}` : 'waiting: stock is full or inputs are missing'}` : '';
     const fed = h.fedBonus ? ` · well fed: +${Math.round(h.fedBonus * 100)} points` : state.buildings.kitchen ? ' · ate at the Inn' : '';
     return `<div class="row"><div><div class="name">🧑‍🔧 ${h.name}</div><div class="meta">${h.name.split(' ')[0]} ${h.story}.</div>
-      <div class="meta">${status} · ${Math.round(hirelingRateFor(state, h) * 1000) / 10}% of your speed${h.job?.kind === 'chain' ? ' (−10% on a chain)' : ''}${fed} · carries ${HIRELING_CARRY}${chainNote}</div>
+      <div class="meta">${status} · ${Math.round(hirelingRateFor(state, h) * 1000) / 10}% of your speed${h.job?.kind === 'chain' ? ' (−10% on a chain)' : ''}${fed} · carries ${hirelingHasCart(state, state.hirelings.indexOf(h)) ? HANDCART.carry : HIRELING_CARRY}${cartNote}${chainNote}</div>
       <label class="assign">Job <select data-hire-job="${h.id}" aria-label="Job for ${h.name}">${opts.join('')}</select></label>
       ${h.job?.kind === 'chain' && h.job.chain !== 'kitchen' ? `<label class="assign">Stop at <select data-chain-target="${h.id}" aria-label="Stock target for ${h.name}">${[25, 50, 100, 200, 400, 800].map((n) => `<option value="${n}"${(h.chainTarget ?? (h.job?.kind === 'chain' && h.job.chain === 'sawyer' ? 200 : 100)) === n ? ' selected' : ''}>${n} ${h.job?.kind === 'chain' && h.job.chain === 'sawyer' ? 'planks' : 'bars'}</option>`).join('')}</select></label>` : ''}</div>
       ${h.unpaid ? btn(`paynow:${h.id}`, `Pay ${wage}`, { disabled: state.crowns < wage, primary: state.crowns >= wage }) : ''}</div>`;
@@ -606,6 +622,8 @@ function render(): void {
   put('bank-body', renderBank());
   put('log', renderLog());
   // Continuous bars are set directly so the panels above only rebuild on real changes.
+  const agiBar = document.querySelector<HTMLElement>('[data-agi]');
+  if (agiBar) agiBar.style.width = `${levelProgress(state.agility) * 100}%`;
   const leadBar = document.querySelector<HTMLElement>('[data-lead]');
   if (leadBar) leadBar.style.width = `${levelProgress(state.leadership) * 100}%`;
   for (const s of SKILLS) {
@@ -666,6 +684,7 @@ function act(a: string): void {
     case 'wear': wearRing(state, x as RingId); break;
     case 'workshop': err = upgradeWorkshop(state, x as WorkshopTrack); break;
     case 'seenend': state.seenEnd = true; banner = ''; break;
+    case 'cart': err = buildCart(state); break;
     case 'enchant': setJob(state, { kind: 'enchant', target: ui.enchTarget, pool: ui.enchPool, tier: ui.enchTier, t: 0 }); break;
     case 'deliver': err = deliver(state, Number(x)); break;
     case 'inn': err = upgradeInn(state); break;

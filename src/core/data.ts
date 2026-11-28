@@ -374,9 +374,21 @@ export const PACKS: PackDef[] = [
   { id: 'satchel', name: 'Satchel', carry: 20, cost: { cord: 12 }, crafting: 1, needs: 'bench' },
   { id: 'backpack', name: 'Backpack', carry: 40, cost: { cord: 24, rivets: 20 }, crafting: 10, needs: 'bench' },
   { id: 'packFrame', name: 'Pack Frame', carry: 80, cost: { cord: 30, hardPlanks: 8, hinges: 12 }, crafting: 20, needs: 'bench' },
-  // Vehicles are built with Construction and need Smithing parts; the planks are the long pole.
-  { id: 'handcart', name: 'Handcart', carry: 150, cost: { gears: 8, nails: 20, hardPlanks: 24 }, construction: 30, needs: 'sawpit' },
 ];
+
+/**
+ * Vehicles are built with Construction and need Smithing parts. They add a little carry and mostly cut travel time,
+ * because shorter trips are what keeps far areas efficient. Each one you build goes to you first, then to your
+ * hirelings in order.
+ */
+export const HANDCART = { name: 'Handcart', carry: 100, tripMult: 0.85, construction: 30, cost: { gears: 8, nails: 20, hardPlanks: 24 } as Cost };
+
+/**
+ * Agility (1 to 99) levels from trips you walk: 5 actions' XP at the area's tier per trip. Each leg of a trip has a
+ * chance of Agility × 0.5% (49.5% at 99) to find a shortcut that halves it, which averages the doc's −24.5% at 99.
+ */
+export const AGILITY_ACTIONS_PER_TRIP = 5;
+export const SHORTCUT_PER_LEVEL = 0.005;
 
 /**
  * Magic: an Enchant action spends 20 raw items of one tier from one raw pool and adds enchantment E = 1.2^(tier−1) to

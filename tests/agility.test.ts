@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { agilityLevel, gatherTime, nodeById, setJob, shortcutChance, stepDuration, tick } from '../src/core/engine';
+import { tripTime, xpPerAction, xpForLevel } from '../src/core/formulas';
+import { newGame } from '../src/core/state';
+
+describe('Agility and shortcuts', () => {
+  it('shortcut chance is 0.5% per Agility level (49.5% at 99), and a shortcut halves the leg', () => {
+    const s = newGame(0);
+    expect(shortcutChance(s)).toBeCloseTo(0.005, 9);
+    s.agility = 1e9;
+    expect(agilityLevel(s)).toBe(99);
+    expect(shortcutChance(s)).toBeCloseTo(0.495, 9);
+    const leg = { kind: 'gather' as const, node: 'stone', phase: 'out' as const, t: 0 };
+    expect(stepDuration(s, { ...leg, short: true })).toBeCloseTo(stepDuration(s, { ...leg, short: false }) / 2, 9);
+  });
+
+  it('each trip you walk gives 5 actions of Agility XP at the area tier', () => {
+    const s = newGame(0);
+    s.job = { kind: 'gather', node: 'stone', phase: 'back', t: 0, then: null, short: false };
+    s.pack.stone = 10;
+    tick(s, tripTime(1) / 2 + 0.01);
+    expect(s.agility).toBeCloseTo(5 * xpPerAction(1), 9);
+  });
+
+  it('on average, Agility 99 cuts walking by about a quarter (the doc: −24.5%)', () => {
+    const s = newGame(0);
+    s.agility = xpForLevel(99);
+    s.storehouse.ore = 40;
+    setJob(s, { kind: 'gather', node: 'stone', phase: 'out', t: 0 });
+    const trips = 2000;
+    const fill = 10 * gatherTime(s, nodeById('stone'));
+    tick(s, trips * (fill + tripTime(1) * 0.755));
+    const done = s.stats.trips;
+    const walked = trips * (fill + tripTime(1) * 0.755) - done * fill;
+    const perTrip = walked / done;
+    expect(perTrip / tripTime(1)).toBeGreaterThan(0.71);
+    expect(perTrip / tripTime(1)).toBeLessThan(0.8);
+    expect(s.stats.shortcuts).toBeGreaterThan(done * 0.8);
+  });
+});

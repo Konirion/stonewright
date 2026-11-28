@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  build, buildingLock, craftPack, craftRing, enchantBonus, enchantLock, gatherTime, have, nodeById, packCapacity, ringEffect,
+  build, buildCart, buildingLock, craftRing, hirelingHasCart, stepDuration, enchantBonus, enchantLock, gatherTime, have, nodeById, packCapacity, ringEffect,
   setJob, tick,
 } from '../src/core/engine';
 import { xpPerAction } from '../src/core/formulas';
@@ -59,13 +59,22 @@ describe('Magic', () => {
 });
 
 describe('Handcart and Construction XP', () => {
-  it('the Handcart needs Construction 30 and carries 150', () => {
+  it('a Handcart needs Construction 30: carry 100 and trips 15% shorter, yours first, then hirelings in order', () => {
     const s = mage();
     s.xp.construction = 0;
-    expect(craftPack(s, 'handcart')).toMatch(/Construction 30/);
+    expect(buildCart(s)).toMatch(/Construction 30/);
     s.xp.construction = 1e6;
-    expect(craftPack(s, 'handcart')).toBeNull();
-    expect(packCapacity(s)).toBe(150);
+    s.bank = { gears: 100, nails: 100, hardPlanks: 100 };
+    s.packId = 'packFrame';
+    const job = { kind: 'gather' as const, node: 'stone', phase: 'out' as const, t: 0, short: false };
+    const walk = stepDuration(s, job);
+    expect(buildCart(s)).toBeNull();
+    expect(packCapacity(s)).toBe(100);
+    expect(stepDuration(s, job)).toBeCloseTo(walk * 0.85, 9);
+    s.hirelings.push({ id: 1, name: 'Ada', story: '', job: null, pack: {}, unpaid: false });
+    expect(hirelingHasCart(s, 0)).toBe(false);
+    expect(buildCart(s)).toBeNull();
+    expect(hirelingHasCart(s, 0)).toBe(true);
   });
 
   it('Inn levels and town projects now give Construction XP', () => {

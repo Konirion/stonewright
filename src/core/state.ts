@@ -2,7 +2,7 @@ import { BuffId, BuildingId, EnchantTarget, ChainId, FishToolId, ItemId, RingId,
 
 export type Job =
   /** Gathering: walk out (half the round trip), gather until the pack is full, walk back and deposit. */
-  | { kind: 'gather'; node: string; phase: 'out' | 'gather' | 'back'; t: number; then?: Job | null }
+  | { kind: 'gather'; node: string; phase: 'out' | 'gather' | 'back'; t: number; then?: Job | null; /** This leg found a shortcut (half time); undefined until rolled. */ short?: boolean }
   /** A repeatable action at a station (smelt, forge, saw, charcoal). */
   | { kind: 'craft'; recipe: string; t: number }
   /** Hirelings only: sell goods from your sell list at a market stall. */
@@ -48,6 +48,7 @@ export interface Stats {
   crops: number; fish: number; dishes: number;
   /** Dishes eaten by hirelings, and the crowns that saved on wages. */
   meals?: number; mealSavings?: number;
+  shortcuts?: number;
 }
 
 export interface LogEntry { at: number; msg: string; count?: number }
@@ -70,6 +71,10 @@ export interface GameState {
   workshop: Record<WorkshopTrack, number>;
   /** Herblore buffs switched on, by tier index (0 = tier I). */
   buffs: Partial<Record<BuffId, number>>;
+  /** Agility XP (the attribute, from trips you walk). */
+  agility: number;
+  /** Handcarts built: the first is yours, the rest go to hirelings in order. */
+  carts: number;
   /** Enchantment points per target (Magic). */
   enchant: Partial<Record<EnchantTarget, number>>;
   /** Mining actions since the last sapphire (pity counter). */
@@ -130,6 +135,8 @@ export function newGame(now = Date.now()): GameState {
     buffs: {},
     sapphirePity: 0,
     enchant: {},
+    agility: 0,
+    carts: 0,
     seenEnd: false,
     farmTime: 0,
     storehouse: { ore: 0, timber: 0, fish: 0, farm: 0 },
@@ -200,6 +207,8 @@ export function deserialize(raw: string): GameState | null {
       board: { ...base.board, ...data.board },
       stats: { ...base.stats, ...data.stats },
       workshop: { ...base.workshop, ...data.workshop },
+      // The Handcart used to be a pack; it's now a vehicle you build (and can share).
+      ...(data.packId === 'handcart' ? { packId: 'packFrame', carts: Math.max(1, data.carts ?? 0) } : {}),
       job: migrateJob(data.job),
       hirelings: (data.hirelings ?? []).map((h: any) => ({ ...h, job: migrateJob(h.job) })),
       bank: migrateBank(data.bank ?? {}),

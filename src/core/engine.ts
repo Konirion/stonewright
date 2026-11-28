@@ -1,6 +1,6 @@
 // Game rules that change state. No DOM.
 import {
-  BED_YIELD, BUFF_TIERS, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, CHAIN_OVERHEAD, ChainId, CROPS, RINGS, RING_MAX_PLUS, RingId,
+  AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, CHAIN_OVERHEAD, ChainId, CROPS, RINGS, RING_MAX_PLUS, RingId,
   SAPPHIRE, SAWYER_PLANK_TARGET as SAWYER_DEFAULT, SMELTER_BAR_TARGET as SMELTER_DEFAULT, WORKSHOP_MAX, WORKSHOP_TRACKS,
   WorkshopTrack, ringUpgradeCost, workshopCost, Cost, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
@@ -47,7 +47,7 @@ export const itemCap = (s: GameState, item: ItemId): number | null => {
 };
 
 export const packCapacity = (s: GameState): number =>
-  Math.floor(PACKS.find((p) => p.id === s.packId)!.carry * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack')));
+  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, s.carts >= 1 ? HANDCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack')));
 
 /** The worn ring's effect: base × (1 + 0.05 × plus). Only one ring at a time. */
 export function ringEffect(s: GameState, effect: string): number {
@@ -179,14 +179,37 @@ export function recipeShort(s: GameState, r: RecipeDef): string | null {
 
 /** Anyone who can work a job. GameState is your own worker; each hireling is another. */
 export interface Worker { job: Job | null; pack: Partial<Record<ItemId, number>> }
-interface WorkerRules { name: string | null; carry: number; player: boolean; quiet?: boolean }
+interface WorkerRules { name: string | null; carry: number; player: boolean; quiet?: boolean; /** Trip-time multiplier from a vehicle. */ tripMult?: number }
 
 /** Hirelings carry a hired satchel (Hirelings: hauling). */
 export const HIRELING_CARRY = 20;
 /** Workshop: each level is +0.25% (hireling speed, carry), or +0.25 points of rate for Mentors. */
 export const WORKSHOP_STEP = 0.0025;
 export const hirelingCarry = (s: GameState): number => Math.floor(HIRELING_CARRY * (1 + WORKSHOP_STEP * s.workshop.harness));
-const playerRules = (s: GameState): WorkerRules => ({ name: null, carry: packCapacity(s), player: true });
+const playerRules = (s: GameState): WorkerRules => ({ name: null, carry: packCapacity(s), player: true, tripMult: s.carts >= 1 ? HANDCART.tripMult : 1 });
+
+/** Does hireling i have a Handcart? The first cart is yours; the rest go to hirelings in order. */
+export const hirelingHasCart = (s: GameState, i: number): boolean => i < s.carts - 1;
+const hirelingRules = (s: GameState, i: number, quiet = false): WorkerRules => {
+  const cart = hirelingHasCart(s, i);
+  const h = s.hirelings[i];
+  return {
+    name: h.name, player: false, quiet,
+    carry: cart ? Math.floor(HANDCART.carry * (1 + WORKSHOP_STEP * s.workshop.harness)) : hirelingCarry(s),
+    tripMult: cart ? HANDCART.tripMult : 1,
+  };
+};
+
+export const agilityLevel = (s: GameState): number => Math.min(99, levelFromXp(s.agility));
+/** Chance per trip leg to find a shortcut that halves it. */
+export const shortcutChance = (s: GameState): number => SHORTCUT_PER_LEVEL * agilityLevel(s);
+
+export function addAgility(s: GameState, xp: number): void {
+  const before = agilityLevel(s);
+  s.agility += xp;
+  const after = agilityLevel(s);
+  if (after > before) log(s, `Agility level ${after}! Shortcut chance ${(shortcutChance(s) * 100).toFixed(1)}%.`);
+}
 
 export const packCount = (w: Worker): number => Object.values(w.pack).reduce((a, b) => a + (b ?? 0), 0);
 
@@ -209,11 +232,12 @@ function deposit(s: GameState, w: Worker, rules: WorkerRules): void {
 
 /** Seconds the current step takes at your speed, for progress bars. Hirelings run the same steps slower. */
 export function stepDuration(s: GameState, job: Job, player = true): number {
-  return stepDurationFor(s, job, player);
+  return stepDurationFor(s, job, player, player && s.carts >= 1 ? HANDCART.tripMult : 1);
 }
 
-function stepDurationFor(s: GameState, job: Job, player: boolean): number {
-  const d = baseStepDuration(s, job);
+function stepDurationFor(s: GameState, job: Job, player: boolean, tripMult = 1): number {
+  let d = baseStepDuration(s, job);
+  if (job.kind === 'gather' && job.phase !== 'gather') d *= tripMult * (job.short ? 0.5 : 1);
   if (!player) return d;
   const trip = job.kind === 'gather' && job.phase !== 'gather' ? 1 - ringEffect(s, 'trip time') : 1;
   return (d * trip) / (1 + buffEffect(s, 'haste'));
@@ -262,8 +286,8 @@ export function setWorkerJob(w: Worker, next: Job | null): void {
   const j = w.job;
   if (j && j.kind === 'gather') {
     const half = tripTime(nodeById(j.node).rung) / 2;
-    if (j.phase === 'out') w.job = { ...j, phase: 'back', t: half - j.t, then: next };
-    else if (j.phase === 'gather') w.job = { ...j, phase: 'back', t: 0, then: next };
+    if (j.phase === 'out') w.job = { ...j, phase: 'back', t: Math.max(0, half * (j.short ? 0.5 : 1) - j.t), then: next, short: j.short };
+    else if (j.phase === 'gather') w.job = { ...j, phase: 'back', t: 0, then: next, short: undefined };
     else j.then = next;
     return;
   }
@@ -277,7 +301,7 @@ export function headHome(s: GameState): void {
   const j = s.job;
   if (!j || j.kind !== 'gather' || j.phase === 'back') return;
   const half = tripTime(nodeById(j.node).rung) / 2;
-  s.job = { ...j, phase: 'back', t: j.phase === 'out' ? half - j.t : 0 };
+  s.job = { ...j, phase: 'back', t: j.phase === 'out' ? Math.max(0, half * (j.short ? 0.5 : 1) - j.t) : 0, short: j.phase === 'out' ? j.short : undefined };
 }
 
 function stop(s: GameState, w: Worker, rules: WorkerRules, why: string): void {
@@ -287,7 +311,7 @@ function stop(s: GameState, w: Worker, rules: WorkerRules, why: string): void {
 
 /** Run one worker for dt seconds of their own time. Returns the time left over if their job stopped early. */
 function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): number {
-  const stepDuration = (st: GameState, job: Job) => stepDurationFor(st, job, rules.player);
+  const stepDuration = (st: GameState, job: Job) => stepDurationFor(st, job, rules.player, rules.tripMult ?? 1);
   let guard = 0;
   while (dt > 1e-9 && w.job && guard++ < 1_000_000) {
     const j = w.job;
@@ -357,12 +381,18 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         const lock = nodeLock(s, n);
         if (lock) { stop(s, w, rules, `Stopped: ${lock}.`); break; }
       }
+      if (j.phase !== 'gather' && j.short === undefined) {
+        // Agility: each leg may find a shortcut (you only; hirelings have no levels).
+        j.short = rules.player && rollUnder(s, shortcutChance(s));
+        if (j.short) s.stats.shortcuts = (s.stats.shortcuts ?? 0) + 1;
+      }
       const need = stepDuration(s, j) - j.t;
       if (dt < need) { j.t += dt; dt = 0; break; }
       dt -= need;
       j.t = 0;
       if (j.phase === 'out') {
         j.phase = 'gather';
+        j.short = undefined;
       } else if (j.phase === 'gather') {
         // Hirelings have no levels, so no yield bonus and no skill XP (Hirelings: what they do).
         w.pack[n.item] = (w.pack[n.item] ?? 0) + (rules.player ? gatherYield(s, n) : 1);
@@ -376,11 +406,12 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
           }
         }
         if (rules.player) addXp(s, n.skill, xpPerAction(n.rung));
-        if (packCount(w) >= rules.carry) j.phase = 'back';
+        if (packCount(w) >= rules.carry) { j.phase = 'back'; j.short = undefined; }
       } else {
         deposit(s, w, rules);
+        if (rules.player) addAgility(s, AGILITY_ACTIONS_PER_TRIP * xpPerAction(n.rung));
         if (j.then !== undefined) w.job = startJob(j.then);
-        else j.phase = 'out';
+        else { j.phase = 'out'; j.short = undefined; }
       }
     } else {
       const r = recipeById(j.recipe);
@@ -518,7 +549,7 @@ export function chooseChainStep(s: GameState, job: Extract<Job, { kind: 'chain' 
 /** Run a chained hireling for dt seconds of their own time, switching steps as each one finishes. */
 function runChain(s: GameState, h: GameState['hirelings'][number], dt: number): void {
   const job = h.job as Extract<Job, { kind: 'chain' }>;
-  const rules: WorkerRules = { name: h.name, carry: hirelingCarry(s), player: false, quiet: true };
+  const rules: WorkerRules = hirelingRules(s, s.hirelings.indexOf(h), true);
   let left = dt;
   for (let guard = 0; left > 1e-9 && guard < 10_000; guard++) {
     const reached = h.stepGoal && have(s, h.stepGoal.item) >= h.stepGoal.qty;
@@ -690,7 +721,7 @@ export function tick(s: GameState, dt: number): void {
     const rungJob = h.job.kind === 'chain' ? h.step ?? h.job : h.job;
     addLeadership(s, (LEADERSHIP_ACTIONS_PER_HOUR * fedMult * xpPerAction(jobRung(rungJob)) * dt) / 3600);
     if (h.job.kind === 'chain') runChain(s, h, dt * hirelingRateFor(s, h) * racks * CHAIN_OVERHEAD);
-    else runWorker(s, h, { name: h.name, carry: hirelingCarry(s), player: false }, dt * hirelingRateFor(s, h) * racks);
+    else runWorker(s, h, hirelingRules(s, s.hirelings.indexOf(h)), dt * hirelingRateFor(s, h) * racks);
   }
   drainBuffs(s, dt);
 }
@@ -773,6 +804,27 @@ export function upgradeRing(s: GameState, id: RingId): string | null {
 
 export function wearRing(s: GameState, id: RingId | null): void {
   if (id === null || s.rings[id]) s.ringOn = id;
+}
+
+// ---------- Vehicles ----------
+
+export function cartLock(s: GameState): string | null {
+  if (!s.buildings.sawpit) return 'Needs the Sawpit';
+  if (level(s, 'construction') < HANDCART.construction) return `Needs Construction ${HANDCART.construction}`;
+  return null;
+}
+
+/** Build a Handcart: the first is yours, the rest go to hirelings in order. */
+export function buildCart(s: GameState): string | null {
+  const lock = cartLock(s);
+  if (lock) return lock;
+  if (!canAfford(s, HANDCART.cost)) return 'Not enough materials';
+  pay(s, HANDCART.cost);
+  s.carts += 1;
+  addXp(s, 'construction', 30 * xpPerAction(rungForLevel(HANDCART.construction)));
+  const who = s.carts === 1 ? 'you' : s.hirelings[s.carts - 2]?.name ?? 'your next hireling';
+  log(s, `Built Handcart ${s.carts}, for ${who}.`);
+  return null;
 }
 
 // ---------- Workshop ----------
