@@ -456,6 +456,11 @@ export function innCost(n: number): { items: Cost; crowns: number; construction:
 /** Camps: one Workbench per skill, +1.5% action speed per level, level capped at your Construction level. */
 export const WORKBENCH_SKILLS = ['mining', 'woodcutting', 'smithing', 'construction', 'farming', 'fishing', 'cooking', 'crafting', 'herblore', 'magic'] as const;
 export type WorkbenchSkill = (typeof WORKBENCH_SKILLS)[number];
+/** Each skill's workbench has a name of its own (the Camp tab). */
+export const WORKBENCH_NAMES: Record<WorkbenchSkill, string> = {
+  mining: 'Mining camp', woodcutting: 'Logging camp', smithing: 'Smithy', construction: "Carpenter's shed", farming: 'Tool shed',
+  fishing: 'Fishing hut', cooking: 'Larder', crafting: "Jeweller's bench", herblore: 'Drying racks', magic: 'Ritual circle',
+};
 export function workbenchCost(n: number): Cost {
   const g = (b: number) => Math.ceil(b * 1.15 ** n);
   const c: Cost = { planks: g(10), stone: g(10) };

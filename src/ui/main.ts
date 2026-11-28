@@ -1,7 +1,7 @@
 import './style.css';
 import {
   HANDCART, CHAINS, altarCost, ENEMIES, gearItem, strapCost, roadCost, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
-  TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
+  TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from '../core/data';
 import {
   UNDER_TIER_PENALTY, agilityLevel, assignCart, buildCart, cartLock, freeCarts, hirelingHasCart, nextCartHolder, youHaveCart, shortcutChance, biting, hirelingLevel, hirelingLevelProgress, hirelingTitle, altarReady, setAltar, altarLock, upgradeAltar, addStrap, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
@@ -276,7 +276,7 @@ function isActive(kind: string, id: string): boolean {
 function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
   if (skill === 'fishing' && !state.buildings.dock) {
     const lock = buildingLock(state, 'dock');
-    return `<div class="rows"><p class="hint">Build a Dock (Build tab) to start Fishing${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
+    return `<div class="rows"><p class="hint">Build a Dock (Camp tab) to start Fishing${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   const group = () =>
     nextLockedOnly(NODES.filter((n) => n.skill === skill).sort((a, b) => a.level - b.level), (n) => !!nodeLock(state, n)).map((n) => {
@@ -307,7 +307,7 @@ function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
 function renderFarming(): string {
   if (!state.buildings.plot) {
     const lock = buildingLock(state, 'plot');
-    return `<div class="rows"><p class="hint">Build the Plot (Build tab) to start Farming${lock ? `: ${lcFirst(lock)}` : ''}. It comes with 3 beds.</p></div>`;
+    return `<div class="rows"><p class="hint">Build the Plot (Camp tab) to start Farming${lock ? `: ${lcFirst(lock)}` : ''}. It comes with 3 beds.</p></div>`;
   }
   const fl = level(state, 'farming');
   const beds = state.beds.map((b, i) => {
@@ -335,7 +335,7 @@ function renderFarming(): string {
 function renderCooking(): string {
   if (!state.buildings.kitchen) {
     const lock = buildingLock(state, 'kitchen');
-    return `<div class="rows"><p class="hint">Build the Kitchen (Build tab) to start Cooking${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
+    return `<div class="rows"><p class="hint">Build the Kitchen (Camp tab) to start Cooking${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   const cl = level(state, 'cooking');
   const rows = nextLockedOnly(DISHES, (d) => !!cookLock(state, d)).map((d) => {
@@ -391,7 +391,7 @@ function recipeRow(r: RecipeDef): string {
 function renderSmithing(): string {
   if (!state.buildings.furnace) {
     const lock = buildingLock(state, 'furnace');
-    return `<div class="rows"><p class="hint">Build a Furnace (Build tab) to start Smithing${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
+    return `<div class="rows"><p class="hint">Build a Furnace (Camp tab) to start Smithing${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   const at = (station: BuildingId, label: string) => {
     const rows = nextLockedOnly(RECIPES.filter((r) => r.skill === 'smithing' && r.station === station && r.group !== 'gear').sort((a, b) => a.level - b.level || a.rung - b.rung), (r) => !!recipeLock(state, r));
@@ -471,7 +471,7 @@ function renderConstruction(): string {
     const cost = workbenchCost(n);
     const lock = workbenchLock(state, k);
     const name = SKILLS.find((x) => x.id === k)!.name;
-    return `<div class="row"><div><div class="name">${name} workbench · level ${n}</div>
+    return `<div class="row"><div><div class="name">${WORKBENCH_NAMES[k]} · level ${n}</div>
       <div class="meta">${name} speed +${((workbenchSpeed(n) - 1) * 100).toFixed(1)}% → +${((workbenchSpeed(n + 1) - 1) * 100).toFixed(1)}%</div>
       <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${btn(`bench:${k}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
@@ -489,7 +489,7 @@ function renderConstruction(): string {
   const benchRows = benches.split('<div class="row">').filter(Boolean).filter((_, i) => benchSkills.includes(WORKBENCH_SKILLS[i])).map((r) => `<div class="row">${r}`).join('');
   const vehicles = state.carts > 0 || level(state, 'construction') >= 20 ? renderVehicles() : '';
   return `<div class="rows">${section('saw', 'Sawpit', saw)}${b ? section('build', 'Buildings', b) : ''}
-    ${section('storehouse', 'Storehouse capacity', storehouse)}${section('benches', `Workbenches (${benchSkills.length})`, benchRows, false)}${vehicles}${renderWorkshop()}
+    ${section('storehouse', 'Storehouse capacity', storehouse)}${section('benches', `Skill camps (${benchSkills.length})`, benchRows, false)}${vehicles}${renderWorkshop()}
     ${built ? section('built', `Built (${BUILDINGS.filter((x) => state.buildings[x.id]).length})`, built, false) : ''}
     ${renderTools()}</div>`;
 }
@@ -528,7 +528,7 @@ function renderWorkshop(): string {
 function renderCrafting(): string {
   if (!state.buildings.bench) {
     const lock = buildingLock(state, 'bench');
-    return `<div class="rows"><p class="hint">Build the Bench (Build tab) to start Crafting${lock ? `: ${lcFirst(lock)}` : ''}. Packs are in the Build tab.</p></div>`;
+    return `<div class="rows"><p class="hint">Build the Bench (Camp tab) to start Crafting${lock ? `: ${lcFirst(lock)}` : ''}. Packs are in the Camp tab.</p></div>`;
   }
   const recipes = nextLockedOnly(RECIPES.filter((r) => r.skill === 'crafting' && (!r.needsFound || found(state, r.needsFound))), (r) => !!recipeLock(state, r)).map(recipeRow).join('');
   const rings = nextLockedOnly(RINGS, (r) => !state.rings[r.id] && !!ringLock(state, r.id)).map((r) => {
@@ -559,7 +559,7 @@ function renderCrafting(): string {
 function renderMagic(): string {
   if (!state.buildings.sanctum) {
     const lock = buildingLock(state, 'sanctum');
-    return `<div class="rows"><p class="hint">Build the Sanctum (Build tab) to start Magic${lock ? `: ${lcFirst(lock)}` : ''}. It takes firebricks, titanium gears, a cut sapphire and a Hauler's Ring, which is set into the altar.</p></div>`;
+    return `<div class="rows"><p class="hint">Build the Sanctum (Camp tab) to start Magic${lock ? `: ${lcFirst(lock)}` : ''}. It takes firebricks, titanium gears, a cut sapphire and a Hauler's Ring, which is set into the altar.</p></div>`;
   }
   const maxTier = magicTier(state);
   if (ui.enchTier > maxTier) ui.enchTier = maxTier;
@@ -633,7 +633,7 @@ function renderCombat(): string {
 function renderHerblore(): string {
   if (!state.buildings.still) {
     const lock = buildingLock(state, 'still');
-    return `<div class="rows"><p class="hint">Build the Still (Build tab) to start Herblore${lock ? `: ${lcFirst(lock)}` : ''}. Grow Glimmerleaf on the farm from Farming 10.</p></div>`;
+    return `<div class="rows"><p class="hint">Build the Still (Camp tab) to start Herblore${lock ? `: ${lcFirst(lock)}` : ''}. Grow Glimmerleaf on the farm from Farming 10.</p></div>`;
   }
   const hl = level(state, 'herblore');
   const brews = RECIPES.filter((r) => r.skill === 'herblore' && (!r.needsFound || found(state, r.needsFound))).map(recipeRow).join('');
@@ -888,7 +888,7 @@ function renderWork(): string {
     const bId = SKILL_BUILDING[sk]!;
     const lock = buildingLock(state, bId);
     const bName = BUILDINGS.find((x) => x.id === bId)!.name;
-    return `<div class="rows"><p class="hint">You haven't discovered this yet. Build the ${bName} (Build tab)${lock && lock !== 'Built' ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
+    return `<div class="rows"><p class="hint">You haven't discovered this yet. Build the ${bName} (Camp tab)${lock && lock !== 'Built' ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   if (sk === 'mining' || sk === 'woodcutting' || sk === 'fishing') return renderGather(sk);
   if (sk === 'smithing') return renderSmithing();
@@ -907,7 +907,8 @@ function renderMobileNav(): string {
   const dot = (on: boolean) => (on ? '<b class="mdot" aria-label="needs you"></b>' : '');
   const items: [string, string, string, boolean][] = [
     ['work', '⛏️', 'Work', false],
-    ['build', '🏗️', 'Build', false],
+    ['build', '🏕️', 'Camp', false],
+    ['skills', '📊', 'Skills', false],
     ...(state.board.unlocked ? [
       ['town', '🏘️', 'Town', state.board.list.some((c) => !deliverLock(state, c))] as [string, string, string, boolean],
       ['crew', '🧑‍🔧', 'Crew', !!state.applicant] as [string, string, string, boolean],
@@ -931,6 +932,17 @@ function renderMobileTop(): string {
     <div class="mtop-sub">${goal ? `<span class="good">Next</span> ${goal}` : phase}${j?.kind === 'fight' ? ` · HP ${Math.max(0, Math.round(state.hp))}/${maxHp(state)} · ${fmt(foodIn(state.pack))} food` : j?.kind === 'gather' ? ` · pack ${fmt(packCount(state))}/${packCapacity(state)}` : ''}</div>${j ? '<span class="bar"><i data-step></i></span>' : ''}`;
 }
 
+/** Phones: every skill you've unlocked in a 3-wide grid, each with a bar to its next level. Tap one to open it. */
+function renderSkillGrid(): string {
+  const cell = (id: SkillId, name: string, lv: number, data: string) =>
+    `<button class="sg-cell" data-act="skill:${id}"><span class="sg-name">${name}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span></button>`;
+  const skills = SKILLS.filter((s) => skillOpen(s.id)).map((s) => cell(s.id, s.name, level(state, s.id), `data-xp="${s.id}"`)).join('');
+  const attr = (name: string, lv: number, data: string) =>
+    `<div class="sg-cell sg-attr"><span class="sg-name">${name}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span></div>`;
+  return `<div class="skill-grid">${skills}</div><div class="section-label">Attributes</div>
+    <div class="skill-grid">${attr('Strength', strengthLevel(state), 'data-str')}${attr('Agility', agilityLevel(state), 'data-agi')}${attr('Leadership', leadershipLevel(state), 'data-lead')}</div>`;
+}
+
 /** Phones only: the skills you've discovered as a swipeable row of chips at the top of Work. */
 function renderSkillChips(): string {
   return `<div class="skill-chips">${SKILLS.filter((s) => skillOpen(s.id)).map((s) =>
@@ -939,16 +951,16 @@ function renderSkillChips(): string {
 
 function renderActions(): string {
   const skillName = SKILLS.find((x) => x.id === ui.skill)!.name;
-  const tabs: [string, string][] = [['work', skillName], ['build', 'Build']];
+  const tabs: [string, string][] = [['work', skillName], ['build', 'Camp']];
   if (state.board.unlocked) {
     tabs.push(['town', `Town${state.board.list.some((c) => !deliverLock(state, c)) ? ' •' : ''}`]);
     tabs.push(['crew', `Crew${state.applicant ? ' •' : ''}`]);
   }
   tabs.push(['journal', 'Journal']);
-  if (!tabs.some(([id]) => id === ui.actionsTab)) ui.actionsTab = 'work';
+  if (!tabs.some(([id]) => id === ui.actionsTab) && ui.actionsTab !== 'skills') ui.actionsTab = 'work';
   const tabHtml = `<div class="tabs" role="tablist">${tabs.map(([id, l]) => `<button role="tab" aria-selected="${ui.actionsTab === id}" class="${ui.actionsTab === id ? 'on' : ''}" data-act="atab:${id}">${l}</button>`).join('')}</div>`;
   const t = ui.actionsTab;
-  const body = t === 'build' ? renderConstruction() : t === 'town' ? renderCommissions() + renderTown() : t === 'crew' ? renderHirelings() : t === 'journal' ? renderJournal() : renderWork();
+  const body = t === 'skills' ? renderSkillGrid() : t === 'build' ? renderConstruction() : t === 'town' ? renderCommissions() + renderTown() : t === 'crew' ? renderHirelings() : t === 'journal' ? renderJournal() : renderWork();
   return tabHtml + (t === 'work' ? renderSkillChips() : '') + body;
 }
 
@@ -960,16 +972,24 @@ function renderBank(): string {
   if (held.length && !held.includes(ui.bankTab)) ui.bankTab = held[0];
   const tabs = held.length > 1 ? `<div class="tabs">${held.map((t) => `<button class="${ui.bankTab === t ? 'on' : ''}" data-act="btab:${t}">${SKILLS.find((s) => s.id === t)!.name}</button>`).join('')}</div>` : '';
   const q = ui.search.trim().toLowerCase();
-  const items = (Object.values(ITEMS))
-    .filter((i) => (q ? i.name.toLowerCase().includes(q) : i.tab === ui.bankTab))
-    .filter((i) => shown(i));
-  const grid = items.length
-    ? `<div class="items">${items.map((i) => {
-      const cap = itemCap(state, i.id);
-      const n = have(state, i.id);
-      return `<div class="item${cap !== null && n >= cap ? ' full' : ''}" title="${i.name}"><span class="ic">${i.icon}</span><span class="nm">${i.name}</span>
+  const match = (i: (typeof ITEMS)[ItemId]) => shown(i) && (!q || i.name.toLowerCase().includes(q));
+  const cell = (i: (typeof ITEMS)[ItemId]) => {
+    const cap = itemCap(state, i.id);
+    const n = have(state, i.id);
+    return `<div class="item${cap !== null && n >= cap ? ' full' : ''}" title="${i.name}"><span class="ic">${i.icon}</span><span class="nm">${i.name}</span>
         <span class="ct">${fmtItem(i.id, n)}${cap !== null ? `<small> / ${fmt(cap)}</small>` : ''}</span></div>`;
-    }).join('')}</div>`
+  };
+  // Phones: everything at once, each skill's items under a small header line (the search box filters it).
+  if (window.matchMedia('(max-width: 640px)').matches) {
+    const groups = held.map((t) => {
+      const its = Object.values(ITEMS).filter((i) => i.tab === t && match(i));
+      return its.length ? `<div class="section-label">${SKILLS.find((x) => x.id === t)!.name}</div><div class="items">${its.map(cell).join('')}</div>` : '';
+    }).join('');
+    return groups || `<p class="empty">${q ? 'No items match.' : 'Nothing here yet. Only items you own appear.'}</p>`;
+  }
+  const items = Object.values(ITEMS).filter((i) => (q ? true : i.tab === ui.bankTab)).filter(match);
+  const grid = items.length
+    ? `<div class="items">${items.map(cell).join('')}</div>`
     : `<p class="empty">${q ? 'No items match.' : 'Nothing here yet. Only items you own appear.'}</p>`;
   return (q ? '' : tabs) + grid;
 }
@@ -1023,15 +1043,11 @@ function render(): void {
   put('mtop', renderMobileTop());
   document.body.dataset.mtab = ui.mobileStore ? 'store' : ui.actionsTab === 'journal' ? 'more' : ui.actionsTab;
   // Continuous bars are set directly so the panels above only rebuild on real changes.
-  const strBar = document.querySelector<HTMLElement>('[data-str]');
-  if (strBar) strBar.style.width = `${levelProgress(state.strength) * 100}%`;
-  const agiBar = document.querySelector<HTMLElement>('[data-agi]');
-  if (agiBar) agiBar.style.width = `${levelProgress(state.agility) * 100}%`;
-  const leadBar = document.querySelector<HTMLElement>('[data-lead]');
-  if (leadBar) leadBar.style.width = `${levelProgress(state.leadership) * 100}%`;
+  document.querySelectorAll<HTMLElement>('[data-str]').forEach((el) => { el.style.width = `${levelProgress(state.strength) * 100}%`; });
+  document.querySelectorAll<HTMLElement>('[data-agi]').forEach((el) => { el.style.width = `${levelProgress(state.agility) * 100}%`; });
+  document.querySelectorAll<HTMLElement>('[data-lead]').forEach((el) => { el.style.width = `${levelProgress(state.leadership) * 100}%`; });
   for (const s of SKILLS) {
-    const el = document.querySelector<HTMLElement>(`[data-xp="${s.id}"]`);
-    if (el) el.style.width = `${levelProgress(state.xp[s.id]) * 100}%`;
+    document.querySelectorAll<HTMLElement>(`[data-xp="${s.id}"]`).forEach((el) => { el.style.width = `${levelProgress(state.xp[s.id]) * 100}%`; });
   }
   document.querySelectorAll<HTMLElement>('[data-bed-left]').forEach((el) => {
     const b = state.beds[Number(el.dataset.bedLeft)];

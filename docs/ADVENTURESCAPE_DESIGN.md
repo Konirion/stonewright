@@ -452,6 +452,21 @@ Items per hour assume 85% efficiency. Bronze storage binds for 27 upgrades, but 
 
 ## Camps, tools, Workshop and hirelings
 
+In the game, these live on the **Camp** tab. Each skill's workbench has its own name:
+
+| Skill | Camp |
+|---|---|
+| Mining | Mining camp |
+| Woodcutting | Logging camp |
+| Smithing | Smithy |
+| Construction | Carpenter's shed |
+| Farming | Tool shed |
+| Fishing | Fishing hut |
+| Cooking | Larder |
+| Crafting | Jeweller's bench |
+| Herblore | Drying racks |
+| Magic | Ritual circle |
+
 Every skill has a camp with the same three parts. Costs rise exponentially while bonuses are flat and additive, so each part slows down on its own and the next tier becomes the way forward.
 
 | Camp part | Effect per level | Notes |

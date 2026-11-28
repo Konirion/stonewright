@@ -85,3 +85,10 @@ Chosen: a bottom bar with skill chips (option B of two mockups; the other was a 
 - **Bigger buttons:** row buttons, tabs and the bar are at least 44 px tall.
 - **Taps, not scrolls:** buttons act only on a tap, not when a scroll starts on them.
 - **Desktop and tablet** keep the three-column layout.
+
+# Camp, Skills and Storage (2026-11-28)
+
+- **Build is now Camp** (like Kittens Game's Village). It holds the buildings, Storehouse levels, vehicles, tools, packs and the Workshop.
+- **Skill camps:** the workbench upgrades are now the Mining camp, Logging camp, Smithy, Carpenter's shed, Tool shed, Fishing hut, Larder, Jeweller's bench, Drying racks and Ritual circle.
+- **Phones get a Skills tab:** every unlocked skill in a 3-wide grid with a bar to its next level (tap one to open it), and the three attributes below.
+- **Storage on phones** shows everything at once, under small skill headers instead of tabs. The search box filters it. Desktop keeps the tabs.
