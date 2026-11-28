@@ -247,14 +247,15 @@ describe('Early combat', () => {
     s.made = ['bronzeWeapon'];
     s.bank.bronzeWeapon = 1;
     equip(s, 'Weapon', 'bronze');
+    s.seed = 1;
     s.hp = 4;
     s.job = { kind: 'fight', area: 1, phase: 'rest', t: 0 };
     tick(s, 12);
     expect(s.hp).toBeCloseTo(4 + 12 * REST_HP_PER_S, 6);
     expect(s.job?.phase).toBe('rest');
-    tick(s, 60);
+    tick(s, (maxHp(s) - s.hp) / REST_HP_PER_S + 1); // just past full, still on the walk out (no fighting yet)
     expect(s.hp).toBe(maxHp(s));
-    expect(s.job?.phase).not.toBe('rest');
+    expect(s.job?.phase).toBe('out');
     s.buildings.yard = true;
     expect(restRate(s)).toBeCloseTo(2 * REST_HP_PER_S, 9);
   });
