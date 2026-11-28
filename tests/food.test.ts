@@ -1,0 +1,202 @@
+import { describe, expect, it } from 'vitest';
+import {
+  build, buildingLock, buyBed, craftFishTool, have, level, nodeById, nodeLock, setJob, tick,
+} from '../src/core/engine';
+import { BED_YIELD } from '../src/core/data';
+import { burnChance, xpPerAction } from '../src/core/formulas';
+import { dailyWage, mealFor, payWages } from '../src/core/hirelings';
+import { hirelingRate, hirelingRateFor } from '../src/core/engine';
+import { GameState, newGame } from '../src/core/state';
+import { FOOD_PREMIUM, advance, catchUp, itemValueSeconds, makeCommission } from '../src/core/town';
+
+const HOUR = 3600;
+
+function withPlot(): GameState {
+  const s = newGame(0);
+  s.seed = 9;
+  s.xp.mining = s.xp.smithing = 1e5; // well past 10
+  s.xp.woodcutting = 1e4;
+  s.bank = { nails: 500, planks: 500, stone: 500 };
+  expect(build(s, 'plot')).toBeNull();
+  return s;
+}
+
+describe('Farming', () => {
+  it('the Plot needs Mining 10, Smithing 10 and Woodcutting 5, and comes with 3 beds', () => {
+    const s = newGame(0);
+    expect(buildingLock(s, 'plot')).toMatch(/Mining 10/);
+    const p = withPlot();
+    expect(p.beds).toHaveLength(3);
+  });
+
+  it('plant, grow for 2 hours, harvest 12 per bed; XP is 12 actions per planting and 5 per item', () => {
+    const s = withPlot();
+    setJob(s, { kind: 'farm', t: 0 });
+    advance(s, 3 * 30 + 1); // plant 3 beds
+    expect(s.beds.every((b) => b.plantedAt !== null)).toBe(true);
+    expect(s.job).toBeNull(); // nothing left to do while they grow
+    const xpPlant = s.xp.farming;
+    expect(xpPlant).toBeCloseTo(3 * 12 * xpPerAction(1), 6);
+    advance(s, 2 * HOUR);
+    setJob(s, { kind: 'farm', t: 0 });
+    advance(s, 3 * BED_YIELD * 6 + 3 * 30 + 5); // harvest 36 at 6 s, then replant
+    expect(have(s, 'potato')).toBe(3 * BED_YIELD);
+    expect(s.xp.farming - xpPlant).toBeCloseTo(36 * 5 * xpPerAction(1) + 3 * 12 * xpPerAction(1), 6);
+    expect(s.stats.crops).toBe(36);
+  });
+
+  it('keeps the review #4 pace: Farming 5 in a few hours and 10 in under half a day of tending', () => {
+    const s = withPlot();
+    const t = { l5: 0, l10: 0 };
+    for (let i = 0; i < 24 * 60; i++) { // check every minute for a day
+      if (!s.job && s.beds.some((b) => b.plantedAt === null || s.farmTime >= b.plantedAt + 2 * HOUR)) setJob(s, { kind: 'farm', t: 0 });
+      buyBed(s);
+      advance(s, 60);
+      if (!t.l5 && level(s, 'farming') >= 5) t.l5 = s.time / HOUR;
+      if (!t.l10 && level(s, 'farming') >= 10) t.l10 = s.time / HOUR;
+    }
+    console.log(`Farming 5 at ${t.l5.toFixed(1)} h, Farming 10 at ${t.l10.toFixed(1)} h (tending as crops ripen, no sleep)`);
+    expect(t.l5).toBeGreaterThan(1);
+    expect(t.l5).toBeLessThan(6);
+    expect(t.l10).toBeLessThan(12);
+  });
+
+  it('crops keep growing past the offline limit', () => {
+    const s = withPlot();
+    s.beds[0].crop = 'potato';
+    s.beds = [s.beds[0]];
+    setJob(s, { kind: 'farm', t: 0 });
+    advance(s, 31);
+    s.beds[0].crop = 'potato';
+    s.lastTick = 0;
+    catchUp(s, 10 * HOUR * 1000); // 10 hours away, 4 simulated for jobs
+    expect(s.time).toBeLessThan(5 * HOUR);
+    expect(s.farmTime).toBeGreaterThan(9.9 * HOUR);
+    s.beds[0].crop = 'tomato'; // locked crop choice doesn't matter for an already-planted bed
+    expect(s.farmTime >= s.beds[0].plantedAt! + 2 * HOUR).toBe(true);
+  });
+
+  it('flax spins into cord, and the Dock needs Farming 5 and 20 cord', () => {
+    const s = withPlot();
+    s.bank.flax = 30;
+    setJob(s, { kind: 'craft', recipe: 'spin-cord', t: 0 });
+    tick(s, 10 * 25 + 1);
+    expect(have(s, 'cord')).toBe(25);
+    expect(buildingLock(s, 'dock')).toMatch(/Farming 5/);
+    s.xp.farming = 1e4;
+    expect(build(s, 'dock')).toBeNull();
+  });
+});
+
+describe('Fishing', () => {
+  it('needs the Dock and the right tool from the tool belt', () => {
+    const s = withPlot();
+    expect(nodeLock(s, nodeById('shrimp'))).toMatch(/Dock/);
+    s.buildings.dock = true;
+    expect(nodeLock(s, nodeById('shrimp'))).toMatch(/Bronze Net/);
+    s.buildings.anvil = true;
+    s.bank.bronzeBar = 2;
+    s.bank.cord = 8;
+    expect(craftFishTool(s, 'net')).toBeNull();
+    expect(nodeLock(s, nodeById('shrimp'))).toBeNull();
+    expect(nodeLock(s, nodeById('salmon'))).toMatch(/Fishing 20/);
+    s.xp.fishing = 1e5;
+    expect(nodeLock(s, nodeById('salmon'))).toMatch(/Steel Rod/);
+    setJob(s, { kind: 'gather', node: 'shrimp', phase: 'out', t: 0 });
+    advance(s, 600);
+    setJob(s, null);
+    advance(s, 60);
+    expect(have(s, 'shrimp')).toBeGreaterThan(20);
+    expect(s.stats.fish).toBeGreaterThan(20);
+  });
+});
+
+describe('Cooking', () => {
+  function kitchen(): GameState {
+    const s = withPlot();
+    s.buildings.dock = true;
+    s.buildings.kitchen = true;
+    s.bank = { shrimp: 500, potato: 500, softwood: 500, hardwood: 10 };
+    return s;
+  }
+
+  it('cooks fish + crop over a log; hardwood lasts 2 cooks; burns about half the time at the dish level', () => {
+    const s = kitchen();
+    setJob(s, { kind: 'cook', dish: 'shrimpHash', t: 0 });
+    advance(s, 10 * 200 + 1);
+    const tries = 200;
+    expect(have(s, 'shrimp')).toBe(500 - tries);
+    expect(have(s, 'hardwood')).toBe(0); // 20 cooks on 10 hardwood
+    expect(have(s, 'softwood')).toBe(500 - (tries - 20));
+    const made = have(s, 'shrimpHash');
+    expect(made).toBeGreaterThan(70); // burn starts at 50% and improves with levels
+    expect(made).toBeLessThan(170);
+    expect(level(s, 'cooking')).toBeGreaterThan(1);
+    expect(burnChance(1, 1)).toBe(0.5);
+    expect(burnChance(41, 1)).toBeCloseTo(0.02, 9);
+  });
+
+  it('hirelings eat a dish a day once there is a Kitchen, and cost the base wage', () => {
+    const s = kitchen();
+    s.crowns = 100;
+    s.hirelings.push({ id: 1, name: 'Ada Fenwick', story: '', job: null, pack: {}, unpaid: false });
+    expect(mealFor(s)).toBeNull();
+    s.bank.shrimpHash = 1;
+    expect(mealFor(s)).toBe('shrimpHash');
+    const fed = dailyWage(s, true);
+    expect(dailyWage(s, false)).toBeGreaterThan(fed);
+    payWages(s);
+    expect(have(s, 'shrimpHash')).toBe(0);
+    expect(s.crowns).toBe(100 - fed);
+    payWages(s); // the dish lasts 2 days: still the fed wage
+    expect(s.crowns).toBe(100 - 2 * fed);
+    payWages(s); // no food left: Inn rate
+    expect(s.crowns).toBe(100 - 2 * fed - dailyWage(s, false));
+  });
+
+  it('a fed hireling eats your best dish, works faster (+4 points, +2 per tier) and a dish lasts 2 days', () => {
+    const s = kitchen();
+    s.crowns = 100;
+    s.hirelings.push({ id: 1, name: 'Ada Fenwick', story: '', job: null, pack: {}, unpaid: false });
+    s.bank.shrimpHash = 5;
+    s.bank.salmonTomato = 1; // level 30, tier 4
+    const base = hirelingRate(s);
+    payWages(s);
+    expect(have(s, 'salmonTomato')).toBe(0); // best dish first
+    expect(s.hirelings[0].fedBonus).toBeCloseTo(0.10, 9);
+    expect(hirelingRateFor(s, s.hirelings[0])).toBeCloseTo(base + 0.10, 9);
+    payWages(s); // day 2 of the same meal
+    expect(have(s, 'shrimpHash')).toBe(5);
+    expect(s.hirelings[0].fedBonus).toBeCloseTo(0.10, 9);
+    payWages(s); // eats again: Shrimp Hash, a different dish, so +2 for variety
+    expect(have(s, 'shrimpHash')).toBe(4);
+    expect(s.hirelings[0].fedBonus).toBeCloseTo(0.04 + 0.02, 9);
+    payWages(s);
+    payWages(s); // Shrimp Hash again: no variety bonus
+    expect(s.hirelings[0].fedBonus).toBeCloseTo(0.04, 9);
+    expect(dailyWage(s, true)).toBe(Math.round(0.3 * base * 120)); // wages ignore the bonus
+    s.bank.shrimpHash = 0;
+    payWages(s); // still fed from yesterday
+    payWages(s); // nothing left: Inn
+    expect(s.hirelings[0].fedBonus).toBe(0);
+  });
+
+  it('fed hirelings earn 50% more Leadership XP', () => {
+    const s = kitchen();
+    s.hirelings.push({ id: 1, name: 'Ada Fenwick', story: '', job: { kind: 'gather', node: 'stone', phase: 'out', t: 0 }, pack: {}, unpaid: false });
+    advance(s, 1); // let one-off achievements (Employer and so on) fire first
+    const l0 = s.leadership;
+    advance(s, 300); // both halves inside one in-game day, so no Morning resets anything
+    const unfed = s.leadership - l0;
+    s.hirelings[0].fedBonus = 0.04;
+    const l1 = s.leadership;
+    advance(s, 300);
+    expect((s.leadership - l1) / unfed).toBeCloseTo(1.5, 1);
+  });
+
+  it('dishes have a value, so the board can ask for them', () => {
+    expect(itemValueSeconds('shrimpHash')).toBeGreaterThan(itemValueSeconds('shrimp') + itemValueSeconds('potato'));
+    const c = makeCommission('shrimpHash', 0.5, 1);
+    expect(c.reward / (c.qty * itemValueSeconds('shrimpHash') / 10)).toBeCloseTo(FOOD_PREMIUM, 1); // fresh food pays 1.6x
+  });
+});

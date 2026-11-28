@@ -1,0 +1,702 @@
+# Adventurescape: Game Design Document
+
+2026-11-27 · @Jake · updated with the decisions in DESIGN_REVIEW.md
+
+## Overview
+
+Adventurescape is a slow, Kittens-style idle game with RuneScape-style tiers: one active job at a time, capped raw stockpiles, uncapped crafted goods, and every percentage bonus earned slowly. Simulated, a single skill takes about 57 hours of active play to reach level 100 (gathering) and up to 143 hours (Crafting), or about 885 active hours for all ten skills before hirelings, potions and ascension. Farming runs alongside on real-time growth and takes about 9 to 12 days of check-ins to reach 100.
+
+**Pillars**
+
+- One job at a time. Hirelings add parallel income, slowly, at reduced rates.
+- Raw materials are capped pools that fill in pulses (gather, haul, deposit). Crafted goods are uncapped.
+- Mining, Woodcutting and Construction are open from the start. Every other skill has a building to unlock it, and every building needs materials from other skills.
+- Ironman, with one exception: you can sell finished goods to the commission board for crowns, but crowns never buy materials, items, XP or speed. Every item still comes from your own gathering, and camps, plots and the Workshop cost materials only.
+- Higher tiers give less per raw item, so old tiers stay in demand.
+- Bonuses are small, additive and halved from the first draft. Ascension adds a late, small final multiplier.
+
+**Core loop**
+
+- Gather raw items into a pack.
+- When the pack is full, walk to the storehouse and deposit.
+- Refine and craft from the pools (smelt, forge, cook, brew).
+- Spend on camps, tools, packs and workshop upgrades.
+- Check in every few hours as pools fill and the offline limit (4 hours) runs out.
+
+## Skills and unlocks
+
+Nine buildings open every skill and none needs a material above level 30. Mining, Woodcutting and Construction are open from the start, and each building needs materials from other skills so breadth comes early.
+
+*[embedded diagram or chart, see the doc]*
+
+Hours are the active play needed to reach each building's prerequisite levels, summing each skill's training once at 85% efficiency with no bonuses, so they are upper bounds: gathering inputs for a processing skill also trains the gathering skill, which makes real times shorter.
+
+- **Starting kit:** a Worn pickaxe and a Worn axe (they count as tier 1 for access, at 0.8 power) and Pockets that carry 10.
+- **Bronze (level 1):** the Furnace (30 stone, 20 clay, 20 softwood logs, no metal) unlocks Smithing. The Anvil (40 stone, 3 bronze bars, 10 planks) follows once you've smelted. The Sawpit (20 stone, 30 softwood logs) opens Construction's plank sawing.
+- **Iron (level 10):** Plot (iron nails and planks), Dock (iron nails and flax cord, Farming 5) and Still (iron pipes and Farming 10 herbs). They need Mining 10, Smithing 10 and Woodcutting 5 to 10.
+- **Steel (level 20):** Kitchen (steel hinges, bricks, planks) and Bench (steel bars and hardwood planks, plus Construction 10).
+- **Titanium(level 30):** Training Yard (titanium bars, firebricks, Cooking 10, a weapon), Bunkhouse (a town project: crowns, hinges, hardwood planks and firebricks, Construction 20; Cooking 20 once Cooking exists; lodges hirelings 3 to 5, while the first two stay at the Inn) and Sanctum (firebricks, titanium gears, a Hauler's Ring and a cut sapphire, which needs Crafting 30).
+
+## Tiers
+
+There are eight metals on ten level rungs, one rung every 10 skill levels, and Orichalcum at level 80 is about 3.1× the power of Bronze but costs about 1,221× the raw ore. Power grows slowly while the ore, coal and smelting time in each bar grow fast, which is what makes each age feel expensive. Recipes ask for the same number of bars at every tier, so a top-tier piece is expensive because its bars are.
+
+```latex
+power(t) = 1.15^{t-1} \qquad orePerBar(t) = 2^{t-1} \times 1.25^{t-2}\ (t \ge 2) \qquad coalPerBar(t) = \lceil t/2 \rceil \times 2^{t-1}
+```
+
+| Rung | Metal | Unlocks at level | Power | Ore per bar | Fuel per bar | Smelting time per bar |
+|---|---|---|---|---|---|---|
+| 1 | Bronze | 1 | 1.00 | 1 | 1 | 12 s |
+| 2 | Iron | 10 | 1.15 | 2 | 2 | 29 s |
+| 3 | Steel | 20 | 1.32 | 5 | 8 | 1.2 min |
+| 4 | Titanium | 30 | 1.52 | 12.5 | 16 | 2.8 min |
+| 5 | Cobalt | 40 | 1.75 | 31 | 48 | 6.6 min |
+| 6 | Mithril | 50 | 2.01 | 78 | 96 | 16 min |
+| 7 | Adamantine | 60 | 2.31 | 195 | 256 | 38 min |
+| 9 | Orichalcum | 80 | 3.06 | 1,221 | 1,280 | 3.7 h |
+
+Rungs 8 and 10 (levels 70 and 90) have no new metal; treat them as rows that reuse Adamantine and Orichalcum so code can index every rung. Smithing keeps using the previous metal there, while Fishing, Farming and the other skills still step up, and levels 90 to 100 are mastery. Smelting accumulates fractional bars; parts and gear need whole bars, so a remainder carries over. Smelting works in small slices, so a bar can need more ore than the pool cap (1,221 ore against a cap of about 516 for Orichalcum) and still be possible. The same ratio applies to every refining step: logs to planks, fish to fillets, herbs to extract.
+
+**Making top tiers hard.** Beyond the cost curve, every piece of gear and every tool upgrade adds these:
+
+- Fuel per bar is `ceil(rung / 2)` × 2^(rung − 1), so 1 at Bronze, 8 at Steel and 1,280 at Orichalcum.
+- **Fuel by era.** Bronze and Iron burn charcoal, made from logs at the Furnace's kiln (5 logs make 5 charcoal per action). Coal is the Steel age's new resource, mined from Mining 20 in area 3, and every bar from Steel on burns coal; charcoal no longer works there. There is no coke.
+- **Steel has no ore of its own.** A Steel bar is iron ore and coal (5 iron ore and 8 coal, as in the table), so iron ore stays in demand through the Steel age, the way copper and tin share one Bronze ore.
+- Each piece also costs 25% of the previous tier's bars for the same piece (not every lower tier), which keeps old metals in demand.
+- From Cobalt up, one gem per piece (Sapphire, Ruby, then Diamond at the top), with a pity counter.
+- A trial craft of the previous tier's full set unlocks each tier.
+
+Gathering the ore for a 10-bar piece takes about 0.4 hours at Titanium, 3.8 at Mithril and 103 at Orichalcum (one job, no bonuses, 85% efficiency).
+
+## Resources and the Storehouse
+
+The Storehouse holds everything you own: one tab per skill, item icons with counts, a search box, and raw items shown as x/y against their cap. Only items you own appear, and the game keeps the number of resource types low, with a metal, log, fish or herb per tier shown as its own named item. The currency is crowns, earned only from commissions (see Town), so gold stays a metal.
+
+- **Raw (about 14 types):** Stone, Clay, Coal, Ore (one per metal), Silver, Gold, three Gems, Logs, Fish, Crops, Herbs. Stone is mined from level 1. Coal comes at Mining 20 (area 3) as the Steel age's fuel and the main volume sink from then on; before that, fuel is charcoal from logs.
+- **Refined:** Bars, Planks, Parts, Bricks, Food, Potions, Jewelry, Gear.
+- Copper and tin are one Bronze ore. Parts are variants such as blade, plate, haft, nails and hinges.
+
+| Resource | Level to mine | Used for |
+|---|---|---|
+| Stone | 1 | Furnace, Anvil, Sawpit, Storehouses, Workbenches |
+| Clay | 1 | The first Furnace (raw clay and stone), bricks |
+| Coal | 20 | Fuel and carbon from the Steel age on (Bronze and Iron burn charcoal) |
+| Iron ore (Deep iron vein) | 20 | The same iron ore from a farther vein, with tier-3 XP; Steel needs 5 per bar |
+| Silver | 14 | Silver bars for rings and amulets |
+| Sapphire | 26 | Gems, rare drops with a pity counter |
+| Gold | 38 | Gold bars for better jewelry, Workshop and Inn levels |
+| Ruby | 47 | Gems |
+| Diamond | 64 | Rarest gem |
+
+**Clay recipes, fired in the Smithing furnace** (in v0.0.1: Bake bricks at Smithing 1; fire clay and firebricks at Smithing 30 after the Steel trial)
+
+- Brick: 2 clay + 1 charcoal gives 1 brick.
+- Fire clay: 4 clay + 1 titanium ore gives 4 fire clay, so it needs Mining 30.
+- Firebrick: 2 fire clay + 1 coal gives 1 firebrick.
+
+Kitchen, Still and Bench use bricks. Training Yard and Bunkhouse use firebricks. High Workshop and Inn levels use firebricks plus gold bars.
+
+## Gathering ladders and tools
+
+Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder (Bronze, Iron, Steel, Titanium, Cobalt, Mithril, Adamantine, Orichalcum) and then with +n upgrades paid in that metal's bars. Fishing is the only skill with several tool types, kept on a small tool belt. Tool recipes only exist from the tool's minimum metal up, so there is no Bronze Harpoon.
+
+**Tool rule (every gathering skill).** A node's tool tier is its own rung (rungs 8 and 10 use the last metal below). A tool one tier below still works at ×4 action time, which is how you mine the ore for your next pickaxe: 8 Iron ore with a Bronze pickaxe takes about 4 minutes. Two or more tiers below can't gather. Worn tools count as tier 1.
+
+**Mining.**
+
+| Resource | Pickaxe needed |
+|---|---|
+| Clay | Bronze |
+| Silver | Iron |
+| Sapphire | Steel |
+| Gold | Titanium |
+| Ruby | Cobalt |
+| Diamond | Adamantine |
+
+**Woodcutting.** Four woods, with time per log × 1.2 per rung and the plank ratio 0.8 per rung after rung 2.
+
+| Wood | Level | Time per log | Planks per log | Axe needed | Used for |
+|---|---|---|---|---|---|
+| Softwood (pine) | 1 | 6.0 s | 1.00 | Bronze | Plot, Dock, early camps |
+| Hardwood (oak) | 20 | 8.6 s | 0.80 | Steel | Kitchen, Bench, Training Yard, Bunkhouse |
+| Exotic (teak) | 45 | 12.4 s | 0.51 | Cobalt | Mid Workshop and Inn levels, carts |
+| Mythical (ironwood) | 70 | 21.5 s | 0.26 | Adamantine | Late Workshop levels, top-tier trials |
+
+**Wood uses.** Logs are the Bronze and Iron ages' fuel: the Furnace's kiln burns 5 logs into 5 charcoal per action, and every Bronze bar needs 1 and every Iron bar 2, so Woodcutting climbs alongside Smithing from the first smelt. Logs also go to the Sawpit as planks (Construction), into Furnace and Sawpit builds, and as Cooking fuel (see Cooking).
+
+**Fishing.** Five fish, each with its own tool at its metal tier. Food per fish uses the same 0.8 ratio, so a shark needs about 5 fish for one dish serving.
+
+| Fish | Level | Time per fish | Food per fish | Tool |
+|---|---|---|---|---|
+| Shrimp | 1 | 6.0 s | 1.00 | Bronze Net |
+| Salmon | 20 | 8.6 s | 0.80 | Steel Rod |
+| Tuna | 40 | 12.4 s | 0.51 | Cobalt Drift Net |
+| Lobster | 60 | 17.9 s | 0.33 | Adamantine Cage Trap |
+| Shark | 80 | 25.8 s | 0.21 | Orichalcum Harpoon |
+
+**Fibers.** Flax (Farming 1) refines into cord 1:1 (in v0.0.1, spun at the Plot as a Farming action until Crafting exists). Hemp (Farming 35) refines into rope at 0.8:1. They compete with other crops for plots.
+
+| Tool | Fiber and parts, plus bars |
+|---|---|
+| Bronze Net | 8 cord |
+| Steel Rod | 4 cord and 1 plank handle |
+| Cobalt Drift Net | 20 rope |
+| Adamantine Cage Trap | 6 planks and 10 rope |
+| Orichalcum Harpoon | 6 rope for the lanyard |
+
+## Smithing recipes
+
+The game is played ironman: nothing is traded or sold, and every item comes from your own gathering. Smithing turns ore into bars, bars into one signature part per metal, and parts and bars into tools, vehicles and gear. Recipes use the same bar counts at every tier, and the Tiers table puts the difficulty in the bars: a higher metal needs more ore, coal and smelting time per bar. Hours count ore gathering only (one job, 85% efficiency, no bonuses) unless a column says otherwise.
+
+**Smelting.** A smelting action takes 12 s × 1.2^(rung − 1) and turns a slice of ore and fuel (charcoal for Bronze and Iron, coal from Steel) into a slice of a bar. The slice is 1 over 2^(rung − 1) of a bar, so a whole bar costs the ore, coal and time in the Tiers table.
+
+| Metal | Smithing level | Actions per bar | Seconds per action |
+|---|---|---|---|
+| Bronze | 1 | 1 | 12.0 |
+| Iron | 10 | 2 | 14.4 |
+| Steel | 20 | 4 | 17.3 |
+| Titanium | 30 | 8 | 20.7 |
+| Cobalt | 40 | 16 | 24.9 |
+| Mithril | 50 | 32 | 29.9 |
+| Adamantine | 60 | 64 | 35.8 |
+| Orichalcum | 80 | 256 | 51.6 |
+
+**Signature parts.** Each metal makes one named part. A Smithing action makes a batch of 10 from 1 bar at every tier, so the metal's ore cost does the scaling. Parts need whole bars.
+
+| Metal | Part | Bars per batch | Ore per part | Used for |
+|---|---|---|---|---|
+| Bronze | Rivets | 1 (makes 10) | 0.1 | Furnace and Anvil fittings, Satchel and Backpack straps, first tools |
+| Iron | Nails | 1 (makes 10) | 0.2 | Plot, Dock, plank frames |
+| Iron | Pipes | 1 (makes 4) | 0.5 | Still |
+| Steel | Hinges | 1 (makes 10) | 0.5 | Kitchen, Bench and Bunkhouse doors, Pack Frames |
+| Titanium | Gears | 1 (makes 10) | 1.25 | Handcart, Still and Bench mechanisms, Workshop levels |
+| Cobalt | Bearings | 1 (makes 10) | 3.1 | Ox cart axles, Roads |
+| Mithril | Chain | 1 (makes 10) | 7.8 | Wagon couplings, Storehouse hoists |
+| Adamantine | Plates | 1 (makes 10) | 19.5 | Wagon armor, Caravan frame |
+| Orichalcum | Sigils | 1 (makes 10) | 122 | Caravan fittings, last Workshop and Inn levels |
+
+Building costs in parts: Plot 50 nails (5 iron bars), Dock 80 nails (8 bars), Still 20 pipes (5 bars), Kitchen 16 hinges (2 steel bars), Bunkhouse 24 hinges (3 steel bars).
+
+**Vehicles.** Packs come from Crafting, but vehicles are built with Construction and need Smithing parts. Their metal is cheap next to gear; the planks are the long pole.
+
+| Vehicle | Construction level | Recipe | Carry | Ore hours |
+|---|---|---|---|---|
+| Handcart | 30 | 8 gears, 20 nails, 24 hardwood planks | 150 | 0.04 |
+| Ox cart | 40 | 6 bearings, 12 hinges, 20 exotic planks | 500 | 0.09 |
+| Wagon | 60 | 10 chain, 4 plates, 24 mythical planks | 1,500 | 0.84 |
+| Caravan | 80 | 6 sigils, 6 plates, 4 chain, 40 mythical planks | 4,000 | 7.0 |
+
+**Tools.** A new pickaxe or axe costs 4 bars at every tier, and a fishing tool costs 2. What grows is the ore in each bar. +n upgrades are paid in the metal's signature part, `ceil(40 × 1.2^n ÷ 2^(rung − 1))` parts, so their ore cost stays about the same at every tier (growing 1.25× per tier) without long flat stretches at 1 bar.
+
+| Metal | Pickaxe or axe, bars | Ore needed | Ore hours | Fishing tool, bars |
+|---|---|---|---|---|
+| Bronze | 4 | 4 | 0.01 | 2 (Net) |
+| Iron | 4 | 8 | 0.02 | none |
+| Steel | 4 | 20 | 0.06 | 2 (Rod) |
+| Titanium | 4 | 50 | 0.17 | none |
+| Cobalt | 4 | 125 | 0.5 | 2 (Drift Net) |
+| Mithril | 4 | 312 | 1.5 | none |
+| Adamantine | 4 | 781 | 4.6 | 2 (Cage Trap) |
+| Orichalcum | 4 | 4,883 | 41 | 2 (Harpoon) |
+
+**Gear.** Each metal makes four pieces with the same bar counts at every tier: weapon 10, body 8, shield 4 and helm 2, so a set is 24 bars. A weapon is the 10-bar piece from the Tiers section. Each piece also takes 25% of the previous tier's bars for the same piece, so a weapon takes 2.5 of the previous metal's bars, and from Cobalt up one cut gem: Sapphire at Cobalt and Mithril, Ruby at Adamantine, Diamond at Orichalcum. Smithing levels 70 and 90 have no new metal, so they train on the previous metal's gear. Forging gear takes one Smithing action per bar (a weapon is 10 actions) and gives one action's XP per bar, so gear trains Smithing at the usual pace and is where surplus bars go. Owning one of each piece completes that metal's trial and unlocks the next metal's smelting, parts, tools and gear.
+
+| Metal | Set bars | Ore, set | Ore hours, set | All-in hours, set |
+|---|---|---|---|---|
+| Bronze | 24 | 24 | under 0.1 | 0.2 |
+| Iron | 24 | 48 | 0.1 | 0.4 |
+| Steel | 24 | 120 | 0.3 | 1.3 |
+| Titanium | 24 | 300 | 1.0 | 3.1 |
+| Cobalt | 24 | 750 | 3.0 | 8.4 |
+| Mithril | 24 | 1,875 | 9.1 | 21 |
+| Adamantine | 24 | 4,688 | 27 | 58 |
+| Orichalcum | 24 | 29,297 | 247 | 411 |
+
+All-in hours add coal and smelting time, and every number above assumes no bonuses. This table applies the bonuses a player is likely to have when they make each set: Mining level, the tool's +n upgrades, the Workbench camp part, the Smithing camp's input saving, potions, and hirelings. The ascension column adds +10% each after 5 ascensions.
+
+| Metal | No bonuses | Bonuses, solo | With hirelings | After 5 ascensions |
+|---|---|---|---|---|
+| Mithril | 21 h | 14 h | 8 h | 5 h |
+| Adamantine | 58 h | 30 h | 15 h | 10 h |
+| Orichalcum | 411 h | 174 h | 74 h | 49 h |
+
+Hireling rates of 25/28/30% correspond to roughly Leadership 30 to 50 plus Mentors 8 to 20. Assumed bonuses: Mithril at Mining 55, tool +10, Workbench 10, tier III potions and 3 hirelings at 25%; Adamantine at Mining 65, tool +15, Workbench 15, tier IV potions and 4 hirelings at 28%; Orichalcum at Mining 85, tool +20, Workbench 20, tier V potions and 5 hirelings at 30%. Hirelings get no level bonus, and I assume a perfect split of work between you and them. Bonus hirelings (Veterans, the Guild Specialist and the Master's Apprentice) arrive later and are not included.
+
+## Crafting recipes
+
+Crafting makes packs, cut gems and jewelry at the Bench. Its actions take 15 s × 1.2^(rung − 1).
+
+**The Bench comes in the Iron age** (4 iron bars, 30 planks, Construction 5), moved from Steel because the simulation showed packs arriving too late to pay back before Titanium. Crafting trains on silver jewelry from level 1 (1 silver bar each, at 4 actions' XP), so it isn't limited by how fast flax grows; cord can be spun at the Bench or the Plot. Silver (Mining 14, 2 ore + 1 charcoal a bar) and Gold (Mining 38, on the far bank, 2 ore + 2 coal a bar) are smelted at the Furnace. Sapphires drop on 1 in 40 actions at tier-3+ mining nodes from Mining 26, guaranteed by the 80th (pity counter), and are cut at Crafting 30. In v0.0.1 the Hauler's, Wayfarer's and Prospector's rings exist; Ruby and Diamond rings come with their gems.
+
+**Packs.**
+
+| Pack | Crafting level | Recipe | Carry |
+|---|---|---|---|
+| Satchel | 1 | 12 cord | 20 |
+| Backpack | 10 | 24 cord, 20 rivets | 40 |
+| Pack Frame | 20 | 30 cord, 8 hardwood planks, 12 hinges | 80 |
+
+**Gem cutting.** One mined gem becomes one cut gem. Cut gems are what gear and jewelry use, so they compete for the same rare drops.
+
+| Gem | Mined at | Cut at Crafting | Seconds per cut |
+|---|---|---|---|
+| Sapphire | Mining 26 | 30 | 25.9 |
+| Ruby | Mining 47 | 50 | 37.3 |
+| Diamond | Mining 64 | 70 | 53.7 |
+
+**Jewelry.** One ring per stone, and each stone has its own benefit. You can only benefit from one ring at a time, but you can swap freely among every ring you have crafted. Plain silver and gold are stones here too, so jewelry is useful before the first gem is cut. Each gem is used up once, when the ring is made.
+
+| Stone | Ring | Crafting level | Recipe | Benefit | Effect |
+|---|---|---|---|---|---|
+| Silver | Hauler's Ring | 14 | 2 silver bars | Hauling | +2% carry |
+| Sapphire | Wayfarer's Ring | 32 | 2 silver bars, 1 sapphire | Travel | −2% trip time |
+| Gold | Prospector's Ring | 38 | 3 gold bars | Gathering | +2% gather yield |
+| Ruby | Warrior's Ring | 52 | 3 gold bars, 1 ruby | Combat | +4% melee damage |
+| Diamond | Scholar's Ring | 72 | 4 gold bars, 1 diamond | Learning | +1% XP in every skill |
+
+**Upgrades.** Every ring takes +n upgrades up to +20, each paid in bars of its metal (silver for the Hauler's and Wayfarer's rings, gold for the rest) at `ceil(2 × 1.2^n)` bars. Each upgrade adds 5% of the ring's base effect, so +20 doubles it. Taking a ring to +10 costs 56 bars and to +20 costs 381, which makes bars a sink. All bonuses on a ring add up in multiples of its base effect, where n is the upgrade level and E is the ring's enchantment (see Magic and enchanting):
+
+```latex
+effect = base \times \left(1 + 0.05n + 0.0025 \times (magicLevel - 1) + 0.5 \times (1 - 0.99^{E})\right)
+```
+
+The most a ring can reach is about 2.75× its base, so the Hauler's Ring tops out near +5.5% carry and the Warrior's Ring near +11% melee damage. The base effects are placeholders and deliberately small next to Strength and Agility. The rings are sidegrades, so swapping is a real choice: Hauler's or Wayfarer's while hauling, Prospector's while gathering, Scholar's while training. Each ring keeps its own upgrades and enchantment when you swap. Crafting level 70 has no new metal, so the Diamond ring fills the first gap.
+
+## Workshop (built)
+
+The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds the three hireling tracks from Camps: Tool Racks (+0.25% hireling speed a level), Harnesses (+0.25% hireling carry) and Mentors (+0.25 points of hireling rate), 40 levels each. Level n costs `400 × 1.15^n` item-equivalents: half planks, half signature parts of tier T(n) = 1 + floor(n/4) and below (lower tiers weighted 0.75^(T−t)). Level 10 costs about 1,600.
+
+## Magic and enchanting
+
+Magic is the tenth skill and it levels by Enchanting. The Sanctum (Titanium, level 30) opens it, built from firebricks, titanium gears, a Hauler's Ring (Crafting 14) and a cut sapphire (Crafting 30). Its base action time is 12 s, like Smithing, so it reaches level 100 in about 115 hours.
+
+An Enchant action spends 20 raw items of one tier from one raw pool (Ore and Stone, Timber, Fish, or Crops and Herbs) and adds enchantment points E to one target. The tier you can spend is set by your Magic level, one tier per 10 levels, and XP per action follows the usual curve for that tier.
+
+```latex
+E \text{ per action} = 1.2^{tier-1}, \qquad bonus = cap \times (1 - 0.99^{E})
+```
+
+Bonuses have diminishing returns, shown here as a share of the cap:
+
+| Enchantment E | Share of cap | Tier 1 raw items |
+|---|---|---|
+| 50 | 39% | 1,000 |
+| 100 | 63% | 2,000 |
+| 200 | 87% | 4,000 |
+| 300 | 95% | 6,000 |
+
+| Target | Cap | Notes |
+|---|---|---|
+| Rings | +50% of the ring's base effect | Each ring has its own E, and your Magic level also adds +0.25% of base per level to every ring |
+| Tools | +25% tool power | Adds to +n upgrades |
+| Packs | +25% carry | Adds to Strength |
+| Gear | +25% weapon and armor power | Matters once Combat exists |
+
+The design intent is that enchanting spends raw materials, so it is where surplus goes when a pool is capped or you are away and the offline limit has filled the Storehouse. Gathering time per item and E per action both grow 1.2× per tier, so effort per point of E stays the same at every tier. Old tiers stay useful for E, and higher tiers are needed to level Magic at the usual pace. Hirelings cannot enchant.
+
+## Levels and XP
+
+Each skill levels to 100 on one curve, and each material's XP is set so its first level takes 80 actions and its last level of the tier takes about 155. The curve has no linear term: with one, level 9 on Bronze took 1,284 actions in simulation and crushed early pacing.
+
+```latex
+levelCost(L) = 150 \times 1.075^{L-1} \qquad xpPerAction(tier) = \frac{levelCost(tierUnlockLevel)}{80}
+```
+
+- Total XP to level 100: about 2.57 million per skill.
+- Each skill level gives +0.25% gather yield, so +25% at level 100.
+- A new tier resets the pace: actions per level drop back to 80, then climb to about 155 by the tier's last level, so moving up always feels faster.
+- Action time per item = base × 1.2^(tier−1). Base is 6 s for gathering, 10 s for Cooking, 12 s for Smithing, Herblore and Construction, 15 s for Crafting.
+
+**Hours of active play to reach a level (one job, 85% efficiency, no bonuses)**
+
+| Skill group | Lv 10 | Lv 20 | Lv 30 | Lv 50 | Lv 100 |
+|---|---|---|---|---|---|
+| Mining, Woodcutting, Fishing | 1.9 | 4.6 | 7.8 | 16 | 57 |
+| Farming (real hours, harvesting as crops ripen) | 10 | 27 | 48 | 80 | 216 |
+| Cooking | 3.2 | 7.6 | 13 | 27 | 96 |
+| Smithing, Herblore, Construction | 3.8 | 9.2 | 16 | 32 | 115 |
+| Crafting | 4.8 | 12 | 19 | 41 | 143 |
+
+All ten skills to 100 take about 885 active hours (926 with Farming counted as a gathering skill, as the earlier sims did) before hirelings, potions, ascension bonuses and overlap. Gathering the inputs for a processing skill trains the gathering skill at the same time, so real totals run lower.
+
+## Gathering, hauling and travel
+
+You gather into a pack, and when it is full you walk to the storehouse and back. Every raw item weighs 1 unit regardless of tier, so a pack is just an item count. Higher tiers come from areas further from home, so trips get longer while gathering gets slower.
+
+```latex
+efficiency = \frac{fillTime}{fillTime + tripTime} \qquad fillTime = capacity \times 6 \times 1.2^{t-1} \qquad tripTime = 20 \times 1.55^{t-1}\ \text{seconds}
+```
+
+Simulation showed the first draft's trip growth (×1.4 per area) left even the starter satchel at 60% efficiency in the last area, so vehicles would never feel necessary. At ×1.55 each pack step is needed in turn.
+
+| Area (tier) | Satchel 20 | Backpack 40 | Pack frame 80 | Handcart 150 | Ox cart 500 | Wagon 1,500 |
+|---|---|---|---|---|---|---|
+| 1 | 86% | 92% | 96% | 98% | 99% | 100% |
+| 3 | 78% | 88% | 94% | 96% | 99% | 100% |
+| 5 | 68% | 81% | 90% | 94% | 98% | 99% |
+| 7 | 56% | 72% | 84% | 91% | 97% | 99% |
+| 10 | 37% | 55% | 71% | 82% | 94% | 98% |
+
+- Pack needed to stay above 80%: Satchel for tiers 1–2, Backpack for 3–5, Pack frame for 6–8, Handcart for 9–10.
+- Ox carts, wagons and caravans (4,000) are for hirelings and streaming income, where 94%+ efficiency is the goal.
+- Roads cut round-trip time by 1% per level, capped at −25% per area. Waystations are rare, expensive local stashes that shorten trips.
+- Offline, trips are simulated as whole fill-plus-trip cycles.
+
+## Attributes: Strength, Agility and Leadership
+
+Three stats run 1 to 99 on the same XP curve as skills, and you never train them directly. They level slowly from play, and everything else you see (carry, damage, trip time) is derived from them and your gear.
+
+| Stat | Gains XP from | Effect per level | At level 99 |
+|---|---|---|---|
+| Strength | 10% of every gathering action's XP, plus a share of combat XP | +0.5% pack capacity and +0.5% melee damage | about ×1.5 carry |
+| Agility | Each trip walked | −0.25% trip time, stacking with Roads | −24.5% |
+| Leadership | Hours your hirelings work, commissions and achievements | +0.1 points of hireling rate, and unlocks hireling slots 2 to 5 | +9.8 points |
+
+Gathering alone gets Strength to about level 86 by the time all four gathering skills reach 100 (a hand estimate, not simulated), and combat finishes it. Strength applies to the packs you carry. Hirelings have no levels, so they use Harnesses (a Workshop track) instead. Leadership's XP sources and slot gates are in Hirelings, Leadership and achievements.
+
+Derived readouts: Carry (pack × Strength), Damage (weapon × Strength), Combat Level (Combat plus Strength), Max HP (from Combat Level), Total Level (sum of all skills).
+
+**Hauling with Strength and Agility.** The first pack that stays at or above 80% efficiency in each area:
+
+| Strength and Agility | Satchel | Backpack | Pack Frame | Handcart |
+|---|---|---|---|---|
+| 0 and 0 | areas 1–2 | areas 3–5 | areas 6–8 | areas 9–10 |
+| 50 and 50 | areas 1–3 | areas 4–6 | areas 7–9 | area 10 |
+| 99 and 99 | areas 1–5 | areas 6–7 | areas 8–10 | never needed |
+
+At 99 and 99 a Pack Frame is still 83% efficient in the last area, so the Handcart is no longer forced and later vehicles only add streaming income. If that is too soft, halve Agility's effect or move Strength's cap down.
+
+## Storage and offline
+
+Early on, storage fills in under an hour and limits you. Later, high-tier materials arrive slowly enough that the 4-hour offline limit is what binds. Storage only matters while you are limited by it, so the crossover is a design target.
+
+- **Capped raw pools (4):** Ore (stone, clay, coal, every ore, silver, gold), Timber, Fish, Herbs and crops. The cap is per item, shown as x/y (for example 412/2,049); every item in a pool has the same cap, set by that pool's Storehouse level. Items that would go over the cap when you deposit are lost, and the game says so.
+- **Uncapped:** Bars, planks, parts, food, potions, gems (raw and cut, because they're rare) and jewelry.
+- Processing draws down the raw pools. Gathering refills them in pulses, one per trip, until carts and hirelings make it a steady stream.
+- **Offline limit:** 4 hours at 100% rate. The Inn (Construction) adds 6 minutes per level (+5 hours at level 50), each ascension adds 10 minutes, and the hard cap is 24 hours.
+
+```latex
+cap(n) = 200 \times 1.09^n \qquad \text{storage binds while } cap(n) < itemsPerHour \times offlineHours
+```
+
+| Rung | Items per hour | Base cap (200) fills in | Storage levels to outlast 4 h offline | Cap at that level |
+|---|---|---|---|---|
+| 1 Bronze | 510 | 0.39 h | 27 | 2,049 |
+| 3 Steel | 354 | 0.56 h | 23 | 1,452 |
+| 5 Cobalt | 246 | 0.81 h | 19 | 1,028 |
+| 7 Adamantine | 171 | 1.17 h | 15 | 728 |
+| 9 Orichalcum | 119 | 1.69 h | 11 | 516 |
+
+Items per hour assume 85% efficiency. Bronze storage binds for 27 upgrades, but Orichalcum is limited by the offline cap after only 11. Tune the base cap per pool if you want that crossover earlier or later.
+
+## Camps, tools, Workshop and hirelings
+
+Every skill has a camp with the same three parts. Costs rise exponentially while bonuses are flat and additive, so each part slows down on its own and the next tier becomes the way forward.
+
+| Camp part | Effect per level | Notes |
+|---|---|---|
+| Workbench | +1.5% action speed | Cost `base × 1.15^n` in planks and stone, plus rivets from level 3 and nails from level 10. Its level can't exceed your Construction level. |
+| Storehouse | Raises the raw pool cap (gathering camps only) | Cap `200 × 1.09^n` |
+| Specialty | +0.5% input saving or luck | Smithing, Cooking, Herblore and Crafting use it for saving inputs |
+
+Construction levels from sawing planks at the Sawpit (its repeatable action, 12 s × 1.2^(rung − 1)) and from building and upgrading camps. Each level gives −0.2% camp cost, and the Inn (+6 minutes offline per level) and Roads (−1% trip time per level, −25% cap) belong to it.
+
+**Tools.** Each gather skill has one tool slot. See the tool rule under Gathering ladders: same tier is full speed, one tier below is ×4 time, two below can't gather.
+
+```latex
+toolPower(t,n) = 1.15^{t-1} \times (1 + 0.02n) \times 1.0075^n \qquad upgradeCost(n) = \left\lceil 40 \times 1.2^n \div 2^{t-1} \right\rceil \text{ signature parts of tier } t
+```
+
+At n = 40 a tool is about ×2.4 its base power, so the exponential part only shows late.
+
+**Hirelings.** You start alone and can have up to 5 hirelings, each working one job at a reduced rate. See Hirelings, Leadership and achievements for how they unlock, what they cost and what they can do.
+
+**Workshop (global hireling upgrades).** Three tracks stack and apply to every hireling: Tool Racks (speed), Harnesses (carry) and Mentors (rate). Each level gives +0.25% additive, 40 levels per track (+10% each).
+
+```latex
+workshopCost(n) = 400 \times 1.15^n \qquad T(n) = \min(10,\ 1 + \lfloor n/4 \rfloor) \qquad share(t) = 0.75^{T-t}
+```
+
+Each level is paid in items of tier T(n) and of every lower tier, with the lower tiers' share set by the formula, so Bronze is still needed at the end. Bulk parts such as nails, hinges and planks are required at every level, and hireling food keeps farming and fishing in demand. Level 10 costs about 1,600, level 20 about 6,500 and level 40 about 107,000 item-equivalents (about 8,100 for the first 10 levels together).
+
+## Town: calendar, commissions and crowns
+
+**Calendar.** One in-game day is 20 real minutes, split into Morning, Day, Evening and Night (5 minutes each), and every 365 days is a year (about 122 real hours). A clock in the corner of the screen shows the phase, the day and the year. Offline catch-up advances the clock too, up to the offline limit.
+
+**Commission board.** The board opens the first time you forge a piece of gear (a trader in town notices it). Twice a day, at the start of Morning and of Evening, it replaces every open commission with new ones.
+
+- Commissions only ask for finished goods you've already made at least once: planks, parts and gear. Raw items and bars are never sold. Newer items are a little more likely.
+- Each commission asks for about 10 to 30 minutes of work and pays a 25% premium over the items' value.
+- **Item value** is the seconds of work that went in: raw items at their gathering time over 85% efficiency, plus every crafting step. One crown is 10 seconds of work, so a Bronze sword is worth about 38 crowns and a commission for 3 of them pays about 140.
+- Delivering is instant from the Storehouse. An empty slot stays empty until the next posting.
+- The board starts with 2 slots.
+
+**The Inn** (Construction) is where the board is upgraded. Each Inn level adds one commission slot (up to 8 slots at level 6) and 6 minutes of offline time (as in Storage and offline). Building it costs 25 planks and 25 stone and no crowns; level n after that costs `ceil(25 × 1.15^n)` planks and stone, nails from level 2, `ceil(40 × 1.15^n)` crowns, and needs Construction `1 + 4n`.
+
+**Passive income.** Two small sources, both earned and both capped by the offline limit like everything else:
+
+- **The Inn's taproom** pays 2 crowns per in-game day per Inn level, each Morning (6 a real hour at level 1, 18 at level 3). Inn levels cost crowns, so each one pays itself back in about 8 to 10 hours, and the taproom covers part of a hireling's wage when you stop selling for a while.
+- **Trader duty (a market stall).** After Regular Supplier (25 commissions), any hireling can be put on Trader duty instead of a job. A trader never touches the commission board, so board orders, rush orders and their premium stay yours. Instead, each Morning they sell whole items from your sell list at a stall, most valuable first, at plain value (no premium), up to **a day of their own work** in value: `hirelingRate × one day` of work-seconds, about 24 crowns of goods a day at 20%. Unused budget carries over (up to 5 days, or the most valuable listed item) so a big item sells every few days. They keep 40%, or 30% once the Market Hall is built.
+  - **Why work-time:** item values are work-time, so the budget never grows with the tier of the goods, only with the hireling's rate: Leadership now, Mentors later. A trader turns a hireling's time into crowns instead of goods, at about 60 to 70% of what that time would produce.
+  - Trader sales don't count as commissions for achievements or Leadership; Leadership still comes from the trader's working hours.
+- Simulated (`tests/hireling-sim.test.ts`, 200 hours, hireling 2 on Trader duty from Regular Supplier at about hour 50 to 64, selling spare gear): the first design, where traders filled commissions, swung from +8% to +90% depending on how much gear piled up. The stall earns 8,100 to 8,600 crowns over the run (about 55 an hour) and total income stays level with players who keep that hireling mining (0.99× to 1.08×), while their Titanium trial comes later (hour 147 to 193 instead of 94 to 114) because the hireling isn't producing. That is the intended trade: crowns now, or goods and progress. The taproom left the first hire where it was (hour 8 to 12) and moved the second about 3 hours earlier.
+
+**Town projects.** The main crown sink between the Steel and Titanium ages: large, one-time builds paid in crowns and materials, each adding something permanent to the town. They never add a percentage bonus.
+
+| Project | Cost | Construction | What it gives |
+|---|---|---|---|
+| Trophy Hall | 1,000 crowns, 40 planks, 80 stone, 20 bricks | 5 | Display each metal's full gear set (1,000 crowns and the four pieces per set). Cosmetic: a record of what you've earned. |
+| Market Hall | 1,500 crowns, 60 planks, 100 stone, 30 nails, 40 bricks | 10 | Every Morning one commission is a rush order: 1.5× reward, gone at Evening. |
+| River Bridge | 2,000 crowns, 60 hardwood planks, 30 hinges, 60 nails, 150 stone | 15 | Opens the far bank (area 4 and beyond), where Titanium ore is. Mining 30 is still needed. |
+| Bunkhouse | 3,000 crowns, 40 hardwood planks, 24 hinges, 30 firebricks, 100 stone | 20 | Lodges hirelings 3 to 5 (level 1 opens slot 3; levels 2 and 3 come later). |
+
+- **Rerolling a commission** costs 10% of its reward and replaces it with a new one.
+- **Inn levels past 6** keep adding taproom income and offline time, but no more board slots.
+- Simulated through Titanium with charcoal and coal fuels (`tests/hireling-sim.test.ts`, 200 hours, five runs): Woodcutting 20 at hour 36 to 40, Mining 30 at 63 to 83, the Bridge at 69 to 89, the Titanium trial at 94 to 117, the Bunkhouse at 102 to 146 and the third hireling at 111 to 193. Players spend 7,500 to 11,500 crowns on projects and trophies. The first draft's costs (2,500, 4,000 and 5,000 crowns, and a 5,000 fee for slot 3) held the Bridge back to hour 128 or later; charcoal then cut early income about 20%, so the Bridge went to 2,000 and the Bunkhouse to 3,000.
+
+**What crowns pay for.** Services, never goods:
+
+- **Hireling wages (the main sink).** A hiring fee per hireling and a daily wage; see Hirelings, Leadership and achievements.
+- **The Inn:** board slots and offline time, as above.
+- **Town projects and rerolls,** as above.
+- **Later:** land deeds for farm beds (on top of their materials), Waystation fees, more cosmetics and titles.
+- **Never:** materials, items, XP, or speed multipliers.
+
+Commissions are also where surplus gear goes, which keeps the Bronze swords from training Smithing from piling up.
+
+## Hirelings, Leadership and achievements
+
+Hirelings are the game's parallel income: you still do one job at a time, and each hireling does one more. You can have up to 5 regular hirelings, plus up to 3 earned bonus hirelings late in the game. Every hireling slot is locked behind three gates at once (an achievement, a Leadership level and a crown fee), and the gates are tuned so that **crowns bind first, Leadership binds in the middle and achievements bind at the end.**
+
+**Unlocking hireling slots**
+
+| Slot | Achievement | Leadership | Hiring fee | Lodging | Expected around |
+|---|---|---|---|---|---|
+| 1 | First Deal (deliver a commission) | 2 | 400 crowns | Inn level 1 | Late Bronze age (about hour 8 to 12) |
+| 2 | Iron trial | 12 | 1,000 crowns | Inn level 3 | Iron age (about hour 28 to 38) |
+| 3 | Titanium trial | 30 | 3,000 crowns | Bunkhouse | Titanium age (about hour 111 to 193) |
+| 4 | Journeyman (five skills at 50) | 50 | 12,000 crowns | Bunkhouse level 2 | Mithril |
+| 5 | Mithril trial | 70 | 25,000 crowns | Bunkhouse level 3 | Adamantine |
+
+- **Why crowns bind early.** Leadership 2 takes 150 XP, which your first commission plus the First Deal and Builder achievements cover. The first fee is 400 crowns, which takes about 3 to 8 hours of commissions to save, so the first hireling is a savings goal.
+- **Why Leadership binds later.** Income grows with every hireling you add, while Leadership needs about 2,400, 14,300, 67,000 and 292,000 XP for levels 12, 30, 50 and 70.
+- When all three gates are met, an applicant appears at the Inn with a name and a line of backstory (flavor only, since hirelings have no levels). Paying the fee hires them. Turning one away is free, and a new applicant comes at the next Morning.
+- Slots 1 and 2 lodge at the Inn. The Bunkhouse (Titanium age, as in Skills and unlocks) is needed from slot 3 and gets a level per extra slot.
+
+**Bonus hirelings (earned, never bought).** On top of the 5 regular slots, a few hirelings come only from rare, one-time accomplishments. Each arrives with a moment in the log and a line of story, costs no hiring fee, and is different from a regular hireling. **Up to 3 bonus hirelings can work at once**; you can earn more than 3 and choose who works from the Bunkhouse roster, which keeps the late-game crew at 8 at most.
+
+| Bonus hireling | How you earn it | What's different |
+|---|---|---|
+| Veteran (up to 3) | Your 1st, 3rd and 5th ascension: someone from your last run stays on | Survives every future ascension. Works any job at a fixed 30%, regardless of Leadership. |
+| Guild Specialist | Finish the Guild contract (below) | Works one skill of your choice at 50% of your speed, nothing else. |
+| Master's Apprentice | Get your first skill to 99 (the Master achievement) | Works only that skill, at 40%, and never needs paying. |
+
+- **The Guild contract** is a one-time chain that appears after Trusted Name (250 commissions). It's five escalating orders posted one at a time, each needing goods from a higher metal than the last, with no deadline. Skipping one doesn't fail the chain; it just waits.
+- **Wages:** Veterans and Specialists are paid like regular hirelings. The Apprentice is paid in experience, so is free.
+- **Why these feel earned:** each takes tens to hundreds of hours, each marks a real milestone (a run, a reputation, a mastery), and none can be bought or rushed.
+- **Pacing:** all three sources open after the slot 5 era (Trusted Name, a 99, or an ascension), so the pre-ascension tables are unchanged. With 5 regular hirelings at 30% plus 3 bonus at 30 to 50%, a full crew makes about 3.7× your solo output (1 + 5 × 0.3 + 0.3 + 0.5 + 0.4) instead of 2.5×, which only shortens post-ascension runs. The ascension columns should be re-run with veterans included before they're final.
+
+**What hirelings do**
+
+- Any gathering or refining job you've unlocked: mining, woodcutting, fishing, harvesting, smelting, sawing, forging parts and gear, cooking, brewing. They can't enchant, build or deliver commissions; those stay yours.
+- **Rate:** `20% + 0.1 × Leadership + 0.25 × Mentors level` of your speed (at most 39.8%, with 40% as a safety cap). They use your tools at your current tier, and Workshop Tool Racks add speed.
+- **Hauling:** gatherers carry 20 (a hired satchel) plus Workshop Harnesses, and walk the same trips as you, so roads and waystations help them too. Carts are what make several hirelings efficient late.
+- **No levels:** they never get the yield bonus from skill levels, and they train none of your skills. Their work trains Leadership instead.
+- **Offline:** they work while you're away, up to the same offline limit as you.
+
+**Chains.** From Leadership 10, a hireling can run a whole production chain instead of one job. They do whichever step is short, nearest the finished good first, and keep going when one input runs out, which is what single jobs can't do while you're away.
+
+| Chain | Steps | Stops at |
+|---|---|---|
+| Kitchen hand | tend the farm, fish, cook the lowest dish (needs the Kitchen) | about a day of meals for the crew (20 + 10 per hireling) |
+| Smelter (pick a metal) | gather ore, make fuel (chop and burn charcoal, or mine coal from Steel), smelt | 100 bars |
+| Sawyer | chop softwood, saw planks | 200 planks |
+
+- Chained hirelings work 10% slower (walking between stations, swapping tools), so a specialist you reassign by hand is still best while you're watching; a chain is best when you check in every few hours.
+- Tested (`tests/chains.test.ts`): with plentiful inputs a Smelter makes 0.9× a specialist's bars. Starting from nothing over 24 hours with check-ins every 2 hours, a Smelter makes 1.53× the bars of a hireling you reassign by hand each check-in.
+- With a Kitchen hand feeding the crew, the 8-seed food comparison matches doing it yourself (Titanium trial 110.9 hours, third hireling 171.3, against 106.8 and 172.7) without spending your own time, at the cost of that hireling's mining.
+
+**Wages and upkeep**
+
+- **Wage:** 30% of the crown value of a day of their work. Item values are set by work time, so this is about 7 crowns per in-game day at the base 20% rate (11 while they eat at the Inn), rising with their rate as Leadership and Mentors grow. A hireling's output is worth about 3× their wage, but only if you turn it into goods the board wants: in the simulation, early wages take about 40% of commission income.
+- **Board and meals:** until you have a Kitchen, hirelings eat at the Inn and their wage is 1.5×. After the Kitchen, each eats your best dish, and one dish keeps them fed for 2 in-game days at the base wage.
+- **Fed hirelings work faster:** +4 points of rate, +2 more per dish tier above the first (Shrimp Hash +4, Shrimp Dumplings +6, salmon dishes +8, tomato dishes +10), inside the 40% cap. Wages are set from the unfed rate, so the bonus is pure gain. This is what makes food worth doing before Combat without making it required: skip it and hirelings simply eat at the Inn.
+- **Managing food well pays more:** a meal that differs from the hireling's last one adds +2 points (a varied diet), so growing two crops and cooking two dishes is worth it; hirelings pick a different dish when they can. Fed hirelings also earn 50% more Leadership XP (a well-fed crew follows you better), and commissions for dishes pay a 1.6× premium instead of 1.25×.
+- Wages are paid automatically each Morning. If you can't pay, that hireling stops working until the next Morning you can (or until you pay by hand). They never leave and you never go into debt.
+
+**Leadership** (the attribute, 1 to 99, on the usual XP curve) gains XP from:
+
+- Each hireling-hour of work: 30 × xpPerAction(tier of their job). That is about 56 XP an hour in the Bronze age and 940 at Cobalt, so later ages level it much faster.
+- Commissions: 0.75 XP per crown earned. This is what gets you to Leadership 2 for the first hireling.
+- Achievements: a lump of XP each (below).
+
+Each level adds +0.1 points to every hireling's rate (+9.8 at 99), and Leadership also gates slots 2 to 5.
+
+**Achievements** are one-time milestones shown in their own tab, with progress bars. Each gives Leadership XP, and some gate hireling slots or later content. The first set:
+
+| Achievement | Goal | Leadership XP |
+|---|---|---|
+| First Deal | Deliver a commission | 50 |
+| Regular Supplier | Deliver 25 commissions | 300 |
+| Trusted Name | Deliver 250 commissions | 3,000 |
+| Bronze trial, Iron trial, … | Forge each metal's full gear set | 100 × 2^(rung − 1) |
+| Builder | Build the Inn | 50 |
+| Sawyer | Saw 1,000 planks | 200 |
+| Long Haul | Walk 1,000 trips | 300 |
+| Apprentice | Total level 100 | 200 |
+| Journeyman | Five skills at 50 | 5,000 |
+| Master | Any skill at 99 | 20,000 |
+| Employer | Hire your first hireling | 100 |
+| Full House | Have 5 hirelings | 10,000 |
+| Guild Partner | Finish the Guild contract (earns the Guild Specialist) | 15,000 |
+| Year One | Reach Year 2 on the calendar | 500 |
+
+**Simulation** (`tests/hireling-sim.test.ts`, which plays the real game rules with a scripted player who checks the board about every 1.5 hours, over three seeds): the first hireling is hired at hour 8 to 12, 3 to 8 hours after its other gates, so crowns bind. With the Inn taproom the second lands at hour 32 to 37 (28 to 38 before it): the Iron trial comes around hour 15 and Inn 3 around hour 22 to 25, then Leadership 12 binds in two of the three seeds and the fee in the third. That run tuned slot 1's fee from 600 to 400, slot 2 from Leadership 15 and 2,000 crowns to Leadership 12 and 1,000, commission Leadership XP from 0.5 to 0.75 per crown, and hireling-hour XP from 20 to 30 actions. Slots 3 to 5 need later ages and aren't simulated yet.
+
+## Farming, Herblore, Cooking and HP
+
+**Farming.** Planting takes about 30 seconds per bed and costs seeds. Growth is real time and needs no attention, then harvest takes time per item like gathering. Crops keep growing on the clock past the offline limit and wait mature, never spoiling, until harvested. The Plot building comes with 3 beds; one more bed can be bought every 8 Farming levels (12 at level 72), paid in planks, stone and nails.
+
+**Farming XP.** Growth caps how many actions you can take, so Farming XP is per bed: planting gives 12 × xpPerAction(tier) and harvesting gives 5 × xpPerAction(tier) per item, so a 12-item bed is worth 72 action-equivalents. Strength gets 10% of the unmultiplied harvest XP. Simulated (`sim/sim7_farming.py`, 16-hour days): Farming 5 in about 4 real hours, 10 in 10 hours, 50 in 80 hours and 100 in about 9 days when you harvest as crops ripen, or about 12.5 days checking every 4 hours, with about 16 hours of active time in total.
+
+```latex
+growthHours(t) = 2 \times 1.25^{t-1} \qquad yieldEach = \frac{beds \times 12 \times (1 + bonuses)}{crops\ grown}
+```
+
+Growth runs from 2 h (tier 1) through 4.9 h (tier 5) to 14.9 h (tier 10). Total output is fixed by plot count, so growing more crop types only splits it.
+
+| Plant | Level | Grows in | Use |
+|---|---|---|---|
+| Potato | 1 | 2.0 h | Food |
+| Flax | 1 | 2.0 h | Cord |
+| Glimmerleaf | 10 | 2.5 h | Potions |
+| Wheat | 15 | 2.5 h | Food |
+| Tomato | 30 | 3.9 h | Food |
+| Emberthyme | 30 | 3.9 h | Potions |
+| Hemp | 35 | 3.9 h | Rope |
+| Pumpkin | 50 | 6.1 h | Food |
+| Starfennel | 55 | 6.1 h | Potions |
+| Dragonroot | 80 | 11.9 h | Potions |
+
+| Plots | 1 crop | 2 crops (each) | 3 crops (each) | 4 crops (each) |
+|---|---|---|---|---|
+| 1 | 12 | 6 | 4 | 3 |
+| 2 | 24 | 12 | 8 | 6 |
+| 4 | 48 | 24 | 16 | 12 |
+| 8 | 96 | 48 | 32 | 24 |
+| 12 | 144 | 72 | 48 | 36 |
+
+**Herblore and potions.** Farming level 10 unlocks herb seeds and Herblore, and you build a cheap Still (in v0.0.1: 20 iron pipes, 30 planks, 30 stone; pipes are forged 4 per iron bar). Glimmerleaf (Farming 10) and Emberthyme (Farming 30) grow on the farm beds. Haste speeds your own actions only, not hirelings'; Learning applies to your skills, not Leadership. Herbs become doses in one shared Potions pool. A buff is a toggle that drains doses every minute, and when the pool hits 0 every buff switches off. Farming level raises herb yield, and Herblore level raises how many doses each herb gives.
+
+```latex
+dosesPerHerb = (0.5 + 0.01 \times herbloreLevel) \times 1.2^{herbTier-1}
+```
+
+| Buff tier | Needs Herblore | Effect | Drain per minute |
+|---|---|---|---|
+| I | 1 | +1% | 1.0 |
+| II | 20 | +2% | 1.6 |
+| III | 40 | +3% | 2.6 |
+| IV | 60 | +4% | 4.1 |
+| V | 80 | +5% | 6.6 |
+
+The four buff families are Learning (XP), Harvest (yield), Haste (action speed) and Burden (pack size). Several can run at once and their drains add. Twelve plots of one herb make about 1 to 1.5 doses per minute at mid Herblore, which sustains one tier I buff, so higher tiers run part of the time. Herbs compete with food crops for plots.
+
+**Cooking.** The Kitchen unlocks Cooking. A dish is one fish serving plus one crop, and any fish tier mixes with any crop tier. Dish level is the higher of the fish's and the crop's levels, and XP per action is `levelCost(dish level) ÷ 80`. Food heals HP and feeds hirelings.
+
+```latex
+heal = 4 \times 1.2^{fishRung-1} + 2 \times 1.2^{cropRung-1}
+```
+
+| Dish | Made from | Cooking level | Heals |
+|---|---|---|---|
+| Crispy Shrimp Hash | Shrimp + Potato | 1 | 6.0 |
+| Shrimp Dumplings | Shrimp + Wheat | 15 | 6.4 |
+| Shrimp Pomodoro | Shrimp + Tomato | 30 | 7.5 |
+| Pumpkin Shrimp Bisque | Shrimp + Pumpkin | 50 | 9.0 |
+| Smoked Salmon Hash | Salmon + Potato | 20 | 7.8 |
+| Salmon en Croûte | Salmon + Wheat | 20 | 8.2 |
+| Tomato-Glazed Salmon | Salmon + Tomato | 30 | 9.2 |
+| Harvest Salmon Roast | Salmon + Pumpkin | 50 | 10.7 |
+| Tuna Croquettes | Tuna + Potato | 40 | 10.3 |
+| Tuna Flatbread | Tuna + Wheat | 40 | 10.7 |
+| Tomato-Seared Tuna | Tuna + Tomato | 40 | 11.8 |
+| Tuna Pumpkin Curry | Tuna + Pumpkin | 50 | 13.3 |
+| Lobster Chowder | Lobster + Potato | 60 | 13.9 |
+| Lobster Pot Pie | Lobster + Wheat | 60 | 14.3 |
+| Lobster Fra Diavolo | Lobster + Tomato | 60 | 15.4 |
+| Lobster-Stuffed Pumpkin | Lobster + Pumpkin | 60 | 16.9 |
+| Shark Steak and Mash | Shark + Potato | 80 | 19.2 |
+| Shark Pie | Shark + Wheat | 80 | 19.6 |
+| Shark Cacciatore | Shark + Tomato | 80 | 20.7 |
+| Great Harvest Shark Stew | Shark + Pumpkin | 80 | 22.2 |
+
+**Fuel.** Every cook attempt burns one log of any wood. Softwood burns for 1 cook, Hardwood 2, Exotic 3 and Mythical 4, so old wood stays useful and new wood is a little better per log. A burnt dish still uses its fuel. The Kitchen's Specialty can save fuel as well as cutting burn. Training Cooking to 100 takes about 14,000 attempts once burns are counted, which is about 7,000 logs if you burn the best wood you can cut. Woodcutting produces about 11,000 logs training to 100, so fuel is a real second sink next to planks without outgrowing supply.
+
+**Burning.** Every cook can burn and lose the dish. Burn chance starts at 50% and never goes worse. A burnt dish gives 10% XP and is discarded, with its ingredients lost.
+
+```latex
+burn = clamp\left(0.5 - 0.012 \times (cookingLevel - dishLevel),\ 0.01,\ 0.5\right)
+```
+
+| Levels above dish | Burn | Dishes per attempt | XP vs perfect |
+|---|---|---|---|
+| 0 | 50% | 0.50 | 55% |
+| 10 | 38% | 0.62 | 66% |
+| 20 | 26% | 0.74 | 77% |
+| 30 | 14% | 0.86 | 87% |
+| 40 | 2% | 0.98 | 98% |
+
+A new dish's first level takes about 145 attempts instead of 80. The Kitchen's Specialty part cuts burn by 0.5 points per level.
+
+```latex
+HP = 10 + \lfloor 0.9 \times (combatLevel - 1) \rfloor
+```
+
+HP runs from 10 at combat level 1 to 99 at level 100. Healing uses the dish formula above (6 for the first dish, 22.2 for the best), and you auto-eat at 50% HP.
+
+**Combat (hooks only).** The Training Yard unlocks combat after Cooking, and you need a weapon from Smithing. Reserve a weapon slot, body and hand armor, the HP and food loop, and later hireling fighting.
+
+## Ascension
+
+Ascension resets skills and gear and gives a small, stacking final multiplier, so a full run gets faster over time without making early game trivial. It unlocks after you clear the final tier trial in at least one skill. Camps are kept by default (open question below).
+
+```latex
+bonus = 0.01 \times \sum_{runs} agesCleared \qquad offlineLimit = 4\,h + 10\,\text{min} \times ascensions
+```
+
+An age is cleared by its tier trial; rungs 8 and 10 have a mastery trial instead (the previous metal's full set at +10). Partial runs still count. If each run clears all 10 ages, bonus is +10% per ascension, applied to speed and XP after every other bonus. Dividing the 926-hour baseline by the multiplier gives about 842 hours after 1 ascension, 618 after 5, 463 after 10 and 309 after 20. These ignore hirelings and potions, which shorten runs further.
+
+## Simulation results and tuning notes
+
+Playing one job at a time, a gathering skill reaches level 100 in about 57 hours and Crafting in about 143. The chart's slow groups cost more because their actions take longer, and the gap widens every tier because action time grows 1.2× per tier. The Smithing group is Smithing, Herblore and Construction.
+
+*[embedded diagram or chart, see the doc]*
+
+**What the simulations changed**
+
+- **XP curve:** The first draft's `50 × L × 1.075^(L−1)` made level 9 on Bronze take 1,284 actions. The final curve `150 × 1.075^(L−1)` keeps every level between 80 and about 155 actions.
+- **Trip time:** Growth was raised from ×1.4 to ×1.55 per area so each pack upgrade is needed in turn, and a satchel at the last area drops to 37% efficiency.
+- **Storage:** The crossover holds. Bronze storage limits you for 27 upgrades, Orichalcum only for 11, with a 4-hour offline limit.
+- **Unlocks:** All nine buildings open within about 66 hours of play, with the Sanctum last, an upper bound that real play beats because input gathering trains gathering skills.
+- **Ascension:** With +10% per ascension and all 10 ages cleared, a 926-hour run falls to about 618 hours after 5 ascensions and 309 after 20.
+- **Workshop:** Applying your halving rule, each level is +0.25%, not +0.5%.
+- **Farming:** growth timers made Farming 10 take about 244 real hours with one plot. Three starting beds and per-bed XP (`sim7_farming.py`) bring it to about 10.
+
+These numbers ignore hirelings, potions and the Inn, so real runs will be shorter. Pace is mainly set by the 80 actions per level constant and the base action times.
+
+## Open questions
+
+- [ ] Is 926 hours for all ten skills (57 hours for a gathering skill) the right size? Lower the 80 actions per level to shorten it.
+- [ ] Should ascension keep camps, or reset them too?
+- [x] Decimal bars or whole-bar batches when smelting? Decimal (slices), as the Smelting section describes.
+- [ ] Should hirelings auto-haul stash to the storehouse once you own a cart?
+- [ ] Whether levels 70 and 90 should ever get a new metal, and the combat design (stats, enemies, hireling fighting).
+- [ ] Should crafted goods have any sink besides tier trials, enchanting and Workshop levels?
+- [ ] Should crafted goods (bars, food, potions) also show x/y caps in the Storehouse, or stay uncapped?
+- [ ] Should buffs switch off at 0 doses, or fade instead?
+
+- [x] Under ironman rules crowns have no source. Decided: crowns come only from the commission board, and pay only for services (hireling wages, the Inn, later land and access). Camps, plots and Workshop levels cost materials only.
+- [ ] Is a top Orichalcum set at about 411 hours on paper, 74 with likely bonuses and hirelings and 49 after 5 ascensions, the right ceiling, or should the base gear sizes shrink?
+- [ ] Should Strength and Agility soften at the top so Handcarts stay necessary?

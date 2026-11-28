@@ -1,0 +1,864 @@
+// Game rules that change state. No DOM.
+import {
+  BED_YIELD, BUFF_TIERS, BUILDINGS, BuffId, BuildingId, CHAINS, CHAIN_OVERHEAD, ChainId, CROPS, RINGS, RING_MAX_PLUS, RingId,
+  SAPPHIRE, SAWYER_PLANK_TARGET as SAWYER_DEFAULT, SMELTER_BAR_TARGET as SMELTER_DEFAULT, WORKSHOP_MAX, WORKSHOP_TRACKS,
+  WorkshopTrack, ringUpgradeCost, workshopCost, Cost, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
+  SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
+} from './data';
+import {
+  BASE_ACTION, TOOL_MAX_PLUS, actionTime, burnChance, foodPerFish, growthHours, levelCost, levelFromXp, rungForLevel, storageCap, toolPower, toolUpgradeCost,
+  tripTime, workbenchSpeed, xpPerAction, yieldBonus,
+} from './formulas';
+import { GameState, Job } from './state';
+
+const LOG_MAX = 60;
+
+export function log(s: GameState, msg: string, at = s.lastTick): void {
+  const top = s.log[0];
+  if (top && top.msg === msg) { top.count = (top.count ?? 1) + 1; top.at = at; return; }
+  s.log.unshift({ at, msg });
+  if (s.log.length > LOG_MAX) s.log.length = LOG_MAX;
+}
+
+export const level = (s: GameState, skill: SkillId): number => levelFromXp(s.xp[skill]);
+
+export function addXp(s: GameState, skill: SkillId, amount: number): void {
+  const before = level(s, skill);
+  s.xp[skill] += amount * (1 + buffEffect(s, 'learning'));
+  const after = level(s, skill);
+  if (after > before) log(s, `${skill[0].toUpperCase()}${skill.slice(1)} level ${after}!`);
+}
+
+// ---------- Inventory ----------
+
+export const have = (s: GameState, item: ItemId): number => s.bank[item] ?? 0;
+
+export function canAfford(s: GameState, cost: Cost): boolean {
+  return (Object.entries(cost) as [ItemId, number][]).every(([k, v]) => have(s, k) >= v - 1e-9);
+}
+
+export function pay(s: GameState, cost: Cost): void {
+  for (const [k, v] of Object.entries(cost) as [ItemId, number][]) s.bank[k] = Math.max(0, have(s, k) - v);
+}
+
+export const itemCap = (s: GameState, item: ItemId): number | null => {
+  const pool = ITEMS[item].pool;
+  return pool ? storageCap(s.storehouse[pool]) : null;
+};
+
+export const packCapacity = (s: GameState): number =>
+  Math.floor(PACKS.find((p) => p.id === s.packId)!.carry * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden')));
+
+/** The worn ring's effect: base × (1 + 0.05 × plus). Only one ring at a time. */
+export function ringEffect(s: GameState, effect: string): number {
+  const id = s.ringOn;
+  if (!id) return 0;
+  const def = RINGS.find((r) => r.id === id)!;
+  if (def.effect !== effect) return 0;
+  return def.base * (1 + 0.05 * (s.rings[id]?.plus ?? 0));
+}
+
+/** A Herblore buff's effect while it's on (and there are doses left). */
+export function buffEffect(s: GameState, id: BuffId): number {
+  const tier = s.buffs[id];
+  if (tier === undefined || have(s, 'doses') <= 0) return 0;
+  return BUFF_TIERS[tier].effect;
+}
+
+// ---------- Gathering ----------
+
+export const nodeById = (id: string): NodeDef => NODES.find((n) => n.id === id)!;
+
+// Tool rule (review #6): a node's tool tier is its own rung. One tier below still works at ×4 action time,
+// which is how you mine the ore for the next pickaxe. Two or more below can't gather. Worn tools count as tier 1.
+export const UNDER_TIER_PENALTY = 4;
+
+/** The tier a tool counts as for access: Worn (0) counts as tier 1. */
+const accessTier = (tier: number): number => Math.max(1, tier);
+
+const isFishTool = (t: NodeDef['tool']): t is FishToolId => t === 'net' || t === 'rod';
+
+/** How many tiers the equipped tool is below the node (0 = full speed). Fishing tools are per fish, so never short. */
+export function tiersShort(s: GameState, n: NodeDef): number {
+  if (isFishTool(n.tool)) return 0;
+  return Math.max(0, n.rung - accessTier(s.tools[n.tool].tier));
+}
+
+const SKILL_LABEL: Record<string, string> = {
+  mining: 'Mining', woodcutting: 'Woodcutting', fishing: 'Fishing', farming: 'Farming', smithing: 'Smithing',
+  cooking: 'Cooking', construction: 'Construction', crafting: 'Crafting', herblore: 'Herblore', magic: 'Magic',
+};
+
+/** "a Bronze", "an Iron". */
+export const withArticle = (word: string): string => `${/^[AEIOU]/i.test(word) ? 'an' : 'a'} ${word}`;
+
+/** Why a node can't be gathered, or null. */
+export function nodeLock(s: GameState, n: NodeDef): string | null {
+  if (n.project && !s.projects.includes(n.project)) return 'Needs the River Bridge (Town projects)';
+  if (n.building && !s.buildings[n.building]) return `Needs the ${BUILDINGS.find((b) => b.id === n.building)!.name}`;
+  if (level(s, n.skill) < n.level) return `Needs ${SKILL_LABEL[n.skill]} ${n.level}`;
+  if (isFishTool(n.tool)) {
+    if (!s.fishTools.includes(n.tool)) return `Needs a ${FISH_TOOLS.find((t) => t.id === n.tool)!.name}`;
+    return null;
+  }
+  if (tiersShort(s, n) >= 2) return `Needs at least ${withArticle(TOOL_TIERS[n.rung - 1])} ${TOOL_NAMES[n.tool].toLowerCase()}`;
+  return null;
+}
+
+export function gatherTime(s: GameState, n: NodeDef): number {
+  if (isFishTool(n.tool)) {
+    const ft = FISH_TOOLS.find((t) => t.id === n.tool)!;
+    return actionTime(BASE_ACTION.gather, n.rung) / toolPower(ft.tier, 0) / speedFor(s, n.skill);
+  }
+  const tool = s.tools[n.tool];
+  const penalty = tiersShort(s, n) === 1 ? UNDER_TIER_PENALTY : 1;
+  return (actionTime(BASE_ACTION.gather, n.rung) * penalty) / toolPower(tool.tier, tool.plus) / speedFor(s, n.skill);
+}
+
+export const gatherYield = (s: GameState, n: NodeDef): number =>
+  1 + yieldBonus(level(s, n.skill)) + ringEffect(s, 'gather yield') + buffEffect(s, 'harvest');
+
+/** Workbench speed multiplier for a skill (1 if it has no workbench). */
+export function speedFor(s: GameState, skill: SkillId): number {
+  return (WORKBENCH_SKILLS as readonly string[]).includes(skill) ? workbenchSpeed(s.workbench[skill as WorkbenchSkill]) : 1;
+}
+
+// ---------- Station recipes (smelt, forge, saw, charcoal) ----------
+
+export const metalById = (id: string) => METALS.find((m) => m.id === id)!;
+export const recipeById = (id: string): RecipeDef => RECIPES.find((r) => r.id === id)!;
+const SKILL_NAME = SKILL_LABEL;
+
+export function recipeTime(s: GameState, r: RecipeDef): number {
+  return actionTime(r.base, r.rung) / speedFor(s, r.skill);
+}
+
+/** Why a recipe can't run at all (station or level), or null. Missing inputs are checked separately. */
+export function recipeLock(s: GameState, r: RecipeDef): string | null {
+  if (!s.buildings[r.station]) return `Needs a ${BUILDINGS.find((b) => b.id === r.station)!.name}`;
+  if (level(s, r.skill) < r.level) return `Needs ${SKILL_NAME[r.skill]} ${r.level}`;
+  if (r.trial && !s.trials.includes(r.trial)) return `Needs the ${metalById(r.trial).name} trial: forge one of each ${metalById(r.trial).name} gear piece`;
+  return null;
+}
+
+/** How many of a metal's four gear pieces you have ever forged (selling or displaying them doesn't undo a trial). */
+export function trialProgress(s: GameState, metal: string): number {
+  return GEAR_PIECES.filter((p) => s.made.includes(gearItem(metal as 'bronze', p.slot)) || have(s, gearItem(metal as 'bronze', p.slot)) >= 1).length;
+}
+
+function checkTrials(s: GameState): void {
+  for (const m of METALS) {
+    if (s.trials.includes(m.id) || trialProgress(s, m.id) < GEAR_PIECES.length) continue;
+    s.trials.push(m.id);
+    const next = METALS[METALS.indexOf(m) + 1];
+    log(s, `${m.name} trial complete: you forged the full set.${next ? ` ${next.name} is unlocked.` : ''}`);
+  }
+}
+
+/** Why the next action can't start for lack of inputs or room, or null. */
+export function recipeShort(s: GameState, r: RecipeDef): string | null {
+  if (!canAfford(s, r.inputs)) return 'Not enough materials in the storehouse';
+  for (const [k, v] of Object.entries(r.outputs) as [ItemId, number][]) {
+    const cap = itemCap(s, k);
+    if (cap !== null && have(s, k) + v > cap + 1e-9) return `${ITEMS[k].name} storehouse is full`;
+  }
+  return null;
+}
+
+// ---------- Jobs (you and your hirelings) ----------
+
+/** Anyone who can work a job. GameState is your own worker; each hireling is another. */
+export interface Worker { job: Job | null; pack: Partial<Record<ItemId, number>> }
+interface WorkerRules { name: string | null; carry: number; player: boolean; quiet?: boolean }
+
+/** Hirelings carry a hired satchel (Hirelings: hauling). */
+export const HIRELING_CARRY = 20;
+/** Workshop: each level is +0.25% (hireling speed, carry), or +0.25 points of rate for Mentors. */
+export const WORKSHOP_STEP = 0.0025;
+export const hirelingCarry = (s: GameState): number => Math.floor(HIRELING_CARRY * (1 + WORKSHOP_STEP * s.workshop.harness));
+const playerRules = (s: GameState): WorkerRules => ({ name: null, carry: packCapacity(s), player: true });
+
+export const packCount = (w: Worker): number => Object.values(w.pack).reduce((a, b) => a + (b ?? 0), 0);
+
+/** Deposit a pack into the Storehouse. Raw items above their cap are lost. */
+function deposit(s: GameState, w: Worker, rules: WorkerRules): void {
+  let lost = 0;
+  for (const [k, v] of Object.entries(w.pack) as [ItemId, number][]) {
+    const cap = itemCap(s, k) ?? Infinity;
+    const next = have(s, k) + v;
+    if (next > cap) lost += next - cap;
+    s.bank[k] = Math.min(cap, next);
+  }
+  w.pack = {};
+  if (rules.player) s.stats.trips += 1;
+  if (lost >= 1) {
+    s.lostToCap += lost;
+    log(s, 'Storehouse full: items left on the ground. Upgrade the storehouse or use them up.');
+  }
+}
+
+/** Seconds the current step takes at your speed, for progress bars. Hirelings run the same steps slower. */
+export function stepDuration(s: GameState, job: Job, player = true): number {
+  return stepDurationFor(s, job, player);
+}
+
+function stepDurationFor(s: GameState, job: Job, player: boolean): number {
+  const d = baseStepDuration(s, job);
+  if (!player) return d;
+  const trip = job.kind === 'gather' && job.phase !== 'gather' ? 1 - ringEffect(s, 'trip time') : 1;
+  return (d * trip) / (1 + buffEffect(s, 'haste'));
+}
+
+function baseStepDuration(s: GameState, job: Job): number {
+  switch (job.kind) {
+    case 'gather': {
+      const n = nodeById(job.node);
+      return job.phase === 'gather' ? gatherTime(s, n) : tripTime(n.rung) / 2;
+    }
+    case 'craft':
+      return recipeTime(s, recipeById(job.recipe));
+    case 'trade':
+    case 'chain':
+      return DAY_SECONDS;
+    case 'farm': {
+      if (job.task === 'harvest' && job.bed !== undefined) return actionTime(BASE_ACTION.gather, cropById(s.beds[job.bed].crop).rung) / speedFor(s, 'farming');
+      return PLANT_SECONDS / speedFor(s, 'farming');
+    }
+    case 'cook':
+      return cookTime(s, dishById(job.dish));
+  }
+}
+
+/** The tier a job works at (for Leadership XP). */
+export const jobRung = (job: Job): number =>
+  job.kind === 'chain' ? 1
+    : job.kind === 'gather' ? nodeById(job.node).rung
+    : job.kind === 'craft' ? recipeById(job.recipe).rung
+      : job.kind === 'cook' ? rungForLevel(dishById(job.dish).level) : 1;
+
+/** Seconds in an in-game day (town.ts owns the calendar; this avoids importing it here). */
+const DAY_SECONDS = 1200;
+
+function startJob(next: Job | null): Job | null {
+  if (next && next.kind === 'gather') return { kind: 'gather', node: next.node, phase: 'out', t: 0 };
+  return next ? { ...next, t: 0 } : null;
+}
+
+/** Switch a worker to a new job. If they're out gathering, they walk home and deposit first. */
+export function setWorkerJob(w: Worker, next: Job | null): void {
+  const j = w.job;
+  if (j && j.kind === 'gather') {
+    const half = tripTime(nodeById(j.node).rung) / 2;
+    if (j.phase === 'out') w.job = { ...j, phase: 'back', t: half - j.t, then: next };
+    else if (j.phase === 'gather') w.job = { ...j, phase: 'back', t: 0, then: next };
+    else j.then = next;
+    return;
+  }
+  w.job = startJob(next);
+}
+
+export const setJob = (s: GameState, next: Job | null): void => setWorkerJob(s, next);
+
+/** Head home now with a partly full pack, then go back out to the same node. */
+export function headHome(s: GameState): void {
+  const j = s.job;
+  if (!j || j.kind !== 'gather' || j.phase === 'back') return;
+  const half = tripTime(nodeById(j.node).rung) / 2;
+  s.job = { ...j, phase: 'back', t: j.phase === 'out' ? half - j.t : 0 };
+}
+
+function stop(s: GameState, w: Worker, rules: WorkerRules, why: string): void {
+  if (!rules.quiet) log(s, rules.name ? `${rules.name}: ${why}` : why);
+  w.job = null;
+}
+
+/** Run one worker for dt seconds of their own time. Returns the time left over if their job stopped early. */
+function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): number {
+  const stepDuration = (st: GameState, job: Job) => stepDurationFor(st, job, rules.player);
+  let guard = 0;
+  while (dt > 1e-9 && w.job && guard++ < 1_000_000) {
+    const j = w.job;
+    if (j.kind === 'trade' || j.kind === 'chain') break; // traders work at Morning; chains run through runChain
+    if (j.kind === 'farm') {
+      if (!s.buildings.plot) { stop(s, w, rules, 'Stopped: needs the Plot.'); break; }
+      if (j.task === undefined || j.bed === undefined || !farmTaskValid(s, j.bed, j.task)) {
+        const pick = pickFarmTask(s);
+        if (!pick) { stop(s, w, rules, 'Nothing to tend right now: the next crop is still growing.'); break; }
+        j.bed = pick.bed; j.task = pick.task; j.t = 0;
+      }
+      const need = stepDuration(s, j) - j.t;
+      if (dt < need) { j.t += dt; dt = 0; break; }
+      dt -= need;
+      j.t = 0;
+      const bed = s.beds[j.bed];
+      const crop = cropById(bed.crop);
+      if (j.task === 'harvest') {
+        addToStorehouse(s, crop.id, 1);
+        s.stats.crops += 1;
+        bed.left -= 1;
+        // Farming XP is per bed: 5 actions per harvested item and 12 for planting (review #4).
+        if (rules.player) addXp(s, 'farming', 5 * xpPerAction(crop.rung));
+        if (bed.left <= 0) { bed.plantedAt = null; bed.left = 0; }
+      } else {
+        bed.plantedAt = s.farmTime;
+        bed.left = BED_YIELD;
+        if (rules.player) addXp(s, 'farming', 12 * xpPerAction(crop.rung));
+      }
+      j.task = undefined;
+      continue;
+    }
+    if (j.kind === 'cook') {
+      const d = dishById(j.dish);
+      const why = cookLock(s, d) ?? cookShort(s, d);
+      if (why) { stop(s, w, rules, `Stopped cooking: ${why}.`); break; }
+      const need = stepDuration(s, j) - j.t;
+      if (dt < need) { j.t += dt; dt = 0; break; }
+      dt -= need;
+      j.t = 0;
+      pay(s, cookInputs(s, d));
+      const burnt = rollUnder(s, burnChance(level(s, 'cooking'), d.level));
+      if (!burnt) {
+        s.bank[d.id] = have(s, d.id) + 1;
+        s.stats.dishes += 1;
+        if (!s.made.includes(d.id)) s.made.push(d.id);
+      }
+      // XP per attempt is levelCost(dish level) / 80; a burnt dish gives 10%.
+      if (rules.player) addXp(s, 'cooking', (levelCost(d.level) / 80) * (burnt ? 0.1 : 1));
+      continue;
+    }
+    if (j.kind === 'gather') {
+      const n = nodeById(j.node);
+      if (j.phase === 'gather') {
+        const lock = nodeLock(s, n);
+        if (lock) { stop(s, w, rules, `Stopped: ${lock}.`); break; }
+      }
+      const need = stepDuration(s, j) - j.t;
+      if (dt < need) { j.t += dt; dt = 0; break; }
+      dt -= need;
+      j.t = 0;
+      if (j.phase === 'out') {
+        j.phase = 'gather';
+      } else if (j.phase === 'gather') {
+        // Hirelings have no levels, so no yield bonus and no skill XP (Hirelings: what they do).
+        w.pack[n.item] = (w.pack[n.item] ?? 0) + (rules.player ? gatherYield(s, n) : 1);
+        if (n.skill === 'fishing') s.stats.fish += 1;
+        if (n.skill === 'mining' && n.rung >= SAPPHIRE.minRung && level(s, 'mining') >= SAPPHIRE.mining) {
+          s.sapphirePity += 1;
+          if (s.sapphirePity >= SAPPHIRE.pity || rollUnder(s, SAPPHIRE.chance)) {
+            s.sapphirePity = 0;
+            s.bank.sapphire = have(s, 'sapphire') + 1;
+            log(s, `${rules.name ? `${rules.name} found` : 'You found'} a sapphire!`);
+          }
+        }
+        if (rules.player) addXp(s, n.skill, xpPerAction(n.rung));
+        if (packCount(w) >= rules.carry) j.phase = 'back';
+      } else {
+        deposit(s, w, rules);
+        if (j.then !== undefined) w.job = startJob(j.then);
+        else j.phase = 'out';
+      }
+    } else {
+      const r = recipeById(j.recipe);
+      const why = recipeLock(s, r) ?? recipeShort(s, r);
+      if (why) { stop(s, w, rules, `Stopped: ${r.name.toLowerCase()}. ${why}.`); break; }
+      const need = stepDuration(s, j) - j.t;
+      if (dt < need) { j.t += dt; dt = 0; break; }
+      dt -= need;
+      j.t = 0;
+      pay(s, r.inputs);
+      const outputs = r.brewTier
+        ? { doses: (0.5 + 0.01 * level(s, 'herblore')) * 1.2 ** (r.brewTier - 1) }
+        : r.outputs;
+      for (const [k, v] of Object.entries(outputs) as [ItemId, number][]) {
+        s.bank[k] = have(s, k) + v;
+        if (k === 'planks') s.stats.planks += v;
+        if (SELLABLE.includes(k) && !s.made.includes(k)) s.made.push(k);
+      }
+      if (r.group === 'gear' && !s.board.unlocked) {
+        s.board.unlocked = true;
+        s.board.refreshIdx = -1; // the clock posts the first commissions on its next step
+        log(s, `A trader in town admires your ${ITEMS[Object.keys(r.outputs)[0] as ItemId].name.toLowerCase()}. The commission board is open.`);
+      }
+      if (rules.player) addXp(s, r.skill, xpPerAction(r.rung) * (r.xpMult ?? 1));
+      if (r.group === 'gear') checkTrials(s);
+    }
+  }
+  return dt;
+}
+
+// ---------- Hireling chains ----------
+
+export function chainLock(s: GameState, chain: ChainId): string | null {
+  const c = CHAINS.find((x) => x.id === chain)!;
+  if (leadershipLevel(s) < c.leadership) return `Needs Leadership ${c.leadership}`;
+  if (!s.buildings[c.station]) return `Needs the ${BUILDINGS.find((b) => b.id === c.station)!.name}`;
+  return null;
+}
+
+/** About a day of meals for the whole crew (3 hirelings' meals a real hour, with dishes lasting 2 days). */
+export const kitchenTarget = (s: GameState): number => 20 + 10 * s.hirelings.length;
+
+/** The fastest unlocked node for an item (hirelings get no XP, so speed is all that matters). */
+function bestNode(s: GameState, item: ItemId): NodeDef | null {
+  return NODES.filter((n) => n.item === item && !nodeLock(s, n)).sort((a, b) => a.rung - b.rung)[0] ?? null;
+}
+
+type Step = { job: Job; goal: { item: ItemId; qty: number } | null };
+const gatherStep = (n: NodeDef): Step => ({ job: { kind: 'gather', node: n.id, phase: 'out', t: 0, then: null }, goal: null });
+const craftStep = (recipe: string, item: ItemId, qty: number): Step => ({ job: { kind: 'craft', recipe, t: 0 }, goal: { item, qty } });
+
+/** The next step of a chain: whatever is short, nearest the finished good first. Null means nothing to do. */
+export function chooseChainStep(s: GameState, job: Extract<Job, { kind: 'chain' }>, stockTarget?: number): Step | null {
+  const SAWYER_PLANK_TARGET = stockTarget ?? SAWYER_DEFAULT;
+  const SMELTER_BAR_TARGET = stockTarget ?? SMELTER_DEFAULT;
+  if (chainLock(s, job.chain)) return null;
+  if (job.chain === 'sawyer') {
+    if (have(s, 'planks') >= SAWYER_PLANK_TARGET) return null;
+    if (have(s, 'softwood') >= 1) return craftStep('saw-softwood', 'planks', SAWYER_PLANK_TARGET);
+    const n = bestNode(s, 'softwood');
+    return n ? gatherStep(n) : null;
+  }
+  if (job.chain === 'smelter') {
+    const m = METALS.find((x) => x.id === job.metal);
+    if (!m) return null;
+    const r = recipeById(`smelt-${m.id}`);
+    if (recipeLock(s, r) || have(s, m.bar) >= SMELTER_BAR_TARGET) return null;
+    const fuel: ItemId = r.inputs.charcoal ? 'charcoal' : 'coal';
+    if (have(s, fuel) < (r.inputs[fuel] ?? 0)) {
+      if (fuel === 'charcoal') {
+        if (have(s, 'softwood') >= 5) return craftStep('charcoal', 'charcoal', 20);
+        const n = bestNode(s, 'softwood');
+        return n ? gatherStep(n) : null;
+      }
+      const n = bestNode(s, 'coal');
+      return n ? gatherStep(n) : null;
+    }
+    if (have(s, m.ore) < (r.inputs[m.ore] ?? 0)) {
+      const n = bestNode(s, m.ore);
+      return n ? gatherStep(n) : null;
+    }
+    return craftStep(r.id, m.bar, SMELTER_BAR_TARGET);
+  }
+  // Kitchen hand: crops, then fish, then whichever dish is lowest.
+  const target = kitchenTarget(s);
+  const dishes = DISHES.filter((d) => !cookLock(s, d));
+  if (!dishes.length) return null;
+  const cookable = dishes.filter((d) => !cookShort(s, d) && have(s, d.id) < target).sort((a, b) => have(s, a.id) - have(s, b.id));
+  const cropsLow = dishes.some((d) => have(s, d.crop) < target);
+  if (cropsLow && pickFarmTask(s)) return { job: { kind: 'farm', t: 0 }, goal: null };
+  const fishLow = dishes.map((d) => d.fish).find((f) => have(s, f) < target && bestNode(s, f));
+  if (fishLow && !cookable.length) return gatherStep(bestNode(s, fishLow)!);
+  if (cookable.length) return { job: { kind: 'cook', dish: cookable[0].id, t: 0 }, goal: { item: cookable[0].id, qty: target } };
+  if (fishLow) return gatherStep(bestNode(s, fishLow)!);
+  if (have(s, 'softwood') < 1) {
+    const n = bestNode(s, 'softwood');
+    return n ? gatherStep(n) : null;
+  }
+  return null;
+}
+
+/** Run a chained hireling for dt seconds of their own time, switching steps as each one finishes. */
+function runChain(s: GameState, h: GameState['hirelings'][number], dt: number): void {
+  const job = h.job as Extract<Job, { kind: 'chain' }>;
+  const rules: WorkerRules = { name: h.name, carry: hirelingCarry(s), player: false, quiet: true };
+  let left = dt;
+  for (let guard = 0; left > 1e-9 && guard < 10_000; guard++) {
+    const reached = h.stepGoal && have(s, h.stepGoal.item) >= h.stepGoal.qty;
+    if (!h.step || reached) {
+      const next = chooseChainStep(s, job, h.chainTarget);
+      if (!next) { h.step = null; h.stepGoal = null; return; } // nothing short: wait
+      h.step = next.job;
+      h.stepGoal = next.goal;
+    }
+    const inner: Worker = { job: h.step, pack: h.pack };
+    const slice = Math.min(left, 120);
+    const rest = runWorker(s, inner, rules, slice);
+    h.pack = inner.pack;
+    h.step = inner.job;
+    left -= slice - rest;
+    if (rest > 1e-9 && slice - rest < 1e-9 && !inner.job) return; // stopped without doing anything: wait
+  }
+}
+
+// ---------- Farming ----------
+
+export const cropById = (id: ItemId) => CROPS.find((c) => c.id === id)!;
+export const growthSeconds = (crop: ItemId): number => growthHours(cropById(crop).rung) * 3600;
+export const bedReadyAt = (b: { crop: ItemId; plantedAt: number | null }): number | null =>
+  b.plantedAt === null ? null : b.plantedAt + growthSeconds(b.crop);
+
+/** Put items straight into the Storehouse (no trip): the farm is at home. Overflow past the cap is lost. */
+function addToStorehouse(s: GameState, item: ItemId, n: number): void {
+  const cap = itemCap(s, item) ?? Infinity;
+  const next = have(s, item) + n;
+  if (next > cap) s.lostToCap += next - cap;
+  s.bank[item] = Math.min(cap, next);
+}
+
+function farmTaskValid(s: GameState, i: number, task: 'plant' | 'harvest'): boolean {
+  const b = s.beds[i];
+  if (!b) return false;
+  if (task === 'harvest') return b.plantedAt !== null && b.left > 0 && s.farmTime >= bedReadyAt(b)!;
+  return b.plantedAt === null && level(s, 'farming') >= cropById(b.crop).level;
+}
+
+/** Harvest the first ready bed, else plant the first empty one. */
+export function pickFarmTask(s: GameState): { bed: number; task: 'plant' | 'harvest' } | null {
+  for (let i = 0; i < s.beds.length; i++) if (farmTaskValid(s, i, 'harvest')) return { bed: i, task: 'harvest' };
+  for (let i = 0; i < s.beds.length; i++) if (farmTaskValid(s, i, 'plant')) return { bed: i, task: 'plant' };
+  return null;
+}
+
+export function setBedCrop(s: GameState, i: number, crop: ItemId): string | null {
+  const b = s.beds[i];
+  if (!b) return 'No such bed';
+  const c = cropById(crop);
+  if (!c) return 'Unknown crop';
+  if (level(s, 'farming') < c.level) return `Needs Farming ${c.level}`;
+  b.crop = crop; // takes effect at the next planting
+  return null;
+}
+
+export function bedLock(s: GameState): string | null {
+  if (!s.buildings.plot) return 'Needs the Plot';
+  if (s.beds.length >= maxBeds(level(s, 'farming'))) {
+    return s.beds.length >= 12 ? 'All 12 beds built' : `Next bed at Farming ${(s.beds.length - 2) * 8}`;
+  }
+  return null;
+}
+
+export function buyBed(s: GameState): string | null {
+  const lock = bedLock(s);
+  if (lock) return lock;
+  const cost = bedCost(s.beds.length);
+  if (!canAfford(s, cost)) return 'Not enough materials';
+  pay(s, cost);
+  s.beds.push({ crop: 'potato', plantedAt: null, left: 0 });
+  log(s, `Dug farm bed ${s.beds.length}.`);
+  return null;
+}
+
+// ---------- Fishing tools ----------
+
+export function fishToolLock(s: GameState, id: FishToolId): string | null {
+  const t = FISH_TOOLS.find((x) => x.id === id)!;
+  if (s.fishTools.includes(id)) return 'Owned';
+  if (!s.buildings.anvil) return 'Needs an Anvil';
+  if (level(s, 'smithing') < t.smithing) return `Needs Smithing ${t.smithing}`;
+  if (t.trial && !s.trials.includes(t.trial)) return `Needs the ${metalById(t.trial).name} trial`;
+  return null;
+}
+
+export function craftFishTool(s: GameState, id: FishToolId): string | null {
+  const lock = fishToolLock(s, id);
+  if (lock) return lock;
+  const t = FISH_TOOLS.find((x) => x.id === id)!;
+  if (!canAfford(s, t.cost)) return 'Not enough materials';
+  pay(s, t.cost);
+  s.fishTools.push(id);
+  log(s, `Made a ${t.name}.`);
+  return null;
+}
+
+// ---------- Cooking ----------
+
+export const dishById = (id: ItemId): DishDef => DISHES.find((d) => d.id === id)!;
+const fishNode = (fish: ItemId) => NODES.find((n) => n.item === fish)!;
+
+export function cookTime(s: GameState, d: DishDef): number {
+  return actionTime(BASE_ACTION.cooking, rungForLevel(d.level)) / speedFor(s, 'cooking');
+}
+
+/** One fish serving (1 ÷ food per fish), one crop and one log of fuel: Hardwood burns for 2 cooks, Softwood for 1. */
+export function cookInputs(s: GameState, d: DishDef): Cost {
+  const c: Cost = { [d.fish]: 1 / foodPerFish(fishNode(d.fish).rung), [d.crop]: 1 };
+  if (have(s, 'hardwood') >= 0.5) c.hardwood = 0.5;
+  else c.softwood = 1;
+  return c;
+}
+
+export function cookLock(s: GameState, d: DishDef): string | null {
+  if (!s.buildings.kitchen) return 'Needs the Kitchen';
+  if (level(s, 'cooking') < d.level) return `Needs Cooking ${d.level}`;
+  return null;
+}
+
+export function cookShort(s: GameState, d: DishDef): string | null {
+  return canAfford(s, cookInputs(s, d)) ? null : 'Not enough fish, crops or logs';
+}
+
+/** Reproducible random roll for cooking (seeded by the save and an attempt counter). */
+function rollUnder(s: GameState, p: number): boolean {
+  let t = (s.seed ^ Math.imul(++s.cookRolls, 2654435761)) >>> 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296 < p;
+}
+
+// ---------- Leadership and hirelings ----------
+
+export const leadershipLevel = (s: GameState): number => Math.min(99, levelFromXp(s.leadership));
+
+export function addLeadership(s: GameState, xp: number): void {
+  const before = leadershipLevel(s);
+  s.leadership += xp;
+  const after = leadershipLevel(s);
+  if (after > before) log(s, `Leadership level ${after}!`);
+}
+
+/** Hirelings: rate = 20% + 0.1 points per Leadership level (+ Mentors later), capped at 40%. */
+export const hirelingRate = (s: GameState): number =>
+  Math.min(0.4, 0.2 + 0.001 * leadershipLevel(s) + WORKSHOP_STEP * s.workshop.mentors);
+
+/**
+ * A hireling who ate one of your dishes today works faster: +4 points of rate, +2 more per dish tier above the first
+ * (Shrimp Hash +4, Shrimp Dumplings +6, salmon dishes +8, tomato dishes +10). Still capped at 40%. Tuned by tests/hireling-sim.test.ts.
+ */
+export const fedBonusFor = (d: DishDef): number => 0.04 + 0.02 * (rungForLevel(d.level) - 1);
+export const hirelingRateFor = (s: GameState, h: { fedBonus?: number }): number => Math.min(0.4, hirelingRate(s) + (h.fedBonus ?? 0));
+
+/** Leadership XP per hireling-hour: 30 actions' XP at the job's tier (tuned by tests/hireling-sim.test.ts). */
+export const LEADERSHIP_ACTIONS_PER_HOUR = 30;
+/** A well-fed crew follows you better: fed hirelings earn this much more Leadership XP. */
+export const FED_LEADERSHIP_MULT = 1.5;
+
+/** Advance you and every paid, working hireling by dt seconds. Handles any dt, so offline catch-up uses it too. */
+export function tick(s: GameState, dt: number): void {
+  runWorker(s, s, playerRules(s), dt);
+  const racks = 1 + WORKSHOP_STEP * s.workshop.racks;
+  for (const h of s.hirelings) {
+    if (h.unpaid || !h.job) continue;
+    const fedMult = h.fedBonus ? FED_LEADERSHIP_MULT : 1;
+    const rungJob = h.job.kind === 'chain' ? h.step ?? h.job : h.job;
+    addLeadership(s, (LEADERSHIP_ACTIONS_PER_HOUR * fedMult * xpPerAction(jobRung(rungJob)) * dt) / 3600);
+    if (h.job.kind === 'chain') runChain(s, h, dt * hirelingRateFor(s, h) * racks * CHAIN_OVERHEAD);
+    else runWorker(s, h, { name: h.name, carry: hirelingCarry(s), player: false }, dt * hirelingRateFor(s, h) * racks);
+  }
+  drainBuffs(s, dt);
+}
+
+// ---------- Herblore buffs ----------
+
+/** Doses drained per minute by every buff that's on. */
+export const buffDrain = (s: GameState): number =>
+  (Object.values(s.buffs) as number[]).reduce((a, t) => a + BUFF_TIERS[t].drain, 0);
+
+function drainBuffs(s: GameState, dt: number): void {
+  const drain = buffDrain(s);
+  if (!drain) return;
+  const left = have(s, 'doses') - (drain * dt) / 60;
+  if (left > 0) { s.bank.doses = left; return; }
+  s.bank.doses = 0;
+  s.buffs = {};
+  log(s, 'Out of potion doses: every buff switched off.');
+}
+
+export function buffLock(s: GameState, id: BuffId, tier: number): string | null {
+  if (!s.buildings.still) return 'Needs the Still';
+  if (level(s, 'herblore') < BUFF_TIERS[tier].herblore) return `Needs Herblore ${BUFF_TIERS[tier].herblore}`;
+  if (have(s, 'doses') <= 0) return 'No potion doses';
+  void id;
+  return null;
+}
+
+/** Switch a buff on at a tier, or off with null. */
+export function setBuff(s: GameState, id: BuffId, tier: number | null): string | null {
+  if (tier === null) { delete s.buffs[id]; return null; }
+  const lock = buffLock(s, id, tier);
+  if (lock) return lock;
+  s.buffs[id] = tier;
+  return null;
+}
+
+// ---------- Rings ----------
+
+export function ringLock(s: GameState, id: RingId): string | null {
+  const r = RINGS.find((x) => x.id === id)!;
+  if (s.rings[id]) return 'Made';
+  if (!s.buildings.bench) return 'Needs the Bench';
+  if (level(s, 'crafting') < r.crafting) return `Needs Crafting ${r.crafting}`;
+  return null;
+}
+
+export function craftRing(s: GameState, id: RingId): string | null {
+  const lock = ringLock(s, id);
+  if (lock) return lock;
+  const r = RINGS.find((x) => x.id === id)!;
+  if (!canAfford(s, r.cost)) return 'Not enough materials';
+  pay(s, r.cost);
+  s.rings[id] = { plus: 0 };
+  if (!s.ringOn) s.ringOn = id;
+  addXp(s, 'crafting', 20 * xpPerAction(rungForLevel(r.crafting)));
+  log(s, `Made a ${r.name}.`);
+  return null;
+}
+
+export function ringUpgradeLock(s: GameState, id: RingId): string | null {
+  const have_ = s.rings[id];
+  if (!have_) return 'Not made yet';
+  if (have_.plus >= RING_MAX_PLUS) return 'Maxed';
+  return null;
+}
+
+export function upgradeRing(s: GameState, id: RingId): string | null {
+  const lock = ringUpgradeLock(s, id);
+  if (lock) return lock;
+  const r = RINGS.find((x) => x.id === id)!;
+  const n = s.rings[id]!.plus;
+  const cost = { [r.bar]: ringUpgradeCost(n) };
+  if (!canAfford(s, cost)) return 'Not enough bars';
+  pay(s, cost);
+  s.rings[id]!.plus = n + 1;
+  log(s, `${r.name} is now +${n + 1}.`);
+  return null;
+}
+
+export function wearRing(s: GameState, id: RingId | null): void {
+  if (id === null || s.rings[id]) s.ringOn = id;
+}
+
+// ---------- Workshop ----------
+
+export function workshopLock(s: GameState, track: WorkshopTrack): string | null {
+  if (!s.buildings.workshop) return 'Needs the Workshop';
+  if (s.workshop[track] >= WORKSHOP_MAX) return 'Maxed';
+  return null;
+}
+
+export function upgradeWorkshop(s: GameState, track: WorkshopTrack): string | null {
+  const lock = workshopLock(s, track);
+  if (lock) return lock;
+  const cost = workshopCost(s.workshop[track]);
+  if (!canAfford(s, cost)) return 'Not enough materials';
+  pay(s, cost);
+  s.workshop[track] += 1;
+  addXp(s, 'construction', (5 + s.workshop[track]) * xpPerAction(1));
+  log(s, `${WORKSHOP_TRACKS.find((t) => t.id === track)!.name} level ${s.workshop[track]}.`);
+  return null;
+}
+
+// ---------- One-off purchases ----------
+
+const fail = (msg: string) => msg;
+
+export function buildingLock(s: GameState, id: BuildingId): string | null {
+  const b = BUILDINGS.find((x) => x.id === id)!;
+  if (s.buildings[id]) return 'Built';
+  if (b.requires && !s.buildings[b.requires]) return `Needs ${BUILDINGS.find((x) => x.id === b.requires)!.name}`;
+  for (const [k, v] of Object.entries(b.skills ?? {}) as [SkillId, number][]) {
+    if (level(s, k) < v) return `Needs ${SKILL_LABEL[k]} ${v}`;
+  }
+  return null;
+}
+
+export function build(s: GameState, id: BuildingId): string | null {
+  const b = BUILDINGS.find((x) => x.id === id)!;
+  const lock = buildingLock(s, id);
+  if (lock) return fail(lock);
+  if (!canAfford(s, b.cost)) return fail('Not enough materials');
+  pay(s, b.cost);
+  s.buildings[id] = true;
+  if (id === 'plot') s.beds = Array.from({ length: 3 }, () => ({ crop: 'potato' as ItemId, plantedAt: null, left: 0 }));
+  addXp(s, 'construction', 20 * xpPerAction(1));
+  log(s, `Built the ${b.name}.`);
+  return null;
+}
+
+export const toolCraftCost = (tier: number): Cost => ({ [METALS[tier - 1].bar]: TOOL_BARS });
+
+export function toolCraftLock(s: GameState, slot: ToolSlot, tier: number): string | null {
+  if (!s.buildings.anvil) return 'Needs an Anvil';
+  if (s.tools[slot].tier >= tier) return 'Owned';
+  const m = METALS[tier - 1];
+  if (level(s, 'smithing') < m.level) return `Needs Smithing ${m.level}`;
+  const prev = METALS[tier - 2];
+  if (prev && !s.trials.includes(prev.id)) return `Needs the ${prev.name} trial`;
+  return null;
+}
+
+export function craftTool(s: GameState, slot: ToolSlot, tier: number): string | null {
+  const lock = toolCraftLock(s, slot, tier);
+  if (lock) return fail(lock);
+  const cost = toolCraftCost(tier);
+  if (!canAfford(s, cost)) return fail('Not enough bars');
+  pay(s, cost);
+  s.tools[slot] = { tier, plus: 0 };
+  addXp(s, 'smithing', TOOL_BARS * xpPerAction(METALS[tier - 1].rung));
+  log(s, `Forged a ${TOOL_TIERS[tier]} ${TOOL_NAMES[slot].toLowerCase()}.`);
+  return null;
+}
+
+export function toolUpgradeInfo(s: GameState, slot: ToolSlot): { cost: Cost; lock: string | null } {
+  const t = s.tools[slot];
+  if (t.tier === 0) return { cost: {}, lock: 'Worn tools cannot be upgraded' };
+  if (t.plus >= TOOL_MAX_PLUS) return { cost: {}, lock: 'Maxed' };
+  const m = METALS[t.tier - 1];
+  const part = PARTS.find((p) => p.metal === m.id)!;
+  const cost = { [part.id]: toolUpgradeCost(m.rung, t.plus) };
+  return { cost, lock: s.buildings.anvil ? null : 'Needs an Anvil' };
+}
+
+export function upgradeTool(s: GameState, slot: ToolSlot): string | null {
+  const { cost, lock } = toolUpgradeInfo(s, slot);
+  if (lock) return fail(lock);
+  if (!canAfford(s, cost)) return fail('Not enough parts');
+  pay(s, cost);
+  const t = s.tools[slot];
+  t.plus++;
+  const parts = Object.values(cost)[0] ?? 0;
+  addXp(s, 'smithing', (parts / 10) * xpPerAction(METALS[t.tier - 1].rung));
+  log(s, `${TOOL_TIERS[t.tier]} ${TOOL_NAMES[slot].toLowerCase()} is now +${t.plus}.`);
+  return null;
+}
+
+export function packLock(s: GameState, id: string): string | null {
+  const p = PACKS.find((x) => x.id === id)!;
+  const cur = PACKS.find((x) => x.id === s.packId)!;
+  if (cur.carry >= p.carry) return 'Owned';
+  if (p.needs && !s.buildings[p.needs]) return `Needs ${BUILDINGS.find((b) => b.id === p.needs)!.name}`;
+  if (p.smithing && level(s, 'smithing') < p.smithing) return `Needs Smithing ${p.smithing}`;
+  if (p.crafting && level(s, 'crafting') < p.crafting) return `Needs Crafting ${p.crafting}`;
+  return null;
+}
+
+export function craftPack(s: GameState, id: string): string | null {
+  const p = PACKS.find((x) => x.id === id)!;
+  const lock = packLock(s, id);
+  if (lock) return fail(lock);
+  if (p.cost && !canAfford(s, p.cost)) return fail('Not enough materials');
+  if (p.cost) pay(s, p.cost);
+  s.packId = id;
+  if (p.crafting) addXp(s, 'crafting', 10 * xpPerAction(rungForLevel(p.crafting)));
+  log(s, `You now carry a ${p.name.toLowerCase()} (${p.carry}).`);
+  return null;
+}
+
+export function upgradeStorehouse(s: GameState, pool: PoolId): string | null {
+  const n = s.storehouse[pool];
+  const cost = storehouseCost(pool, n);
+  if (!canAfford(s, cost)) return fail('Not enough materials');
+  pay(s, cost);
+  s.storehouse[pool] = n + 1;
+  addXp(s, 'construction', (5 + n) * xpPerAction(1));
+  log(s, `${pool === 'ore' ? 'Ore' : 'Timber'} storehouse level ${n + 1}: cap ${storageCap(n + 1)}.`);
+  return null;
+}
+
+export function workbenchLock(s: GameState, skill: WorkbenchSkill): string | null {
+  const n = s.workbench[skill];
+  if (n >= level(s, 'construction')) return `Level ${n + 1} needs Construction ${n + 1}`;
+  return null;
+}
+
+export function upgradeWorkbench(s: GameState, skill: WorkbenchSkill): string | null {
+  const lock = workbenchLock(s, skill);
+  if (lock) return fail(lock);
+  const n = s.workbench[skill];
+  const cost = workbenchCost(n);
+  if (!canAfford(s, cost)) return fail('Not enough materials');
+  pay(s, cost);
+  s.workbench[skill] = n + 1;
+  addXp(s, 'construction', (5 + n) * xpPerAction(1));
+  log(s, `${skill[0].toUpperCase()}${skill.slice(1)} workbench level ${n + 1}: +${((n + 1) * 1.5).toFixed(1)}% speed.`);
+  return null;
+}

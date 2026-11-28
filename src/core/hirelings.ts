@@ -1,0 +1,275 @@
+// Hirelings, Leadership and achievements. Design doc: "Hirelings, Leadership and achievements". No DOM.
+import { CHAINS, DISHES, ITEMS, ItemId, METALS, NODES, RECIPES, SKILLS } from './data';
+import { addLeadership, chainLock, cookLock, fedBonusFor, recipeById, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob } from './engine';
+import { GameState, Hireling, Job } from './state';
+
+// ---------- Achievements ----------
+
+export interface AchievementDef {
+  id: string; name: string; desc: string; xp: number;
+  /** Current progress and goal, for the progress bar. */
+  progress: (s: GameState) => [number, number];
+}
+
+const totalLevel = (s: GameState) => SKILLS.reduce((a, k) => a + level(s, k.id), 0);
+const skillsAt = (s: GameState, lv: number) => SKILLS.filter((k) => level(s, k.id) >= lv).length;
+const maxSkill = (s: GameState) => Math.max(...SKILLS.map((k) => level(s, k.id)));
+
+export const ACHIEVEMENTS: AchievementDef[] = [
+  { id: 'firstDeal', name: 'First Deal', desc: 'Deliver a commission', xp: 50, progress: (s) => [s.stats.commissions, 1] },
+  { id: 'regularSupplier', name: 'Regular Supplier', desc: 'Deliver 25 commissions', xp: 300, progress: (s) => [s.stats.commissions, 25] },
+  { id: 'trustedName', name: 'Trusted Name', desc: 'Deliver 250 commissions', xp: 3000, progress: (s) => [s.stats.commissions, 250] },
+  ...METALS.map((m) => ({
+    id: `trial-${m.id}`, name: `${m.name} trial`, desc: `Forge the full ${m.name} gear set`, xp: 100 * 2 ** (m.rung - 1),
+    progress: (s: GameState): [number, number] => [s.trials.includes(m.id) ? 1 : 0, 1],
+  })),
+  { id: 'builder', name: 'Builder', desc: 'Build the Inn', xp: 50, progress: (s) => [Math.min(1, s.inn), 1] },
+  { id: 'sawyer', name: 'Sawyer', desc: 'Saw 1,000 planks', xp: 200, progress: (s) => [s.stats.planks, 1000] },
+  { id: 'longHaul', name: 'Long Haul', desc: 'Walk 1,000 trips', xp: 300, progress: (s) => [s.stats.trips, 1000] },
+  { id: 'apprentice', name: 'Apprentice', desc: 'Reach total level 100', xp: 200, progress: (s) => [totalLevel(s), 100] },
+  { id: 'journeyman', name: 'Journeyman', desc: 'Get five skills to level 50', xp: 5000, progress: (s) => [skillsAt(s, 50), 5] },
+  { id: 'master', name: 'Master', desc: 'Get any skill to level 99', xp: 20000, progress: (s) => [maxSkill(s), 99] },
+  { id: 'employer', name: 'Employer', desc: 'Hire your first hireling', xp: 100, progress: (s) => [s.hirelings.length, 1] },
+  { id: 'fullHouse', name: 'Full House', desc: 'Have 5 hirelings', xp: 10000, progress: (s) => [s.hirelings.length, 5] },
+  { id: 'greenThumb', name: 'Green Thumb', desc: 'Harvest 500 crops', xp: 300, progress: (s) => [s.stats.crops, 500] },
+  { id: 'angler', name: 'Angler', desc: 'Catch 500 fish', xp: 300, progress: (s) => [s.stats.fish, 500] },
+  { id: 'chef', name: 'Chef', desc: 'Cook 250 dishes', xp: 300, progress: (s) => [s.stats.dishes, 250] },
+  { id: 'collector', name: 'Collector', desc: 'Display 3 gear sets in the Trophy Hall', xp: 1000, progress: (s) => [s.trophies.length, 3] },
+  { id: 'townBuilder', name: 'Town Builder', desc: 'Finish all four town projects', xp: 2000, progress: (s) => [s.projects.length, 4] },
+  { id: 'yearOne', name: 'Year One', desc: 'Reach Year 2 on the calendar', xp: 500, progress: (s) => [Math.floor(s.time / (1200 * 365)), 1] },
+];
+
+export function checkAchievements(s: GameState): void {
+  for (const a of ACHIEVEMENTS) {
+    if (s.achievements.includes(a.id)) continue;
+    const [cur, goal] = a.progress(s);
+    if (cur < goal) continue;
+    s.achievements.push(a.id);
+    log(s, `Achievement: ${a.name}. +${a.xp.toLocaleString()} Leadership XP.`);
+    addLeadership(s, a.xp);
+  }
+}
+
+// ---------- Hireling slots ----------
+
+export interface SlotDef { achievement: string; achievementName: string; leadership: number; fee: number; inn?: number; bunkhouse?: number }
+
+/** Every slot needs an achievement, a Leadership level and a fee: crowns bind first, Leadership in the middle, achievements last. */
+export const SLOTS: SlotDef[] = [
+  { achievement: 'firstDeal', achievementName: 'First Deal', leadership: 2, fee: 400, inn: 1 },
+  { achievement: 'trial-iron', achievementName: 'Iron trial', leadership: 12, fee: 1000, inn: 3 },
+  { achievement: 'trial-titanium', achievementName: 'Titanium trial', leadership: 30, fee: 3000, bunkhouse: 1 },
+  { achievement: 'journeyman', achievementName: 'Journeyman', leadership: 50, fee: 12000, bunkhouse: 2 },
+  { achievement: 'trial-mithril', achievementName: 'Mithril trial', leadership: 70, fee: 25000, bunkhouse: 3 },
+];
+
+export interface Gate { label: string; met: boolean }
+
+/** The gates for slot i (0-based), excluding the fee. */
+export function slotGates(s: GameState, i: number): Gate[] {
+  const d = SLOTS[i];
+  const gates: Gate[] = [
+    { label: d.achievementName, met: s.achievements.includes(d.achievement) },
+    { label: `Leadership ${d.leadership}`, met: leadershipLevel(s) >= d.leadership },
+  ];
+  if (d.inn) gates.push({ label: `Inn level ${d.inn}`, met: s.inn >= d.inn });
+  if (d.bunkhouse === 1) gates.push({ label: 'Bunkhouse (Town projects)', met: s.projects.includes('bunkhouse') });
+  else if (d.bunkhouse) gates.push({ label: `Bunkhouse level ${d.bunkhouse} (a later version)`, met: false });
+  return gates;
+}
+
+export const slotOpen = (s: GameState, i: number): boolean => i < SLOTS.length && slotGates(s, i).every((g) => g.met);
+
+// ---------- Applicants ----------
+
+const NAMES = [
+  'Ada Fenwick', 'Bram Holloway', 'Cass Merriweather', 'Dov Ashgrove', 'Elsie Thorn', 'Fenn Oakhart', 'Greta Vale',
+  'Hollis Brack', 'Ines Marrow', 'Jory Pell', 'Kit Larkspur', 'Lio Stannard', 'Mabry Coyle', 'Nell Ridley',
+  'Oskar Fell', 'Pim Haddow', 'Quill Ambry', 'Rosa Kettle', 'Sully Grange', 'Tamsin Rook',
+];
+const STORIES = [
+  'left the quarries down south and wants steadier work',
+  'grew up hauling nets and has a strong back',
+  'apprenticed at a forge until it burned down',
+  'is saving for a plot of land',
+  'walked in from the coast with one boot and a good attitude',
+  'used to keep the inn’s woodpile and is bored of it',
+  'is the youngest of nine and good at sharing',
+  'claims to have met a dragon (has not)',
+];
+
+function rand(s: GameState, salt: number): number {
+  let t = (s.seed ^ Math.imul(salt + 1, 2654435761)) >>> 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+/** Post an applicant at the Inn when the next slot's gates (not the fee) are all met. */
+export function checkApplicant(s: GameState, refreshIdx: number): void {
+  const i = s.hirelings.length;
+  if (s.applicant || refreshIdx < s.applicantWait || !slotOpen(s, i)) return;
+  const salt = s.nextHirelingId * 97 + refreshIdx;
+  const taken = new Set(s.hirelings.map((h) => h.name));
+  const free = NAMES.filter((n) => !taken.has(n));
+  const name = free[Math.floor(rand(s, salt) * free.length)];
+  const story = STORIES[Math.floor(rand(s, salt + 1) * STORIES.length)];
+  s.applicant = { name, story, slot: i };
+  log(s, `${name} is asking for work at the Inn.`);
+}
+
+export function hireLock(s: GameState): string | null {
+  if (!s.applicant) return 'No one is asking for work';
+  if (!slotOpen(s, s.applicant.slot)) return 'The slot is no longer open';
+  const fee = SLOTS[s.applicant.slot].fee;
+  if (s.crowns < fee) return `Needs ${fee.toLocaleString()} crowns`;
+  return null;
+}
+
+export function hire(s: GameState): string | null {
+  const lock = hireLock(s);
+  if (lock) return lock;
+  const a = s.applicant!;
+  s.crowns -= SLOTS[a.slot].fee;
+  const h: Hireling = { id: s.nextHirelingId++, name: a.name, story: a.story, job: null, pack: {}, unpaid: false };
+  s.hirelings.push(h);
+  s.applicant = null;
+  log(s, `Hired ${h.name}. Give them a job in the Hirelings tab.`);
+  checkAchievements(s);
+  return null;
+}
+
+/** Turn an applicant away. Another comes at the next Morning. */
+export function turnAway(s: GameState, refreshIdx: number): void {
+  if (!s.applicant) return;
+  log(s, `You turned ${s.applicant.name} away.`);
+  s.applicant = null;
+  s.applicantWait = (Math.floor(refreshIdx / 2) + 1) * 2;
+}
+
+// ---------- Jobs and wages ----------
+
+/** Jobs a hireling can take: anything you could start yourself right now. */
+export function hirelingJobs(s: GameState): { id: string; label: string; job: Job }[] {
+  const out: { id: string; label: string; job: Job }[] = [];
+  for (const n of NODES) {
+    if (nodeLock(s, n)) continue;
+    const verb = n.skill === 'mining' ? 'Mine' : n.skill === 'fishing' ? 'Fish' : 'Chop';
+    out.push({ id: `gather:${n.id}`, label: `${verb} ${n.name.toLowerCase()}`, job: { kind: 'gather', node: n.id, phase: 'out', t: 0 } });
+  }
+  if (s.buildings.plot) out.push({ id: 'farm', label: 'Tend the farm', job: { kind: 'farm', t: 0 } });
+  for (const d of DISHES) {
+    if (cookLock(s, d)) continue;
+    out.push({ id: `cook:${d.id}`, label: `Cook ${ITEMS[d.id].name}`, job: { kind: 'cook', dish: d.id, t: 0 } });
+  }
+  for (const r of RECIPES) {
+    if (recipeLock(s, r)) continue;
+    out.push({ id: `craft:${r.id}`, label: r.name, job: { kind: 'craft', recipe: r.id, t: 0 } });
+  }
+  for (const c of CHAINS) {
+    if (chainLock(s, c.id)) continue;
+    if (c.id === 'smelter') {
+      for (const m of METALS) {
+        if (recipeLock(s, recipeById(`smelt-${m.id}`))) continue;
+        out.unshift({ id: `chain:smelter:${m.id}`, label: `Chain: Smelter (${m.name} bars)`, job: { kind: 'chain', chain: 'smelter', metal: m.id, t: 0 } });
+      }
+    } else {
+      out.unshift({ id: `chain:${c.id}`, label: `Chain: ${c.name}`, job: { kind: 'chain', chain: c.id, t: 0 } });
+    }
+  }
+  if (s.achievements.includes('regularSupplier')) {
+    out.unshift({ id: 'trade', label: 'Trader: sell goods from your sell list at a market stall', job: { kind: 'trade', t: 0 } });
+  }
+  return out;
+}
+
+export const jobId = (job: Job | null): string =>
+  !job ? '' : job.kind === 'gather' ? `gather:${job.node}` : job.kind === 'craft' ? `craft:${job.recipe}`
+    : job.kind === 'cook' ? `cook:${job.dish}`
+      : job.kind === 'chain' ? `chain:${job.chain}${job.metal ? `:${job.metal}` : ''}` : job.kind;
+
+export function assign(s: GameState, hirelingId: number, id: string): string | null {
+  const h = s.hirelings.find((x) => x.id === hirelingId);
+  if (!h) return 'No such hireling';
+  if (!id) { setWorkerJob(h, null); return null; }
+  const opt = hirelingJobs(s).find((o) => o.id === id);
+  if (!opt) return 'That job is locked';
+  setWorkerJob(h, opt.job);
+  return null;
+}
+
+/** One dish keeps a hireling fed for this many in-game days (tuned by tests/hireling-sim.test.ts). */
+export const MEAL_DAYS = 2;
+
+/** Until a Kitchen exists, hirelings eat at the Inn and wages are 1.5×. */
+export const BOARD_MULT_NO_KITCHEN = 1.5;
+
+/**
+ * Wage per in-game day: 30% of the crown value of a day of their work (1 crown = 10 s of work).
+ * Without food from your Kitchen they eat at the Inn and the wage is 1.5×.
+ */
+export function dailyWage(s: GameState, fed = false): number {
+  return Math.round(0.3 * hirelingRate(s) * (1200 / 10) * (fed ? 1 : BOARD_MULT_NO_KITCHEN));
+}
+
+/** The dish a hireling eats today: the best one in the Storehouse (biggest work bonus), once you have a Kitchen. */
+export function mealFor(s: GameState, last?: ItemId): ItemId | null {
+  if (!s.buildings.kitchen) return null;
+  const options = DISHES.filter((d) => have(s, d.id) >= 1).sort((a, b) => b.level - a.level);
+  // Prefer the best dish that's different from their last meal, for the variety bonus.
+  return (options.find((d) => d.id !== last) ?? options[0])?.id ?? null;
+}
+
+/** A meal that differs from the hireling's previous one adds this many points of rate. */
+export const VARIETY_BONUS = 0.02;
+
+/** Pay every hireling's wage for one day, each Morning: each eats one of your dishes if there is one. */
+export function payWages(s: GameState): void {
+  let hungry = 0;
+  for (const h of s.hirelings) {
+    // A dish lasts MEAL_DAYS days: between meals the hireling stays fed on the last one.
+    if ((h.fedDays ?? 0) > 0 && h.fedBonus) {
+      const wage = dailyWage(s, true);
+      if (s.crowns >= wage) {
+        s.crowns -= wage;
+        h.fedDays = (h.fedDays ?? 0) - 1;
+        s.stats.mealSavings = (s.stats.mealSavings ?? 0) + dailyWage(s, false) - wage;
+        if (h.unpaid) log(s, `Paid ${h.name}; they're back to work.`);
+        h.unpaid = false;
+        continue;
+      }
+    }
+    const meal = mealFor(s, h.lastMeal);
+    const wage = dailyWage(s, !!meal);
+    if (s.crowns >= wage) {
+      const varied = !!meal && !!h.lastMeal && meal !== h.lastMeal;
+      h.fedBonus = meal ? fedBonusFor(DISHES.find((d) => d.id === meal)!) + (varied ? VARIETY_BONUS : 0) : 0;
+      h.fedDays = meal ? MEAL_DAYS - 1 : 0;
+      if (meal) h.lastMeal = meal;
+      if (meal) {
+        pay(s, { [meal]: 1 });
+        s.stats.meals = (s.stats.meals ?? 0) + 1;
+        s.stats.mealSavings = (s.stats.mealSavings ?? 0) + dailyWage(s, false) - wage;
+      }
+      else if (s.buildings.kitchen) hungry++;
+      s.crowns -= wage;
+      if (h.unpaid) log(s, `Paid ${h.name}; they're back to work.`);
+      h.unpaid = false;
+    } else if (!h.unpaid) {
+      h.unpaid = true;
+      log(s, `Couldn't pay ${h.name} (${wage} crowns). They'll wait until you can.`);
+    }
+  }
+  if (hungry) log(s, `No food in the Storehouse: ${hungry} hireling${hungry > 1 ? 's' : ''} ate at the Inn (wage ×1.5).`);
+}
+
+export function payNow(s: GameState, hirelingId: number): string | null {
+  const h = s.hirelings.find((x) => x.id === hirelingId);
+  if (!h || !h.unpaid) return null;
+  const wage = dailyWage(s, !!mealFor(s));
+  if (s.crowns < wage) return `Needs ${wage} crowns`;
+  s.crowns -= wage;
+  h.unpaid = false;
+  log(s, `Paid ${h.name}; they're back to work.`);
+  return null;
+}

@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { LEADERSHIP_ACTIONS_PER_HOUR, have, hirelingRate, leadershipLevel } from '../src/core/engine';
+import { SLOTS, assign, dailyWage, hire, hireLock, slotGates, turnAway } from '../src/core/hirelings';
+import { GameState, newGame } from '../src/core/state';
+import { DAY_S, LEADERSHIP_PER_CROWN, advance, deliver, taproomIncome } from '../src/core/town';
+
+/** A save with the board open and the Inn built, delivering commissions until Leadership 2 (usually 1 or 2). */
+function readyForSlot1(seed = 7): GameState {
+  const s = newGame(0);
+  s.seed = seed;
+  s.buildings = { furnace: true, anvil: true, sawpit: true };
+  s.inn = 1;
+  s.board.unlocked = true;
+  s.made = ['planks'];
+  advance(s, 1); // posts the first board
+  while (leadershipLevel(s) < 2) {
+    if (!s.board.list.length) advance(s, 600 - (s.time % 600) + 1);
+    const c = s.board.list[0];
+    s.bank.planks = c.qty;
+    expect(deliver(s, c.id)).toBeNull();
+  }
+  return s;
+}
+
+describe('Leadership and achievements', () => {
+  it('commissions give Leadership XP per crown, and First Deal and Builder give 50 each', () => {
+    const s = readyForSlot1();
+    expect(s.achievements).toContain('firstDeal');
+    expect(s.achievements).toContain('builder');
+    const reward = s.stats.crownsEarned;
+    expect(s.leadership).toBeCloseTo(reward * LEADERSHIP_PER_CROWN + 50 + 50, 6);
+  });
+});
+
+describe('Hireling slot 1', () => {
+  it('needs First Deal, Leadership 2, Inn 1 and the fee; crowns are last', () => {
+    const s = readyForSlot1();
+    expect(leadershipLevel(s)).toBeGreaterThanOrEqual(2);
+    expect(slotGates(s, 0).every((g) => g.met)).toBe(true);
+    advance(s, 1);
+    expect(s.applicant).not.toBeNull();
+    expect(hireLock(s)).toMatch(new RegExp(`${SLOTS[0].fee} crowns`));
+
+    turnAway(s, Math.floor(s.time / 600));
+    advance(s, 1);
+    expect(s.applicant).toBeNull(); // waits for Morning
+    advance(s, DAY_S);
+    expect(s.applicant).not.toBeNull();
+
+    s.crowns = SLOTS[0].fee + 100;
+    expect(hire(s)).toBeNull();
+    expect(s.crowns).toBe(100);
+    expect(s.hirelings).toHaveLength(1);
+    expect(s.achievements).toContain('employer');
+  });
+
+  it('slot 2 waits for the Iron trial, Leadership 15 and Inn 3', () => {
+    const s = readyForSlot1();
+    const labels = slotGates(s, 1).filter((g) => !g.met).map((g) => g.label);
+    expect(labels).toEqual(['Iron trial', 'Leadership 12', 'Inn level 3']);
+  });
+});
+
+describe('Hirelings at work', () => {
+  function withHireling(): GameState {
+    const s = readyForSlot1();
+    advance(s, 1);
+    s.crowns = SLOTS[0].fee;
+    expect(hire(s)).toBeNull();
+    return s;
+  }
+
+  it('gather at 20% speed, with no yield bonus or skill XP, and train Leadership', () => {
+    const s = withHireling();
+    expect(hirelingRate(s)).toBeCloseTo(0.2 + 0.001 * leadershipLevel(s), 9); // 20% + 0.1 points per level
+    const h = s.hirelings[0];
+    expect(assign(s, h.id, 'gather:stone')).toBeNull();
+    s.crowns = 1000; // enough for wages
+    const mining0 = s.xp.mining;
+    const lead0 = s.leadership;
+    // At about 20%, one 20-item trip (20 × 7.5 s + 20 s walk) takes about 850 s of real time.
+    advance(s, 3000);
+    expect(s.xp.mining).toBe(mining0);
+    expect(have(s, 'stone') % 1).toBe(0); // whole items: no yield bonus
+    expect(have(s, 'stone')).toBeGreaterThanOrEqual(60);
+    expect(have(s, 'stone')).toBeLessThanOrEqual(80);
+    expect(s.leadership - lead0).toBeCloseTo((LEADERSHIP_ACTIONS_PER_HOUR * 150 / 80) * 3000 / 3600, 0);
+  });
+
+  it('are paid each Morning, and stop when you cannot pay', () => {
+    const s = withHireling();
+    const h = s.hirelings[0];
+    assign(s, h.id, 'gather:stone');
+    const wage = dailyWage(s);
+    expect(wage).toBe(Math.round(0.3 * hirelingRate(s) * 120 * 1.5)); // 30% of a day of their work, ×1.5 without a Kitchen
+    expect(wage).toBe(11);
+    s.crowns = wage;
+    advance(s, DAY_S - (s.time % DAY_S) + 1); // next Morning
+    expect(s.crowns).toBe(taproomIncome(s)); // wage paid, then nothing but the Inn's 2 crowns left
+    expect(h.unpaid).toBe(false);
+    advance(s, DAY_S); // the Morning after: can't pay
+    expect(h.unpaid).toBe(true);
+    const stone = have(s, 'stone');
+    advance(s, 2000);
+    expect(have(s, 'stone')).toBe(stone); // waiting, not working
+    s.crowns = 100;
+    advance(s, DAY_S); // paid the next Morning
+    expect(h.unpaid).toBe(false);
+  });
+});

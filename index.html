@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Adventurescape</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700;800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand"><span class="logo">Adventurescape</span><span class="ver">v0.0.1</span></div>
+      <div class="top-meta" id="top-meta"></div>
+      <div class="clock" id="clock" role="status" aria-label="Time of day"></div>
+      <div class="top-actions">
+        <button data-act="export">Export save</button>
+        <button data-act="import">Import save</button>
+        <button data-act="reset" class="danger">Reset</button>
+      </div>
+    </header>
+    <div id="banner"></div>
+    <main class="grid">
+      <section class="panel" id="skills"></section>
+      <section class="col">
+        <div class="panel" id="job"></div>
+        <div class="panel" id="actions"></div>
+      </section>
+      <section class="col">
+        <div class="panel" id="bank"></div>
+        <div class="panel" id="log"></div>
+      </section>
+    </main>
+    <script type="module" src="/src/ui/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,434 @@
+// Content for v0.0.1: the Bronze, Iron, Steel and Titanium ages, with Farming, Fishing, Cooking, Crafting and Herblore.
+// Decisions not in the design doc are marked "review #n" (docs/DESIGN_REVIEW.md).
+
+export type SkillId =
+  | 'mining' | 'woodcutting' | 'fishing' | 'farming' | 'smithing'
+  | 'cooking' | 'herblore' | 'construction' | 'crafting' | 'magic';
+
+export const SKILLS: { id: SkillId; name: string; enabled: boolean }[] = [
+  { id: 'mining', name: 'Mining', enabled: true },
+  { id: 'woodcutting', name: 'Woodcutting', enabled: true },
+  { id: 'smithing', name: 'Smithing', enabled: true },
+  { id: 'construction', name: 'Construction', enabled: true },
+  { id: 'farming', name: 'Farming', enabled: true },
+  { id: 'fishing', name: 'Fishing', enabled: true },
+  { id: 'cooking', name: 'Cooking', enabled: true },
+  { id: 'herblore', name: 'Herblore', enabled: true },
+  { id: 'crafting', name: 'Crafting', enabled: true },
+  { id: 'magic', name: 'Magic', enabled: false },
+];
+
+export type PoolId = 'ore' | 'timber' | 'fish' | 'farm';
+export type ItemId =
+  | 'stone' | 'clay' | 'coal' | 'bronzeOre' | 'ironOre' | 'softwood' | 'hardwood' | 'charcoal'
+  | 'steelBar' | 'hinges' | 'hardPlanks'
+  | 'steelWeapon' | 'steelBody' | 'steelShield' | 'steelHelm'
+  | 'titaniumOre' | 'titaniumBar' | 'gears' | 'bricks' | 'fireClay' | 'firebricks'
+  | 'titaniumWeapon' | 'titaniumBody' | 'titaniumShield' | 'titaniumHelm'
+  | 'bronzeBar' | 'ironBar' | 'rivets' | 'nails' | 'planks'
+  | 'bronzeWeapon' | 'bronzeBody' | 'bronzeShield' | 'bronzeHelm'
+  | 'ironWeapon' | 'ironBody' | 'ironShield' | 'ironHelm'
+  | 'potato' | 'flax' | 'wheat' | 'tomato' | 'cord' | 'shrimp' | 'salmon'
+  | 'shrimpHash' | 'shrimpDumplings' | 'shrimpPomodoro' | 'salmonHash' | 'salmonCroute' | 'salmonTomato'
+  | 'silverOre' | 'goldOre' | 'sapphire' | 'cutSapphire' | 'silverBar' | 'goldBar' | 'silverJewelry' | 'goldJewelry'
+  | 'pipes' | 'glimmerleaf' | 'emberthyme' | 'doses';
+
+export interface ItemDef { id: ItemId; name: string; pool?: PoolId; tab: SkillId; icon: string }
+
+export const ITEMS: Record<ItemId, ItemDef> = {
+  stone: { id: 'stone', name: 'Stone', pool: 'ore', tab: 'mining', icon: '🪨' },
+  clay: { id: 'clay', name: 'Clay', pool: 'ore', tab: 'mining', icon: '🟫' },
+  coal: { id: 'coal', name: 'Coal', pool: 'ore', tab: 'mining', icon: '⚫' },
+  bronzeOre: { id: 'bronzeOre', name: 'Bronze ore', pool: 'ore', tab: 'mining', icon: '🟠' },
+  ironOre: { id: 'ironOre', name: 'Iron ore', pool: 'ore', tab: 'mining', icon: '🔘' },
+  hardwood: { id: 'hardwood', name: 'Hardwood logs', pool: 'timber', tab: 'woodcutting', icon: '🌳' },
+  steelBar: { id: 'steelBar', name: 'Steel bar', tab: 'smithing', icon: '🟦' },
+  hinges: { id: 'hinges', name: 'Steel hinges', tab: 'smithing', icon: '🪝' },
+  hardPlanks: { id: 'hardPlanks', name: 'Hardwood planks', tab: 'construction', icon: '🟫' },
+  steelWeapon: { id: 'steelWeapon', name: 'Steel sword', tab: 'smithing', icon: '🗡️' },
+  steelBody: { id: 'steelBody', name: 'Steel platebody', tab: 'smithing', icon: '🧥' },
+  steelShield: { id: 'steelShield', name: 'Steel shield', tab: 'smithing', icon: '🛡️' },
+  steelHelm: { id: 'steelHelm', name: 'Steel helm', tab: 'smithing', icon: '⛑️' },
+  titaniumOre: { id: 'titaniumOre', name: 'Titanium ore', pool: 'ore', tab: 'mining', icon: '⚪' },
+  titaniumBar: { id: 'titaniumBar', name: 'Titanium bar', tab: 'smithing', icon: '⬛' },
+  gears: { id: 'gears', name: 'Titanium gears', tab: 'smithing', icon: '⚙️' },
+  bricks: { id: 'bricks', name: 'Bricks', tab: 'smithing', icon: '🧱' },
+  fireClay: { id: 'fireClay', name: 'Fire clay', tab: 'smithing', icon: '🟥' },
+  firebricks: { id: 'firebricks', name: 'Firebricks', tab: 'smithing', icon: '🔥' },
+  titaniumWeapon: { id: 'titaniumWeapon', name: 'Titanium sword', tab: 'smithing', icon: '🗡️' },
+  titaniumBody: { id: 'titaniumBody', name: 'Titanium platebody', tab: 'smithing', icon: '🧥' },
+  titaniumShield: { id: 'titaniumShield', name: 'Titanium shield', tab: 'smithing', icon: '🛡️' },
+  titaniumHelm: { id: 'titaniumHelm', name: 'Titanium helm', tab: 'smithing', icon: '⛑️' },
+  charcoal: { id: 'charcoal', name: 'Charcoal', tab: 'smithing', icon: '🌑' },
+  softwood: { id: 'softwood', name: 'Softwood logs', pool: 'timber', tab: 'woodcutting', icon: '🪵' },
+  bronzeBar: { id: 'bronzeBar', name: 'Bronze bar', tab: 'smithing', icon: '🟧' },
+  ironBar: { id: 'ironBar', name: 'Iron bar', tab: 'smithing', icon: '⬜' },
+  rivets: { id: 'rivets', name: 'Bronze rivets', tab: 'smithing', icon: '🔩' },
+  nails: { id: 'nails', name: 'Iron nails', tab: 'smithing', icon: '📌' },
+  planks: { id: 'planks', name: 'Softwood planks', tab: 'construction', icon: '🟨' },
+  bronzeWeapon: { id: 'bronzeWeapon', name: 'Bronze sword', tab: 'smithing', icon: '🗡️' },
+  bronzeBody: { id: 'bronzeBody', name: 'Bronze platebody', tab: 'smithing', icon: '🧥' },
+  bronzeShield: { id: 'bronzeShield', name: 'Bronze shield', tab: 'smithing', icon: '🛡️' },
+  bronzeHelm: { id: 'bronzeHelm', name: 'Bronze helm', tab: 'smithing', icon: '⛑️' },
+  ironWeapon: { id: 'ironWeapon', name: 'Iron sword', tab: 'smithing', icon: '🗡️' },
+  ironBody: { id: 'ironBody', name: 'Iron platebody', tab: 'smithing', icon: '🧥' },
+  ironShield: { id: 'ironShield', name: 'Iron shield', tab: 'smithing', icon: '🛡️' },
+  ironHelm: { id: 'ironHelm', name: 'Iron helm', tab: 'smithing', icon: '⛑️' },
+  potato: { id: 'potato', name: 'Potatoes', pool: 'farm', tab: 'farming', icon: '🥔' },
+  flax: { id: 'flax', name: 'Flax', pool: 'farm', tab: 'farming', icon: '🌾' },
+  wheat: { id: 'wheat', name: 'Wheat', pool: 'farm', tab: 'farming', icon: '🌾' },
+  tomato: { id: 'tomato', name: 'Tomatoes', pool: 'farm', tab: 'farming', icon: '🍅' },
+  cord: { id: 'cord', name: 'Flax cord', tab: 'farming', icon: '🧵' },
+  shrimp: { id: 'shrimp', name: 'Shrimp', pool: 'fish', tab: 'fishing', icon: '🦐' },
+  salmon: { id: 'salmon', name: 'Salmon', pool: 'fish', tab: 'fishing', icon: '🐟' },
+  shrimpHash: { id: 'shrimpHash', name: 'Crispy Shrimp Hash', tab: 'cooking', icon: '🍳' },
+  shrimpDumplings: { id: 'shrimpDumplings', name: 'Shrimp Dumplings', tab: 'cooking', icon: '🥟' },
+  shrimpPomodoro: { id: 'shrimpPomodoro', name: 'Shrimp Pomodoro', tab: 'cooking', icon: '🍝' },
+  salmonHash: { id: 'salmonHash', name: 'Smoked Salmon Hash', tab: 'cooking', icon: '🍳' },
+  salmonCroute: { id: 'salmonCroute', name: 'Salmon en Croûte', tab: 'cooking', icon: '🥧' },
+  salmonTomato: { id: 'salmonTomato', name: 'Tomato-Glazed Salmon', tab: 'cooking', icon: '🍣' },
+  silverOre: { id: 'silverOre', name: 'Silver ore', pool: 'ore', tab: 'mining', icon: '🥈' },
+  goldOre: { id: 'goldOre', name: 'Gold ore', pool: 'ore', tab: 'mining', icon: '🥇' },
+  sapphire: { id: 'sapphire', name: 'Sapphire', tab: 'mining', icon: '💎' },
+  cutSapphire: { id: 'cutSapphire', name: 'Cut sapphire', tab: 'crafting', icon: '🔷' },
+  silverBar: { id: 'silverBar', name: 'Silver bar', tab: 'smithing', icon: '🪙' },
+  goldBar: { id: 'goldBar', name: 'Gold bar', tab: 'smithing', icon: '🟡' },
+  silverJewelry: { id: 'silverJewelry', name: 'Silver jewelry', tab: 'crafting', icon: '📿' },
+  goldJewelry: { id: 'goldJewelry', name: 'Gold jewelry', tab: 'crafting', icon: '👑' },
+  pipes: { id: 'pipes', name: 'Iron pipes', tab: 'smithing', icon: '🔧' },
+  glimmerleaf: { id: 'glimmerleaf', name: 'Glimmerleaf', pool: 'farm', tab: 'farming', icon: '🌿' },
+  emberthyme: { id: 'emberthyme', name: 'Emberthyme', pool: 'farm', tab: 'farming', icon: '🌱' },
+  doses: { id: 'doses', name: 'Potion doses', tab: 'herblore', icon: '🧪' },
+};
+
+export type ToolSlot = 'pickaxe' | 'axe';
+/** Fishing tools live on a small tool belt, one per fish type (Gathering ladders: Fishing). */
+export type FishToolId = 'net' | 'rod';
+
+export interface NodeDef {
+  id: string; name: string; skill: 'mining' | 'woodcutting' | 'fishing'; item: ItemId;
+  level: number; rung: number; tool: ToolSlot | FishToolId;
+  /** A town project that must be built to reach this node (the River Bridge for the far bank). */
+  project?: ProjectId;
+  /** A building that must exist (the Dock for fishing). */
+  building?: BuildingId;
+}
+
+// Review #5: Stone, Clay and Coal sit at Mining 1 / rung 1. Review #6: a node's tool tier is its rung; one below works at ×4.
+export const NODES: NodeDef[] = [
+  { id: 'stone', name: 'Quarry stone', skill: 'mining', item: 'stone', level: 1, rung: 1, tool: 'pickaxe' },
+  { id: 'clay', name: 'Clay bank', skill: 'mining', item: 'clay', level: 1, rung: 1, tool: 'pickaxe' },
+  { id: 'bronzeOre', name: 'Copper and tin', skill: 'mining', item: 'bronzeOre', level: 1, rung: 1, tool: 'pickaxe' },
+  { id: 'ironOre', name: 'Iron vein', skill: 'mining', item: 'ironOre', level: 10, rung: 2, tool: 'pickaxe' },
+  // Fuel by era: charcoal (from logs) for Bronze and Iron; coal is the Steel age's new resource, mined from level 20.
+  { id: 'coal', name: 'Coal seam', skill: 'mining', item: 'coal', level: 20, rung: 3, tool: 'pickaxe' },
+  // The same iron ore from a deeper, farther vein: slower per item, but tier-3 XP for Mining 20 to 30.
+  { id: 'deepIron', name: 'Deep iron vein', skill: 'mining', item: 'ironOre', level: 20, rung: 3, tool: 'pickaxe' },
+  // Silver (Mining 14) and Gold (Mining 38, far bank) for jewelry. Sapphires drop while mining tier-3+ nodes from Mining 26.
+  { id: 'silverOre', name: 'Silver seam', skill: 'mining', item: 'silverOre', level: 14, rung: 2, tool: 'pickaxe' },
+  { id: 'goldOre', name: 'Far-bank gold vein', skill: 'mining', item: 'goldOre', level: 38, rung: 4, tool: 'pickaxe', project: 'bridge' },
+  { id: 'titaniumOre', name: 'Far-bank titanium lode', skill: 'mining', item: 'titaniumOre', level: 30, rung: 4, tool: 'pickaxe', project: 'bridge' },
+  { id: 'softwood', name: 'Pine stand', skill: 'woodcutting', item: 'softwood', level: 1, rung: 1, tool: 'axe' },
+  { id: 'hardwood', name: 'Oak grove', skill: 'woodcutting', item: 'hardwood', level: 20, rung: 3, tool: 'axe' },
+  // Fishing: each fish has its own tool at its metal tier.
+  { id: 'shrimp', name: 'Shrimp shallows', skill: 'fishing', item: 'shrimp', level: 1, rung: 1, tool: 'net', building: 'dock' },
+  { id: 'salmon', name: 'Salmon run', skill: 'fishing', item: 'salmon', level: 20, rung: 3, tool: 'rod', building: 'dock' },
+];
+
+export interface FishToolDef { id: FishToolId; name: string; tier: number; cost: Cost; smithing: number; trial?: MetalDef['id'] }
+/** Fishing tools: Bronze Net 2 bars + 8 cord; Steel Rod 2 bars + 4 cord + a plank handle. */
+export const FISH_TOOLS: FishToolDef[] = [
+  { id: 'net', name: 'Bronze Net', tier: 1, cost: { bronzeBar: 2, cord: 8 }, smithing: 1 },
+  { id: 'rod', name: 'Steel Rod', tier: 3, cost: { steelBar: 2, cord: 4, planks: 1 }, smithing: 20, trial: 'iron' },
+];
+
+/** Farming: crops grow in real time on beds; growthHours(t) = 2 × 1.25^(t−1). */
+export interface CropDef { id: ItemId; name: string; level: number; rung: number; use: string }
+export const CROPS: CropDef[] = [
+  { id: 'potato', name: 'Potato', level: 1, rung: 1, use: 'Food' },
+  { id: 'flax', name: 'Flax', level: 1, rung: 1, use: 'Cord' },
+  { id: 'wheat', name: 'Wheat', level: 15, rung: 2, use: 'Food' },
+  { id: 'tomato', name: 'Tomato', level: 30, rung: 4, use: 'Food' },
+  { id: 'glimmerleaf', name: 'Glimmerleaf', level: 10, rung: 2, use: 'Potions' },
+  { id: 'emberthyme', name: 'Emberthyme', level: 30, rung: 4, use: 'Potions' },
+];
+
+/** Gems: a sapphire drops on 1 in 40 actions at tier-3+ mining nodes from Mining 26, guaranteed by the 80th (pity). */
+export const SAPPHIRE = { mining: 26, minRung: 3, chance: 1 / 40, pity: 80 };
+/** A bed yields 12 items. Planting takes 30 s. */
+export const BED_YIELD = 12;
+export const PLANT_SECONDS = 30;
+/** The Plot comes with 3 beds; one more every 8 Farming levels, up to 12. */
+export const maxBeds = (farmingLevel: number): number => Math.min(12, 3 + Math.floor(farmingLevel / 8));
+export function bedCost(n: number): Cost {
+  const g = (b: number) => Math.ceil(b * 1.2 ** n);
+  return { planks: g(20), stone: g(20), nails: g(10) };
+}
+
+/** Cooking: a dish is one fish serving plus one crop; dish level is the higher of the two. */
+export interface DishDef { id: ItemId; fish: ItemId; crop: ItemId; level: number }
+export const DISHES: DishDef[] = [
+  { id: 'shrimpHash', fish: 'shrimp', crop: 'potato', level: 1 },
+  { id: 'shrimpDumplings', fish: 'shrimp', crop: 'wheat', level: 15 },
+  { id: 'shrimpPomodoro', fish: 'shrimp', crop: 'tomato', level: 30 },
+  { id: 'salmonHash', fish: 'salmon', crop: 'potato', level: 20 },
+  { id: 'salmonCroute', fish: 'salmon', crop: 'wheat', level: 20 },
+  { id: 'salmonTomato', fish: 'salmon', crop: 'tomato', level: 30 },
+];
+
+export interface MetalDef { id: 'bronze' | 'iron' | 'steel' | 'titanium'; name: string; rung: number; ore: ItemId; bar: ItemId; level: number }
+export const METALS: MetalDef[] = [
+  { id: 'bronze', name: 'Bronze', rung: 1, ore: 'bronzeOre', bar: 'bronzeBar', level: 1 },
+  { id: 'iron', name: 'Iron', rung: 2, ore: 'ironOre', bar: 'ironBar', level: 10 },
+  // Steel has no ore of its own: it's iron ore and coal (Tiers: 5 ore and 8 coal per bar).
+  { id: 'steel', name: 'Steel', rung: 3, ore: 'ironOre', bar: 'steelBar', level: 20 },
+  { id: 'titanium', name: 'Titanium', rung: 4, ore: 'titaniumOre', bar: 'titaniumBar', level: 30 },
+];
+
+/** Signature parts: 1 bar makes a batch of 10. */
+export interface PartDef { id: ItemId; metal: MetalDef['id']; perBar: number }
+export const PARTS: PartDef[] = [
+  { id: 'rivets', metal: 'bronze', perBar: 10 },
+  { id: 'nails', metal: 'iron', perBar: 10 },
+  { id: 'hinges', metal: 'steel', perBar: 10 },
+  { id: 'gears', metal: 'titanium', perBar: 10 },
+];
+
+export const TOOL_NAMES: Record<ToolSlot, string> = { pickaxe: 'Pickaxe', axe: 'Axe' };
+/** Tool tier → metal. 0 is the Worn starter tool (review #1). */
+export const TOOL_TIERS = ['Worn', 'Bronze', 'Iron', 'Steel', 'Titanium'] as const;
+export const TOOL_BARS = 4; // a new pickaxe or axe costs 4 bars at every tier
+
+export type Cost = Partial<Record<ItemId, number>>;
+
+export type BuildingId = 'furnace' | 'anvil' | 'sawpit' | 'plot' | 'dock' | 'kitchen' | 'bench' | 'workshop' | 'still';
+export interface BuildingDef {
+  id: BuildingId; name: string; desc: string; cost: Cost; requires?: BuildingId;
+  /** Skill levels needed to build it (Skills and unlocks). */
+  skills?: Partial<Record<SkillId, number>>;
+}
+// Review #1: the Furnace needs no metal, so the bootstrap isn't circular.
+export const BUILDINGS: BuildingDef[] = [
+  { id: 'furnace', name: 'Furnace', desc: 'Smelt ore into bars and burn charcoal. Opens Smithing.', cost: { stone: 30, clay: 20, softwood: 20 } },
+  { id: 'sawpit', name: 'Sawpit', desc: 'Saw logs into planks. Construction trains here.', cost: { stone: 20, softwood: 30 } },
+  { id: 'anvil', name: 'Anvil', desc: 'Forge bars into parts and tools.', cost: { stone: 40, bronzeBar: 3, planks: 10 }, requires: 'furnace' },
+  // Iron age (Skills and unlocks): Plot (nails and planks), Dock (nails and flax cord, Farming 5).
+  { id: 'plot', name: 'Plot', desc: 'Three farm beds. Opens Farming.', cost: { nails: 50, planks: 40, stone: 40 }, skills: { mining: 10, smithing: 10, woodcutting: 5 } },
+  { id: 'dock', name: 'Dock', desc: 'Opens Fishing.', cost: { nails: 80, cord: 20, planks: 40 }, skills: { farming: 5 }, requires: 'plot' },
+  // Steel age: Kitchen (steel hinges, bricks, planks).
+  { id: 'kitchen', name: 'Kitchen', desc: 'Opens Cooking. Hirelings eat your food instead of eating at the Inn.', cost: { hinges: 16, bricks: 40, planks: 60 }, skills: { smithing: 20 }, requires: 'dock' },
+  // Iron age (moved from Steel, review #38): Bench (iron bars and planks, Construction 5). Opens Crafting.
+  { id: 'bench', name: 'Bench', desc: 'Opens Crafting: packs, jewelry, gem cutting and rings.', cost: { ironBar: 4, planks: 30 }, skills: { construction: 5 }, requires: 'anvil' },
+  // Still (iron pipes, Farming 10). Opens Herblore.
+  { id: 'still', name: 'Still', desc: 'Opens Herblore: brew herbs into potion doses for buffs.', cost: { pipes: 20, planks: 30, stone: 30 }, skills: { farming: 10 }, requires: 'plot' },
+  // Workshop: global hireling upgrades (Tool Racks, Harnesses, Mentors).
+  { id: 'workshop', name: 'Workshop', desc: 'Upgrades for every hireling: Tool Racks (speed), Harnesses (carry), Mentors (rate).', cost: { hardPlanks: 40, hinges: 20, bricks: 40 }, skills: { construction: 15 } },
+];
+
+/**
+ * Gear (Smithing recipes, Gear): weapon 10 bars, body 8, shield 4, helm 2 at every tier, plus 25% of the previous
+ * tier's bars for the same piece. Forging takes one Smithing action per bar and gives one action's XP per bar, so
+ * gear is a bar sink that trains Smithing at the usual pace. Owning one of each piece completes that metal's trial.
+ */
+export const GEAR_PIECES = [
+  { slot: 'Weapon', bars: 10 }, { slot: 'Body', bars: 8 }, { slot: 'Shield', bars: 4 }, { slot: 'Helm', bars: 2 },
+] as const;
+export const gearItem = (metal: MetalDef['id'], slot: string) => `${metal}${slot}` as ItemId;
+
+function gearRecipes(): RecipeDef[] {
+  const out: RecipeDef[] = [];
+  METALS.forEach((m, i) => {
+    const prev = i > 0 ? METALS[i - 1] : null;
+    for (const p of GEAR_PIECES) {
+      const inputs: Cost = { [m.bar]: p.bars };
+      if (prev) inputs[prev.bar] = p.bars * 0.25;
+      const item = gearItem(m.id, p.slot);
+      out.push({
+        id: `gear-${m.id}-${p.slot.toLowerCase()}`, name: `Forge ${ITEMS[item].name}`, skill: 'smithing', station: 'anvil',
+        level: m.level, rung: m.rung, base: 12 * p.bars, inputs, outputs: { [item]: 1 }, xpMult: p.bars,
+        trial: prev?.id, group: 'gear',
+      });
+    }
+  });
+  return out;
+}
+
+/**
+ * Repeatable actions at a station. Time = base × 1.2^(rung−1) ÷ workbench speed; XP = xpPerAction(rung) × xpMult.
+ * Smelting follows the Tiers table: each action makes 1 / 2^(rung−1) of a bar.
+ */
+export interface RecipeDef {
+  id: string; name: string; skill: 'smithing' | 'construction' | 'farming' | 'crafting' | 'herblore'; station: BuildingId;
+  level: number; rung: number; base: number; inputs: Cost; outputs: Cost; xpMult?: number; note?: string;
+  /** A metal's set trial that must be complete first (Tiers: the previous tier's full set unlocks each tier). */
+  trial?: MetalDef['id'];
+  group?: 'gear';
+  /** Herblore: brewing makes potion doses by formula instead of a fixed output (herb tier). */
+  brewTier?: number;
+}
+export const RECIPES: RecipeDef[] = [
+  { id: 'smelt-bronze', name: 'Smelt Bronze bar', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 12, inputs: { bronzeOre: 1, charcoal: 1 }, outputs: { bronzeBar: 1 } },
+  { id: 'smelt-iron', name: 'Smelt Iron bar', skill: 'smithing', station: 'furnace', level: 10, rung: 2, base: 12, inputs: { ironOre: 1, charcoal: 1 }, outputs: { ironBar: 0.5 }, trial: 'bronze' },
+  // The kiln burns a batch of 5 logs into 5 charcoal: the Bronze and Iron ages' fuel (1 per Bronze bar, 2 per Iron bar).
+  { id: 'charcoal', name: 'Burn charcoal', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 12, inputs: { softwood: 5 }, outputs: { charcoal: 5 }, note: 'Fuel for Bronze and Iron. From Steel on, furnaces need coal.' },
+  { id: 'forge-rivets', name: 'Forge Bronze rivets', skill: 'smithing', station: 'anvil', level: 1, rung: 1, base: 12, inputs: { bronzeBar: 1 }, outputs: { rivets: 10 } },
+  { id: 'smelt-steel', name: 'Smelt Steel bar', skill: 'smithing', station: 'furnace', level: 20, rung: 3, base: 12, inputs: { ironOre: 1.25, coal: 2 }, outputs: { steelBar: 0.25 }, trial: 'iron' },
+  // Tiers: Titanium is 8 slices of 12.5/8 ore and 16/8 coal, 20.7 s each.
+  { id: 'smelt-titanium', name: 'Smelt Titanium bar', skill: 'smithing', station: 'furnace', level: 30, rung: 4, base: 12, inputs: { titaniumOre: 1.5625, coal: 2 }, outputs: { titaniumBar: 0.125 }, trial: 'steel' },
+  { id: 'forge-gears', name: 'Forge Titanium gears', skill: 'smithing', station: 'anvil', level: 30, rung: 4, base: 12, inputs: { titaniumBar: 1 }, outputs: { gears: 10 }, trial: 'steel' },
+  // Clay recipes, fired in the Smithing furnace.
+  { id: 'bake-bricks', name: 'Bake bricks', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 12, inputs: { clay: 2, charcoal: 1 }, outputs: { bricks: 1 } },
+  { id: 'mix-fireclay', name: 'Mix fire clay', skill: 'smithing', station: 'furnace', level: 30, rung: 4, base: 12, inputs: { clay: 4, titaniumOre: 1 }, outputs: { fireClay: 4 }, trial: 'steel' },
+  { id: 'fire-firebricks', name: 'Fire firebricks', skill: 'smithing', station: 'furnace', level: 30, rung: 4, base: 12, inputs: { fireClay: 2, coal: 1 }, outputs: { firebricks: 1 }, trial: 'steel' },
+  { id: 'forge-hinges', name: 'Forge Steel hinges', skill: 'smithing', station: 'anvil', level: 20, rung: 3, base: 12, inputs: { steelBar: 1 }, outputs: { hinges: 10 }, trial: 'iron' },
+  { id: 'forge-nails', name: 'Forge Iron nails', skill: 'smithing', station: 'anvil', level: 10, rung: 2, base: 12, inputs: { ironBar: 1 }, outputs: { nails: 10 }, trial: 'bronze' },
+  { id: 'saw-softwood', name: 'Saw Softwood planks', skill: 'construction', station: 'sawpit', level: 1, rung: 1, base: 12, inputs: { softwood: 1 }, outputs: { planks: 1 } },
+  // Woodcutting: the plank ratio is 0.8 per rung after rung 2.
+  { id: 'saw-hardwood', name: 'Saw Hardwood planks', skill: 'construction', station: 'sawpit', level: 15, rung: 3, base: 12, inputs: { hardwood: 1 }, outputs: { hardPlanks: 0.8 } },
+  // Flax refines into cord 1:1 (Fibers). Spun at the Plot until Crafting exists.
+  { id: 'spin-cord', name: 'Spin flax cord', skill: 'farming', station: 'plot', level: 1, rung: 1, base: 10, inputs: { flax: 1 }, outputs: { cord: 1 }, xpMult: 0.5 },
+  { id: 'smelt-silver', name: 'Smelt Silver bar', skill: 'smithing', station: 'furnace', level: 14, rung: 2, base: 12, inputs: { silverOre: 2, charcoal: 1 }, outputs: { silverBar: 1 } },
+  { id: 'smelt-gold', name: 'Smelt Gold bar', skill: 'smithing', station: 'furnace', level: 38, rung: 4, base: 12, inputs: { goldOre: 2, coal: 2 }, outputs: { goldBar: 1 } },
+  { id: 'forge-pipes', name: 'Forge Iron pipes', skill: 'smithing', station: 'anvil', level: 10, rung: 2, base: 12, inputs: { ironBar: 1 }, outputs: { pipes: 4 }, trial: 'bronze' },
+  // Crafting at the Bench: 15 s × 1.2^(rung−1).
+  { id: 'bench-cord', name: 'Spin cord at the Bench', skill: 'crafting', station: 'bench', level: 1, rung: 1, base: 15, inputs: { flax: 1 }, outputs: { cord: 1 } },
+  // Silver jewelry trains Crafting from level 1, so it isn't limited by how fast flax grows (review #38).
+  { id: 'silver-jewelry', name: 'Craft silver jewelry', skill: 'crafting', station: 'bench', level: 1, rung: 2, base: 15, inputs: { silverBar: 1 }, outputs: { silverJewelry: 1 }, xpMult: 4 },
+  { id: 'cut-sapphire', name: 'Cut a sapphire', skill: 'crafting', station: 'bench', level: 30, rung: 4, base: 15, inputs: { sapphire: 1 }, outputs: { cutSapphire: 1 }, xpMult: 3 },
+  { id: 'gold-jewelry', name: 'Craft gold jewelry', skill: 'crafting', station: 'bench', level: 38, rung: 4, base: 15, inputs: { goldBar: 1 }, outputs: { goldJewelry: 1 }, xpMult: 2 },
+  // Herblore at the Still: dosesPerHerb = (0.5 + 0.01 × Herblore level) × 1.2^(herb tier − 1).
+  { id: 'brew-glimmerleaf', name: 'Brew glimmerleaf', skill: 'herblore', station: 'still', level: 1, rung: 2, base: 12, inputs: { glimmerleaf: 1 }, outputs: { doses: 1 }, brewTier: 2 },
+  { id: 'brew-emberthyme', name: 'Brew emberthyme', skill: 'herblore', station: 'still', level: 30, rung: 4, base: 12, inputs: { emberthyme: 1 }, outputs: { doses: 1 }, brewTier: 4 },
+  ...gearRecipes(),
+];
+
+/**
+ * Hireling chains: a hireling keeps a whole production chain going by doing whichever step is short, instead of
+ * stopping when one job's inputs run out. They work 10% slower (walking between stations, swapping tools) and
+ * only work toward a stock target, so a hand-managed specialist is still best when you're watching.
+ */
+export type ChainId = 'kitchen' | 'smelter' | 'sawyer';
+export interface ChainDef { id: ChainId; name: string; desc: string; leadership: number; station: BuildingId }
+export const CHAINS: ChainDef[] = [
+  { id: 'kitchen', name: 'Kitchen hand', desc: 'Tends the farm, fishes and cooks to keep about a day of meals for the crew.', leadership: 10, station: 'kitchen' },
+  { id: 'smelter', name: 'Smelter', desc: 'Gathers ore and fuel and smelts bars of one metal, up to 100 in stock.', leadership: 10, station: 'furnace' },
+  { id: 'sawyer', name: 'Sawyer', desc: 'Chops softwood and saws planks, up to 200 in stock.', leadership: 10, station: 'sawpit' },
+];
+export const CHAIN_OVERHEAD = 0.9;
+export const SMELTER_BAR_TARGET = 100;
+export const SAWYER_PLANK_TARGET = 200;
+
+/** Finished goods the commission board can ask for. Raw items and bars are not sold. */
+export const SELLABLE: ItemId[] = [
+  'planks', 'rivets', 'nails', 'hinges', 'hardPlanks', 'gears', 'bricks', 'firebricks',
+  'bronzeWeapon', 'bronzeBody', 'bronzeShield', 'bronzeHelm',
+  'ironWeapon', 'ironBody', 'ironShield', 'ironHelm',
+  'steelWeapon', 'steelBody', 'steelShield', 'steelHelm',
+  'titaniumWeapon', 'titaniumBody', 'titaniumShield', 'titaniumHelm',
+  'silverJewelry', 'goldJewelry', 'cord', 'shrimpHash', 'shrimpDumplings', 'shrimpPomodoro', 'salmonHash', 'salmonCroute', 'salmonTomato',
+];
+
+/** Town projects: one-time builds paid in crowns and materials (Town: town projects). */
+export type ProjectId = 'trophyHall' | 'marketHall' | 'bridge' | 'bunkhouse';
+export interface ProjectDef { id: ProjectId; name: string; desc: string; crowns: number; items: Cost; construction: number }
+export const PROJECTS: ProjectDef[] = [
+  { id: 'trophyHall', name: 'Trophy Hall', desc: 'Display each full gear set you forge.', crowns: 1000, items: { planks: 40, stone: 80, bricks: 20 }, construction: 5 },
+  { id: 'marketHall', name: 'Market Hall', desc: 'Every Morning one commission is a rush order: 1.5× reward, gone at Evening.', crowns: 1500, items: { planks: 60, stone: 100, nails: 30, bricks: 40 }, construction: 10 },
+  { id: 'bridge', name: 'River Bridge', desc: 'Opens the far bank, where Titanium ore is.', crowns: 2000, items: { hardPlanks: 60, hinges: 30, nails: 60, stone: 150 }, construction: 15 },
+  { id: 'bunkhouse', name: 'Bunkhouse', desc: 'Lodges hirelings 3 to 5. Opens hireling slot 3.', crowns: 3000, items: { hardPlanks: 40, hinges: 24, firebricks: 30, stone: 100 }, construction: 20 },
+];
+/** Displaying a set in the Trophy Hall costs this many crowns, plus one of each piece. */
+export const TROPHY_CROWNS = 1000;
+
+/** Inn: each level adds a commission slot (up to +6) and 6 minutes of offline time. */
+export const INN_MAX_SLOT_LEVELS = 6;
+export function innCost(n: number): { items: Cost; crowns: number; construction: number } {
+  const g = (b: number) => Math.ceil(b * 1.15 ** n);
+  const items: Cost = { planks: g(25), stone: g(25) };
+  if (n >= 2) items.nails = g(10);
+  if (n >= 3) { items.hardPlanks = g(6); items.hinges = g(4); }
+  if (n >= 6) { items.firebricks = g(3); items.gears = g(2); }
+  return { items, crowns: n === 0 ? 0 : g(40), construction: 1 + 4 * n };
+}
+
+/** Camps: one Workbench per skill, +1.5% action speed per level, level capped at your Construction level. */
+export const WORKBENCH_SKILLS = ['mining', 'woodcutting', 'smithing', 'construction', 'farming', 'fishing', 'cooking', 'crafting', 'herblore'] as const;
+export type WorkbenchSkill = (typeof WORKBENCH_SKILLS)[number];
+export function workbenchCost(n: number): Cost {
+  const g = (b: number) => Math.ceil(b * 1.15 ** n);
+  const c: Cost = { planks: g(10), stone: g(10) };
+  if (n >= 3) c.rivets = g(3);
+  if (n >= 10) c.nails = g(2);
+  if (n >= 15) c.hardPlanks = g(4);
+  if (n >= 20) c.gears = g(2);
+  return c;
+}
+
+/** Packs. Review #2: Pockets 10 to start, a riveted Sack as the pre-Satchel step; Crafting makes the rest at the Bench. */
+export interface PackDef { id: string; name: string; carry: number; cost?: Cost; smithing?: number; crafting?: number; needs?: BuildingId }
+export const PACKS: PackDef[] = [
+  { id: 'pockets', name: 'Pockets', carry: 10 },
+  { id: 'sack', name: 'Riveted sack', carry: 15, cost: { rivets: 10, softwood: 10 }, smithing: 5, needs: 'anvil' },
+  { id: 'satchel', name: 'Satchel', carry: 20, cost: { cord: 12 }, crafting: 1, needs: 'bench' },
+  { id: 'backpack', name: 'Backpack', carry: 40, cost: { cord: 24, rivets: 20 }, crafting: 10, needs: 'bench' },
+  { id: 'packFrame', name: 'Pack Frame', carry: 80, cost: { cord: 30, hardPlanks: 8, hinges: 12 }, crafting: 20, needs: 'bench' },
+];
+
+/** Jewelry: one ring per stone; wear one at a time and swap freely. +n upgrades (to +20) add 5% of the base each. */
+export type RingId = 'hauler' | 'wayfarer' | 'prospector';
+export interface RingDef { id: RingId; name: string; crafting: number; cost: Cost; bar: ItemId; base: number; effect: string }
+export const RINGS: RingDef[] = [
+  { id: 'hauler', name: "Hauler's Ring", crafting: 14, cost: { silverBar: 2 }, bar: 'silverBar', base: 0.02, effect: 'carry' },
+  { id: 'wayfarer', name: "Wayfarer's Ring", crafting: 32, cost: { silverBar: 2, cutSapphire: 1 }, bar: 'silverBar', base: 0.02, effect: 'trip time' },
+  { id: 'prospector', name: "Prospector's Ring", crafting: 38, cost: { goldBar: 3 }, bar: 'goldBar', base: 0.02, effect: 'gather yield' },
+];
+export const RING_MAX_PLUS = 20;
+export const ringUpgradeCost = (n: number): number => Math.ceil(2 * 1.2 ** n);
+
+/** Workshop: three tracks of 40 levels, +0.25% each, paid in parts of the current tier and below, plus planks. */
+export type WorkshopTrack = 'racks' | 'harness' | 'mentors';
+export const WORKSHOP_TRACKS: { id: WorkshopTrack; name: string; effect: string }[] = [
+  { id: 'racks', name: 'Tool Racks', effect: 'hireling speed' },
+  { id: 'harness', name: 'Harnesses', effect: 'hireling carry' },
+  { id: 'mentors', name: 'Mentors', effect: 'hireling rate (points)' },
+];
+export const WORKSHOP_MAX = 40;
+/** workshopCost(n) = 400 × 1.15^n item-equivalents, half planks and half parts of tier T(n) = 1 + floor(n/4) and below, lower tiers weighted 0.75^(T−t). */
+export function workshopCost(n: number): Cost {
+  const total = 400 * 1.15 ** n;
+  const parts: ItemId[] = ['rivets', 'nails', 'hinges', 'gears'];
+  const T = Math.min(parts.length, 1 + Math.floor(n / 4));
+  const weights = parts.slice(0, T).map((_, i) => 0.75 ** (T - 1 - i));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const c: Cost = { planks: Math.ceil(total / 2) };
+  weights.forEach((w, i) => { c[parts[i]] = Math.ceil((total / 2) * (w / sum)); });
+  return c;
+}
+
+/** Herblore buffs: a toggle drains potion doses every minute; at 0 doses every buff switches off. */
+export type BuffId = 'learning' | 'harvest' | 'haste' | 'burden';
+export const BUFFS: { id: BuffId; name: string; effect: string }[] = [
+  { id: 'learning', name: 'Learning', effect: 'XP' },
+  { id: 'harvest', name: 'Harvest', effect: 'gather yield' },
+  { id: 'haste', name: 'Haste', effect: 'action speed' },
+  { id: 'burden', name: 'Burden', effect: 'pack size' },
+];
+/** Buff tiers I to V: Herblore level, effect, and doses drained per minute. */
+export const BUFF_TIERS = [
+  { herblore: 1, effect: 0.01, drain: 1.0 },
+  { herblore: 20, effect: 0.02, drain: 1.6 },
+  { herblore: 40, effect: 0.03, drain: 2.6 },
+  { herblore: 60, effect: 0.04, drain: 4.1 },
+  { herblore: 80, effect: 0.05, drain: 6.6 },
+];
+
+/** Storehouse levels per pool. Review #3: materials only, no crowns. */
+export function storehouseCost(pool: PoolId, n: number): Cost {
+  const g = (b: number) => Math.ceil(b * 1.15 ** n);
+  const c: Cost = pool === 'ore' ? { stone: g(20), planks: g(8) } : { planks: g(15), stone: g(10) };
+  if (n >= 5) c.rivets = g(2);
+  if (n >= 10) c.nails = g(1);
+  if (n >= 15) c.hinges = g(1);
+  if (n >= 20) c.gears = g(1);
+  return c;
+}

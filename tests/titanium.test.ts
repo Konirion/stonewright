@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import { have, nodeById, nodeLock, recipeById, recipeLock, setJob, tick, toolCraftLock } from '../src/core/engine';
+import { coalPerBar, orePerBar, smeltActionTime } from '../src/core/formulas';
+import { slotGates } from '../src/core/hirelings';
+import { GameState, newGame } from '../src/core/state';
+import {
+  DAY_S, RUSH_MULT, advance, buildProject, displayTrophy, reroll, rerollCost, trophyLock,
+} from '../src/core/town';
+
+const rich = (): GameState => {
+  const s = newGame(0);
+  s.seed = 3;
+  s.xp.construction = 1e7;
+  s.crowns = 50_000;
+  s.bank = { planks: 999, stone: 999, nails: 999, bricks: 999, hardPlanks: 999, hinges: 999, firebricks: 999 };
+  return s;
+};
+
+describe('Town projects', () => {
+  it('need Construction, crowns and materials, and are built once', () => {
+    const s = newGame(0);
+    expect(buildProject(s, 'bridge')).toMatch(/Construction 15/);
+    const r = rich();
+    expect(buildProject(r, 'bridge')).toBeNull();
+    expect(r.crowns).toBe(48_000);
+    expect(r.bank.hinges).toBe(969);
+    expect(buildProject(r, 'bridge')).toBe('Built');
+    r.crowns = 10;
+    expect(buildProject(r, 'marketHall')).toMatch(/Not enough/);
+  });
+
+  it('the River Bridge opens the Titanium lode', () => {
+    const s = rich();
+    s.xp.mining = 1e7;
+    expect(nodeLock(s, nodeById('titaniumOre'))).toMatch(/River Bridge/);
+    buildProject(s, 'bridge');
+    s.tools.pickaxe = { tier: 3, plus: 0 };
+    expect(nodeLock(s, nodeById('titaniumOre'))).toBeNull();
+  });
+
+  it('the Bunkhouse is the lodging gate for hireling slot 3', () => {
+    const s = rich();
+    expect(slotGates(s, 2).find((g) => g.label.startsWith('Bunkhouse'))!.met).toBe(false);
+    buildProject(s, 'bunkhouse');
+    expect(slotGates(s, 2).find((g) => g.label.startsWith('Bunkhouse'))!.met).toBe(true);
+  });
+
+  it('the Market Hall makes one Morning commission a 1.5× rush order, gone at Evening', () => {
+    const s = rich();
+    s.board.unlocked = true;
+    s.made = ['planks', 'bricks'];
+    buildProject(s, 'marketHall');
+    advance(s, DAY_S - (s.time % DAY_S) + 1); // Morning posting
+    const rush = s.board.list.filter((c) => c.rush);
+    expect(rush).toHaveLength(1);
+    advance(s, DAY_S / 2); // Evening posting
+    expect(s.board.list.some((c) => c.rush)).toBe(false);
+    expect(RUSH_MULT).toBe(1.5);
+  });
+
+  it('rerolling costs 10% of the reward and replaces the commission', () => {
+    const s = rich();
+    s.board.unlocked = true;
+    s.made = ['planks'];
+    advance(s, 1);
+    const c = s.board.list[0];
+    const cost = rerollCost(c);
+    expect(cost).toBe(Math.ceil(c.reward * 0.1));
+    const crowns = s.crowns;
+    expect(reroll(s, c.id)).toBeNull();
+    expect(s.crowns).toBe(crowns - cost);
+    expect(s.board.list.some((x) => x.id === c.id)).toBe(false);
+    expect(s.board.list).toHaveLength(2);
+  });
+
+  it('the Trophy Hall takes a full set and 1,000 crowns per metal', () => {
+    const s = rich();
+    s.trials = ['bronze'];
+    expect(trophyLock(s, 'bronze')).toMatch(/Trophy Hall/);
+    buildProject(s, 'trophyHall');
+    expect(trophyLock(s, 'bronze')).toMatch(/missing weapon, body, shield, helm/);
+    Object.assign(s.bank, { bronzeWeapon: 2, bronzeBody: 1, bronzeShield: 1, bronzeHelm: 1 });
+    const crowns = s.crowns;
+    expect(displayTrophy(s, 'bronze')).toBeNull();
+    expect(s.crowns).toBe(crowns - 1000);
+    expect(have(s, 'bronzeWeapon')).toBe(1);
+    expect(have(s, 'bronzeHelm')).toBe(0);
+    expect(trophyLock(s, 'bronze')).toBe('On display');
+  });
+});
+
+describe('Titanium tier', () => {
+  it('is gated by the Steel trial and matches the Tiers table', () => {
+    const s = newGame(0);
+    s.buildings = { furnace: true, anvil: true, sawpit: true };
+    s.xp.smithing = 1e7;
+    s.trials = ['bronze', 'iron'];
+    expect(recipeLock(s, recipeById('smelt-titanium'))).toMatch(/Steel trial/);
+    expect(toolCraftLock(s, 'pickaxe', 4)).toMatch(/Steel trial/);
+    s.trials.push('steel');
+    expect(recipeLock(s, recipeById('smelt-titanium'))).toBeNull();
+    const r = recipeById('smelt-titanium');
+    expect(r.inputs.titaniumOre! * 8).toBeCloseTo(orePerBar(4), 9);
+    expect(r.inputs.coal! * 8).toBe(coalPerBar(4));
+    expect(smeltActionTime(4)).toBeCloseTo(20.736, 3);
+    expect(recipeById('gear-titanium-weapon').inputs).toEqual({ titaniumBar: 10, steelBar: 2.5 });
+  });
+
+  it('clay recipes: bricks, fire clay and firebricks', () => {
+    const s = newGame(0);
+    s.buildings = { furnace: true, anvil: true, sawpit: true };
+    s.xp.smithing = 1e7;
+    s.trials = ['bronze', 'iron', 'steel'];
+    s.bank = { clay: 100, coal: 100, charcoal: 10, titaniumOre: 10 };
+    setJob(s, { kind: 'craft', recipe: 'mix-fireclay', t: 0 });
+    tick(s, 12 * 1.2 ** 3 * 2 + 0.1);
+    expect(have(s, 'fireClay')).toBe(8); // 4 clay + 1 titanium ore make 4 fire clay
+    setJob(s, { kind: 'craft', recipe: 'fire-firebricks', t: 0 });
+    tick(s, 12 * 1.2 ** 3 * 4 + 0.1);
+    expect(have(s, 'firebricks')).toBe(4); // 2 fire clay + 1 coal make 1 firebrick
+    setJob(s, { kind: 'craft', recipe: 'bake-bricks', t: 0 });
+    tick(s, 12 * 3 + 0.1);
+    expect(have(s, 'bricks')).toBe(3); // 2 clay + 1 charcoal make 1 brick
+  });
+});

@@ -1,0 +1,338 @@
+// Calendar, item values, the commission board and the Inn. No DOM.
+// Design doc: "Town: calendar, commissions and crowns".
+import { BED_YIELD, CROPS, DISHES, GEAR_PIECES, INN_MAX_SLOT_LEVELS, PLANT_SECONDS, ITEMS, ItemId, METALS, NODES, PROJECTS, ProjectId, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
+import { addLeadership, canAfford, have, hirelingRate, hirelingRateFor, level, log, pay, tick } from './engine';
+import { checkAchievements, checkApplicant, payWages } from './hirelings';
+import { BASE_ACTION, OFFLINE_LIMIT_S, actionTime, foodPerFish, rungForLevel } from './formulas';
+import { Commission, GameState } from './state';
+
+// ---------- Calendar ----------
+
+export const DAY_S = 20 * 60; // one in-game day is 20 real minutes
+export const DAYS_PER_YEAR = 365;
+export const PHASES = ['Morning', 'Day', 'Evening', 'Night'] as const;
+export type Phase = (typeof PHASES)[number];
+
+export interface CalendarDate { year: number; day: number; phase: Phase; dayFraction: number; absDay: number }
+
+export function calendar(time: number): CalendarDate {
+  const absDay = Math.floor(time / DAY_S); // 0-based
+  const dayFraction = (time % DAY_S) / DAY_S;
+  return {
+    year: Math.floor(absDay / DAYS_PER_YEAR) + 1,
+    day: (absDay % DAYS_PER_YEAR) + 1,
+    phase: PHASES[Math.min(3, Math.floor(dayFraction * 4))],
+    dayFraction,
+    absDay,
+  };
+}
+
+/** The board refreshes twice a day: at the start of Morning and of Evening. */
+export const REFRESH_S = DAY_S / 2;
+export const refreshIndex = (time: number): number => Math.floor(time / REFRESH_S);
+export const secondsToRefresh = (time: number): number => REFRESH_S - (time % REFRESH_S);
+
+// ---------- Item values ----------
+
+/** Gathering efficiency assumed when pricing raw items (the hours tables use 85%). */
+const PRICE_EFFICIENCY = 0.85;
+/** One crown per 10 seconds of work that went into an item. */
+export const SECONDS_PER_CROWN = 10;
+/** Commissions pay a premium over the item's value. */
+export const COMMISSION_PREMIUM = 1.25;
+/** Fresh food sells well: commissions for dishes pay a bigger premium (tuned by tests/hireling-sim.test.ts). */
+export const FOOD_PREMIUM = 1.6;
+
+const valueCache = new Map<ItemId, number>();
+
+/** Seconds of work that go into one item: gathering at 85% efficiency, plus every crafting step. */
+export function itemValueSeconds(item: ItemId): number {
+  const cached = valueCache.get(item);
+  if (cached !== undefined) return cached;
+  let v = 0;
+  const node = NODES.find((n) => n.item === item);
+  const crop = CROPS.find((c) => c.id === item);
+  const dish = DISHES.find((d) => d.id === item);
+  if (node) {
+    v = actionTime(BASE_ACTION.gather, node.rung) / PRICE_EFFICIENCY;
+  } else if (crop) {
+    // Harvest time plus a share of the 30 s planting (growth itself is free).
+    v = actionTime(BASE_ACTION.gather, crop.rung) + PLANT_SECONDS / BED_YIELD;
+  } else if (dish) {
+    // A fish serving, a crop, a log of fuel and the cook.
+    const fish = NODES.find((n) => n.item === dish.fish)!;
+    v = itemValueSeconds(dish.fish) / foodPerFish(fish.rung) + itemValueSeconds(dish.crop) + itemValueSeconds('softwood')
+      + actionTime(BASE_ACTION.cooking, rungForLevel(dish.level));
+  } else {
+    const r = RECIPES.find((x) => (x.outputs[item] ?? 0) > 0);
+    if (!r) throw new Error(`No way to make ${item}`);
+    const inputs = (Object.entries(r.inputs) as [ItemId, number][]).reduce((a, [k, n]) => a + n * itemValueSeconds(k), 0);
+    v = (inputs + actionTime(r.base, r.rung)) / r.outputs[item]!;
+  }
+  valueCache.set(item, v);
+  return v;
+}
+
+export const itemValueCrowns = (item: ItemId): number => itemValueSeconds(item) / SECONDS_PER_CROWN;
+
+// ---------- Commission board ----------
+
+/** Small seeded RNG so a save's board is reproducible. */
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export const boardSlots = (s: GameState): number => 2 + Math.min(s.inn, INN_MAX_SLOT_LEVELS);
+
+/** Each commission asks for about 10 to 30 minutes of work. */
+export function makeCommission(item: ItemId, roll: number, id: number): Commission {
+  const target = 600 + roll * 1200;
+  const qty = Math.max(1, Math.round(target / itemValueSeconds(item)));
+  const premium = DISHES.some((d) => d.id === item) ? FOOD_PREMIUM : COMMISSION_PREMIUM;
+  const reward = Math.max(1, Math.round(qty * itemValueCrowns(item) * premium));
+  return { id, item, qty, reward };
+}
+
+/** Replace the board with fresh commissions for things you've made before. */
+export function refreshBoard(s: GameState, idx: number): void {
+  s.board.refreshIdx = idx;
+  if (!s.board.unlocked || s.made.length === 0) { s.board.list = []; return; }
+  const r = rng(s.seed ^ (idx * 2654435761));
+  // Gear first: weight the newest items a little higher so the board follows your progress.
+  const pool = s.made;
+  const list: Commission[] = [];
+  for (let i = 0; i < boardSlots(s); i++) {
+    const pick = pool[Math.min(pool.length - 1, Math.floor(Math.sqrt(r()) * pool.length))];
+    list.push(makeCommission(pick, r(), s.board.nextId++));
+  }
+  // Market Hall: the Morning posting carries one rush order.
+  if (s.projects.includes('marketHall') && idx % 2 === 0 && list.length) {
+    const c = list[Math.floor(r() * list.length)];
+    c.rush = true;
+    c.reward = Math.round(c.reward * RUSH_MULT);
+  }
+  s.board.list = list;
+}
+
+export const RUSH_MULT = 1.5;
+/** Rerolling a commission costs 10% of its reward. */
+export const rerollCost = (c: Commission): number => Math.max(1, Math.ceil(c.reward * 0.1));
+
+export function reroll(s: GameState, id: number): string | null {
+  const i = s.board.list.findIndex((x) => x.id === id);
+  if (i < 0) return 'That commission is gone';
+  const cost = rerollCost(s.board.list[i]);
+  if (s.crowns < cost) return `Needs ${cost} crowns`;
+  s.crowns -= cost;
+  const r = rng(s.seed ^ Math.imul(s.board.nextId, 40503));
+  const pool = s.made;
+  const pick = pool[Math.min(pool.length - 1, Math.floor(Math.sqrt(r()) * pool.length))];
+  s.board.list[i] = makeCommission(pick, r(), s.board.nextId++);
+  return null;
+}
+
+/** Commissions train Leadership: 0.75 XP per crown earned (tuned by tests/hireling-sim.test.ts). */
+export const LEADERSHIP_PER_CROWN = 0.75;
+
+export function deliverLock(s: GameState, c: Commission): string | null {
+  return have(s, c.item) >= c.qty ? null : `Needs ${c.qty} ${ITEMS[c.item].name}`;
+}
+
+/** Hand over a commission's goods and collect `share` of its reward. */
+function settle(s: GameState, c: Commission, share: number): number {
+  const paid = Math.round(c.reward * share);
+  pay(s, { [c.item]: c.qty });
+  s.crowns += paid;
+  s.stats.commissions += 1;
+  s.stats.crownsEarned += paid;
+  s.board.list = s.board.list.filter((x) => x.id !== c.id);
+  addLeadership(s, paid * LEADERSHIP_PER_CROWN);
+  return paid;
+}
+
+export function deliver(s: GameState, id: number): string | null {
+  const c = s.board.list.find((x) => x.id === id);
+  if (!c) return 'That commission is gone';
+  const lock = deliverLock(s, c);
+  if (lock) return lock;
+  settle(s, c, 1);
+  log(s, `Delivered ${c.qty} ${ITEMS[c.item].name} for ${c.reward} crowns.`);
+  checkAchievements(s);
+  return null;
+}
+
+// ---------- Traders ----------
+
+/**
+ * Market stall. A trader never touches the board: each in-game day they may sell goods from your sell list worth up
+ * to a day of their own work (hireling rate × one day, in seconds of work), one whole item at a time, most valuable
+ * first, at plain value (no commission premium). They keep 40%, or 30% once the Market Hall is built. Unused budget
+ * carries over, up to 5 days or the most valuable listed item, so a big item sells every few days.
+ * Because the budget is work time, it scales with Leadership (and Mentors later), never with the tier of the goods.
+ */
+export const TRADER_SHARE = 0.6;
+export const TRADER_SHARE_MARKET = 0.7;
+export const TRADER_CARRY_DAYS = 5;
+export const traderShare = (s: GameState): number => (s.projects.includes('marketHall') ? TRADER_SHARE_MARKET : TRADER_SHARE);
+/** Seconds of work value a trader may sell per in-game day. */
+export const traderBudget = (s: GameState): number => hirelingRate(s) * DAY_S;
+
+export function runTraders(s: GameState): void {
+  const share = traderShare(s);
+  const topListed = () => s.sellList
+    .filter((k) => have(s, k) >= 1)
+    .sort((a, b) => itemValueSeconds(b) - itemValueSeconds(a))[0];
+  for (const h of s.hirelings) {
+    if (h.unpaid || h.job?.kind !== 'trade') continue;
+    const budget = hirelingRateFor(s, h) * DAY_S; // a fed trader sells a little more
+    h.tradeCredit = (h.tradeCredit ?? 0) + budget;
+    const sold: Partial<Record<ItemId, number>> = {};
+    let crowns = 0;
+    for (let guard = 0; guard < 1000; guard++) {
+      const k = topListed();
+      if (!k || itemValueSeconds(k) > h.tradeCredit + 1e-9) break; // save up for the most valuable item
+      const v = itemValueSeconds(k);
+      h.tradeCredit -= v;
+      pay(s, { [k]: 1 });
+      crowns += (v / SECONDS_PER_CROWN) * share;
+      sold[k] = (sold[k] ?? 0) + 1;
+    }
+    const top = topListed();
+    h.tradeCredit = Math.min(h.tradeCredit, Math.max(TRADER_CARRY_DAYS * budget, top ? itemValueSeconds(top) : 0));
+    if (crowns > 0) {
+      s.crowns += crowns;
+      s.stats.traderCrowns = (s.stats.traderCrowns ?? 0) + crowns;
+      const what = (Object.entries(sold) as [ItemId, number][]).map(([k, n]) => `${n} ${ITEMS[k].name}`).join(', ');
+      log(s, `${h.name} sold ${what} at the stall for ${Math.round(crowns)} crowns.`);
+    }
+  }
+}
+
+export function toggleSell(s: GameState, item: ItemId): void {
+  s.sellList = s.sellList.includes(item) ? s.sellList.filter((x) => x !== item) : [...s.sellList, item];
+}
+
+// ---------- Town projects and the Trophy Hall ----------
+
+export const projectById = (id: ProjectId) => PROJECTS.find((p) => p.id === id)!;
+
+export function projectLock(s: GameState, id: ProjectId): string | null {
+  const p = projectById(id);
+  if (s.projects.includes(id)) return 'Built';
+  if (level(s, 'construction') < p.construction) return `Needs Construction ${p.construction}`;
+  return null;
+}
+
+export function buildProject(s: GameState, id: ProjectId): string | null {
+  const lock = projectLock(s, id);
+  if (lock) return lock;
+  const p = projectById(id);
+  if (s.crowns < p.crowns || !canAfford(s, p.items)) return 'Not enough crowns or materials';
+  s.crowns -= p.crowns;
+  pay(s, p.items);
+  s.projects.push(id);
+  log(s, `The town finished the ${p.name}. ${p.desc}`);
+  checkAchievements(s);
+  return null;
+}
+
+/** Display a metal's full set: one of each piece and some crowns. */
+export function trophyLock(s: GameState, metal: string): string | null {
+  if (!s.projects.includes('trophyHall')) return 'Needs the Trophy Hall';
+  if (s.trophies.includes(metal)) return 'On display';
+  if (!s.trials.includes(metal)) return `Needs the ${METALS.find((m) => m.id === metal)!.name} trial`;
+  const missing = GEAR_PIECES.filter((p) => have(s, gearItem(metal as 'bronze', p.slot)) < 1);
+  if (missing.length) return `Needs one of each piece (missing ${missing.map((p) => p.slot.toLowerCase()).join(', ')})`;
+  if (s.crowns < TROPHY_CROWNS) return `Needs ${TROPHY_CROWNS.toLocaleString()} crowns`;
+  return null;
+}
+
+export function displayTrophy(s: GameState, metal: string): string | null {
+  const lock = trophyLock(s, metal);
+  if (lock) return lock;
+  s.crowns -= TROPHY_CROWNS;
+  for (const p of GEAR_PIECES) pay(s, { [gearItem(metal as 'bronze', p.slot)]: 1 });
+  s.trophies.push(metal);
+  log(s, `The ${METALS.find((m) => m.id === metal)!.name} set now stands in the Trophy Hall.`);
+  checkAchievements(s);
+  return null;
+}
+
+// ---------- Inn taproom ----------
+
+/** The Inn's taproom pays 2 crowns per in-game day per Inn level. */
+export const TAPROOM_PER_LEVEL = 2;
+export const taproomIncome = (s: GameState): number => TAPROOM_PER_LEVEL * s.inn;
+
+// ---------- Inn ----------
+
+/** Storage and offline: 4 hours, plus 6 minutes per Inn level. */
+export const offlineLimit = (s: GameState): number => OFFLINE_LIMIT_S + s.inn * 6 * 60;
+
+export function innLock(s: GameState): string | null {
+  const c = innCost(s.inn);
+  if (level(s, 'construction') < c.construction) return `Needs Construction ${c.construction}`;
+  return null;
+}
+
+export function upgradeInn(s: GameState): string | null {
+  const lock = innLock(s);
+  if (lock) return lock;
+  const c = innCost(s.inn);
+  if (!canAfford(s, c.items) || s.crowns < c.crowns) return 'Not enough materials or crowns';
+  pay(s, c.items);
+  s.crowns -= c.crowns;
+  s.inn += 1;
+  log(s, s.inn === 1 ? 'Built the Inn: one more commission on the board.' : `Inn level ${s.inn}.`);
+  checkAchievements(s);
+  return null;
+}
+
+// ---------- Time ----------
+
+/**
+ * Advance everything by dt seconds: jobs, the clock, the board, wages, applicants and achievements.
+ * Steps stop at every Morning and Evening so long catch-ups pay wages and post boards in order.
+ */
+export function advance(s: GameState, dt: number): void {
+  let guard = 0;
+  while (dt > 1e-9 && guard++ < 100_000) {
+    const step = Math.min(dt, REFRESH_S - (s.time % REFRESH_S));
+    tick(s, step);
+    s.time += step;
+    s.farmTime += step;
+    dt -= step;
+    const idx = refreshIndex(s.time + 1e-6);
+    if (s.board.unlocked && idx !== s.board.refreshIdx) refreshBoard(s, idx);
+    const day = Math.floor((s.time + 1e-6) / DAY_S);
+    if (day > s.wageDay) {
+      // Each Morning: traders sell from the fresh board, the taproom pays out, then wages are due.
+      for (let d = s.wageDay; d < day; d++) {
+        runTraders(s);
+        s.crowns += taproomIncome(s);
+        payWages(s);
+      }
+      s.wageDay = day;
+    }
+    checkAchievements(s);
+    checkApplicant(s, idx);
+  }
+}
+
+/** Catch up after time away, capped at the offline limit. Returns the seconds simulated. */
+export function catchUp(s: GameState, now: number): number {
+  const elapsed = Math.max(0, (now - s.lastTick) / 1000);
+  const sim = Math.min(elapsed, offlineLimit(s));
+  advance(s, sim);
+  // Farming: crops keep growing on the clock past the offline limit, then wait, never spoiling.
+  s.farmTime += elapsed - sim;
+  s.lastTick = now;
+  return sim;
+}

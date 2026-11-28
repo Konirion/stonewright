@@ -1,0 +1,97 @@
+// Every balance formula lives here. Section names refer to docs/ADVENTURESCAPE_DESIGN.md.
+// No DOM, no state: pure functions so tests can check them against sim/sim2.py.
+
+/** Tiers: one rung every 10 levels. */
+export const RUNG_LEVELS = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90] as const;
+export const MAX_LEVEL = 100;
+
+/** Levels and XP: levelCost(L) = 150 × 1.075^(L−1), the XP to go from L to L+1. */
+export const levelCost = (L: number): number => 150 * 1.075 ** (L - 1);
+
+/** Total XP needed to reach `level` from level 1. */
+export function xpForLevel(level: number): number {
+  let s = 0;
+  for (let L = 1; L < level; L++) s += levelCost(L);
+  return s;
+}
+
+const XP_TABLE: number[] = Array.from({ length: MAX_LEVEL + 1 }, (_, l) => (l < 1 ? 0 : xpForLevel(l)));
+
+export function levelFromXp(xp: number): number {
+  let lv = 1;
+  while (lv < MAX_LEVEL && xp >= XP_TABLE[lv + 1]) lv++;
+  return lv;
+}
+
+/** Progress (0..1) through the current level. */
+export function levelProgress(xp: number): number {
+  const lv = levelFromXp(xp);
+  if (lv >= MAX_LEVEL) return 1;
+  return (xp - XP_TABLE[lv]) / (XP_TABLE[lv + 1] - XP_TABLE[lv]);
+}
+
+export function rungForLevel(L: number): number {
+  let t = 1;
+  RUNG_LEVELS.forEach((l, i) => { if (L >= l) t = i + 1; });
+  return t;
+}
+
+/** Levels and XP: xpPerAction(tier) = levelCost(tierUnlockLevel) / 80. */
+export const xpPerAction = (rung: number): number => levelCost(RUNG_LEVELS[rung - 1]) / 80;
+
+/** Action time per item = base × 1.2^(tier−1). */
+export const actionTime = (base: number, rung: number): number => base * 1.2 ** (rung - 1);
+
+export const BASE_ACTION = { gather: 6, cooking: 10, smithing: 12, herblore: 12, construction: 12, crafting: 15 } as const;
+
+/** Each skill level gives +0.25% gather yield (+25% at 100). */
+export const yieldBonus = (level: number): number => 0.0025 * level;
+
+/** Gathering, hauling and travel: round-trip time in seconds. */
+export const tripTime = (rung: number): number => 20 * 1.55 ** (rung - 1);
+
+/** Steady-state hauling efficiency for a pack at an area. */
+export function haulEfficiency(capacity: number, rung: number, secondsPerItem = actionTime(BASE_ACTION.gather, rung)): number {
+  const fill = capacity * secondsPerItem;
+  return fill / (fill + tripTime(rung));
+}
+
+/** Tiers: ore and fuel per bar. Fuel is charcoal for rungs 1 and 2 and coal from rung 3 (Steel) on. */
+export const orePerBar = (t: number): number => (t === 1 ? 1 : 2 ** (t - 1) * 1.25 ** (t - 2));
+export const coalPerBar = (t: number): number => Math.ceil(t / 2) * 2 ** (t - 1);
+/** Smithing recipes, Smelting: one action makes 1 / 2^(rung−1) of a bar. */
+export const smeltSlicesPerBar = (t: number): number => 2 ** (t - 1);
+export const smeltActionTime = (t: number): number => actionTime(BASE_ACTION.smithing, t);
+
+/** Storage and offline: cap(n) = 200 × 1.09^n per raw item. */
+export const storageCap = (n: number): number => Math.floor(200 * 1.09 ** n);
+export const OFFLINE_LIMIT_S = 4 * 3600;
+
+/** Camps, tools: toolPower(t, n). Tier 0 is the Worn starter tool (review item 1). */
+export function toolPower(t: number, n: number): number {
+  if (t === 0) return 0.8;
+  return 1.15 ** (t - 1) * (1 + 0.02 * n) * 1.0075 ** n;
+}
+
+/** upgradeCost(n) = ceil(40 × 1.2^n ÷ 2^(t−1)) signature parts of tier t (review #11). */
+export const toolUpgradeCost = (t: number, n: number): number => Math.ceil((40 * 1.2 ** n) / 2 ** (t - 1));
+
+/** Camps: Workbench gives +1.5% action speed per level. Returns the speed multiplier. */
+export const workbenchSpeed = (n: number): number => 1 + 0.015 * n;
+export const TOOL_MAX_PLUS = 40;
+
+/** Farming: growthHours(t) = 2 × 1.25^(t−1). */
+export const growthHours = (t: number): number => 2 * 1.25 ** (t - 1);
+
+/** Fishing: food per fish is 1.0 up to rung 2, then 0.8 per rung (a shark needs about 5 fish per serving). */
+export const foodPerFish = (rung: number): number => (rung <= 2 ? 1 : 0.8 ** (rung - 2));
+
+/** Cooking: burn = clamp(0.5 − 0.012 × (cookingLevel − dishLevel), 0.01, 0.5). */
+export const burnChance = (cookingLevel: number, dishLevel: number): number =>
+  Math.min(0.5, Math.max(0.01, 0.5 - 0.012 * (cookingLevel - dishLevel)));
+
+/** Cooking: heal = 4 × 1.2^(fishRung−1) + 2 × 1.2^(cropRung−1). */
+export const healFor = (fishRung: number, cropRung: number): number => 4 * 1.2 ** (fishRung - 1) + 2 * 1.2 ** (cropRung - 1);
+
+/** Material cost growth for camp parts (Workbench uses 1.15^n). */
+export const scaleCost = (base: number, n: number, growth = 1.15): number => Math.ceil(base * growth ** n);

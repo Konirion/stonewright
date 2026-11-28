@@ -1,0 +1,369 @@
+// Hireling simulation: a scripted player plays the real rules (commissions, Inn, hiring, wages) and we record when
+// each hireling slot's gates are met. Run: npx vitest run tests/hireling-sim.test.ts
+import { expect, it } from 'vitest';
+import {
+  build, buyBed, canAfford, chainLock, craftPack, craftRing, wearRing, cookLock, cookShort, craftFishTool, craftTool, dishById, have, itemCap, leadershipLevel, level,
+  nodeById, recipeById, recipeLock, recipeShort, setBedCrop, setJob, upgradeStorehouse,
+} from '../src/core/engine';
+import { DISHES, ItemId, PROJECTS, RECIPES, innCost, storehouseCost } from '../src/core/data';
+import { SLOTS, assign, hire, slotGates } from '../src/core/hirelings';
+import { GameState, newGame } from '../src/core/state';
+import { advance, buildProject, deliver, displayTrophy, toggleSell, upgradeInn } from '../src/core/town';
+
+const STEP = 30;
+/** Food runs start farming in the Iron age when true; otherwise once the Steel trial is done. */
+let FOOD_EARLY = false;
+/** All runs make packs and a Hauler's Ring once the Steel trial is done (Crafting at the Bench). */
+let PACKS_ON = true;
+/** Food runs put hireling 2 on the Kitchen hand chain (once Leadership 10 and the Kitchen allow) instead of doing it yourself. */
+let FOOD_BY_HIRELING = false;
+const kitchenHandOn = (s: GameState) => FOOD_BY_HIRELING && s.hirelings.length >= 2 && !!s.buildings.kitchen && !chainLock(s, 'kitchen');
+const H = (s: GameState) => +(s.time / 3600).toFixed(1);
+
+function settle(s: GameState) { setJob(s, null); let g = 0; while (s.job && g++ < 100) advance(s, 5); }
+
+function gatherTo(s: GameState, node: string, target: number, maxS = 3600) {
+  const item = nodeById(node).item as ItemId;
+  const goal = Math.min(target, (itemCap(s, item) ?? Infinity) - 15);
+  if (have(s, item) >= goal) return;
+  setJob(s, { kind: 'gather', node, phase: 'out', t: 0 });
+  let t = 0;
+  while (have(s, item) < goal && s.job && t < maxS) { advance(s, STEP); t += STEP; }
+  settle(s);
+}
+
+/** Run a recipe until `until` is true, it stops, or maxS passes. */
+function craft(s: GameState, recipe: string, until: () => boolean, maxS = 3600) {
+  if (recipeLock(s, recipeById(recipe)) || recipeShort(s, recipeById(recipe))) return;
+  setJob(s, { kind: 'craft', recipe, t: 0 });
+  let t = 0;
+  while (s.job && !until() && t < maxS) { advance(s, STEP); t += STEP; }
+  settle(s);
+}
+
+const producer = (item: ItemId) => RECIPES.find((r) => (r.outputs[item] ?? 0) > 0);
+
+/** Make what the board asks for when it's quick, then deliver. */
+function workTheBoard(s: GameState) {
+  for (const c of [...s.board.list]) {
+    const r = producer(c.item);
+    if (have(s, c.item) < c.qty && r) craft(s, r.id, () => have(s, c.item) >= c.qty, 2400);
+    else if (have(s, c.item) < c.qty && DISHES.some((d) => d.id === c.item)) cook(s, c.item, () => have(s, c.item) >= c.qty, 2400);
+    if (have(s, c.item) >= c.qty) deliver(s, c.id);
+  }
+}
+
+function forgeSet(s: GameState, metal: 'bronze' | 'iron' | 'steel' | 'titanium') {
+  for (const p of ['Weapon', 'Body', 'Shield', 'Helm']) {
+    const item = `${metal}${p}` as ItemId;
+    if (have(s, item) < 1) craft(s, `gear-${metal}-${p.toLowerCase()}`, () => have(s, item) >= 1, 600); // keep one of each in stock
+  }
+}
+
+/** Tend the farm until there's nothing to do (or maxS passes). */
+function tendFarm(s: GameState, maxS = 1800) {
+  if (!s.buildings.plot) return;
+  setJob(s, { kind: 'farm', t: 0 });
+  let t = 0;
+  while (s.job && t < maxS) { advance(s, STEP); t += STEP; }
+  settle(s);
+}
+
+function cook(s: GameState, dish: ItemId, until: () => boolean, maxS = 1800) {
+  const d = dishById(dish);
+  if (cookLock(s, d) || cookShort(s, d)) return;
+  setJob(s, { kind: 'cook', dish, t: 0 });
+  let t = 0;
+  while (s.job && !until() && t < maxS) { advance(s, STEP); t += STEP; }
+  settle(s);
+}
+
+interface Result { seed: number; trader: boolean; food: boolean; times: Record<string, number>; end: string }
+
+function play(seed: number, trader = false, maxHours = 200, food = false): Result {
+  const s = newGame(0);
+  s.seed = seed;
+  const times: Record<string, number> = {};
+  const mark = (k: string, cond: boolean) => { if (cond && times[k] === undefined) times[k] = H(s); };
+  const marks = () => {
+    mark('Board open', s.board.unlocked);
+    mark('First Deal', s.achievements.includes('firstDeal'));
+    mark('Leadership 2', leadershipLevel(s) >= 2);
+    mark('Inn 1', s.inn >= 1);
+    mark('Slot 1 gates (no fee)', slotGates(s, 0).every((g) => g.met));
+    mark('Hired #1', s.hirelings.length >= 1);
+    mark('Bronze trial', s.trials.includes('bronze'));
+    mark('Iron trial', s.trials.includes('iron'));
+    mark('Inn 3', s.inn >= 3);
+    mark('Leadership 12', leadershipLevel(s) >= 12);
+    mark('Slot 2 gates (no fee)', slotGates(s, 1).every((g) => g.met));
+    mark('Hired #2', s.hirelings.length >= 2);
+    mark('Regular Supplier', s.achievements.includes('regularSupplier'));
+    mark('Mining 20', level(s, 'mining') >= 20);
+    mark('Smithing 20', level(s, 'smithing') >= 20);
+    mark('Steel pickaxe', s.tools.pickaxe.tier >= 3);
+    mark('Steel trial', s.trials.includes('steel'));
+    mark('Market Hall', s.projects.includes('marketHall'));
+    mark('Woodcutting 20', level(s, 'woodcutting') >= 20);
+    mark('Construction 15', level(s, 'construction') >= 15);
+    mark('River Bridge', s.projects.includes('bridge'));
+    mark('Mining 30', level(s, 'mining') >= 30);
+    mark('Smithing 30', level(s, 'smithing') >= 30);
+    mark('Titanium pickaxe', s.tools.pickaxe.tier >= 4);
+    mark('Titanium trial', s.trials.includes('titanium'));
+    mark('Construction 20', level(s, 'construction') >= 20);
+    mark('Bunkhouse', s.projects.includes('bunkhouse'));
+    mark('Leadership 30', leadershipLevel(s) >= 30);
+    mark('Slot 3 gates (no fee)', slotGates(s, 2).every((g) => g.met));
+    mark('Hired #3', s.hirelings.length >= 3);
+    mark('Trophy Hall', s.projects.includes('trophyHall'));
+    mark('Plot', !!s.buildings.plot);
+    mark('Farming 10', level(s, 'farming') >= 10);
+    mark('Dock', !!s.buildings.dock);
+    mark('Kitchen', !!s.buildings.kitchen);
+    mark('First meal', (s.stats.meals ?? 0) > 0);
+    mark('Cooking 20', level(s, 'cooking') >= 20);
+    mark('Bench', !!s.buildings.bench);
+    mark('Backpack', ['backpack', 'packFrame'].includes(s.packId));
+    mark('Pack Frame', s.packId === 'packFrame');
+  };
+
+  gatherTo(s, 'stone', 30); gatherTo(s, 'clay', 20); gatherTo(s, 'softwood', 20);
+  build(s, 'furnace');
+  gatherTo(s, 'stone', 20); gatherTo(s, 'softwood', 30);
+  build(s, 'sawpit');
+
+  while (s.time < maxHours * 3600) {
+    // Basics, storage and planks.
+    gatherTo(s, 'stone', 150); gatherTo(s, 'softwood', 180);
+    const needC = s.hirelings.length >= 1 ? innCost(s.inn).construction : 1;
+    craft(s, 'saw-softwood', () => have(s, 'planks') >= 80 && level(s, 'construction') >= needC, 2400);
+    for (const p of ['ore', 'timber'] as const) if (canAfford(s, storehouseCost(p, s.storehouse[p])) && s.storehouse[p] < 8) upgradeStorehouse(s, p);
+
+    // Bronze: ore, plus logs burned into charcoal for fuel.
+    gatherTo(s, 'bronzeOre', 1e9); gatherTo(s, 'softwood', 1e9);
+    craft(s, 'charcoal', () => have(s, 'softwood') < 5, 3600);
+    craft(s, 'smelt-bronze', () => false, 3600);
+    if (!s.buildings.anvil) build(s, 'anvil');
+    if (s.buildings.anvil) {
+      if (s.tools.pickaxe.tier < 1) craftTool(s, 'pickaxe', 1);
+      if (s.tools.axe.tier < 1) craftTool(s, 'axe', 1);
+      forgeSet(s, 'bronze');
+    }
+
+    // Iron once it's open: ore, bars, nails, pickaxe, set.
+    if (s.trials.includes('bronze') && level(s, 'smithing') >= 10 && level(s, 'mining') >= 10) {
+      gatherTo(s, 'ironOre', 1e9, 2400);
+      if (have(s, 'charcoal') < 100) { gatherTo(s, 'softwood', 1e9, 1800); craft(s, 'charcoal', () => have(s, 'softwood') < 5, 1800); }
+      craft(s, 'smelt-iron', () => false, 2400);
+      if (s.tools.pickaxe.tier < 2) craftTool(s, 'pickaxe', 2);
+      if (have(s, 'nails') < 30) craft(s, 'forge-nails', () => have(s, 'nails') >= 30, 600);
+      forgeSet(s, 'iron');
+    }
+
+    // Steel once it's open: iron ore and coal (coal at x4 with an Iron pickaxe until the Steel one), bars, pickaxe, set.
+    const steelOpen = s.trials.includes('iron') && level(s, 'smithing') >= 20 && level(s, 'mining') >= 20;
+    if (steelOpen) {
+      gatherTo(s, 'deepIron', 1e9, 1800);
+      gatherTo(s, 'coal', 1e9, 2400);
+      craft(s, 'smelt-steel', () => false, 3600);
+      if (s.tools.pickaxe.tier < 3) craftTool(s, 'pickaxe', 3);
+      if (s.tools.pickaxe.tier >= 3) forgeSet(s, 'steel');
+      // Keep Steel going: spare bars become swords for the board and Smithing XP, which keeps coal and iron in demand.
+      while (have(s, 'steelBar') >= 20 && s.trials.includes('steel')) craft(s, 'gear-steel-weapon', () => false, 12 * 1.44 * 10);
+    }
+
+    // Woodcutting and Construction for the projects: better axes, Woodcutting 20 for hardwood, Construction 15/20.
+    if (s.trials.includes('steel')) {
+      if (s.tools.axe.tier < 2) craftTool(s, 'axe', 2);
+      if (s.tools.axe.tier < 3) craftTool(s, 'axe', 3);
+      if (level(s, 'woodcutting') < 20) {
+        gatherTo(s, 'softwood', 1e9, 2400);
+        craft(s, 'saw-softwood', () => have(s, 'softwood') < 30, 3600); // spare logs become planks and Construction XP
+      } else gatherTo(s, 'hardwood', 1e9, 1800);
+      const wantC = s.projects.includes('bridge') ? 20 : 15;
+      if (level(s, 'construction') < wantC) {
+        gatherTo(s, 'softwood', 1e9, 1800); // logs for the saw, not the kiln
+        craft(s, 'saw-softwood', () => level(s, 'construction') >= wantC || have(s, 'softwood') < 1, 3600);
+      }
+      if (have(s, 'hardPlanks') < 100) craft(s, 'saw-hardwood', () => have(s, 'hardPlanks') >= 100, 1800);
+      if (have(s, 'bricks') < 60) {
+        gatherTo(s, 'clay', 150);
+        if (have(s, 'charcoal') < 30) craft(s, 'charcoal', () => have(s, 'charcoal') >= 30, 600);
+        craft(s, 'bake-bricks', () => have(s, 'bricks') >= 60, 1200);
+      }
+      if (have(s, 'hinges') < 60) craft(s, 'forge-hinges', () => have(s, 'hinges') >= 60, 600);
+      if (have(s, 'nails') < 90) craft(s, 'forge-nails', () => have(s, 'nails') >= 90, 600);
+    }
+
+    // Titanium once the bridge is up: ore (x4 with Steel), bars, pickaxe, gears, set, then fire clay and firebricks.
+    if (s.trials.includes('steel') && s.projects.includes('bridge') && level(s, 'mining') >= 30 && level(s, 'smithing') >= 30) {
+      gatherTo(s, 'titaniumOre', 1e9, 2400);
+      if (s.trials.includes('titanium') && have(s, 'firebricks') < 30 && !s.projects.includes('bunkhouse')) {
+        gatherTo(s, 'clay', 150); // fire clay needs titanium ore, so make it before smelting
+        craft(s, 'mix-fireclay', () => have(s, 'fireClay') >= 60, 1800);
+        craft(s, 'fire-firebricks', () => have(s, 'firebricks') >= 30, 1800);
+      }
+      craft(s, 'smelt-titanium', () => false, 3600);
+      if (s.tools.pickaxe.tier < 4) craftTool(s, 'pickaxe', 4);
+      if (s.tools.pickaxe.tier >= 4) forgeSet(s, 'titanium');
+    }
+
+    // Food (food runs only): farm potatoes and flax, spin cord, build the Dock and a net, fish shrimp, then cook.
+    if (food && (s.trials.includes('steel') || FOOD_EARLY)) {
+      if (!s.buildings.plot && level(s, 'smithing') >= 10 && have(s, 'nails') < 60) craft(s, 'forge-nails', () => have(s, 'nails') >= 60, 600);
+      if (!s.buildings.plot) build(s, 'plot');
+      if (s.buildings.plot) {
+        // Grow and catch only what the kitchen needs: about a day's meals per hireling, plus cord for the Dock and net.
+        const want = 20 + 10 * s.hirelings.length;
+        const needCord = !s.buildings.dock || !s.fishTools.includes('net');
+        // From Farming 15, half the beds grow wheat so the kitchen can alternate two dishes (variety bonus).
+        const wheat = level(s, 'farming') >= 15;
+        s.beds.forEach((b, i) => setBedCrop(s, i, i === 0 && needCord ? 'flax' : wheat && i % 2 === 1 ? 'wheat' : 'potato'));
+        if (s.beds.length < 4) buyBed(s);
+        const cookHand = kitchenHandOn(s);
+        if (!cookHand && (needCord || have(s, 'potato') < want || (wheat && have(s, 'wheat') < want))) tendFarm(s, 900);
+        if (needCord && have(s, 'cord') < 30) craft(s, 'spin-cord', () => have(s, 'cord') >= 30 || have(s, 'flax') < 1, 900);
+        if (!s.buildings.dock) build(s, 'dock');
+        if (s.buildings.dock && !s.fishTools.includes('net')) craftFishTool(s, 'net');
+        if (!cookHand && s.fishTools.includes('net') && have(s, 'shrimp') < want) gatherTo(s, 'shrimp', 2 * want, 900);
+        if (!s.buildings.kitchen) build(s, 'kitchen');
+        if (!cookHand && s.buildings.kitchen && have(s, 'shrimpHash') < want / 4) cook(s, 'shrimpHash', () => have(s, 'shrimpHash') >= want / 2, 900);
+        if (!cookHand && s.buildings.kitchen && wheat && have(s, 'shrimpDumplings') < want / 4) cook(s, 'shrimpDumplings', () => have(s, 'shrimpDumplings') >= want / 2, 900);
+      }
+    }
+
+    // Crafting (after the Steel trial): flax for cord, the Bench, silver jewelry to train Crafting, then packs and a ring.
+    if (PACKS_ON && s.trials.includes('iron')) {
+      if (!s.buildings.plot && have(s, 'nails') < 60) craft(s, 'forge-nails', () => have(s, 'nails') >= 60, 600);
+      if (!s.buildings.plot) build(s, 'plot');
+      const packsDone = s.packId === 'packFrame';
+      const cordNeed = packsDone ? 0 : 70;
+      if (s.buildings.plot && have(s, 'cord') < cordNeed) {
+        if (!food) s.beds.forEach((b, i) => setBedCrop(s, i, 'flax'));
+        else setBedCrop(s, 0, 'flax');
+        tendFarm(s, 600);
+        craft(s, 'spin-cord', () => have(s, 'cord') >= cordNeed || have(s, 'flax') < 1, 600);
+      }
+      if (!s.buildings.bench) build(s, 'bench');
+      if (s.buildings.bench) {
+        if (level(s, 'crafting') < 20 || !s.rings.hauler) {
+          gatherTo(s, 'silverOre', 1e9, 2400);
+          if (have(s, 'charcoal') < 20) { gatherTo(s, 'softwood', 1e9, 900); craft(s, 'charcoal', () => have(s, 'softwood') < 5, 600); }
+          craft(s, 'smelt-silver', () => false, 900);
+          if (!s.rings.hauler && have(s, 'silverBar') >= 2 && level(s, 'crafting') >= 14) { craftRing(s, 'hauler'); wearRing(s, 'hauler'); }
+          if (level(s, 'crafting') < 20) craft(s, 'silver-jewelry', () => level(s, 'crafting') >= 20, 3600);
+        }
+        for (const p of ['satchel', 'backpack', 'packFrame']) craftPack(s, p);
+      }
+    }
+
+    // Town projects, in the order they matter.
+    if (s.hirelings.length >= 2) {
+      if (s.trials.includes('steel')) buildProject(s, 'bridge'); // the gate to Titanium comes first
+      if (s.trials.includes('titanium')) buildProject(s, 'bunkhouse'); // then lodging for hireling 3
+      if (s.projects.includes('bunkhouse') || (s.projects.includes('bridge') && !s.trials.includes('titanium'))) buildProject(s, 'marketHall');
+      if (s.projects.includes('bunkhouse') && s.hirelings.length >= 3) {
+        buildProject(s, 'trophyHall');
+        for (const m of ['bronze', 'iron', 'steel', 'titanium']) displayTrophy(s, m);
+      }
+    }
+
+    // Town: board, Inn, hiring.
+    workTheBoard(s);
+    if (s.inn < 1) upgradeInn(s);
+    else if (s.hirelings.length >= 1 && s.inn < 3 && s.crowns >= innCost(s.inn).crowns + 50) upgradeInn(s);
+    if (s.applicant) hire(s);
+    if (trader && s.achievements.includes('regularSupplier') && s.made.some((k) => /(Weapon|Body|Shield|Helm)$/.test(k) && !s.sellList.includes(k))) {
+      s.sellList = [];
+      for (const k of s.made) if (/(Weapon|Body|Shield|Helm)$/.test(k)) toggleSell(s, k); // spare gear only
+    }
+    const kitchenHand = food && kitchenHandOn(s);
+    s.hirelings.forEach((h, i) => {
+      if (kitchenHand && i === 1) {
+        if (h.job?.kind !== 'chain') assign(s, h.id, 'chain:kitchen'); // the Kitchen hand runs the whole food chain
+        return;
+      }
+      const steelOpenH = s.trials.includes('iron') && level(s, 'mining') >= 20;
+      // Early hirelings chop logs for charcoal or mine ore; from Steel, coal and iron ore.
+      let want = i % 2 === 0 ? (have(s, 'softwood') < have(s, 'bronzeOre') ? 'gather:softwood' : 'gather:bronzeOre') : 'gather:ironOre';
+      if (steelOpenH) want = i % 2 === 0 ? 'gather:coal' : 'gather:deepIron';
+      if (i === 2) want = s.projects.includes('bridge') && level(s, 'mining') >= 30 ? 'gather:titaniumOre' : 'gather:coal';
+      if (trader && i === 1 && s.achievements.includes('regularSupplier')) want = 'trade';
+      const cur = h.job ? (h.job.kind === 'gather' ? `gather:${h.job.node}` : h.job.kind) : '';
+      if (cur !== want && assign(s, h.id, want) !== null && cur === '') assign(s, h.id, 'gather:softwood');
+    });
+    marks();
+  }
+  marks();
+  const spent = PROJECTS.filter((p) => s.projects.includes(p.id)).reduce((a, p) => a + p.crowns, 0) + 1000 * s.trophies.length;
+  const foodNote = food ? ` · Farming ${level(s, 'farming')} Fishing ${level(s, 'fishing')} Cooking ${level(s, 'cooking')} · ${s.stats.meals ?? 0} meals saved ${Math.round(s.stats.mealSavings ?? 0)} crowns` : '';
+  const end = `${trader ? 'Trader ' : food ? 'Food   ' : '       '}${H(s)} h${foodNote} · spent ${spent} on projects · Leadership ${leadershipLevel(s)} · ${Math.floor(s.crowns)} crowns · earned ${Math.round(s.stats.crownsEarned + (s.stats.traderCrowns ?? 0))} (stall ${Math.round(s.stats.traderCrowns ?? 0)}) from ${s.stats.commissions} commissions · Inn ${s.inn} · Construction ${level(s, 'construction')}`;
+  return { seed, trader, food, times, end };
+}
+
+it('hireling slots unlock at a sensible pace, with crowns binding first', () => {
+  const results = [...[11, 22, 33].map((seed) => play(seed)), play(11, true), play(22, true), play(11, false, 200, true), play(22, false, 200, true)];
+  const keys = [...new Set(results.flatMap((r) => Object.keys(r.times)))];
+  const rows = keys.map((k) => `${k.padEnd(24)} ${results.map((r) => String(r.times[k] ?? '—').padStart(7)).join('')}`);
+  console.log(`\nHours of play at each milestone (seeds ${results.map((r) => `${r.seed}${r.trader ? 'T' : ''}${r.food ? 'F' : ''}`).join(', ')}; T = hireling 2 on Trader duty once unlocked, F = also farms, fishes and cooks)\n${rows.join('\n')}\n\n${results.map((r) => r.end).join('\n')}`);
+  for (const r of results.filter((x) => !x.food)) { // food runs spend early hours on the Plot, Dock and Kitchen
+    expect(r.times['Steel trial']).toBeDefined();
+    // Slot 1: the fee is the last gate to fall, and the first hire lands in the first few hours of the town.
+    expect(r.times['Hired #1']).toBeDefined();
+    expect(r.times['Hired #1']).toBeGreaterThan(r.times['Slot 1 gates (no fee)']);
+    expect(r.times['Hired #1']).toBeLessThan(16);
+    // Slot 2: lands after the Iron trial and Inn 3, within the first two days of play.
+    expect(r.times['Hired #2']).toBeGreaterThan(r.times['Iron trial']);
+    expect(r.times['Hired #2']).toBeLessThan(45);
+  }
+  expect(SLOTS.map((x) => x.fee).slice(0, 2)).toEqual([400, 1000]);
+  // Steel: the trial lands within the first two days of play.
+  for (const r of results) expect(r.times['Steel trial']).toBeLessThan(45);
+  // Titanium: bridge, trial and the third hireling all arrive within about eight days of play.
+  // (Trader runs are slower here by design: that hireling sells instead of mining.)
+  for (const r of results.filter((x) => !x.trader && !x.food)) {
+    expect(r.times['River Bridge']).toBeDefined();
+    expect(r.times['Titanium trial']).toBeDefined();
+    expect(r.times['Titanium trial']).toBeLessThan(125);
+    expect(r.times['Hired #3']).toBeDefined();
+    expect(r.times['Hired #3']).toBeGreaterThan(r.times['Titanium trial']);
+  }
+  // Food runs feed their hirelings.
+  for (const r of results.filter((x) => x.food)) {
+    expect(r.times['Kitchen']).toBeDefined();
+    expect(Number(/(\d+) meals/.exec(r.end)![1])).toBeGreaterThan(100);
+  }
+  // Traders sell spare gear at the stall.
+  const earned = (r: Result) => Number(/earned (\d+)/.exec(r.end)![1]);
+  for (const r of results.filter((x) => x.trader)) expect(Number(/stall (\d+)/.exec(r.end)![1])).toBeGreaterThan(3000);
+  for (const seed of [11, 22]) {
+    const base = earned(results.find((r) => r.seed === seed && !r.trader && !r.food)!);
+    const withTrader = earned(results.find((r) => r.seed === seed && r.trader)!);
+    // A trader turns a hireling's time into crowns instead of goods, so total income stays about level (0.9x to 1.3x).
+    expect(withTrader / base).toBeGreaterThan(0.9);
+    expect(withTrader / base).toBeLessThan(1.3);
+  }
+}, 300_000);
+
+// Optional: FOOD_COMPARE=1 npx vitest run tests/hireling-sim.test.ts — averages food vs no-food over 8 seeds.
+it.skipIf(!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.FOOD_COMPARE)('food vs no food, averaged over 8 seeds', () => {
+  const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const stat = (food: boolean) => {
+    const rs = seeds.map((sd) => play(sd, false, 200, food));
+    const t = (k: string) => avg(rs.map((r) => r.times[k] ?? 220));
+    const earned = avg(rs.map((r) => Number(/earned (\d+)/.exec(r.end)![1])));
+    return `Titanium trial ${t('Titanium trial').toFixed(1)} h · Hired #3 ${t('Hired #3').toFixed(1)} h (220 = not by 200) · Hired #2 ${t('Hired #2').toFixed(1)} h · earned ${Math.round(earned)}`;
+  };
+  PACKS_ON = false;
+  const noPacks = stat(false);
+  PACKS_ON = true;
+  FOOD_EARLY = true;
+  const early = stat(true);
+  FOOD_BY_HIRELING = true;
+  const hand = stat(true);
+  FOOD_BY_HIRELING = false;
+  FOOD_EARLY = false;
+  console.log(`\nNo food, no packs:         ${noPacks}\nNo food:                   ${stat(false)}\nFood, you do it:           ${early}\nFood, Kitchen hand chain:  ${hand}`);
+}, 600_000);

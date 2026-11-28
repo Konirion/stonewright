@@ -1,0 +1,222 @@
+import { BuffId, BuildingId, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId, RECIPES, SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
+
+export type Job =
+  /** Gathering: walk out (half the round trip), gather until the pack is full, walk back and deposit. */
+  | { kind: 'gather'; node: string; phase: 'out' | 'gather' | 'back'; t: number; then?: Job | null }
+  /** A repeatable action at a station (smelt, forge, saw, charcoal). */
+  | { kind: 'craft'; recipe: string; t: number }
+  /** Hirelings only: sell goods from your sell list at a market stall. */
+  | { kind: 'trade'; t: number }
+  /** Tend the farm: harvest ready beds, then replant empty ones. */
+  | { kind: 'farm'; t: number; bed?: number; task?: 'plant' | 'harvest' }
+  /** Cook one dish over and over at the Kitchen. */
+  | { kind: 'cook'; dish: ItemId; t: number }
+  /** Hirelings only: keep a production chain going (Kitchen hand, Smelter, Sawyer). */
+  | { kind: 'chain'; chain: ChainId; metal?: string; t: number };
+
+/** A farm bed: its chosen crop, when it was planted (game seconds) and how many items are left to harvest. */
+export interface Bed { crop: ItemId; plantedAt: number | null; left: number }
+
+export interface Commission { id: number; item: ItemId; qty: number; reward: number; /** Market Hall rush order: 1.5× reward, gone at Evening. */ rush?: boolean }
+
+export interface Hireling {
+  id: number; name: string; story: string;
+  job: Job | null; pack: Partial<Record<ItemId, number>>;
+  /** True when today's wage couldn't be paid; they wait until it is. */
+  unpaid: boolean;
+  /** Trader duty: unspent selling budget, in seconds of work value. */
+  tradeCredit?: number;
+  /** Rate bonus from today's meal (0 if they ate at the Inn). */
+  fedBonus?: number;
+  /** Days left on the current meal before they eat again. */
+  fedDays?: number;
+  /** Their previous meal, for the variety bonus. */
+  lastMeal?: ItemId;
+  /** On a chain: the stock target you set (bars or planks); defaults per chain. */
+  chainTarget?: number;
+  /** On a chain: the step they're doing now, and the stock it stops at. */
+  step?: Job | null;
+  stepGoal?: { item: ItemId; qty: number } | null;
+}
+
+export interface Applicant { name: string; story: string; slot: number }
+
+export interface Stats {
+  commissions: number; crownsEarned: number; planks: number; trips: number; traderCrowns?: number;
+  crops: number; fish: number; dishes: number;
+  /** Dishes eaten by hirelings, and the crowns that saved on wages. */
+  meals?: number; mealSavings?: number;
+}
+
+export interface LogEntry { at: number; msg: string; count?: number }
+
+export interface GameState {
+  version: 1;
+  xp: Record<SkillId, number>;
+  bank: Partial<Record<ItemId, number>>;
+  pack: Partial<Record<ItemId, number>>;
+  packId: string;
+  tools: Record<ToolSlot, { tier: number; plus: number }>;
+  buildings: Partial<Record<BuildingId, boolean>>;
+  beds: Bed[];
+  fishTools: FishToolId[];
+  /** The farm's clock: like `time`, but it keeps running past the offline limit, so crops grow while you're away. */
+  farmTime: number;
+  /** Rings you've made (with their +n) and the one you wear. */
+  rings: Partial<Record<RingId, { plus: number }>>;
+  ringOn: RingId | null;
+  workshop: Record<WorkshopTrack, number>;
+  /** Herblore buffs switched on, by tier index (0 = tier I). */
+  buffs: Partial<Record<BuffId, number>>;
+  /** Mining actions since the last sapphire (pity counter). */
+  sapphirePity: number;
+  /** The end-of-version note has been shown. */
+  seenEnd: boolean;
+  /** Counts cooking attempts, so burn rolls are reproducible. */
+  cookRolls: number;
+  storehouse: Record<PoolId, number>;
+  workbench: Record<WorkbenchSkill, number>;
+  /** Metals whose full gear set you've forged (the tier trial). */
+  trials: string[];
+  /** In-game seconds played, including offline catch-up. Drives the calendar. */
+  time: number;
+  crowns: number;
+  /** Sellable items you've made at least once; commissions only ask for these. */
+  made: ItemId[];
+  board: { unlocked: boolean; list: Commission[]; refreshIdx: number; nextId: number };
+  inn: number;
+  seed: number;
+  leadership: number;
+  hirelings: Hireling[];
+  applicant: Applicant | null;
+  /** Refresh index before which no new applicant comes (after turning one away). */
+  applicantWait: number;
+  nextHirelingId: number;
+  achievements: string[];
+  stats: Stats;
+  /** Town projects built. */
+  projects: ProjectId[];
+  /** Metals whose full gear set is displayed in the Trophy Hall. */
+  trophies: string[];
+  /** Items a trader may sell. */
+  sellList: ItemId[];
+  /** The last in-game day whose wages were settled. */
+  wageDay: number;
+  job: Job | null;
+  log: LogEntry[];
+  lastTick: number;
+  lostToCap: number;
+}
+
+export function newGame(now = Date.now()): GameState {
+  return {
+    version: 1,
+    xp: Object.fromEntries(SKILLS.map((s) => [s.id, 0])) as Record<SkillId, number>,
+    bank: {},
+    pack: {},
+    packId: 'pockets',
+    tools: { pickaxe: { tier: 0, plus: 0 }, axe: { tier: 0, plus: 0 } },
+    buildings: {},
+    beds: [],
+    fishTools: [],
+    cookRolls: 0,
+    rings: {},
+    ringOn: null,
+    workshop: { racks: 0, harness: 0, mentors: 0 },
+    buffs: {},
+    sapphirePity: 0,
+    seenEnd: false,
+    farmTime: 0,
+    storehouse: { ore: 0, timber: 0, fish: 0, farm: 0 },
+    workbench: Object.fromEntries(WORKBENCH_SKILLS.map((k) => [k, 0])) as Record<WorkbenchSkill, number>,
+    trials: [],
+    time: 0,
+    crowns: 0,
+    made: [],
+    board: { unlocked: false, list: [], refreshIdx: -1, nextId: 1 },
+    inn: 0,
+    leadership: 0,
+    hirelings: [],
+    applicant: null,
+    applicantWait: -1,
+    nextHirelingId: 1,
+    achievements: [],
+    stats: { commissions: 0, crownsEarned: 0, planks: 0, trips: 0, crops: 0, fish: 0, dishes: 0 },
+    wageDay: 0,
+    sellList: [],
+    projects: [],
+    trophies: [],
+    seed: Math.floor(Math.random() * 2 ** 31),
+    job: null,
+    log: [{ at: now, msg: 'You arrive with a worn pickaxe, a worn axe and empty pockets.' }],
+    lastTick: now,
+    lostToCap: 0,
+  };
+}
+
+/** Saves from before the recipe model used 'smelt' and 'forge' jobs. */
+function migrateJob(job: any): Job | null {
+  if (!job) return null;
+  // Jobs for nodes or recipes that no longer exist (the Dark iron seam, for one) are dropped.
+  if (job.kind === 'gather' && !NODES.some((n) => n.id === job.node)) return null;
+  if (job.kind === 'craft' && !RECIPES.some((r) => r.id === job.recipe)) return null;
+  if (job.kind === 'smelt') return { kind: 'craft', recipe: `smelt-${job.metal}`, t: 0 };
+  if (job.kind === 'forge') return { kind: 'craft', recipe: job.part === 'nails' ? 'forge-nails' : 'forge-rivets', t: 0 };
+  return job as Job;
+}
+
+/** Steel ore was folded into iron ore when Steel became iron + coal. */
+function migrateBank(bank: Record<string, number>): Partial<Record<ItemId, number>> {
+  const out = { ...bank };
+  if (out.steelOre) { out.ironOre = (out.ironOre ?? 0) + out.steelOre; delete out.steelOre; }
+  return out as Partial<Record<ItemId, number>>;
+}
+
+const SAVE_KEY = 'adventurescape.save.v1';
+
+export function serialize(s: GameState): string {
+  return JSON.stringify(s);
+}
+
+/** Parse a save, filling any fields a newer build added. Returns null if it isn't a save. */
+export function deserialize(raw: string): GameState | null {
+  try {
+    const data = JSON.parse(raw);
+    if (!data || data.version !== 1) return null;
+    const base = newGame(data.lastTick ?? Date.now());
+    return {
+      ...base,
+      ...data,
+      xp: { ...base.xp, ...data.xp },
+      tools: { ...base.tools, ...data.tools },
+      buildings: { ...base.buildings, ...data.buildings },
+      storehouse: { ...base.storehouse, ...data.storehouse },
+      workbench: { ...base.workbench, ...data.workbench },
+      board: { ...base.board, ...data.board },
+      stats: { ...base.stats, ...data.stats },
+      workshop: { ...base.workshop, ...data.workshop },
+      job: migrateJob(data.job),
+      hirelings: (data.hirelings ?? []).map((h: any) => ({ ...h, job: migrateJob(h.job) })),
+      bank: migrateBank(data.bank ?? {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveLocal(s: GameState): void {
+  try { localStorage.setItem(SAVE_KEY, serialize(s)); } catch { /* storage unavailable */ }
+}
+
+export function loadLocal(): GameState | null {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    return raw ? deserialize(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearLocal(): void {
+  try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+}
