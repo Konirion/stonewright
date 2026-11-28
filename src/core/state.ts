@@ -10,7 +10,7 @@ export type Job =
   /** Tend the farm: harvest ready beds, then replant empty ones. */
   | { kind: 'farm'; t: number; bed?: number; task?: 'plant' | 'harvest' }
   /** Enchant one target, spending 20 raw items of one tier from one pool each action. */
-  | { kind: 'enchant'; target: EnchantTarget; pool: PoolId; tier: number; t: number }
+  | { kind: 'enchant'; target: EnchantTarget; pool: PoolId; tier: number; t: number; /** Set a lurker scale into each enchant (+50%). */ scale?: boolean }
   /** Cook one dish over and over at the Kitchen. */
   | { kind: 'cook'; dish: ItemId; t: number }
   /** Hirelings only: keep a production chain going (Kitchen hand, Smelter, Sawyer). */
@@ -89,7 +89,8 @@ export interface GameState {
   /** Mining actions since the last sapphire (pity counter). */
   sapphirePity: number;
   /** The end-of-version note has been shown. */
-  seenEnd: boolean;
+  /** The last tier whose end-of-version banner you dismissed (true meant Titanium in older saves). */
+  seenEnd: boolean | string;
   /** Counts cooking attempts, so burn rolls are reproducible. */
   cookRolls: number;
   storehouse: Record<PoolId, number>;
@@ -150,6 +151,10 @@ export interface GameState {
   found: ItemId[];
   /** Areas whose boss you've beaten, with how many times. */
   bosses: Record<number, number>;
+  /** Mining actions at tier-5 nodes since the last ruby. */
+  rubyPity: number;
+  /** Road levels (Construction): -1% trip time each. */
+  roads: number;
 }
 
 export function newGame(now = Date.now()): GameState {
@@ -212,6 +217,8 @@ export function newGame(now = Date.now()): GameState {
     useBonemeal: true,
     found: [],
     bosses: {},
+    rubyPity: 0,
+    roads: 0,
   };
 }
 

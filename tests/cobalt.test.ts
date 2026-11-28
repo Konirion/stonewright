@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { craftFishTool, craftTool, have, nodeById, recipeById, recipeLock, setJob, stepDuration, tick, trialProgress } from '../src/core/engine';
+import { buildRoad, roadLock } from '../src/core/town';
+import { roadCost } from '../src/core/data';
+import { tripTime, xpForLevel } from '../src/core/formulas';
+import { GameState, newGame } from '../src/core/state';
+
+function smith(): GameState {
+  const s = newGame(0);
+  s.buildings = { furnace: true, anvil: true, sawpit: true, bench: true, dock: true };
+  s.trials = ['bronze', 'iron', 'steel', 'titanium'];
+  for (const k of ['mining', 'smithing', 'crafting', 'construction', 'fishing', 'woodcutting'] as const) s.xp[k] = xpForLevel(50);
+  return s;
+}
+
+describe('Cobalt age', () => {
+  it('a Cobalt bar is 16 slices: 31.25 ore and 48 coal, after the Titanium trial', () => {
+    const s = smith();
+    s.bank = { cobaltOre: 100, coal: 100 };
+    s.trials = ['bronze', 'iron', 'steel'];
+    expect(recipeLock(s, recipeById('smelt-cobalt'))).toMatch(/Titanium trial/);
+    s.trials.push('titanium');
+    setJob(s, { kind: 'craft', recipe: 'smelt-cobalt', t: 0 });
+    tick(s, 16 * 12 * 1.2 ** 4 + 1);
+    expect(have(s, 'cobaltBar')).toBeCloseTo(1, 9);
+    expect(100 - have(s, 'cobaltOre')).toBeCloseTo(31.25, 6);
+    expect(100 - have(s, 'coal')).toBeCloseTo(48, 6);
+  });
+
+  it('Cobalt gear takes a cut sapphire per piece, and the full set completes the Cobalt trial', () => {
+    const s = smith();
+    s.bank = { cobaltBar: 200, titaniumBar: 100, cutSapphire: 12 };
+    for (const p of ['weapon', 'body', 'shield', 'helm']) {
+      expect(recipeById(`gear-cobalt-${p}`).inputs.cutSapphire).toBe(1);
+      const item = `cobalt${p[0].toUpperCase()}${p.slice(1)}` as 'cobaltWeapon';
+      setJob(s, { kind: 'craft', recipe: `gear-cobalt-${p}`, t: 0 });
+      for (let t = 0; t < 600 && have(s, item) < 1; t += 1) tick(s, 1);
+      setJob(s, null);
+    }
+    expect(trialProgress(s, 'cobalt')).toBe(4);
+    expect(s.trials).toContain('cobalt');
+    expect(have(s, 'cutSapphire')).toBe(12 - 4);
+  });
+
+  it('a Cobalt pickaxe opens the deep-cave seam, where rubies turn up from Mining 47', () => {
+    const s = smith();
+    s.bank = { cobaltBar: 4 };
+    expect(craftTool(s, 'pickaxe', 5)).toBeNull();
+    s.xp.mining = xpForLevel(47);
+    setJob(s, { kind: 'gather', node: 'cobaltOre', phase: 'gather', t: 0 });
+    tick(s, 81 * 13 * 1.2 ** 4);
+    expect(have(s, 'ruby')).toBeGreaterThanOrEqual(1); // pity by the 80th action
+  });
+
+  it('the Drift Net (2 cobalt bars, 20 rope) catches tuna; rope is twisted from hemp', () => {
+    const s = smith();
+    s.bank = { cobaltBar: 2, rope: 19 };
+    expect(craftFishTool(s, 'driftNet')).toMatch(/Not enough/);
+    s.bank.rope = 20;
+    expect(craftFishTool(s, 'driftNet')).toBeNull();
+    expect(nodeById('tuna').tool).toBe('driftNet');
+    expect(recipeById('twist-rope').outputs.rope).toBeCloseTo(0.8, 9);
+  });
+
+  it('roads cost crowns and bearings, and cut every trip leg by 1% a level', () => {
+    const s = smith();
+    s.crowns = 1e6;
+    s.bank = { bearings: 1000, stone: 10000 };
+    const job = { kind: 'gather' as const, node: 'stone', phase: 'out' as const, t: 0 };
+    const before = stepDuration(s, job);
+    expect(before).toBeCloseTo(tripTime(1) / 2, 6);
+    for (let i = 0; i < 25; i++) expect(buildRoad(s)).toBeNull();
+    expect(roadLock(s)).toBe('Every road is paved');
+    expect(stepDuration(s, job)).toBeCloseTo(before * 0.75, 6);
+    const total = Array.from({ length: 25 }, (_, n) => roadCost(n).crowns).reduce((a, b) => a + b, 0);
+    expect(1e6 - s.crowns).toBe(total);
+    expect(total).toBeGreaterThan(25_000);
+    expect(total).toBeLessThan(35_000);
+  });
+});

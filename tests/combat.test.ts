@@ -131,14 +131,15 @@ describe('Signature drops', () => {
   it('each enemy drops its own item about 1 kill in 8 (pity at 16), straight into the Storehouse', () => {
     const s = fighter(6);
     setJob(s, fightJob(1));
-    tick(s, 3600);
+    let hinted = false;
+    for (let t = 0; t < 3600; t += 60) { tick(s, 60); hinted ||= s.log.some((l) => l.hint && l.msg.includes('pile of bones')); }
     const kills = s.stats.kills ?? 0;
     const bones = have(s, 'bones');
     expect(bones).toBeGreaterThan(kills / 14);
     expect(bones).toBeLessThan(kills / 4); // ~1 in 7 with the pity counter; this seed runs lucky
     expect(have(s, 'boarHide')).toBe(0);
     expect(s.found).toEqual(['bones']);
-    expect(s.log.some((l) => l.hint && l.msg.includes('pile of bones'))).toBe(true);
+    expect(hinted).toBe(true); // the log keeps 60 lines, so check as it happens
   });
 
   it('bones grind into bonemeal, and a bed planted with it yields one more', async () => {

@@ -1,6 +1,6 @@
 // Calendar, item values, the commission board and the Inn. No DOM.
 // Design doc: "Town: calendar, commissions and crowns".
-import { BED_YIELD, CROPS, DISHES, GEAR_PIECES, INN_MAX_SLOT_LEVELS, PLANT_SECONDS, ITEMS, ItemId, METALS, NODES, PROJECTS, ProjectId, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
+import { ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, INN_MAX_SLOT_LEVELS, PLANT_SECONDS, ITEMS, ItemId, METALS, NODES, PROJECTS, ProjectId, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
 import { addLeadership, addXp, canAfford, have, hirelingRate, hirelingRateFor, level, log, pay, tick } from './engine';
 import { checkAchievements, checkApplicant, payWages } from './hirelings';
 import { BASE_ACTION, OFFLINE_LIMIT_S, actionTime, foodPerFish, rungForLevel, xpPerAction } from './formulas';
@@ -63,6 +63,9 @@ export function itemValueSeconds(item: ItemId): number {
     const fish = NODES.find((n) => n.item === dish.fish)!;
     v = itemValueSeconds(dish.fish) / foodPerFish(fish.rung) + itemValueSeconds(dish.crop) + itemValueSeconds('softwood')
       + actionTime(BASE_ACTION.cooking, rungForLevel(dish.level));
+  } else if (item === 'sapphire' || item === 'ruby') {
+    // Gems: about 40 mining actions at their tier per find (1 in 40, pity at 80).
+    v = 40 * actionTime(BASE_ACTION.gather, item === 'ruby' ? 5 : 3) / PRICE_EFFICIENCY;
   } else {
     const r = RECIPES.find((x) => (x.outputs[item] ?? 0) > 0);
     if (!r) throw new Error(`No way to make ${item}`);
@@ -242,6 +245,27 @@ export function buildProject(s: GameState, id: ProjectId): string | null {
   addXp(s, 'construction', 50 * xpPerAction(rungForLevel(p.construction)));
   log(s, `The town finished the ${p.name}. ${p.desc}`);
   checkAchievements(s);
+  return null;
+}
+
+/** Roads: a levelled town build (Cobalt age), -1% trip time per level for you and your hirelings. */
+export function roadLock(s: GameState): string | null {
+  if (s.roads >= ROADS_MAX) return 'Every road is paved';
+  if (!s.trials.includes('titanium')) return 'Needs the Titanium trial (roads need Cobalt bearings)';
+  if (level(s, 'construction') < ROADS_CONSTRUCTION) return `Needs Construction ${ROADS_CONSTRUCTION}`;
+  return null;
+}
+
+export function buildRoad(s: GameState): string | null {
+  const lock = roadLock(s);
+  if (lock) return lock;
+  const c = roadCost(s.roads);
+  if (s.crowns < c.crowns || !canAfford(s, c.items)) return 'Not enough crowns or materials';
+  s.crowns -= c.crowns;
+  pay(s, c.items);
+  s.roads += 1;
+  addXp(s, 'construction', (5 + s.roads) * xpPerAction(5));
+  log(s, s.roads === 1 ? 'The first stretch of road is laid. Carts rattle a little faster.' : `Road level ${s.roads}.`);
   return null;
 }
 

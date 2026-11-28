@@ -1,4 +1,4 @@
-// Content for v0.0.1: the Bronze, Iron, Steel and Titanium ages, with Farming, Fishing, Cooking, Crafting and Herblore.
+// Content for v0.0.1: the Bronze, Iron, Steel, Titanium and Cobalt ages, with Farming, Fishing, Cooking, Crafting and Herblore.
 // Decisions not in the design doc are marked "review #n" (docs/DESIGN_REVIEW.md).
 
 export type SkillId =
@@ -24,6 +24,9 @@ export const SKILLS: { id: SkillId; name: string; enabled: boolean }[] = [
 export type PoolId = 'ore' | 'timber' | 'fish' | 'farm';
 export type ItemId =
   | 'bones' | 'boarHide' | 'wolfFang' | 'goblinEar' | 'bonemeal' | 'leather'
+  | 'cobaltOre' | 'cobaltBar' | 'bearings' | 'cobaltWeapon' | 'cobaltBody' | 'cobaltShield' | 'cobaltHelm'
+  | 'exotic' | 'exoticPlanks' | 'tuna' | 'hemp' | 'rope' | 'ruby' | 'cutRuby' | 'lurkerScale'
+  | 'tunaCroquettes' | 'tunaFlatbread' | 'tunaTomato'
   | 'stone' | 'clay' | 'coal' | 'bronzeOre' | 'ironOre' | 'softwood' | 'hardwood' | 'charcoal'
   | 'steelBar' | 'hinges' | 'hardPlanks'
   | 'steelWeapon' | 'steelBody' | 'steelShield' | 'steelHelm'
@@ -110,11 +113,30 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   goblinEar: { id: 'goblinEar', name: 'Goblin ear', tab: 'attack', icon: '👂' },
   bonemeal: { id: 'bonemeal', name: 'Bonemeal', tab: 'farming', icon: '🥣' },
   leather: { id: 'leather', name: 'Leather', tab: 'crafting', icon: '🟤' },
+  // The Cobalt age (rung 5, level 40).
+  cobaltOre: { id: 'cobaltOre', name: 'Cobalt ore', pool: 'ore', tab: 'mining', icon: '🔵' },
+  cobaltBar: { id: 'cobaltBar', name: 'Cobalt bar', tab: 'smithing', icon: '🟦' },
+  bearings: { id: 'bearings', name: 'Cobalt bearings', tab: 'smithing', icon: '🔘' },
+  cobaltWeapon: { id: 'cobaltWeapon', name: 'Cobalt sword', tab: 'smithing', icon: '🗡️' },
+  cobaltBody: { id: 'cobaltBody', name: 'Cobalt platebody', tab: 'smithing', icon: '🧥' },
+  cobaltShield: { id: 'cobaltShield', name: 'Cobalt shield', tab: 'smithing', icon: '🛡️' },
+  cobaltHelm: { id: 'cobaltHelm', name: 'Cobalt helm', tab: 'smithing', icon: '⛑️' },
+  exotic: { id: 'exotic', name: 'Teak logs', pool: 'timber', tab: 'woodcutting', icon: '🪵' },
+  exoticPlanks: { id: 'exoticPlanks', name: 'Teak planks', tab: 'construction', icon: '🟧' },
+  tuna: { id: 'tuna', name: 'Tuna', pool: 'fish', tab: 'fishing', icon: '🐟' },
+  hemp: { id: 'hemp', name: 'Hemp', pool: 'farm', tab: 'farming', icon: '🌿' },
+  rope: { id: 'rope', name: 'Rope', tab: 'crafting', icon: '🪢' },
+  ruby: { id: 'ruby', name: 'Ruby', tab: 'mining', icon: '♦️' },
+  cutRuby: { id: 'cutRuby', name: 'Cut ruby', tab: 'crafting', icon: '🔴' },
+  lurkerScale: { id: 'lurkerScale', name: 'Lurker scale', tab: 'attack', icon: '🐚' },
+  tunaCroquettes: { id: 'tunaCroquettes', name: 'Tuna Croquettes', tab: 'cooking', icon: '🍘' },
+  tunaFlatbread: { id: 'tunaFlatbread', name: 'Tuna Flatbread', tab: 'cooking', icon: '🫓' },
+  tunaTomato: { id: 'tunaTomato', name: 'Tomato-Seared Tuna', tab: 'cooking', icon: '🍅' },
 };
 
 export type ToolSlot = 'pickaxe' | 'axe';
 /** Fishing tools live on a small tool belt, one per fish type (Gathering ladders: Fishing). */
-export type FishToolId = 'net' | 'rod';
+export type FishToolId = 'net' | 'rod' | 'driftNet';
 
 export interface NodeDef {
   id: string; name: string; skill: 'mining' | 'woodcutting' | 'fishing'; item: ItemId;
@@ -141,6 +163,10 @@ export const NODES: NodeDef[] = [
   { id: 'titaniumOre', name: 'Far-bank titanium lode', skill: 'mining', item: 'titaniumOre', level: 30, rung: 4, tool: 'pickaxe', project: 'bridge' },
   { id: 'softwood', name: 'Pine stand', skill: 'woodcutting', item: 'softwood', level: 1, rung: 1, tool: 'axe' },
   { id: 'hardwood', name: 'Oak grove', skill: 'woodcutting', item: 'hardwood', level: 20, rung: 3, tool: 'axe' },
+  // The Cobalt age: area 5. Rubies drop while mining tier-5 nodes from Mining 47.
+  { id: 'cobaltOre', name: 'Deep-cave cobalt seam', skill: 'mining', item: 'cobaltOre', level: 40, rung: 5, tool: 'pickaxe' },
+  { id: 'exotic', name: 'Teak grove', skill: 'woodcutting', item: 'exotic', level: 45, rung: 5, tool: 'axe' },
+  { id: 'tuna', name: 'Tuna banks', skill: 'fishing', item: 'tuna', level: 40, rung: 5, tool: 'driftNet', building: 'dock' },
   // Fishing: each fish has its own tool at its metal tier.
   { id: 'shrimp', name: 'Shrimp shallows', skill: 'fishing', item: 'shrimp', level: 1, rung: 1, tool: 'net', building: 'dock' },
   { id: 'salmon', name: 'Salmon run', skill: 'fishing', item: 'salmon', level: 20, rung: 3, tool: 'rod', building: 'dock' },
@@ -151,6 +177,7 @@ export interface FishToolDef { id: FishToolId; name: string; tier: number; cost:
 export const FISH_TOOLS: FishToolDef[] = [
   { id: 'net', name: 'Bronze Net', tier: 1, cost: { bronzeBar: 2, cord: 8 }, smithing: 1 },
   { id: 'rod', name: 'Steel Rod', tier: 3, cost: { steelBar: 2, cord: 4, planks: 1 }, smithing: 20, trial: 'iron' },
+  { id: 'driftNet', name: 'Cobalt Drift Net', tier: 5, cost: { cobaltBar: 2, rope: 20 }, smithing: 40, trial: 'titanium' },
 ];
 
 /** Farming: crops grow in real time on beds; growthHours(t) = 2 × 1.25^(t−1). */
@@ -162,10 +189,13 @@ export const CROPS: CropDef[] = [
   { id: 'tomato', name: 'Tomato', level: 30, rung: 4, use: 'Food' },
   { id: 'glimmerleaf', name: 'Glimmerleaf', level: 10, rung: 2, use: 'Potions' },
   { id: 'emberthyme', name: 'Emberthyme', level: 30, rung: 4, use: 'Potions' },
+  { id: 'hemp', name: 'Hemp', level: 35, rung: 4, use: 'Rope' },
 ];
 
 /** Gems: a sapphire drops on 1 in 40 actions at tier-3+ mining nodes from Mining 26, guaranteed by the 80th (pity). */
 export const SAPPHIRE = { mining: 26, minRung: 3, chance: 1 / 40, pity: 80 };
+/** Rubies: 1 in 40 actions at tier-5 mining nodes from Mining 47, guaranteed by the 80th (Gem cutting). */
+export const RUBY = { mining: 47, minRung: 5, chance: 1 / 40, pity: 80 };
 /** A bed yields 12 items. Planting takes 30 s. */
 export const BED_YIELD = 12;
 /** Food crops (potato, wheat, tomato) give 3 per pick; Farming XP is per pick, so it doesn't change (pacing review 2026-11-28). */
@@ -187,15 +217,19 @@ export const DISHES: DishDef[] = [
   { id: 'salmonHash', fish: 'salmon', crop: 'potato', level: 20 },
   { id: 'salmonCroute', fish: 'salmon', crop: 'wheat', level: 20 },
   { id: 'salmonTomato', fish: 'salmon', crop: 'tomato', level: 30 },
+  { id: 'tunaCroquettes', fish: 'tuna', crop: 'potato', level: 40 },
+  { id: 'tunaFlatbread', fish: 'tuna', crop: 'wheat', level: 40 },
+  { id: 'tunaTomato', fish: 'tuna', crop: 'tomato', level: 40 },
 ];
 
-export interface MetalDef { id: 'bronze' | 'iron' | 'steel' | 'titanium'; name: string; rung: number; ore: ItemId; bar: ItemId; level: number }
+export interface MetalDef { id: 'bronze' | 'iron' | 'steel' | 'titanium' | 'cobalt'; name: string; rung: number; ore: ItemId; bar: ItemId; level: number }
 export const METALS: MetalDef[] = [
   { id: 'bronze', name: 'Bronze', rung: 1, ore: 'bronzeOre', bar: 'bronzeBar', level: 1 },
   { id: 'iron', name: 'Iron', rung: 2, ore: 'ironOre', bar: 'ironBar', level: 10 },
   // Steel has no ore of its own: it's iron ore and coal (Tiers: 5 ore and 8 coal per bar).
   { id: 'steel', name: 'Steel', rung: 3, ore: 'ironOre', bar: 'steelBar', level: 20 },
   { id: 'titanium', name: 'Titanium', rung: 4, ore: 'titaniumOre', bar: 'titaniumBar', level: 30 },
+  { id: 'cobalt', name: 'Cobalt', rung: 5, ore: 'cobaltOre', bar: 'cobaltBar', level: 40 },
 ];
 
 /** Signature parts: 1 bar makes a batch of 10. */
@@ -205,11 +239,12 @@ export const PARTS: PartDef[] = [
   { id: 'nails', metal: 'iron', perBar: 10 },
   { id: 'hinges', metal: 'steel', perBar: 10 },
   { id: 'gears', metal: 'titanium', perBar: 10 },
+  { id: 'bearings', metal: 'cobalt', perBar: 10 },
 ];
 
 export const TOOL_NAMES: Record<ToolSlot, string> = { pickaxe: 'Pickaxe', axe: 'Axe' };
 /** Tool tier → metal. 0 is the Worn starter tool (review #1). */
-export const TOOL_TIERS = ['Worn', 'Bronze', 'Iron', 'Steel', 'Titanium'] as const;
+export const TOOL_TIERS = ['Worn', 'Bronze', 'Iron', 'Steel', 'Titanium', 'Cobalt'] as const;
 export const TOOL_BARS = 4; // a new pickaxe or axe costs 4 bars at every tier
 
 export type Cost = Partial<Record<ItemId, number>>;
@@ -259,6 +294,7 @@ function gearRecipes(): RecipeDef[] {
     for (const p of GEAR_PIECES) {
       const inputs: Cost = { [m.bar]: p.bars };
       if (prev) inputs[prev.bar] = p.bars * 0.25;
+      if (m.rung >= 5) inputs.cutSapphire = 1; // Tiers: from Cobalt up, one cut gem per piece (Sapphire at Cobalt and Mithril)
       const item = gearItem(m.id, p.slot);
       out.push({
         id: `gear-${m.id}-${p.slot.toLowerCase()}`, name: `Forge ${ITEMS[item].name}`, skill: 'smithing', station: 'anvil',
@@ -296,6 +332,9 @@ export const RECIPES: RecipeDef[] = [
   { id: 'smelt-steel', name: 'Smelt Steel bar', skill: 'smithing', station: 'furnace', level: 20, rung: 3, base: 12, inputs: { ironOre: 1.25, coal: 2 }, outputs: { steelBar: 0.25 }, trial: 'iron' },
   // Tiers: Titanium is 8 slices of 12.5/8 ore and 16/8 coal, 20.7 s each.
   { id: 'smelt-titanium', name: 'Smelt Titanium bar', skill: 'smithing', station: 'furnace', level: 30, rung: 4, base: 12, inputs: { titaniumOre: 1.5625, coal: 2 }, outputs: { titaniumBar: 0.125 }, trial: 'steel' },
+  // Tiers: Cobalt is 16 slices of 31.25/16 ore and 48/16 coal, 24.9 s each.
+  { id: 'smelt-cobalt', name: 'Smelt Cobalt bar', skill: 'smithing', station: 'furnace', level: 40, rung: 5, base: 12, inputs: { cobaltOre: 1.953125, coal: 3 }, outputs: { cobaltBar: 0.0625 }, trial: 'titanium' },
+  { id: 'forge-bearings', name: 'Forge Cobalt bearings', skill: 'smithing', station: 'anvil', level: 40, rung: 5, base: 12, inputs: { cobaltBar: 1 }, outputs: { bearings: 10 }, trial: 'titanium' },
   { id: 'forge-gears', name: 'Forge Titanium gears', skill: 'smithing', station: 'anvil', level: 30, rung: 4, base: 12, inputs: { titaniumBar: 1 }, outputs: { gears: 10 }, trial: 'steel' },
   // Clay recipes, fired in the Smithing furnace.
   { id: 'bake-bricks', name: 'Bake bricks', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 12, inputs: { clay: 2, charcoal: 1 }, outputs: { bricks: 1 } },
@@ -306,6 +345,7 @@ export const RECIPES: RecipeDef[] = [
   { id: 'saw-softwood', name: 'Saw Softwood planks', skill: 'construction', station: 'sawpit', level: 1, rung: 1, base: 12, inputs: { softwood: 1 }, outputs: { planks: 1 } },
   // Woodcutting: the plank ratio is 0.8 per rung after rung 2.
   { id: 'saw-hardwood', name: 'Saw Hardwood planks', skill: 'construction', station: 'sawpit', level: 15, rung: 3, base: 12, inputs: { hardwood: 1 }, outputs: { hardPlanks: 0.8 } },
+  { id: 'saw-exotic', name: 'Saw Teak planks', skill: 'construction', station: 'sawpit', level: 35, rung: 5, base: 12, inputs: { exotic: 1 }, outputs: { exoticPlanks: 0.512 } },
   // Flax refines into cord 1:1 (Fibers). Spun at the Plot until Crafting exists.
   { id: 'spin-cord', name: 'Spin flax cord', skill: 'farming', station: 'plot', level: 1, rung: 1, base: 10, inputs: { flax: 1 }, outputs: { cord: 1 }, xpMult: 0.5 },
   { id: 'smelt-silver', name: 'Smelt Silver bar', skill: 'smithing', station: 'furnace', level: 14, rung: 2, base: 12, inputs: { silverOre: 2, charcoal: 1 }, outputs: { silverBar: 1 } },
@@ -315,6 +355,9 @@ export const RECIPES: RecipeDef[] = [
   { id: 'bench-cord', name: 'Spin cord at the Bench', skill: 'crafting', station: 'bench', level: 1, rung: 1, base: 15, inputs: { flax: 1 }, outputs: { cord: 1 } },
   // Silver jewelry trains Crafting from level 1, so it isn't limited by how fast flax grows (review #38).
   { id: 'silver-jewelry', name: 'Craft silver jewelry', skill: 'crafting', station: 'bench', level: 1, rung: 2, base: 15, inputs: { silverBar: 1 }, outputs: { silverJewelry: 1 }, xpMult: 4 },
+  // Fibers: hemp twists into rope at 0.8:1. Rubies are cut at Crafting 50.
+  { id: 'twist-rope', name: 'Twist hemp rope', skill: 'crafting', station: 'bench', level: 25, rung: 4, base: 15, inputs: { hemp: 1 }, outputs: { rope: 0.8 } },
+  { id: 'cut-ruby', name: 'Cut a ruby', skill: 'crafting', station: 'bench', level: 50, rung: 6, base: 15, inputs: { ruby: 1 }, outputs: { cutRuby: 1 }, xpMult: 3 },
   { id: 'cut-sapphire', name: 'Cut a sapphire', skill: 'crafting', station: 'bench', level: 30, rung: 4, base: 15, inputs: { sapphire: 1 }, outputs: { cutSapphire: 1 }, xpMult: 3 },
   { id: 'gold-jewelry', name: 'Craft gold jewelry', skill: 'crafting', station: 'bench', level: 38, rung: 4, base: 15, inputs: { goldBar: 1 }, outputs: { goldJewelry: 1 }, xpMult: 2 },
   // Herblore at the Still: dosesPerHerb = (0.5 + 0.01 × Herblore level) × 1.2^(herb tier − 1).
@@ -351,6 +394,7 @@ export const SELLABLE: ItemId[] = [
   'ironWeapon', 'ironBody', 'ironShield', 'ironHelm',
   'steelWeapon', 'steelBody', 'steelShield', 'steelHelm',
   'titaniumWeapon', 'titaniumBody', 'titaniumShield', 'titaniumHelm',
+  'bearings', 'exoticPlanks', 'rope', 'cobaltWeapon', 'cobaltBody', 'cobaltShield', 'cobaltHelm', 'tunaCroquettes', 'tunaFlatbread', 'tunaTomato',
   'silverJewelry', 'goldJewelry', 'cord', 'shrimpHash', 'shrimpDumplings', 'shrimpPomodoro', 'salmonHash', 'salmonCroute', 'salmonTomato',
 ];
 
@@ -426,7 +470,7 @@ export const ALTAR_MAX = 5;
 export const altarEfficiency = (lv: number): number => 0.5 + 0.05 * lv;
 /** Cost of going from level n to n + 1: cut sapphires and titanium bars. */
 export const altarCost = (n: number): Partial<Record<ItemId, number>> => ({ cutSapphire: n + 1, titaniumBar: 10 * (n + 1) });
-export type EnchantTarget = 'ring:hauler' | 'ring:wayfarer' | 'ring:prospector' | 'tool:pickaxe' | 'tool:axe' | 'pack' | 'gear';
+export type EnchantTarget = 'ring:hauler' | 'ring:wayfarer' | 'ring:prospector' | 'ring:warrior' | 'tool:pickaxe' | 'tool:axe' | 'pack' | 'gear';
 export const ENCHANT_TARGETS: { id: EnchantTarget; name: string; cap: number; effect: string }[] = [
   { id: 'tool:pickaxe', name: 'Pickaxe', cap: 0.25, effect: 'tool power' },
   { id: 'tool:axe', name: 'Axe', cap: 0.25, effect: 'tool power' },
@@ -435,15 +479,17 @@ export const ENCHANT_TARGETS: { id: EnchantTarget; name: string; cap: number; ef
   { id: 'ring:hauler', name: "Hauler's Ring", cap: 0.5, effect: "of the ring's base effect" },
   { id: 'ring:wayfarer', name: "Wayfarer's Ring", cap: 0.5, effect: "of the ring's base effect" },
   { id: 'ring:prospector', name: "Prospector's Ring", cap: 0.5, effect: "of the ring's base effect" },
+  { id: 'ring:warrior', name: "Warrior's Ring", cap: 0.5, effect: "of the ring's base effect" },
 ];
 
 /** Jewelry: one ring per stone; wear one at a time and swap freely. +n upgrades (to +20) add 5% of the base each. */
-export type RingId = 'hauler' | 'wayfarer' | 'prospector';
+export type RingId = 'hauler' | 'wayfarer' | 'prospector' | 'warrior';
 export interface RingDef { id: RingId; name: string; crafting: number; cost: Cost; bar: ItemId; base: number; effect: string }
 export const RINGS: RingDef[] = [
   { id: 'hauler', name: "Hauler's Ring", crafting: 14, cost: { silverBar: 2 }, bar: 'silverBar', base: 0.02, effect: 'carry' },
   { id: 'wayfarer', name: "Wayfarer's Ring", crafting: 32, cost: { silverBar: 2, cutSapphire: 1 }, bar: 'silverBar', base: 0.02, effect: 'trip time' },
   { id: 'prospector', name: "Prospector's Ring", crafting: 38, cost: { goldBar: 3 }, bar: 'goldBar', base: 0.02, effect: 'gather yield' },
+  { id: 'warrior', name: "Warrior's Ring", crafting: 52, cost: { goldBar: 3, cutRuby: 1 }, bar: 'goldBar', base: 0.04, effect: 'melee damage' },
 ];
 export const RING_MAX_PLUS = 20;
 export const ringUpgradeCost = (n: number): number => Math.ceil(2 * 1.2 ** n);
@@ -509,6 +555,7 @@ export const ENEMIES: EnemyDef[] = [
   { area: 2, name: 'Hill boar', level: 15, hp: 15, maxHit: 3, accuracy: 5, defence: 15, drop: 'boarHide', boss: 'Ironbristle' },
   { area: 3, name: 'Pit wolf', level: 25, hp: 26, maxHit: 5, accuracy: 5, defence: 25, drop: 'wolfFang', boss: 'Greymaw' },
   { area: 4, name: 'Far-bank goblin', level: 35, hp: 45, maxHit: 6, accuracy: 5, defence: 35, project: 'bridge', drop: 'goblinEar', boss: 'Chief Skabble' },
+  { area: 5, name: 'Cave lurker', level: 45, hp: 70, maxHit: 7, accuracy: 5, defence: 45, drop: 'lurkerScale', boss: 'The Pale Lurker' },
 ];
 export const SIGNATURE_DROP = { chance: 1 / 8, pity: 16 };
 /**
@@ -525,3 +572,14 @@ export const strapLevel = (n: number): number => 15 + 5 * n;
 /** Bonemeal: a bed planted with it yields one more. Fury drains a goblin ear every 5 minutes. */
 export const BONEMEAL_EXTRA = 1;
 export const FURY_EAR_SECONDS = 300;
+
+/**
+ * Roads (Construction, Cobalt age): each level cuts every trip leg by 1% for you and your hirelings, up to 25 levels.
+ * Level n + 1 costs 300 × 1.1^n crowns, 5 + n bearings and 50 stone (about 29,500 crowns for all 25): the late crown sink.
+ */
+export const ROADS_MAX = 25;
+export const ROAD_STEP = 0.01;
+export const roadCost = (n: number): { crowns: number; items: Cost } => ({ crowns: Math.round(300 * 1.1 ** n), items: { bearings: 5 + n, stone: 50 } });
+export const ROADS_CONSTRUCTION = 25;
+/** Lurker scales (area 5): set one into an enchant to make it 50% stronger. */
+export const SCALE_ENCHANT_MULT = 1.5;

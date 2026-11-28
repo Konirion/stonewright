@@ -1,7 +1,7 @@
 // Game rules that change state. No DOM.
 import {
   AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, CHAIN_OVERHEAD, ChainId, CROPS, RINGS, RING_MAX_PLUS, RingId,
-  FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, SAWYER_PLANK_TARGET as SAWYER_DEFAULT, SMELTER_BAR_TARGET as SMELTER_DEFAULT, WORKSHOP_MAX, WORKSHOP_TRACKS,
+  FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, SAWYER_PLANK_TARGET as SAWYER_DEFAULT, SMELTER_BAR_TARGET as SMELTER_DEFAULT, WORKSHOP_MAX, WORKSHOP_TRACKS,
   WorkshopTrack, ringUpgradeCost, workshopCost, Cost, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from './data';
@@ -324,7 +324,7 @@ export function stepDuration(s: GameState, job: Job, player = true): number {
 function stepDurationFor(s: GameState, job: Job, player: boolean, tripMult = 1): number {
   let d = baseStepDuration(s, job);
   if (job.kind === 'fight') return fightStep(s, job);
-  if (job.kind === 'gather' && job.phase !== 'gather') d *= tripMult * (job.short ? 0.5 : 1);
+  if (job.kind === 'gather' && job.phase !== 'gather') d *= tripMult * (job.short ? 0.5 : 1) * (1 - ROAD_STEP * s.roads);
   if (!player) return d;
   const trip = job.kind === 'gather' && job.phase !== 'gather' ? 1 - ringEffect(s, 'trip time') : 1;
   return (d * trip) / (1 + buffEffect(s, 'haste'));
@@ -448,7 +448,9 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       dt -= need;
       j.t = 0;
       spendForEnchant(s, j.pool, j.tier);
-      s.enchant[j.target] = (s.enchant[j.target] ?? 0) + 1.2 ** (j.tier - 1);
+      let gain = 1.2 ** (j.tier - 1);
+      if (j.scale && have(s, 'lurkerScale') >= 1) { s.bank.lurkerScale = have(s, 'lurkerScale') - 1; gain *= SCALE_ENCHANT_MULT; }
+      s.enchant[j.target] = (s.enchant[j.target] ?? 0) + gain;
       if (rules.player) addXp(s, 'magic', xpPerAction(j.tier));
       continue;
     }
@@ -502,6 +504,14 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
             s.sapphirePity = 0;
             s.bank.sapphire = have(s, 'sapphire') + 1;
             log(s, `${rules.name ? `${rules.name} found` : 'You found'} a sapphire!`);
+          }
+        }
+        if (n.skill === 'mining' && n.rung >= RUBY.minRung && level(s, 'mining') >= RUBY.mining) {
+          s.rubyPity += 1;
+          if (s.rubyPity >= RUBY.pity || rollUnder(s, RUBY.chance)) {
+            s.rubyPity = 0;
+            s.bank.ruby = have(s, 'ruby') + 1;
+            log(s, `${rules.name ? `${rules.name} found` : 'You found'} a ruby!`);
           }
         }
         if (rules.player) {

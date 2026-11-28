@@ -5,12 +5,12 @@ import {
   agilityLevel, build, buyBed, canAfford, chainLock, craftPack, craftRing, wearRing, cookLock, cookShort, craftFishTool, craftTool, dishById, have, itemCap, leadershipLevel, level,
   nodeById, recipeById, recipeLock, recipeShort, setBedCrop, setJob, upgradeStorehouse,
 } from '../src/core/engine';
-import { DISHES, ItemId, PROJECTS, RECIPES, bedCost, innCost, maxBeds, storehouseCost } from '../src/core/data';
+import { DISHES, ItemId, PROJECTS, RECIPES, bedCost, innCost, maxBeds, roadCost, storehouseCost } from '../src/core/data';
 import { SLOTS, assign, hire, slotGates } from '../src/core/hirelings';
 import { GameState, newGame } from '../src/core/state';
 import { combatLevel, equip, fightJob, fightLock, strengthLevel } from '../src/core/combat';
 import { ENEMIES } from '../src/core/data';
-import { advance, buildProject, deliver, displayTrophy, toggleSell, upgradeInn } from '../src/core/town';
+import { advance, buildProject, buildRoad, deliver, displayTrophy, roadLock, toggleSell, upgradeInn } from '../src/core/town';
 
 const STEP = 30;
 /** Food runs start farming in the Iron age when true; otherwise once the Steel trial is done. */
@@ -55,7 +55,7 @@ function workTheBoard(s: GameState) {
   }
 }
 
-function forgeSet(s: GameState, metal: 'bronze' | 'iron' | 'steel' | 'titanium') {
+function forgeSet(s: GameState, metal: 'bronze' | 'iron' | 'steel' | 'titanium' | 'cobalt') {
   for (const p of ['Weapon', 'Body', 'Shield', 'Helm']) {
     const item = `${metal}${p}` as ItemId;
     if (have(s, item) < 1) craft(s, `gear-${metal}-${p.toLowerCase()}`, () => have(s, item) >= 1, 600); // keep one of each in stock
@@ -149,6 +149,13 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
     mark('Bench', !!s.buildings.bench);
     mark('Backpack', ['backpack', 'packFrame'].includes(s.packId));
     mark('Pack Frame', s.packId === 'packFrame');
+    mark('Mining 40', level(s, 'mining') >= 40);
+    mark('Smithing 40', level(s, 'smithing') >= 40);
+    mark('Crafting 30', level(s, 'crafting') >= 30);
+    mark('Cobalt pickaxe', s.tools.pickaxe.tier >= 5);
+    mark('Cobalt trial', s.trials.includes('cobalt'));
+    mark('Roads 5', s.roads >= 5);
+    mark('Roads 15', s.roads >= 15);
     mark('Training Yard', !!s.buildings.yard);
     mark('Attack 10', level(s, 'attack') >= 10);
     mark('Attack 20', level(s, 'attack') >= 20);
@@ -245,6 +252,32 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       if (s.tools.pickaxe.tier >= 4) forgeSet(s, 'titanium');
     }
 
+    // Cobalt once it's open: ore and coal in the deep caves, bars, a Cobalt pickaxe, bearings, then the set
+    // (each piece takes a cut sapphire, so Crafting goes to 30 after the Titanium trial).
+    if (s.trials.includes('titanium') && level(s, 'mining') >= 40 && level(s, 'smithing') >= 40) {
+      gatherTo(s, 'cobaltOre', 1e9, 2400);
+      gatherTo(s, 'coal', 1e9, 1800);
+      craft(s, 'smelt-cobalt', () => false, 3600);
+      if (s.tools.pickaxe.tier < 5) craftTool(s, 'pickaxe', 5);
+      if (have(s, 'bearings') < 40 && have(s, 'cobaltBar') >= 2) craft(s, 'forge-bearings', () => have(s, 'bearings') >= 40, 600);
+      if (s.tools.pickaxe.tier >= 5) {
+        if (have(s, 'cutSapphire') < 4) craft(s, 'cut-sapphire', () => have(s, 'cutSapphire') >= 4 || have(s, 'sapphire') < 1, 900);
+        forgeSet(s, 'cobalt');
+      }
+    } else if (s.trials.includes('titanium')) {
+      // Until Mining and Smithing reach 40: keep working titanium (tier-4 XP).
+      gatherTo(s, 'titaniumOre', 1e9, 2400);
+      gatherTo(s, 'coal', 1e9, 1200);
+      craft(s, 'smelt-titanium', () => false, 2400);
+    }
+    // Roads: spend spare crowns on paving (keep a reserve for wages).
+    for (let g = 0; g < 25 && !roadLock(s) && s.crowns > roadCost(s.roads).crowns + 1500; g++) {
+      if (have(s, 'bearings') < roadCost(s.roads).items.bearings!) {
+        if (have(s, 'cobaltBar') >= 1) craft(s, 'forge-bearings', () => have(s, 'bearings') >= 40, 300); else break;
+      }
+      if (buildRoad(s) !== null) break;
+    }
+
     // Food (food runs only): farm potatoes and flax, spin cord, build the Dock and a net, fish shrimp, then cook.
     if (food && (s.trials.includes('steel') || FOOD_EARLY)) {
       if (!s.buildings.plot && level(s, 'smithing') >= 10 && have(s, 'nails') < 60) craft(s, 'forge-nails', () => have(s, 'nails') >= 60, 600);
@@ -283,7 +316,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       }
       if (!s.buildings.bench) build(s, 'bench');
       if (s.buildings.bench) {
-        const craftGoal = s.trials.includes('steel') ? 20 : 10; // Backpack in the Iron age, Pack Frame after Steel
+        const craftGoal = s.trials.includes('titanium') ? 30 : s.trials.includes('steel') ? 20 : 10; // Backpack, Pack Frame, then sapphire cutting for Cobalt gear
         if (level(s, 'crafting') < craftGoal || (!s.rings.hauler && level(s, 'crafting') >= 14)) {
           gatherTo(s, 'silverOre', 1e9, 2400);
           if (have(s, 'charcoal') < 20) { gatherTo(s, 'softwood', 1e9, 900); craft(s, 'charcoal', () => have(s, 'softwood') < 5, 600); }
@@ -332,7 +365,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       if (s.projects.includes('bunkhouse') || (s.projects.includes('bridge') && !s.trials.includes('titanium'))) buildProject(s, 'marketHall');
       if (s.projects.includes('bunkhouse') && s.hirelings.length >= 3) {
         buildProject(s, 'trophyHall');
-        for (const m of ['bronze', 'iron', 'steel', 'titanium']) displayTrophy(s, m);
+        for (const m of ['bronze', 'iron', 'steel', 'titanium', 'cobalt']) displayTrophy(s, m);
       }
     }
 
@@ -355,7 +388,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       // Early hirelings chop logs for charcoal or mine ore; from Steel, coal and iron ore.
       let want = i % 2 === 0 ? (have(s, 'softwood') < have(s, 'bronzeOre') ? 'gather:softwood' : 'gather:bronzeOre') : 'gather:ironOre';
       if (steelOpenH) want = i % 2 === 0 ? 'gather:coal' : 'gather:deepIron';
-      if (i === 2) want = s.projects.includes('bridge') && level(s, 'mining') >= 30 ? 'gather:titaniumOre' : 'gather:coal';
+      if (i === 2) want = s.trials.includes('titanium') && level(s, 'mining') >= 40 ? 'gather:cobaltOre' : s.projects.includes('bridge') && level(s, 'mining') >= 30 ? 'gather:titaniumOre' : 'gather:coal';
       if (trader && i === 1 && s.achievements.includes('regularSupplier')) want = 'trade';
       const cur = h.job ? (h.job.kind === 'gather' ? `gather:${h.job.node}` : h.job.kind) : '';
       if (cur !== want && assign(s, h.id, want) !== null && cur === '') assign(s, h.id, 'gather:softwood');
@@ -365,7 +398,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
   marks();
   const spent = PROJECTS.filter((p) => s.projects.includes(p.id)).reduce((a, p) => a + p.crowns, 0) + 1000 * s.trophies.length;
   const foodNote = food ? ` · Farming ${level(s, 'farming')} Fishing ${level(s, 'fishing')} Cooking ${level(s, 'cooking')} · ${s.stats.meals ?? 0} meals saved ${Math.round(s.stats.mealSavings ?? 0)} crowns` : '';
-  const end = `${trader ? 'Trader ' : food ? 'Food   ' : '       '}${H(s)} h${foodNote} · Strength ${strengthLevel(s)} · Agility ${agilityLevel(s)} (${s.stats.shortcuts ?? 0} shortcuts in ${s.stats.trips} trips) · lost to full storehouses ${Math.round(s.lostToCap)} · Construction ${level(s, 'construction')} Crafting ${level(s, 'crafting')} · spent ${spent} on projects · Leadership ${leadershipLevel(s)} · ${Math.floor(s.crowns)} crowns · earned ${Math.round(s.stats.crownsEarned + (s.stats.traderCrowns ?? 0))} (stall ${Math.round(s.stats.traderCrowns ?? 0)}) from ${s.stats.commissions} commissions · Inn ${s.inn} · Construction ${level(s, 'construction')}`;
+  const end = `${trader ? 'Trader ' : food ? 'Food   ' : '       '}${H(s)} h${foodNote} · Strength ${strengthLevel(s)} · Agility ${agilityLevel(s)} (${s.stats.shortcuts ?? 0} shortcuts in ${s.stats.trips} trips) · lost to full storehouses ${Math.round(s.lostToCap)} · Construction ${level(s, 'construction')} Crafting ${level(s, 'crafting')} · spent ${spent} on projects · Mining ${level(s, 'mining')} Smithing ${level(s, 'smithing')} · roads ${s.roads} · Leadership ${leadershipLevel(s)} · ${Math.floor(s.crowns)} crowns · earned ${Math.round(s.stats.crownsEarned + (s.stats.traderCrowns ?? 0))} (stall ${Math.round(s.stats.traderCrowns ?? 0)}) from ${s.stats.commissions} commissions · Inn ${s.inn} · Construction ${level(s, 'construction')}`;
   const combatNote = combat ? `
         combat: Attack ${level(s, 'attack')} Defence ${level(s, 'defence')} Strength ${strengthLevel(s)} (combat level ${combatLevel(s)}) · ${s.stats.kills ?? 0} kills · ${s.stats.eaten ?? 0} eaten · ${s.stats.knockouts ?? 0} knockouts · bosses met ${s.stats.bossesMet ?? 0}, beaten ${Object.values(s.bosses).reduce((a, b) => a + b, 0)} · crops ${s.stats.crops} dishes ${s.stats.dishes} meals ${s.stats.meals ?? 0} beds ${s.beds.length} farmTime ${(s.farmTime / 3600).toFixed(0)} h · fought ${(FIGHT_S / 3600).toFixed(1)} h, cooked ${(COOK_S / 3600).toFixed(1)} h · drops ${['bones', 'boarHide', 'wolfFang', 'goblinEar'].map((k) => `${k} ${Math.floor(have(s, k as ItemId))}`).join(', ')}` : '';
   return { seed, trader, food, times, end: end + combatNote };
@@ -410,8 +443,8 @@ it('hireling slots unlock at a sensible pace, with crowns binding first', () => 
   for (const seed of [11, 22]) {
     const base = earned(results.find((r) => r.seed === seed && !r.trader && !r.food)!);
     const withTrader = earned(results.find((r) => r.seed === seed && r.trader)!);
-    // A trader turns a hireling's time into crowns instead of goods, so total income stays about level (0.9x to 1.3x).
-    expect(withTrader / base).toBeGreaterThan(0.9);
+    // A trader turns a hireling's time into crowns instead of goods, so total income stays about level (0.85x to 1.3x).
+    expect(withTrader / base).toBeGreaterThan(0.85); // trader runs reach Cobalt later, so sell less Cobalt gear
     expect(withTrader / base).toBeLessThan(1.3);
   }
 }, 300_000);

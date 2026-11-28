@@ -36,6 +36,7 @@ const FIRST_FIND: Partial<Record<ItemId, string>> = {
   boarHide: 'You skin a tough boar hide. A crafter could do something with that.',
   wolfFang: 'You prise a fang from the wolf. Herbalists swear by these.',
   goblinEar: "A goblin ear. Nasty, but a brewer might know a use for it.",
+  lurkerScale: 'A pale, cold scale. It hums faintly near anything enchanted.',
 };
 
 export const enemyByArea = (area: number): EnemyDef => ENEMIES.find((e) => e.area === area)!;
@@ -158,7 +159,7 @@ type FightJob = Extract<Job, { kind: 'fight' }>;
 function legTime(s: GameState, j: FightJob): number {
   // The same trips as gathering, with the Handcart, the Wayfarer's Ring and Haste.
   const cart = s.cartHolders.includes('you') ? 0.85 : 1;
-  return (tripTime(j.area) / 2) * cart * (1 - ringEffect(s, 'trip time'));
+  return (tripTime(j.area) / 2) * cart * (1 - ringEffect(s, 'trip time')) * (1 - 0.01 * s.roads);
 }
 
 /** Seconds the current fight step takes (for progress bars). */
@@ -204,7 +205,7 @@ function killBoss(s: GameState, j: FightJob, e: EnemyDef): void {
   s.bank[base.drop] = have(s, base.drop) + BOSS.drops;
   if (!s.found.includes(base.drop)) s.found.push(base.drop);
   s.crowns += BOSS.crowns * j.area;
-  if (j.area >= COMBAT_GEM.minArea) s.bank.sapphire = have(s, 'sapphire') + 1;
+  if (j.area >= COMBAT_GEM.minArea) { const g = j.area >= 5 ? 'ruby' : 'sapphire'; s.bank[g] = have(s, g) + 1; }
   log(s, `You beat ${e.name}! ${s.bosses[j.area] === 1 ? 'Word of it will be all over town by evening.' : 'It never gets easier.'}`);
   j.boss = undefined;
   j.foe = undefined;
@@ -223,8 +224,9 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
     s.combatGemPity += 1;
     if (s.combatGemPity >= COMBAT_GEM.pity || rand01(s) < COMBAT_GEM.chance) {
       s.combatGemPity = 0;
-      s.bank.sapphire = have(s, 'sapphire') + 1;
-      log(s, `The ${e.name.toLowerCase()} dropped a sapphire!`);
+      const gem = j.area >= 5 ? 'ruby' : 'sapphire'; // Combat: rubies from area 5
+      s.bank[gem] = have(s, gem) + 1;
+      log(s, `The ${e.name.toLowerCase()} dropped ${gem === 'ruby' ? 'a ruby' : 'a sapphire'}!`);
     }
   }
   // Signature drop: 1 kill in 8, guaranteed by the 16th. It goes straight to the Storehouse (uncapped, like gems).

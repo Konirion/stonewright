@@ -267,6 +267,28 @@ The most a ring can reach is about 2.75× its base, so the Hauler's Ring tops ou
 
 The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds the three hireling tracks from Camps: Tool Racks (+0.25% hireling speed a level), Harnesses (+0.25% hireling carry) and Mentors (+0.25 points of hireling rate), 40 levels each. Level n costs `400 × 1.15^n` item-equivalents: half planks, half signature parts of tier T(n) = 1 + floor(n/4) and below (lower tiers weighted 0.75^(T−t)). Level 10 costs about 1,600.
 
+## The Cobalt age (built 2026-11-28)
+
+The fifth tier, unlocked by the Titanium trial at level 40, in the deep caves (area 5). Numbers follow the Tiers, Smithing and Gathering tables above.
+
+- **Cobalt:** the Deep-cave cobalt seam at Mining 40. A bar is 16 smelting slices, 31.25 ore and 48 coal in all (Smithing 40). Bearings are forged 10 from a bar.
+- **Tools:** a Cobalt pickaxe and axe cost 4 bars each, and +n upgrades are paid in bearings.
+- **Gear:** a Cobalt set (24 bars plus 25% of the Titanium bars per piece) needs **one cut sapphire per piece**. The full set is the Cobalt trial, which is the last tier in this version.
+- **Teak:** the Teak grove at Woodcutting 45 needs a Cobalt axe. Teak saws into teak planks at 0.512 a log (Construction 35).
+- **Tuna:** the Tuna banks at Fishing 40 need a **Cobalt Drift Net** (2 cobalt bars and 20 rope). Rope is twisted from **hemp** (Farming 35) at the Bench at 0.8 a hemp (Crafting 25). Tuna Croquettes, Tuna Flatbread and Tomato-Seared Tuna are Cooking 40.
+- **Rubies:** 1 in 40 actions at tier-5 mining nodes from Mining 47, guaranteed by the 80th. They're cut at Crafting 50 and set into the **Warrior's Ring** (Crafting 52: 3 gold bars and a cut ruby, +4% melee damage). Combat area 5 drops rubies instead of sapphires.
+- **Combat area 5:** the Cave lurker (level 45, 70 HP, hits up to 7). Its boss is The Pale Lurker. Its signature drop, the **lurker scale**, can be set into an enchant to make it 50% stronger. The Magic tab shows that switch once you've found a scale.
+- **Roads:** a levelled town build from the Titanium trial and Construction 25. Each level cuts every trip leg by 1% for you and your hirelings, up to 25 levels (−25%). Level n + 1 costs 300 × 1.1^n crowns, 5 + n bearings and 50 stone, about 29,500 crowns for all 25. This is the late crown sink.
+- **Not built yet:** the Ox cart (Construction 40: bearings, hinges and teak planks), and anything for teak planks beyond the commission board.
+
+**What the 200-hour sim says.** The scripted player now carries on into Cobalt:
+- Mining and Smithing reach 40 at about hours 66–73, around the Titanium trial.
+- The Cobalt pickaxe arrives at hours 87–114.
+- The Cobalt trial lands at hours 150–208. In one trader run it isn't reached by hour 200.
+- **The gate is Crafting 30**, for cutting the four sapphires the set needs. The scripted player only starts training Crafting past 20 after the Titanium trial, and gets there at hours 134–170. A player who trains Crafting earlier gets to Cobalt sooner.
+- Roads get built to levels 9–18 by hour 200. Unspent crowns at hour 200 fall to 1,000–11,000 (from 5,700–19,000), with total earnings about the same (47,000–59,000).
+- Mining and Smithing end around 60–64, because the scripted player mines cobalt for the rest of the run.
+
 ## Magic and enchanting
 
 Magic is the tenth skill and it levels by Enchanting. The Sanctum (Titanium, level 30) opens it, built from firebricks, titanium gears, a Hauler's Ring (Crafting 14) and a cut sapphire (Crafting 30). Its base action time is 12 s, like Smithing, so it reaches level 100 in about 115 hours.

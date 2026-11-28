@@ -1,6 +1,6 @@
 # Adventurescape v0.0.1
 
-A slow idle game with RuneScape-style tiers. This build covers the Bronze, Iron, Steel and Titanium ages: all twelve skills (Mining, Woodcutting, Smithing, Construction, Farming, Fishing, Cooking, Crafting, Herblore, Magic, and Attack and Defence for melee combat in areas 1 to 4); the commission board, Inn and town projects; the first three hirelings with chains and the Workshop.
+A slow idle game with RuneScape-style tiers. This build covers the Bronze, Iron, Steel, Titanium and Cobalt ages: all twelve skills (Mining, Woodcutting, Smithing, Construction, Farming, Fishing, Cooking, Crafting, Herblore, Magic, and Attack and Defence for melee combat in areas 1 to 4); the commission board, Inn and town projects; the first three hirelings with chains and the Workshop.
 
 - Design: `docs/ADVENTURESCAPE_DESIGN.md` (source of truth) and `docs/DESIGN_REVIEW.md` (gaps found and the calls v0.0.1 made).
 - Rules: `src/core/` is pure TypeScript with no DOM. `formulas.ts` holds every balance number.

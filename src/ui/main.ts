@@ -1,6 +1,6 @@
 import './style.css';
 import {
-  HANDCART, CHAINS, altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
+  HANDCART, CHAINS, altarCost, ENEMIES, gearItem, strapCost, roadCost, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from '../core/data';
 import {
@@ -13,7 +13,7 @@ import {
 import {
   OFFLINE_LIMIT_S, burnChance, foodPerFish, healFor, levelCost, haulEfficiency, levelProgress, storageCap, toolPower, tripTime, workbenchSpeed, xpPerAction,
 } from '../core/formulas';
-import {
+import { buildRoad, roadLock,
   DAY_S, Phase, TAPROOM_PER_LEVEL, advance, boardSlots, taproomIncome, toggleSell, buildProject, displayTrophy,
   projectLock, reroll, rerollCost, trophyLock, calendar, catchUp, deliver, deliverLock, innLock, offlineLimit, secondsToRefresh,
   upgradeInn,
@@ -32,6 +32,7 @@ import {
 let state: GameState = loadLocal() ?? newGame();
 const POOL_NAMES: Record<PoolId, string> = { ore: 'Ore and stone', timber: 'Timber', fish: 'Fish', farm: 'Crops and herbs' };
 const ui = {
+  enchScale: false,
   enchTarget: 'tool:pickaxe' as EnchantTarget, enchPool: 'ore' as PoolId, enchTier: 1,
   /** Top tab: work (the selected skill), build, town, crew or achievements. */
   actionsTab: 'work', skill: 'mining' as SkillId, bankTab: 'mining' as SkillId, search: '',
@@ -87,6 +88,7 @@ function nextGoal(): string | null {
   if (!state.trials.includes('steel')) return 'Master Steel.';
   if (!state.projects.includes('bridge')) return 'The far bank needs a bridge.';
   if (!state.trials.includes('titanium')) return 'Master Titanium.';
+  if (!state.trials.includes('cobalt')) return 'Find cobalt in the deep caves and master it.';
   return null;
 }
 let banner = '';
@@ -526,7 +528,8 @@ function renderMagic(): string {
     <div class="row"><div>
       <label class="assign">Target <select data-ench="target" aria-label="Enchant target">${targets}</select></label>
       <label class="assign">Spend <select data-ench="pool" aria-label="Pool to spend">${pools}</select> <select data-ench="tier" aria-label="Tier to spend">${tiers}</select></label>
-      <div class="meta">You have ${stock}.</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+      <div class="meta">You have ${stock}.</div>${lock ? `<div class="lock">${lock}</div>` : ''}
+      ${found(state, 'lurkerScale') ? `<div class="job-btns">${btn('scale', ui.enchScale ? `Setting lurker scales: on (${fmt(have(state, 'lurkerScale'))})` : 'Set a lurker scale in each: off', { primary: ui.enchScale })}</div>` : ''}</div>
       ${active ? '<span class="meta">Enchanting</span>' : btn('enchant', 'Enchant', { disabled: !!lock, primary: !lock })}</div>
     <div class="row${altarReady(state) ? ' active' : ''}"><div><div class="name">🕯️ Overflow altar</div>
       <div class="meta">Raw items the Storehouse can't hold are drawn into the altar instead of lost, if you can channel their tier. It's weaker than enchanting by hand and teaches you nothing.</div>
@@ -717,8 +720,14 @@ function renderTown(): string {
         ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn(`trophy:${m.id}`, 'Display', { disabled: !!lock, primary: !lock })}</div>`;
     }).join('');
   }
+  const rl = roadLock(state);
+  const rc = roadCost(state.roads);
+  const roads = state.trials.includes('titanium') || state.roads > 0
+    ? `<div class="section-label">Roads</div><div class="row"><div><div class="name">🛣️ Roads${state.roads ? ` (level ${state.roads})` : ''}</div>
+      <div class="meta">Paved roads make every trip a little shorter, for you and your crew.</div>${rl === 'Every road is paved' ? '' : `<div class="cost">👑 ${fmt(rc.crowns)} · ${costHtml(rc.items)}</div>`}${rl && rl !== 'Every road is paved' ? `<div class="lock">${rl}</div>` : ''}</div>
+      ${rl === 'Every road is paved' ? '<span class="good">Done</span>' : btn('road', 'Pave', { disabled: !!rl || state.crowns < rc.crowns || !canAfford(state, rc.items) })}</div>` : '';
   return `<div class="rows"><p class="hint">Town projects are one-time builds paid in crowns and materials. Each adds something permanent to the town.</p>
-    <div class="board-head"><span>👑 ${fmt(state.crowns)} crowns</span></div>${projects}${trophies}</div>`;
+    <div class="board-head"><span>👑 ${fmt(state.crowns)} crowns</span></div>${projects}${roads}${trophies}</div>`;
 }
 
 function renderAchievements(): string {
@@ -809,8 +818,8 @@ function render(): void {
   put('top-meta', renderTop());
   put('menu', ui.menuOpen ? `<div class="menu-pop" role="menu"><button data-act="export">Export save</button><button data-act="import">Import save</button><button data-act="reset" class="danger">Reset game…</button></div>` : '');
   put('clock', renderClock());
-  if (!banner && state.trials.includes('titanium') && !state.seenEnd) {
-    banner = '<div class="banner"><div><h3>You\'ve reached the end of v0.0.1</h3><p>The Titanium trial is the last tier in this version. Everything keeps running: keep levelling, fill commissions, build up your crew and town. Cobalt and beyond come in a later version.</p></div><button data-act="seenend">OK</button></div>';
+  if (!banner && state.trials.includes('cobalt') && state.seenEnd !== 'cobalt') {
+    banner = '<div class="banner"><div><h3>You\'ve reached the end of v0.0.1</h3><p>The Cobalt trial is the last tier in this version. Everything keeps running: keep levelling, fill commissions, pave roads, build up your crew and town. Mithril and beyond come in a later version.</p></div><button data-act="seenend">OK</button></div>';
   }
   put('banner', banner);
   put('skills', renderSkills());
@@ -884,13 +893,15 @@ function act(a: string): void {
     case 'workshop': err = upgradeWorkshop(state, x as WorkshopTrack); break;
     case 'altarup': err = upgradeAltar(state); break;
     case 'strap': err = addStrap(state); break;
+    case 'road': err = buildRoad(state); break;
+    case 'scale': ui.enchScale = !ui.enchScale; break;
     case 'bonemeal': state.useBonemeal = !state.useBonemeal; break;
     case 'fight': setJob(state, fightJob(Number(x))); break;
-    case 'seenend': state.seenEnd = true; banner = ''; break;
+    case 'seenend': state.seenEnd = 'cobalt'; banner = ''; break;
     case 'cart': err = buildCart(state); break;
     case 'cartme': err = assignCart(state, 'you', x === 'give'); break;
     case 'cartfor': err = assignCart(state, Number(x), y === 'give'); break;
-    case 'enchant': setJob(state, { kind: 'enchant', target: ui.enchTarget, pool: ui.enchPool, tier: ui.enchTier, t: 0 }); break;
+    case 'enchant': setJob(state, { kind: 'enchant', target: ui.enchTarget, pool: ui.enchPool, tier: ui.enchTier, t: 0, scale: ui.enchScale && found(state, 'lurkerScale') }); break;
     case 'deliver': err = deliver(state, Number(x)); break;
     case 'inn': err = upgradeInn(state); break;
     case 'hire': err = hire(state); break;
