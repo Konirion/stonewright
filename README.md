@@ -24,4 +24,6 @@ Saves live in the browser's localStorage. Use Export save to back one up.
 
 The site is an installable web app. Open https://konirion.github.io/stonewright/ in Chrome on Android, then tap ⋮ → **Add to Home screen** (or **Install app**). It opens full screen with its own icon and plays offline. It shares its save with the site in Chrome, so nothing needs moving.
 
+On an iPhone or iPad, open the same address in Safari, tap Share → **Add to Home Screen**. It works the same way, except that iOS gives the home-screen app its own storage: use Export save in Safari and Import save in the app to bring a game across.
+
 A service worker (`sw.js`, written by `vite.config.ts` at build time) saves this build's files. Each deploy gets a new cache; the next time the app opens online it fetches the new version and offers a Reload.
