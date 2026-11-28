@@ -247,3 +247,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .log-tabs { margin-bottom: 6px; }
 .log-tabs button { font-size: 12px; padding: 2px 8px; }
+/* The action tabs stay on one row (scrolling sideways if the column is narrow) instead of wrapping. */
+.tabs[role="tablist"] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.tabs[role="tablist"]::-webkit-scrollbar { display: none; }
+.tabs[role="tablist"] button { white-space: nowrap; padding: 4px 8px; }

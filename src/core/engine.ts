@@ -169,7 +169,7 @@ export const found = (s: GameState, item: ItemId): boolean => s.found.includes(i
 
 export function recipeLock(s: GameState, r: RecipeDef): string | null {
   if (r.needsFound && !found(s, r.needsFound)) return 'Not discovered yet';
-  if (!s.buildings[r.station]) return `Needs a ${BUILDINGS.find((b) => b.id === r.station)!.name}`;
+  if (!s.buildings[r.station]) return `Needs the ${BUILDINGS.find((b) => b.id === r.station)!.name}`;
   if (level(s, r.skill) < r.level) return `Needs ${SKILL_NAME[r.skill]} ${r.level}`;
   if (r.trial && !s.trials.includes(r.trial)) return `Needs the ${metalById(r.trial).name} trial: forge one of each ${metalById(r.trial).name} gear piece`;
   return null;
@@ -191,7 +191,7 @@ function checkTrials(s: GameState): void {
 
 /** Why the next action can't start for lack of inputs or room, or null. */
 export function recipeShort(s: GameState, r: RecipeDef): string | null {
-  if (!canAfford(s, r.inputs)) return 'Not enough materials in the storehouse';
+  if (!canAfford(s, r.inputs)) return 'Not enough materials';
   for (const [k, v] of Object.entries(r.outputs) as [ItemId, number][]) {
     const cap = itemCap(s, k);
     if (cap !== null && have(s, k) + v > cap + 1e-9) return `${ITEMS[k].name} storehouse is full`;
@@ -321,7 +321,7 @@ export function deposit(s: GameState, w: Worker, rules: WorkerRules): void {
   if (rules.player) s.stats.trips += 1;
   if (lost >= 1) {
     s.lostToCap += lost;
-    log(s, 'Storehouse full: items left on the ground. Upgrade the storehouse or use them up.');
+    log(s, 'The Storehouse is full, so some of what you carried home is left on the ground.');
   } else if (drawn >= 1) {
     hint(s, "The altar hums, drawing in what the Storehouse can't hold.");
   }
@@ -605,7 +605,7 @@ export function enchantLock(s: GameState, target: EnchantTarget, pool: PoolId, t
   if (tier > magicTier(s)) return `Tier ${tier} needs Magic ${(tier - 1) * 10}`;
   if (target.startsWith('ring:') && !s.rings[target.slice(5) as RingId]) return 'Make that ring first';
   const total = rawOfTier(s, pool, tier).reduce((a, x) => a + x.have, 0);
-  if (total < ENCHANT_ITEMS) return `Needs ${ENCHANT_ITEMS} tier-${tier} items from that pool`;
+  if (total < ENCHANT_ITEMS) return `Needs ${ENCHANT_ITEMS} of these to spend`;
   return null;
 }
 
@@ -780,7 +780,7 @@ export function buyBed(s: GameState): string | null {
 export function fishToolLock(s: GameState, id: FishToolId): string | null {
   const t = FISH_TOOLS.find((x) => x.id === id)!;
   if (s.fishTools.includes(id)) return 'Owned';
-  if (!s.buildings.anvil) return 'Needs an Anvil';
+  if (!s.buildings.anvil) return 'Needs the Anvil';
   if (level(s, 'smithing') < t.smithing) return `Needs Smithing ${t.smithing}`;
   if (t.trial && !s.trials.includes(t.trial)) return `Needs the ${metalById(t.trial).name} trial`;
   return null;
@@ -1090,7 +1090,7 @@ export function build(s: GameState, id: BuildingId): string | null {
 export const toolCraftCost = (tier: number): Cost => ({ [METALS[tier - 1].bar]: TOOL_BARS });
 
 export function toolCraftLock(s: GameState, slot: ToolSlot, tier: number): string | null {
-  if (!s.buildings.anvil) return 'Needs an Anvil';
+  if (!s.buildings.anvil) return 'Needs the Anvil';
   if (s.tools[slot].tier >= tier) return 'Owned';
   const m = METALS[tier - 1];
   if (level(s, 'smithing') < m.level) return `Needs Smithing ${m.level}`;
@@ -1118,7 +1118,7 @@ export function toolUpgradeInfo(s: GameState, slot: ToolSlot): { cost: Cost; loc
   const m = METALS[t.tier - 1];
   const part = PARTS.find((p) => p.metal === m.id)!;
   const cost = { [part.id]: toolUpgradeCost(m.rung, t.plus) };
-  return { cost, lock: s.buildings.anvil ? null : 'Needs an Anvil' };
+  return { cost, lock: s.buildings.anvil ? null : 'Needs the Anvil' };
 }
 
 export function upgradeTool(s: GameState, slot: ToolSlot): string | null {
@@ -1165,7 +1165,7 @@ export function upgradeStorehouse(s: GameState, pool: PoolId): string | null {
   pay(s, cost);
   s.storehouse[pool] = n + 1;
   addXp(s, 'construction', (5 + n) * xpPerAction(1));
-  log(s, `${pool === 'ore' ? 'Ore' : 'Timber'} storehouse level ${n + 1}: cap ${storageCap(n + 1)}.`);
+  log(s, `${pool === 'ore' ? 'Ore' : 'Timber'} storehouse level ${n + 1}: it now holds ${storageCap(n + 1)} of each.`);
   return null;
 }
 

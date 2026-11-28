@@ -103,7 +103,7 @@ export function equip(s: GameState, slot: GearSlot, m: MetalDef['id'] | null): s
     const lock = equipLock(s, slot, m);
     if (lock) return lock;
   }
-  if (s.job?.kind === 'fight' && s.job.phase !== 'back' && slot === 'Weapon' && !m) return 'Not mid-fight';
+  if (s.job?.kind === 'fight' && s.job.phase !== 'back' && slot === 'Weapon' && !m) return 'Not in the middle of a fight';
   const old = s.equip[slot];
   if (old) s.bank[gearItem(old, slot)] = have(s, gearItem(old, slot)) + 1;
   if (m) {
@@ -147,7 +147,7 @@ export const areaLoot = (area: number): ItemId[] => [
 export function fightLock(s: GameState, area: number): string | null {
   const e = enemyByArea(area);
   if (!s.buildings.yard) return 'Needs the Training Yard';
-  if (e.project && !s.projects.includes(e.project)) return 'Needs the River Bridge (Town projects)';
+  if (e.project && !s.projects.includes(e.project)) return 'Needs the River Bridge (Town tab)';
   if (!s.equip.Weapon) return 'Wield a weapon first';
   return null;
 }

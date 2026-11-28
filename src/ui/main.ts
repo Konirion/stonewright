@@ -45,6 +45,9 @@ const ui = {
 // ---------- Layout helpers ----------
 
 /** Every unlocked entry, plus only the first locked one: the next thing to reach for, not the whole map. */
+/** "Needs the River Bridge" → "needs the River Bridge": lower-case the first letter only, so names keep their capitals. */
+const lcFirst = (t: string): string => t[0].toLowerCase() + t.slice(1);
+
 function nextLockedOnly<T>(items: T[], locked: (x: T) => boolean): T[] {
   let shown = false;
   return items.filter((x) => {
@@ -257,7 +260,7 @@ function isActive(kind: string, id: string): boolean {
 function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
   if (skill === 'fishing' && !state.buildings.dock) {
     const lock = buildingLock(state, 'dock');
-    return `<div class="rows"><p class="hint">Build a Dock (Build tab) to start Fishing${lock ? `: ${lock.toLowerCase()}` : ''}.</p></div>`;
+    return `<div class="rows"><p class="hint">Build a Dock (Build tab) to start Fishing${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   const group = () =>
     nextLockedOnly(NODES.filter((n) => n.skill === skill).sort((a, b) => a.level - b.level), (n) => !!nodeLock(state, n)).map((n) => {
@@ -285,7 +288,7 @@ function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
 function renderFarming(): string {
   if (!state.buildings.plot) {
     const lock = buildingLock(state, 'plot');
-    return `<div class="rows"><p class="hint">Build the Plot (Build tab) to start Farming${lock ? `: ${lock.toLowerCase()}` : ''}. It comes with 3 beds.</p></div>`;
+    return `<div class="rows"><p class="hint">Build the Plot (Build tab) to start Farming${lock ? `: ${lcFirst(lock)}` : ''}. It comes with 3 beds.</p></div>`;
   }
   const fl = level(state, 'farming');
   const beds = state.beds.map((b, i) => {
@@ -313,7 +316,7 @@ function renderFarming(): string {
 function renderCooking(): string {
   if (!state.buildings.kitchen) {
     const lock = buildingLock(state, 'kitchen');
-    return `<div class="rows"><p class="hint">Build the Kitchen (Build tab) to start Cooking${lock ? `: ${lock.toLowerCase()}` : ''}.</p></div>`;
+    return `<div class="rows"><p class="hint">Build the Kitchen (Build tab) to start Cooking${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   const cl = level(state, 'cooking');
   const rows = nextLockedOnly(DISHES, (d) => !!cookLock(state, d)).map((d) => {
@@ -368,7 +371,7 @@ function recipeRow(r: RecipeDef): string {
 function renderSmithing(): string {
   if (!state.buildings.furnace) {
     const lock = buildingLock(state, 'furnace');
-    return `<div class="rows"><p class="hint">Build a Furnace (Build tab) to start Smithing${lock ? `: ${lock.toLowerCase()}` : ''}.</p></div>`;
+    return `<div class="rows"><p class="hint">Build a Furnace (Build tab) to start Smithing${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   const at = (station: BuildingId, label: string) => {
     const rows = nextLockedOnly(RECIPES.filter((r) => r.skill === 'smithing' && r.station === station && r.group !== 'gear').sort((a, b) => a.level - b.level || a.rung - b.rung), (r) => !!recipeLock(state, r));
@@ -459,7 +462,7 @@ function renderConstruction(): string {
     const n = state.storehouse[p];
     const cost = storehouseCost(p, n);
     return `<div class="row"><div><div class="name">${name} · level ${n}</div>
-      <div class="meta">Cap per item ${fmt(storageCap(n))} → ${fmt(storageCap(n + 1))}</div><div class="cost">${costHtml(cost)}</div></div>
+      <div class="meta">Holds ${fmt(storageCap(n))} of each → ${fmt(storageCap(n + 1))}</div><div class="cost">${costHtml(cost)}</div></div>
       ${btn(`store:${p}`, 'Upgrade', { disabled: !canAfford(state, cost) })}</div>`;
   }).join('');
   const benchSkills = WORKBENCH_SKILLS.filter((k) => skillOpen(k));
@@ -505,7 +508,7 @@ function renderWorkshop(): string {
 function renderCrafting(): string {
   if (!state.buildings.bench) {
     const lock = buildingLock(state, 'bench');
-    return `<div class="rows"><p class="hint">Build the Bench (Build tab) to start Crafting${lock ? `: ${lock.toLowerCase()}` : ''}. Packs are in the Tools & packs tab.</p></div>`;
+    return `<div class="rows"><p class="hint">Build the Bench (Build tab) to start Crafting${lock ? `: ${lcFirst(lock)}` : ''}. Packs are in the Build tab.</p></div>`;
   }
   const recipes = nextLockedOnly(RECIPES.filter((r) => r.skill === 'crafting' && (!r.needsFound || found(state, r.needsFound))), (r) => !!recipeLock(state, r)).map(recipeRow).join('');
   const rings = nextLockedOnly(RINGS, (r) => !state.rings[r.id] && !!ringLock(state, r.id)).map((r) => {
@@ -536,7 +539,7 @@ function renderCrafting(): string {
 function renderMagic(): string {
   if (!state.buildings.sanctum) {
     const lock = buildingLock(state, 'sanctum');
-    return `<div class="rows"><p class="hint">Build the Sanctum (Build tab) to start Magic${lock ? `: ${lock.toLowerCase()}` : ''}. It takes firebricks, titanium gears, a cut sapphire and a Hauler's Ring, which is set into the altar.</p></div>`;
+    return `<div class="rows"><p class="hint">Build the Sanctum (Build tab) to start Magic${lock ? `: ${lcFirst(lock)}` : ''}. It takes firebricks, titanium gears, a cut sapphire and a Hauler's Ring, which is set into the altar.</p></div>`;
   }
   const maxTier = magicTier(state);
   if (ui.enchTier > maxTier) ui.enchTier = maxTier;
@@ -551,7 +554,7 @@ function renderMagic(): string {
   const list = owned.map((t) => {
     const E = state.enchant[t.id] ?? 0;
     const pct = (enchantBonus(state, t.id) * 100).toFixed(1);
-    return `<div class="row"><div><div class="name">✨ ${t.name}</div><div class="meta">E ${E.toFixed(1)} · +${pct}% ${t.effect} (cap +${t.cap * 100}%)</div></div></div>`;
+    return `<div class="row"><div><div class="name">✨ ${t.name}</div><div class="meta">Enchantment ${E.toFixed(1)} · +${pct}% ${t.effect} (up to +${t.cap * 100}%)</div></div></div>`;
   }).join('');
   return `<div class="rows"><p class="hint">Spend raw materials to enchant a target. Deeper Magic lets you draw on rarer ones. Hirelings can't enchant.</p>
     <div class="row"><div>
@@ -610,7 +613,7 @@ function renderCombat(): string {
 function renderHerblore(): string {
   if (!state.buildings.still) {
     const lock = buildingLock(state, 'still');
-    return `<div class="rows"><p class="hint">Build the Still (Build tab) to start Herblore${lock ? `: ${lock.toLowerCase()}` : ''}. Grow Glimmerleaf on the farm from Farming 10.</p></div>`;
+    return `<div class="rows"><p class="hint">Build the Still (Build tab) to start Herblore${lock ? `: ${lcFirst(lock)}` : ''}. Grow Glimmerleaf on the farm from Farming 10.</p></div>`;
   }
   const hl = level(state, 'herblore');
   const brews = RECIPES.filter((r) => r.skill === 'herblore' && (!r.needsFound || found(state, r.needsFound))).map(recipeRow).join('');
@@ -788,7 +791,7 @@ function renderWork(): string {
     const bId = SKILL_BUILDING[sk]!;
     const lock = buildingLock(state, bId);
     const bName = BUILDINGS.find((x) => x.id === bId)!.name;
-    return `<div class="rows"><p class="hint">You haven't discovered this yet. Build the ${bName} (Build tab)${lock && lock !== 'Built' ? `: ${lock.toLowerCase()}` : ''}.</p></div>`;
+    return `<div class="rows"><p class="hint">You haven't discovered this yet. Build the ${bName} (Build tab)${lock && lock !== 'Built' ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   if (sk === 'mining' || sk === 'woodcutting' || sk === 'fishing') return renderGather(sk);
   if (sk === 'smithing') return renderSmithing();

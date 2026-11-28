@@ -138,7 +138,7 @@ export function hire(s: GameState): string | null {
   const h: Hireling = { id: s.nextHirelingId++, name: a.name, story: a.story, job: null, pack: {}, unpaid: false };
   s.hirelings.push(h);
   s.applicant = null;
-  log(s, `Hired ${h.name}. Give them a job in the Hirelings tab.`);
+  log(s, `Hired ${h.name}. Give them a job in the Crew tab.`);
   checkAchievements(s);
   return null;
 }
