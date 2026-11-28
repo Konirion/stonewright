@@ -138,6 +138,12 @@ export interface GameState {
   style: 'accurate' | 'aggressive' | 'defensive' | 'controlled';
   /** Kills in areas 3+ since the last sapphire. */
   combatGemPity: number;
+  /** Kills since each area's last signature drop. */
+  dropPity: Record<number, number>;
+  /** Leather straps on your pack (0 to 5). */
+  straps: number;
+  /** Use bonemeal when planting (on by default). */
+  useBonemeal: boolean;
 }
 
 export function newGame(now = Date.now()): GameState {
@@ -195,6 +201,9 @@ export function newGame(now = Date.now()): GameState {
     equip: {},
     style: 'accurate',
     combatGemPity: 0,
+    dropPity: {},
+    straps: 0,
+    useBonemeal: true,
   };
 }
 

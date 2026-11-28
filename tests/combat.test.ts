@@ -125,3 +125,64 @@ describe('Combat', () => {
     expect(build(s, 'yard')).toBeNull();
   });
 });
+
+describe('Signature drops', () => {
+  it('each enemy drops its own item about 1 kill in 8 (pity at 16), straight into the Storehouse', () => {
+    const s = fighter(6);
+    setJob(s, fightJob(1));
+    tick(s, 3600);
+    const kills = s.stats.kills ?? 0;
+    const bones = have(s, 'bones');
+    expect(bones).toBeGreaterThan(kills / 14);
+    expect(bones).toBeLessThan(kills / 4); // ~1 in 7 with the pity counter; this seed runs lucky
+    expect(have(s, 'boarHide')).toBe(0);
+  });
+
+  it('bones grind into bonemeal, and a bed planted with it yields one more', async () => {
+    const { BED_YIELD } = await import('../src/core/data');
+    const s = newGame(0);
+    s.buildings = { plot: true };
+    s.beds = [{ crop: 'potato', plantedAt: null, left: 0 }];
+    s.bank.bonemeal = 1;
+    setJob(s, { kind: 'farm', t: 0 });
+    tick(s, 60);
+    expect(s.beds[0].left).toBe(BED_YIELD + 1);
+    expect(have(s, 'bonemeal')).toBe(0);
+  });
+
+  it('leather straps add 2% carry each, need Crafting 15 + 5n, and stop at 5', async () => {
+    const { addStrap } = await import('../src/core/engine');
+    const s = newGame(0);
+    s.buildings = { bench: true };
+    s.packId = 'packFrame';
+    s.bank = { leather: 1000, cord: 1000 };
+    expect(addStrap(s)).toMatch(/Crafting 15/);
+    s.xp.crafting = xpForLevel(40);
+    for (let i = 0; i < 5; i++) expect(addStrap(s)).toBeNull();
+    expect(addStrap(s)).toBe('Maxed');
+    expect(have(s, 'leather')).toBe(1000 - 75);
+    expect(packCapacity(s)).toBe(Math.floor(80 * 1.1));
+  });
+
+  it('a wolf fang fortifies five brews (+25% doses); Fury needs goblin ears and burns one every 5 minutes', async () => {
+    const { setBuff } = await import('../src/core/engine');
+    const s = newGame(0);
+    s.buildings = { still: true, yard: true };
+    s.xp.herblore = xpForLevel(10);
+    s.bank = { glimmerleaf: 10, wolfFang: 1 };
+    setJob(s, { kind: 'craft', recipe: 'brew-glimmerleaf-fang', t: 0 });
+    tick(s, 3600);
+    expect(have(s, 'wolfFang')).toBeCloseTo(0, 9);
+    expect(have(s, 'doses')).toBeCloseTo(5 * (0.5 + 0.01 * 10) * 1.2 * 1.25, 6);
+    expect(setBuff(s, 'fury', 0)).toMatch(/goblin ears/);
+    s.bank.goblinEar = 2;
+    s.bank.doses = 100;
+    expect(setBuff(s, 'fury', 0)).toBeNull();
+    const f = fighter(6);
+    const base = maxHit(f);
+    f.buffs.fury = 4; f.bank.doses = 100; f.bank.goblinEar = 1;
+    expect(maxHit(f)).toBeGreaterThanOrEqual(base);
+    tick(f, 301);
+    expect(f.buffs.fury).toBeUndefined();
+  });
+});

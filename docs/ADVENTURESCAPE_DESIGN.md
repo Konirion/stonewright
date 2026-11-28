@@ -605,7 +605,7 @@ dosesPerHerb = (0.5 + 0.01 \times herbloreLevel) \times 1.2^{herbTier-1}
 | IV | 60 | +4% | 4.1 |
 | V | 80 | +5% | 6.6 |
 
-The four buff families are Learning (XP), Harvest (yield), Haste (action speed) and Burden (pack size). Several can run at once and their drains add. Twelve plots of one herb make about 1 to 1.5 doses per minute at mid Herblore, which sustains one tier I buff, so higher tiers run part of the time. Herbs compete with food crops for plots.
+The buff families are Learning (XP), Harvest (yield), Haste (action speed), Burden (pack size) and, from combat, Fury (accuracy and max hit, which also uses goblin ears). Several can run at once and their drains add. Twelve plots of one herb make about 1 to 1.5 doses per minute at mid Herblore, which sustains one tier I buff, so higher tiers run part of the time. Herbs compete with food crops for plots.
 
 **Cooking.** The Kitchen unlocks Cooking. A dish is one fish serving plus one crop, and any fish tier mixes with any crop tier. Dish level is the higher of the fish's and the crop's levels, and XP per action is `levelCost(dish level) ÷ 80`. Food heals HP and feeds hirelings.
 
@@ -730,9 +730,20 @@ Kills and food an hour include walking and eating, at 85% efficiency, with a 50-
 
 Nothing new to gather or sell is added.
 
+**Signature drops.** Each enemy also has one item of its own, 1 kill in 8 with a pity counter at 16, which goes straight to the Storehouse uncapped, like gems. Each one makes an existing system a little better without being required, and only you can get them (hirelings don't fight):
+
+| Area | Enemy | Drop | Use |
+|---|---|---|---|
+| 1 | Quarry rat | Bones | Grind into bonemeal at the Plot (Farming). A bed planted with bonemeal yields 13 instead of 12. On by default; toggle in Farming. |
+| 2 | Hill boar | Boar hide | Tan into leather at the Bench (Crafting 10). Leather straps on your pack give +2% carry each, up to 5 (+10%). Strap n + 1 costs 5(n + 1) leather and 4 cord and needs Crafting 15 + 5n, so 75 leather in all. |
+| 3 | Pit wolf | Wolf fang | A fortified brew (Herblore) uses a fifth of a fang and makes 25% more doses. |
+| 4 | Far-bank goblin | Goblin ear | The Fury potion buff: +1% to +5% accuracy and max hit by tier. It drains doses like the other buffs plus one goblin ear every 5 minutes. |
+
+At about 15 signature drops an hour, an hour of fighting goblins keeps Fury running for about an hour, and the 75 leather for all five straps takes about 5 hours of boars.
+
 **Unlock.** The Training Yard (Titanium age: 6 titanium bars, 20 firebricks, 30 hardwood planks, Cooking 10 and a weapon to train with, after the Kitchen) opens combat. You arrive with Strength already in the 20s or 30s from gathering, so the first areas go quickly. Saves from before Strength existed start it at 1.
 
-**In v0.0.1** areas 1 to 4 are open: the Quarry rat, Hill boar, Pit wolf and Far-bank brigand (across the River Bridge). You bring up to half your pack in your best dishes. The engine's rates land close to the sim: an hour at matched level gives 136 kills and 75 dishes in area 2 (sim: 133 and 71), and 115 kills in area 4 (sim: 109). Strength's +0.5% carry per level is live too.
+**In v0.0.1** areas 1 to 4 are open: the Quarry rat, Hill boar, Pit wolf and Far-bank goblin (across the River Bridge). You bring up to half your pack in your best dishes. The engine's rates land close to the sim: an hour at matched level gives 136 kills and 75 dishes in area 2 (sim: 133 and 71), and 115 kills in area 4 (sim: 109). Strength's +0.5% carry per level is live too.
 
 **Later.** Hooks only for now:
 

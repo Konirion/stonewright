@@ -1,10 +1,10 @@
 import './style.css';
 import {
-  HANDCART, CHAINS, altarCost, ENEMIES, gearItem, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
+  HANDCART, CHAINS, altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from '../core/data';
 import {
-  UNDER_TIER_PENALTY, agilityLevel, assignCart, buildCart, cartLock, freeCarts, hirelingHasCart, nextCartHolder, youHaveCart, shortcutChance, altarReady, setAltar, altarLock, upgradeAltar, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
+  UNDER_TIER_PENALTY, agilityLevel, assignCart, buildCart, cartLock, freeCarts, hirelingHasCart, nextCartHolder, youHaveCart, shortcutChance, altarReady, setAltar, altarLock, upgradeAltar, addStrap, strapLock, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
   build, buildingLock, canAfford, craftPack, craftTool, gatherTime, gatherYield, have,
   headHome, itemCap, level, log, withArticle, leadershipLevel, hirelingRateFor, HIRELING_CARRY, nodeById, nodeLock, packCapacity, packCount, packLock, recipeById, recipeLock,
   recipeShort, recipeTime, setJob, trialProgress, stepDuration, tiersShort, toolCraftCost, toolCraftLock, toolUpgradeInfo,
@@ -298,6 +298,7 @@ function renderFarming(): string {
   return `<div class="rows"><p class="hint">Crops grow while you're away, and wait for you once they're ripe.</p>
     <div class="job-btns">${tending ? '<span class="meta">Tending the farm</span>' : btn('farm', 'Tend the farm', { primary: true })}</div>
     <div class="section-label">Beds (${state.beds.length} of ${maxBeds(fl)})</div>${beds}
+    ${have(state, 'bones') >= 1 || have(state, 'bonemeal') >= 1 ? `<div class="row"><div><div class="name">🥣 Use bonemeal when planting</div><div class="meta">${fmt(have(state, 'bonemeal'))} left · a bed planted with it gives a little more</div></div>${btn('bonemeal', state.useBonemeal ? 'On' : 'Off', { primary: state.useBonemeal })}</div>` : ''}
     <div class="row"><div><div class="name">Dig a new bed</div><div class="cost">${bl === 'All 12 beds built' ? '' : costHtml(bc)}</div>${bl ? `<div class="lock">${bl}</div>` : ''}</div>
       ${btn('bed', 'Dig', { disabled: !!bl || !canAfford(state, bc) })}</div>
     <div class="section-label">At the Plot</div>${RECIPES.filter((r) => r.skill === 'farming').map(recipeRow).join('')}</div>`;
@@ -493,8 +494,13 @@ function renderCrafting(): string {
       <div class="meta">+${(eff * 100).toFixed(2)}% ${r.effect}${up ? '' : ` · next +1: <span class="cost">${costHtml(upCost)}</span>`}</div></div>
       <div class="job-btns">${worn ? '' : btn(`wear:${r.id}`, 'Wear', { primary: true })}${btn(`ringup:${r.id}`, 'Upgrade', { disabled: !!up || !canAfford(state, upCost) })}</div></div>`;
   }).join('');
+  const sl = strapLock(state);
+  const straps = have(state, 'leather') >= 1 || have(state, 'boarHide') >= 1 || state.straps > 0
+    ? `<div class="section-label">Pack straps</div><div class="row"><div><div class="name">🟤 Leather straps${state.straps ? ` ×${state.straps}` : ''}</div>
+      <div class="meta">Each one helps your pack carry a little more.</div>${sl === 'Maxed' ? '' : `<div class="cost">${costHtml(strapCost(state.straps))}</div>`}${sl && sl !== 'Maxed' ? `<div class="lock">${sl}</div>` : ''}</div>
+      ${sl === 'Maxed' ? '<span class="good">Done</span>' : btn('strap', 'Stitch', { disabled: !!sl || !canAfford(state, strapCost(state.straps)) })}</div>` : '';
   return `<div class="rows"><p class="hint">Wear one ring at a time; each remembers its own upgrades.</p>${recipes}
-    <div class="section-label">Rings</div>${rings}</div>`;
+    <div class="section-label">Rings</div>${rings}${straps}</div>`;
 }
 
 function renderMagic(): string {
@@ -761,7 +767,7 @@ function renderActions(): string {
   return tabHtml + body;
 }
 
-const BANK_TABS: SkillId[] = ['mining', 'woodcutting', 'fishing', 'farming', 'smithing', 'cooking', 'crafting', 'herblore', 'construction'];
+const BANK_TABS: SkillId[] = ['mining', 'woodcutting', 'fishing', 'farming', 'smithing', 'cooking', 'crafting', 'herblore', 'construction', 'attack'];
 function renderBank(): string {
   const held = BANK_TABS.filter((t) => Object.values(ITEMS).some((i) => i.tab === t && state.bank[i.id] !== undefined));
   if (held.length && !held.includes(ui.bankTab)) ui.bankTab = held[0];
@@ -876,6 +882,8 @@ function act(a: string): void {
     case 'wear': wearRing(state, x as RingId); break;
     case 'workshop': err = upgradeWorkshop(state, x as WorkshopTrack); break;
     case 'altarup': err = upgradeAltar(state); break;
+    case 'strap': err = addStrap(state); break;
+    case 'bonemeal': state.useBonemeal = !state.useBonemeal; break;
     case 'fight': setJob(state, fightJob(Number(x))); break;
     case 'seenend': state.seenEnd = true; banner = ''; break;
     case 'cart': err = buildCart(state); break;

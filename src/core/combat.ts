@@ -1,9 +1,9 @@
 // Combat (design doc: Combat). Melee only, fought as a job: walk out with food, fight until the food runs out or the
 // pack is full of loot, walk home and deposit. Numbers are tuned in sim/sim8_combat.py. No DOM.
-import { ENEMIES, EnemyDef, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem } from './data';
+import { ENEMIES, EnemyDef, SIGNATURE_DROP, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem } from './data';
 import { healFor, levelFromXp, tripTime } from './formulas';
 import { GameState, Job } from './state';
-import { addXp, deposit, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility } from './engine';
+import { addXp, buffEffect, deposit, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility } from './engine';
 import { AGILITY_ACTIONS_PER_TRIP } from './data';
 import { xpPerAction } from './formulas';
 
@@ -59,9 +59,9 @@ export function armour(s: GameState): number {
   }
   return a * gearMult(s);
 }
-export const accuracy = (s: GameState): number => (level(s, 'attack') + 8) * weaponPower(s);
+export const accuracy = (s: GameState): number => (level(s, 'attack') + 8) * weaponPower(s) * (1 + buffEffect(s, 'fury'));
 export const defenceRating = (s: GameState): number => (level(s, 'defence') + 8) * (1 + 0.25 * armour(s));
-export const maxHit = (s: GameState): number => Math.floor(1 + ((strengthLevel(s) + 8) * weaponPower(s) / 4) * (1 + ringEffect(s, 'melee damage')));
+export const maxHit = (s: GameState): number => Math.floor(1 + ((strengthLevel(s) + 8) * weaponPower(s) / 4) * (1 + ringEffect(s, 'melee damage') + buffEffect(s, 'fury')));
 export const enemyDefence = (e: EnemyDef): number => (e.defence + 8) * (1 + 0.25 * power(e.area));
 export const hitChance = (s: GameState, e: EnemyDef): number => {
   const a = accuracy(s);
@@ -196,6 +196,12 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
       s.bank.sapphire = have(s, 'sapphire') + 1;
       log(s, `The ${e.name.toLowerCase()} dropped a sapphire!`);
     }
+  }
+  // Signature drop: 1 kill in 8, guaranteed by the 16th. It goes straight to the Storehouse (uncapped, like gems).
+  s.dropPity[j.area] = (s.dropPity[j.area] ?? 0) + 1;
+  if (s.dropPity[j.area] >= SIGNATURE_DROP.pity || rand01(s) < SIGNATURE_DROP.chance) {
+    s.dropPity[j.area] = 0;
+    s.bank[e.drop] = have(s, e.drop) + 1;
   }
   j.foe = undefined;
   j.wait = RESPAWN;

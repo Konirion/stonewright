@@ -23,6 +23,7 @@ export const SKILLS: { id: SkillId; name: string; enabled: boolean }[] = [
 
 export type PoolId = 'ore' | 'timber' | 'fish' | 'farm';
 export type ItemId =
+  | 'bones' | 'boarHide' | 'wolfFang' | 'goblinEar' | 'bonemeal' | 'leather'
   | 'stone' | 'clay' | 'coal' | 'bronzeOre' | 'ironOre' | 'softwood' | 'hardwood' | 'charcoal'
   | 'steelBar' | 'hinges' | 'hardPlanks'
   | 'steelWeapon' | 'steelBody' | 'steelShield' | 'steelHelm'
@@ -102,6 +103,13 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   glimmerleaf: { id: 'glimmerleaf', name: 'Glimmerleaf', pool: 'farm', tab: 'farming', icon: '🌿' },
   emberthyme: { id: 'emberthyme', name: 'Emberthyme', pool: 'farm', tab: 'farming', icon: '🌱' },
   doses: { id: 'doses', name: 'Potion doses', tab: 'herblore', icon: '🧪' },
+  // Combat signature drops (Combat: signature drops). Uncapped, like gems.
+  bones: { id: 'bones', name: 'Bones', tab: 'attack', icon: '🦴' },
+  boarHide: { id: 'boarHide', name: 'Boar hide', tab: 'attack', icon: '🐗' },
+  wolfFang: { id: 'wolfFang', name: 'Wolf fang', tab: 'attack', icon: '🦷' },
+  goblinEar: { id: 'goblinEar', name: 'Goblin ear', tab: 'attack', icon: '👂' },
+  bonemeal: { id: 'bonemeal', name: 'Bonemeal', tab: 'farming', icon: '🥣' },
+  leather: { id: 'leather', name: 'Leather', tab: 'crafting', icon: '🟤' },
 };
 
 export type ToolSlot = 'pickaxe' | 'axe';
@@ -272,6 +280,8 @@ export interface RecipeDef {
   group?: 'gear';
   /** Herblore: brewing makes potion doses by formula instead of a fixed output (herb tier). */
   brewTier?: number;
+  /** Herblore: a fortified brew (with a wolf fang) makes this many times the doses. */
+  brewMult?: number;
 }
 export const RECIPES: RecipeDef[] = [
   { id: 'smelt-bronze', name: 'Smelt Bronze bar', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 12, inputs: { bronzeOre: 1, charcoal: 1 }, outputs: { bronzeBar: 1 } },
@@ -306,6 +316,11 @@ export const RECIPES: RecipeDef[] = [
   // Herblore at the Still: dosesPerHerb = (0.5 + 0.01 × Herblore level) × 1.2^(herb tier − 1).
   { id: 'brew-glimmerleaf', name: 'Brew glimmerleaf', skill: 'herblore', station: 'still', level: 1, rung: 2, base: 12, inputs: { glimmerleaf: 1 }, outputs: { doses: 1 }, brewTier: 2 },
   { id: 'brew-emberthyme', name: 'Brew emberthyme', skill: 'herblore', station: 'still', level: 30, rung: 4, base: 12, inputs: { emberthyme: 1 }, outputs: { doses: 1 }, brewTier: 4 },
+  // Combat drops (Combat: signature drops). A wolf fang fortifies 5 brews (+25% doses); hides tan into leather; bones grind into bonemeal.
+  { id: 'brew-glimmerleaf-fang', name: 'Fortified glimmerleaf brew', skill: 'herblore', station: 'still', level: 10, rung: 2, base: 12, inputs: { glimmerleaf: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, brewTier: 2, brewMult: 1.25 },
+  { id: 'brew-emberthyme-fang', name: 'Fortified emberthyme brew', skill: 'herblore', station: 'still', level: 30, rung: 4, base: 12, inputs: { emberthyme: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, brewTier: 4, brewMult: 1.25 },
+  { id: 'tan-leather', name: 'Tan leather', skill: 'crafting', station: 'bench', level: 10, rung: 2, base: 15, inputs: { boarHide: 1 }, outputs: { leather: 1 } },
+  { id: 'grind-bonemeal', name: 'Grind bonemeal', skill: 'farming', station: 'plot', level: 1, rung: 1, base: 12, inputs: { bones: 1 }, outputs: { bonemeal: 1 } },
   ...gearRecipes(),
 ];
 
@@ -450,12 +465,14 @@ export function workshopCost(n: number): Cost {
 }
 
 /** Herblore buffs: a toggle drains potion doses every minute; at 0 doses every buff switches off. */
-export type BuffId = 'learning' | 'harvest' | 'haste' | 'burden';
+export type BuffId = 'learning' | 'harvest' | 'haste' | 'burden' | 'fury';
 export const BUFFS: { id: BuffId; name: string; effect: string }[] = [
   { id: 'learning', name: 'Learning', effect: 'XP' },
   { id: 'harvest', name: 'Harvest', effect: 'gather yield' },
   { id: 'haste', name: 'Haste', effect: 'action speed' },
   { id: 'burden', name: 'Burden', effect: 'pack size' },
+  // Fury: steeped with goblin ears. It drains doses like the others and one goblin ear every 5 minutes.
+  { id: 'fury', name: 'Fury', effect: 'accuracy and max hit in combat; uses goblin ears' },
 ];
 /** Buff tiers I to V: Herblore level, effect, and doses drained per minute. */
 export const BUFF_TIERS = [
@@ -482,10 +499,19 @@ export function storehouseCost(pool: PoolId, n: number): Cost {
  * about 18 s a kill (8% longer per area), a max hit of 15% of a same-level player's HP, and food eaten at about 40%
  * of an hour of cooking at that tier. `accuracy` is their accuracy rating; `defence` is a level.
  */
-export interface EnemyDef { area: number; name: string; level: number; hp: number; maxHit: number; accuracy: number; defence: number; project?: ProjectId }
+export interface EnemyDef { area: number; name: string; level: number; hp: number; maxHit: number; accuracy: number; defence: number; project?: ProjectId; /** Signature drop: 1 kill in 8, pity at 16. */ drop: ItemId }
 export const ENEMIES: EnemyDef[] = [
-  { area: 1, name: 'Quarry rat', level: 6, hp: 8, maxHit: 2, accuracy: 9, defence: 6 },
-  { area: 2, name: 'Hill boar', level: 15, hp: 15, maxHit: 3, accuracy: 8, defence: 15 },
-  { area: 3, name: 'Pit wolf', level: 25, hp: 26, maxHit: 5, accuracy: 8, defence: 25 },
-  { area: 4, name: 'Far-bank brigand', level: 35, hp: 45, maxHit: 6, accuracy: 9, defence: 35, project: 'bridge' },
+  { area: 1, name: 'Quarry rat', level: 6, hp: 8, maxHit: 2, accuracy: 9, defence: 6, drop: 'bones' },
+  { area: 2, name: 'Hill boar', level: 15, hp: 15, maxHit: 3, accuracy: 8, defence: 15, drop: 'boarHide' },
+  { area: 3, name: 'Pit wolf', level: 25, hp: 26, maxHit: 5, accuracy: 8, defence: 25, drop: 'wolfFang' },
+  { area: 4, name: 'Far-bank goblin', level: 35, hp: 45, maxHit: 6, accuracy: 9, defence: 35, project: 'bridge', drop: 'goblinEar' },
 ];
+export const SIGNATURE_DROP = { chance: 1 / 8, pity: 16 };
+/** Leather straps (Crafting): +2% carry each, up to 5. Strap n + 1 costs 5(n + 1) leather and needs Crafting 15 + 5n. */
+export const STRAPS_MAX = 5;
+export const STRAP_CARRY = 0.02;
+export const strapCost = (n: number): Cost => ({ leather: 5 * (n + 1), cord: 4 });
+export const strapLevel = (n: number): number => 15 + 5 * n;
+/** Bonemeal: a bed planted with it yields one more. Fury drains a goblin ear every 5 minutes. */
+export const BONEMEAL_EXTRA = 1;
+export const FURY_EAR_SECONDS = 300;

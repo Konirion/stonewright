@@ -1,7 +1,7 @@
 // Game rules that change state. No DOM.
 import {
   AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, CHAIN_OVERHEAD, ChainId, CROPS, RINGS, RING_MAX_PLUS, RingId,
-  SAPPHIRE, SAWYER_PLANK_TARGET as SAWYER_DEFAULT, SMELTER_BAR_TARGET as SMELTER_DEFAULT, WORKSHOP_MAX, WORKSHOP_TRACKS,
+  BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, SAWYER_PLANK_TARGET as SAWYER_DEFAULT, SMELTER_BAR_TARGET as SMELTER_DEFAULT, WORKSHOP_MAX, WORKSHOP_TRACKS,
   WorkshopTrack, ringUpgradeCost, workshopCost, Cost, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from './data';
@@ -56,7 +56,7 @@ export const itemCap = (s: GameState, item: ItemId): number | null => {
 };
 
 export const packCapacity = (s: GameState): number =>
-  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (strengthLevel(s) - 1)));
+  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (strengthLevel(s) - 1) + STRAP_CARRY * s.straps));
 
 /** Strength: +0.5% pack capacity per level (Attributes). */
 export const STRENGTH_CARRY = 0.005;
@@ -430,6 +430,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       } else {
         bed.plantedAt = s.farmTime;
         bed.left = BED_YIELD;
+        if (s.useBonemeal && have(s, 'bonemeal') >= 1) { s.bank.bonemeal = have(s, 'bonemeal') - 1; bed.left += BONEMEAL_EXTRA; }
         if (rules.player) addXp(s, 'farming', 12 * xpPerAction(crop.rung));
       }
       j.task = undefined;
@@ -520,7 +521,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       j.t = 0;
       pay(s, r.inputs);
       const outputs = r.brewTier
-        ? { doses: (0.5 + 0.01 * level(s, 'herblore')) * 1.2 ** (r.brewTier - 1) }
+        ? { doses: (0.5 + 0.01 * level(s, 'herblore')) * 1.2 ** (r.brewTier - 1) * (r.brewMult ?? 1) }
         : r.outputs;
       for (const [k, v] of Object.entries(outputs) as [ItemId, number][]) {
         s.bank[k] = have(s, k) + v;
@@ -844,6 +845,11 @@ export const buffDrain = (s: GameState): number =>
 function drainBuffs(s: GameState, dt: number): void {
   const drain = buffDrain(s);
   if (!drain) return;
+  if (s.buffs.fury !== undefined) {
+    const ears = have(s, 'goblinEar') - dt / FURY_EAR_SECONDS;
+    if (ears > 0) s.bank.goblinEar = ears;
+    else { s.bank.goblinEar = 0; delete s.buffs.fury; log(s, 'Out of goblin ears: Fury wore off.'); }
+  }
   const left = have(s, 'doses') - (drain * dt) / 60;
   if (left > 0) { s.bank.doses = left; return; }
   s.bank.doses = 0;
@@ -855,7 +861,7 @@ export function buffLock(s: GameState, id: BuffId, tier: number): string | null 
   if (!s.buildings.still) return 'Needs the Still';
   if (level(s, 'herblore') < BUFF_TIERS[tier].herblore) return `Needs Herblore ${BUFF_TIERS[tier].herblore}`;
   if (have(s, 'doses') <= 0) return 'No potion doses';
-  void id;
+  if (id === 'fury' && have(s, 'goblinEar') < 1) return 'Needs goblin ears';
   return null;
 }
 
@@ -961,6 +967,28 @@ export function upgradeWorkshop(s: GameState, track: WorkshopTrack): string | nu
   s.workshop[track] += 1;
   addXp(s, 'construction', (5 + s.workshop[track]) * xpPerAction(1));
   log(s, `${WORKSHOP_TRACKS.find((t) => t.id === track)!.name} level ${s.workshop[track]}.`);
+  return null;
+}
+
+// ---------- Leather straps (Crafting) ----------
+
+export function strapLock(s: GameState): string | null {
+  if (!s.buildings.bench) return 'Needs the Bench';
+  if (s.straps >= STRAPS_MAX) return 'Maxed';
+  if (level(s, 'crafting') < strapLevel(s.straps)) return `Needs Crafting ${strapLevel(s.straps)}`;
+  return null;
+}
+
+/** Stitch another leather strap onto your pack: +2% carry. */
+export function addStrap(s: GameState): string | null {
+  const lock = strapLock(s);
+  if (lock) return lock;
+  const cost = strapCost(s.straps);
+  if (!canAfford(s, cost)) return 'Not enough materials';
+  pay(s, cost);
+  s.straps += 1;
+  addXp(s, 'crafting', 10 * xpPerAction(2));
+  log(s, 'Your pack sits a little easier with another strap.');
   return null;
 }
 
