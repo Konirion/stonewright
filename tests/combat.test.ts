@@ -146,6 +146,7 @@ describe('Signature drops', () => {
   it('bones grind into bonemeal, and a bed planted with it yields one more', async () => {
     const { BED_YIELD } = await import('../src/core/data');
     const s = newGame(0);
+    s.time = 100 * 1200; // Summer, so Spring's extra crop doesn't count
     s.buildings = { plot: true };
     s.beds = [{ crop: 'potato', plantedAt: null, left: 0 }];
     s.bank.bonemeal = 1;

@@ -11,6 +11,7 @@ import {
 } from './formulas';
 import { GameState, Job } from './state';
 import { addStrength, fightStep, leaveFight, maxHp, runFight, strengthLevel } from './combat';
+import { areaTripMult, areaYieldMult, checkQuests, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretFound, tally } from './journal';
 
 const LOG_MAX = 60;
 
@@ -52,7 +53,7 @@ export function pay(s: GameState, cost: Cost): void {
 
 export const itemCap = (s: GameState, item: ItemId): number | null => {
   const pool = ITEMS[item].pool;
-  return pool ? storageCap(s.storehouse[pool]) : null;
+  return pool ? Math.floor(storageCap(s.storehouse[pool]) * (1 + researchAmount(s, 'storage'))) : null;
 };
 
 export const packCapacity = (s: GameState): number =>
@@ -146,11 +147,13 @@ export function gatherTime(s: GameState, n: NodeDef): number {
 }
 
 export const gatherYield = (s: GameState, n: NodeDef): number =>
-  1 + yieldBonus(level(s, n.skill)) + ringEffect(s, 'gather yield') + buffEffect(s, 'harvest');
+  (1 + yieldBonus(level(s, n.skill)) + ringEffect(s, 'gather yield') + buffEffect(s, 'harvest')) * areaYieldMult(s, n);
 
 /** Workbench speed multiplier for a skill (1 if it has no workbench). */
 export function speedFor(s: GameState, skill: SkillId): number {
-  return (WORKBENCH_SKILLS as readonly string[]).includes(skill) ? workbenchSpeed(s.workbench[skill as WorkbenchSkill]) : 1;
+  const bench = (WORKBENCH_SKILLS as readonly string[]).includes(skill) ? workbenchSpeed(s.workbench[skill as WorkbenchSkill]) : 1;
+  // Journal: research, the season and today's event each add a little (all small and additive).
+  return bench * (1 + researchAmount(s, 'speed', skill) + seasonSpeed(s, skill) + eventSpeed(s, skill));
 }
 
 // ---------- Station recipes (smelt, forge, saw, charcoal) ----------
@@ -180,14 +183,7 @@ export function trialProgress(s: GameState, metal: string): number {
   return GEAR_PIECES.filter((p) => s.made.includes(gearItem(metal as 'bronze', p.slot)) || have(s, gearItem(metal as 'bronze', p.slot)) >= 1).length;
 }
 
-function checkTrials(s: GameState): void {
-  for (const m of METALS) {
-    if (s.trials.includes(m.id) || trialProgress(s, m.id) < GEAR_PIECES.length) continue;
-    s.trials.push(m.id);
-    const next = METALS[METALS.indexOf(m) + 1];
-    log(s, `${m.name} trial complete: you forged the full set.${next ? ` ${next.name} is unlocked.` : ''}`);
-  }
-}
+// Trials are finished by tier quests now (journal.ts: checkQuests).
 
 /** Why the next action can't start for lack of inputs or room, or null. */
 export function recipeShort(s: GameState, r: RecipeDef): string | null {
@@ -335,7 +331,7 @@ export function stepDuration(s: GameState, job: Job, player = true): number {
 function stepDurationFor(s: GameState, job: Job, player: boolean, tripMult = 1): number {
   let d = baseStepDuration(s, job);
   if (job.kind === 'fight') return fightStep(s, job);
-  if (job.kind === 'gather' && job.phase !== 'gather') d *= tripMult * (job.short ? 0.5 : 1) * (1 - ROAD_STEP * s.roads);
+  if (job.kind === 'gather' && job.phase !== 'gather') d *= tripMult * (job.short ? 0.5 : 1) * (1 - ROAD_STEP * s.roads) * areaTripMult(s, nodeById(job.node).rung);
   if (!player) return d;
   const trip = job.kind === 'gather' && job.phase !== 'gather' ? 1 - ringEffect(s, 'trip time') : 1;
   return (d * trip) / (1 + buffEffect(s, 'haste'));
@@ -439,6 +435,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       const crop = cropById(bed.crop);
       if (j.task === 'harvest') {
         addToStorehouse(s, crop.id, crop.use === 'Food' ? FOOD_CROP_PER_PICK : 1);
+        tally(s, crop.id, crop.use === 'Food' ? FOOD_CROP_PER_PICK : 1); // your crew's work counts too
         s.stats.crops += 1;
         bed.left -= 1;
         // Farming XP is per bed: 5 actions per harvested item and 12 for planting (review #4).
@@ -446,7 +443,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         if (bed.left <= 0) { bed.plantedAt = null; bed.left = 0; }
       } else {
         bed.plantedAt = s.farmTime;
-        bed.left = BED_YIELD;
+        bed.left = BED_YIELD + (season(s) === 'Spring' ? 1 : 0); // Seasons: beds planted in spring give one more
         if (s.useBonemeal && have(s, 'bonemeal') >= 1) { s.bank.bonemeal = have(s, 'bonemeal') - 1; bed.left += BONEMEAL_EXTRA; }
         if (rules.player) addXp(s, 'farming', 12 * xpPerAction(crop.rung));
       }
@@ -476,9 +473,11 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       dt -= need;
       j.t = 0;
       pay(s, cookInputs(s, d));
-      const burnt = rollUnder(s, burnChance(level(s, 'cooking'), d.level));
+      const burnAdj = researchAmount(s, 'burn') + (season(s) === 'Winter' ? 0.03 : 0);
+      const burnt = rollUnder(s, Math.max(0.01, burnChance(level(s, 'cooking'), d.level) - burnAdj));
       if (!burnt) {
         s.bank[d.id] = have(s, d.id) + 1;
+        tally(s, d.id);
         s.stats.dishes += 1;
         if (!s.made.includes(d.id)) s.made.push(d.id);
       }
@@ -511,18 +510,25 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         j.short = undefined;
       } else if (j.phase === 'gather') {
         // Hirelings have no levels, so no yield bonus and no skill XP (Hirelings: what they do).
-        w.pack[n.item] = (w.pack[n.item] ?? 0) + (rules.player ? gatherYield(s, n) : 1);
+        const got = rules.player ? gatherYield(s, n) : 1;
+        // Drop as you go (you only): no hauling, so no trips home, just XP.
+        if (!(rules.player && s.dropMode)) w.pack[n.item] = (w.pack[n.item] ?? 0) + got;
+        tally(s, n.item, got);
         if (n.skill === 'fishing') {
           s.stats.fish += 1;
           const b = biting(s, n);
           const fish = ITEMS[n.item].name.toLowerCase();
           if (rules.player && b && !j.biting) hint(s, `The ${fish} are biting.`);
           j.biting = b;
+          if (rules.player && j.frenzy && dayPhase(s) === 'Night' && !s.secrets.includes('moonpearl') && rollUnder(s, 1 / 400)) {
+            secretFound(s, 'moonpearl');
+            hint(s, 'Something pale glints in your net and will not stop glowing.');
+          }
           // Frenzies happen only while they're biting.
           if (j.frenzy && (!b || --j.frenzy <= 0)) {
             j.frenzy = undefined;
             if (rules.player) hint(s, 'The frenzy dies down.');
-          } else if (b && !j.frenzy && rollUnder(s, have(s, 'lures') >= 1 ? FRENZY.lureChance : FRENZY.chance)) {
+          } else if (b && !j.frenzy && rollUnder(s, (have(s, 'lures') >= 1 ? FRENZY.lureChance : FRENZY.chance) * frenzyMult(s, n))) {
             if (have(s, 'lures') >= 1) s.bank.lures = have(s, 'lures') - 1; // a lure is used up by the frenzy it drew
             j.frenzy = FRENZY.catches;
             s.stats.frenzies = (s.stats.frenzies ?? 0) + 1;
@@ -531,7 +537,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         }
         if (n.skill === 'mining' && n.rung >= SAPPHIRE.minRung && level(s, 'mining') >= SAPPHIRE.mining) {
           s.sapphirePity += 1;
-          if (s.sapphirePity >= SAPPHIRE.pity || rollUnder(s, SAPPHIRE.chance)) {
+          if (s.sapphirePity >= SAPPHIRE.pity || rollUnder(s, SAPPHIRE.chance * gemMult(s, n.rung, 'sapphire'))) {
             s.sapphirePity = 0;
             s.bank.sapphire = have(s, 'sapphire') + 1;
             log(s, `${rules.name ? `${rules.name} found` : 'You found'} a sapphire!`);
@@ -539,7 +545,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         }
         if (n.skill === 'mining' && n.rung >= RUBY.minRung && level(s, 'mining') >= RUBY.mining) {
           s.rubyPity += 1;
-          if (s.rubyPity >= RUBY.pity || rollUnder(s, RUBY.chance)) {
+          if (s.rubyPity >= RUBY.pity || rollUnder(s, RUBY.chance * gemMult(s, n.rung, 'ruby'))) {
             s.rubyPity = 0;
             s.bank.ruby = have(s, 'ruby') + 1;
             log(s, `${rules.name ? `${rules.name} found` : 'You found'} a ruby!`);
@@ -566,10 +572,11 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       j.t = 0;
       pay(s, r.inputs);
       const outputs = r.brewTier
-        ? { doses: (0.5 + 0.01 * level(s, 'herblore')) * 1.2 ** (r.brewTier - 1) * (r.brewMult ?? 1) }
+        ? { doses: (0.5 + 0.01 * level(s, 'herblore')) * 1.2 ** (r.brewTier - 1) * (r.brewMult ?? 1) * (1 + researchAmount(s, 'doses')) }
         : r.outputs;
       for (const [k, v] of Object.entries(outputs) as [ItemId, number][]) {
         s.bank[k] = have(s, k) + v;
+        tally(s, k, v);
         if (k === 'planks') s.stats.planks += v;
         if (SELLABLE.includes(k) && !s.made.includes(k)) s.made.push(k);
       }
@@ -579,7 +586,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         log(s, `A trader in town admires your ${ITEMS[Object.keys(r.outputs)[0] as ItemId].name.toLowerCase()}. The commission board is open.`);
       }
       if (rules.player) addXp(s, r.skill, xpPerAction(r.rung) * (r.xpMult ?? 1));
-      if (r.group === 'gear') checkTrials(s);
+      if (r.group === 'gear') checkQuests(s);
     }
   }
   return dt;
@@ -852,7 +859,7 @@ export function addLeadership(s: GameState, xp: number): void {
 
 /** Hirelings: rate = 20% + 0.1 points per Leadership level (+ Mentors later), capped at 40%. */
 export const hirelingRate = (s: GameState): number =>
-  Math.min(0.4, 0.2 + 0.001 * leadershipLevel(s) + WORKSHOP_STEP * s.workshop.mentors);
+  Math.min(0.4, 0.2 + 0.001 * leadershipLevel(s) + WORKSHOP_STEP * s.workshop.mentors + researchAmount(s, 'hireRate'));
 
 /**
  * A hireling who ate one of your dishes today works faster: +4 points of rate, +2 more per dish tier above the first
@@ -895,7 +902,7 @@ export function tick(s: GameState, dt: number): void {
     h.dayTier = Math.max(h.dayTier ?? 1, jobRung(rungJob)); // wages bill the best job of the day
     addLeadership(s, (LEADERSHIP_ACTIONS_PER_HOUR * fedMult * xpPerAction(jobRung(rungJob)) * dt) / 3600);
     if (h.job.kind === 'chain') runChain(s, h, dt * hirelingRateFor(s, h) * racks * CHAIN_OVERHEAD);
-    else runWorker(s, h, hirelingRules(s, s.hirelings.indexOf(h)), dt * hirelingRateFor(s, h) * racks);
+    else runWorker(s, h, hirelingRules(s, s.hirelings.indexOf(h)), dt * hirelingRateFor(s, h) * racks * (h.job.kind === 'gather' ? hirelingAreaMult(s, nodeById(h.job.node).rung) : 1));
   }
   drainBuffs(s, dt);
 }

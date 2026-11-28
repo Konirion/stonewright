@@ -14,6 +14,7 @@ describe('Bronze age bootstrap', () => {
   it('the Bronze set trial unlocks Iron, and gear gives one action of XP per bar', () => {
     const s = newGame(0);
     s.buildings = { furnace: true, anvil: true, sawpit: true };
+    s.tools.pickaxe = { tier: 1, plus: 0 }; // the First Forge quest also asks for a Bronze pickaxe
     s.xp.smithing = 1e6; // Smithing well past 10
     s.bank = { bronzeBar: 24 };
     expect(recipeLock(s, recipeById('smelt-iron'))).toMatch(/Bronze trial/);

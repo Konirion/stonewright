@@ -821,15 +821,105 @@ At about 15 signature drops an hour, an hour of fighting goblins keeps Fury runn
 - Ranged.
 - Herblore's Haste and Learning potions working in combat.
 
-## Ascension
+## The Journal (built 2026-11-28)
 
-Ascension resets skills and gear and gives a small, stacking final multiplier, so a full run gets faster over time without making early game trivial. It unlocks after you clear the final tier trial in at least one skill. Camps are kept by default (open question below).
+A Journal tab replaces the Achievements tab. It holds the quest you're on, area diaries, research, secrets, and the achievements (folded). Tallies of what you and your crew gather, make, cook and beat drive the quests and diaries; your hirelings' work counts, since it's your operation. Saves from before the Journal start the tally from what's in the Storehouse.
 
-```latex
-bonus = 0.01 \times \sum_{runs} agesCleared \qquad offlineLimit = 4\,h + 10\,\text{min} \times ascensions
-```
+**Tier quests.** Each tier's trial is now a short quest with a few main-line steps, finished in order. Each quest ends with the full gear set and pays a few crowns.
 
-An age is cleared by its tier trial; rungs 8 and 10 have a mastery trial instead (the previous metal's full set at +10). Partial runs still count. If each run clears all 10 ages, bonus is +10% per ascension, applied to speed and XP after every other bonus. Dividing the 926-hour baseline by the multiplier gives about 842 hours after 1 ascension, 618 after 5, 463 after 10 and 309 after 20. These ignore hirelings and potions, which shorten runs further.
+| Quest | Steps | Unlocks |
+|---|---|---|
+| First Forge | Build a Furnace and an Anvil; forge a Bronze pickaxe; forge every Bronze piece | Iron |
+| Down the Vein | Mine 40 iron ore; forge 30 nails; forge every Iron piece | Steel |
+| Coal and Fire | Mine 100 coal; smelt 10 steel bars; forge every Steel piece | Titanium |
+| Across the River | Build the River Bridge; forge a Titanium pickaxe; forge every Titanium piece | Cobalt |
+| Into the Deep | Forge 40 bearings; forge a Cobalt pickaxe; forge every Cobalt piece | (end of this version) |
+
+Steps stay on the main line (soft gates). In the sim the quests cost a little time: the Steel trial moved from about 29 to 29–35 hours and Titanium from about 70–86 to 73–99.
+
+**Area diaries.** Each area you can reach has a diary of four tasks: mine, chop or fish there, harvest its crop, and beat its boss. Each gives a different lasting boon, shown only once you finish it.
+
+| Area | Diary | Boon |
+|---|---|---|
+| 1 | Quarry and Pines | Trips there 10% shorter |
+| 2 | The Hills | Gathering there 5% heavier |
+| 3 | The Coal Pits | Sapphires 25% more often there |
+| 4 | The Far Bank | Hirelings 5% faster there |
+| 5 | The Deep Caves | Tuna frenzies twice as likely; rubies 25% more common |
+
+**Research.** Named upgrades bought with crowns and materials, in the Kittens style. Each shows up once its gate is met (a skill level, Leadership or commissions delivered), and the next locked one is hinted at. All are small and additive:
+
+| Research | Gate | Effect |
+|---|---|---|
+| The Farmer's Almanac | Farming 5 | Reveals the seasons and their effects |
+| Whetstones | Mining 12 | Mining and woodcutting 3% faster |
+| Better Bellows | Smithing 15 | Smithing 3% faster |
+| Ledgers | 25 commissions | Commissions pay 3% more |
+| Tide Tables | Fishing 15 | Fishing 3% faster |
+| Kitchen Notes | Cooking 15 | Burn chance 2 points lower |
+| An Herbal | Herblore 15 | 5% more doses |
+| Surveyor's Chain | Construction 20 | Every trip 2% shorter |
+| Weapon Drills | Attack 15 | Accuracy 3% better |
+| Foreman's Notes | Leadership 25 | Hirelings +1 point of rate |
+| Storehouse Shelving | Construction 25 | Raw items hold 5% more |
+| Deep-Mine Charts | Mining 35 | Gems 20% more often |
+
+**Seasons.** A year is 365 in-game days (about 122 real hours), so each season lasts about 30 hours. The effects always apply, but the clock shows the season, its tooltip explains the effect, and the turn of a season is logged only once you've studied the Almanac:
+- **Spring:** beds planted give one more.
+- **Summer:** fishing 10% faster.
+- **Autumn:** woodcutting 10% faster.
+- **Winter:** the taproom pays 1.5×, and cooking burns 3 points less.
+
+**Town events.** Each Morning there's a 20% chance of one event, lasting a day. It's logged in character and shown in the top bar:
+- **A caravan:** the taproom pays double.
+- **Fair day:** commissions pay 15% more.
+- **A tinker:** mining and woodcutting 10% faster.
+- **A storm:** fishing 15% slower.
+- **Warm rain:** every growing bed gets one more crop.
+
+**Secrets.** Rare, found by chance, once each, and listed in the Journal only once found:
+- **The ghost light:** 1 Morning in 400, once you have an Anvil. Smithing is 2% faster for good.
+- **A moonpearl:** 1 catch in 400 during a night frenzy.
+- **A rat's map:** 1 quarry-rat kill in 3,000. It leads to 300 crowns.
+
+**Training trade-off: drop as you go.** Each gathering tab has a Haul / Drop toggle. Dropping means you never fill your pack and never walk home, so all your time goes into gathering. You get more XP an hour, especially in far areas where trips are long, but nothing to keep. Your gathering still counts for quests and diaries, and gems still drop. This is the RuneScape "power-mining" choice. Other trade-offs already in the game:
+- The deep iron vein (tier-3 XP, slower ore) against the iron vein.
+- Lures (better Crafting XP, and useful) against silver jewelry.
+- Gear (Smithing XP and commission crowns) against parts (cheaper and useful).
+- Cooking a dish you've only just unlocked (more XP, more burns) against one you've mastered.
+
+## Ascension (draft, 2026-11-28, not built)
+
+**Retirement.** Once you finish the last quest in the version (Into the Deep, for now), you can retire. You hand the forge to an apprentice and start a new run with a small permanent bonus. It's the Kittens-style prestige loop, framed in the world so the reset makes sense.
+
+**What resets:**
+- Skills, attributes (Strength, Agility, Leadership), items, crowns.
+- Buildings, camps, tools, gear and rings.
+- Town projects and Roads.
+- Hirelings, quests and diaries.
+
+**What carries over:**
+- Achievements and secrets.
+- The Trophy Hall's displayed sets, kept as your legacy.
+- Research you've marked as "kept" (see Heirlooms).
+- The calendar year and the number of times you've retired.
+
+**The bonus.** As the doc already set out, +1% per age cleared, over all runs, applied to speed and XP after every other bonus. Clearing all five ages in this version gives +5% per retirement. The offline limit also grows by 10 minutes per retirement, up to the 24-hour hard cap.
+
+**Heirlooms (Legacy points).** Each retirement also earns Legacy points: 1 per quest finished, 1 per diary, and 1 per 5 achievements. You spend them on a short list of permanent starting perks, so each run starts a little further along and feels different:
+- Start with a Satchel (2 points).
+- Keep one researched book through retirement (3 points each, chosen when you retire).
+- Your first hireling's fee is waived (3 points).
+- Start knowing the Almanac (2 points).
+- One extra starting farm bed (2 points).
+- A worn but sturdy Bronze pickaxe and axe at the start (2 points).
+
+**Pacing estimate.** With the sim's first run reaching the Cobalt trial at about 150–200 hours, +5% per retirement plus the heirlooms would make the second run about 15–20% faster: the opening heirlooms save several hours on top of the 5%. By the fifth run it would be about 30% faster. This needs a sim pass once it's built.
+
+**Open questions:**
+- Should hirelings be kept? One kept hireling as an heirloom is a strong option.
+- Is +5% per retirement too small while only five ages exist? Raising it to +2% per age (+10% per run) until Mithril arrives is a fallback.
+- Should the first retirement need more than the last quest, such as total level 500, so it isn't rushed?
 
 ## Simulation results and tuning notes
 

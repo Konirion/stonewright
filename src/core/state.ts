@@ -159,6 +159,16 @@ export interface GameState {
   rubyPity: number;
   /** Road levels (Construction): -1% trip time each. */
   roads: number;
+  /** Journal: how much of each thing you've gathered, made, cooked or beaten (quests and diaries read it). */
+  tally: Record<string, number>;
+  /** Journal: research done, area diaries finished, secrets found. */
+  research: string[];
+  diaries: number[];
+  secrets: string[];
+  /** Today's town event, if any. */
+  event: { id: string; until: number } | null;
+  /** Gathering: drop what you gather instead of hauling it home (more XP, no items). */
+  dropMode: boolean;
 }
 
 export function newGame(now = Date.now()): GameState {
@@ -223,6 +233,12 @@ export function newGame(now = Date.now()): GameState {
     bosses: {},
     rubyPity: 0,
     roads: 0,
+    tally: {},
+    research: [],
+    diaries: [],
+    secrets: [],
+    event: null,
+    dropMode: false,
   };
 }
 
@@ -278,6 +294,8 @@ export function deserialize(raw: string): GameState | null {
       job: migrateJob(data.job),
       hirelings: (data.hirelings ?? []).map((h: any) => ({ ...h, job: migrateJob(h.job) })),
       bank: migrateBank(data.bank ?? {}),
+      // Saves from before the Journal: start the tally from what's in the Storehouse, so quests don't start from zero.
+      tally: data.tally ?? Object.fromEntries(Object.entries(migrateBank(data.bank ?? {})).map(([k, v]) => [k, Math.floor(v as number)])),
     };
   } catch {
     return null;

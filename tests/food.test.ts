@@ -31,6 +31,8 @@ describe('Farming', () => {
 
   it('plant, grow for 2 hours, harvest 12 per bed; XP is 12 actions per planting and 5 per item', () => {
     const s = withPlot();
+    s.time = 100 * 1200; // Summer: beds planted in Spring give one more
+    s.event = { id: 'none', until: 1e12 }; // no town events (warm rain adds to the beds)
     const x0 = (s.xp.farming = xpForLevel(20)); // past the early-level boost, so XP is exact
     setJob(s, { kind: 'farm', t: 0 });
     advance(s, 3 * 30 + 1); // plant 3 beds

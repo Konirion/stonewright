@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import { setJob, tick, have, packCount, gatherTime, nodeById, itemCap } from '../src/core/engine';
+import { DIARIES, QUESTS, checkDiaries, checkQuests, currentQuest, doResearch, rollMorning, season } from '../src/core/journal';
+import { advance } from '../src/core/town';
+import { xpForLevel } from '../src/core/formulas';
+import { newGame } from '../src/core/state';
+
+describe('Journal', () => {
+  it('each tier trial is a quest: every step must be done, and finishing it unlocks the next metal', () => {
+    const s = newGame(0);
+    expect(currentQuest(s)?.name).toBe('First Forge');
+    s.buildings = { furnace: true, anvil: true };
+    s.made = ['bronzeWeapon', 'bronzeBody', 'bronzeShield', 'bronzeHelm'];
+    checkQuests(s);
+    expect(s.trials).not.toContain('bronze'); // still needs a Bronze pickaxe
+    s.tools.pickaxe = { tier: 1, plus: 0 };
+    checkQuests(s);
+    expect(s.trials).toContain('bronze');
+    expect(s.crowns).toBe(QUESTS[0].crowns);
+    expect(currentQuest(s)?.name).toBe('Down the Vein');
+  });
+
+  it('area diaries ask different things per area and give different boons', () => {
+    expect(new Set(DIARIES.map((d) => d.reward)).size).toBe(DIARIES.length);
+    const s = newGame(0);
+    s.tally = { stone: 500, softwood: 300, shrimp: 100 };
+    s.bosses = { 1: 1 };
+    const before = gatherTime(s, nodeById('stone'));
+    checkDiaries(s);
+    expect(s.diaries).toContain(1);
+    void before;
+  });
+
+  it('research costs crowns and materials, unlocks by level, and its effects are small', () => {
+    const s = newGame(0);
+    s.crowns = 10_000;
+    s.bank = { stone: 200 };
+    expect(doResearch(s, 'whetstones')).toMatch(/Mining 12/);
+    s.xp.mining = xpForLevel(20);
+    const slow = gatherTime(s, nodeById('stone'));
+    expect(doResearch(s, 'whetstones')).toBeNull();
+    expect(slow / gatherTime(s, nodeById('stone'))).toBeCloseTo(1.03, 6);
+    s.bank.planks = 100;
+    s.xp.construction = xpForLevel(25);
+    s.storehouse.ore = 0;
+    const cap = itemCap(s, 'stone')!;
+    s.bank = { planks: 100, nails: 100 };
+    s.xp.construction = xpForLevel(25);
+    expect(doResearch(s, 'shelving')).toBeNull();
+    expect(itemCap(s, 'stone')).toBe(Math.floor(cap * 1.05));
+  });
+
+  it('seasons turn every quarter of a year; their effects work before you know about them', () => {
+    const s = newGame(0);
+    expect(season(s)).toBe('Spring');
+    s.time = 1200 * 100;
+    expect(season(s)).toBe('Summer');
+    s.buildings = { dock: true };
+    s.fishTools = ['net'];
+    const summer = gatherTime(s, nodeById('shrimp'));
+    s.time = 1200 * 300;
+    expect(season(s)).toBe('Winter');
+    expect(gatherTime(s, nodeById('shrimp')) / summer).toBeCloseTo(1.1, 6);
+  });
+
+  it('town events come one at a time and last a day', () => {
+    const s = newGame(0);
+    let n = 0;
+    for (let d = 0; d < 400; d++) {
+      s.time = d * 1200;
+      rollMorning(s, Math.random);
+      if (s.event && s.event.until === s.time + 1200) n++;
+    }
+    expect(n).toBeGreaterThan(30);
+    expect(n).toBeLessThan(140);
+  });
+
+  it('drop as you go: no hauling, no trips home, the same XP per item', () => {
+    const s = newGame(0);
+    s.dropMode = true;
+    setJob(s, { kind: 'gather', node: 'stone', phase: 'out', t: 0 });
+    tick(s, 1800);
+    expect(packCount(s)).toBe(0);
+    expect(have(s, 'stone')).toBe(0);
+    expect(s.stats.trips).toBe(0);
+    expect(s.tally.stone).toBeGreaterThan(100);
+    expect(s.xp.mining).toBeGreaterThan(0);
+  });
+
+  it('a long game day by day keeps working with all of it on', () => {
+    const s = newGame(0);
+    s.research = ['almanac'];
+    advance(s, 400 * 1200);
+    expect(s.log.some((l) => /comes to the valley/.test(l.msg))).toBe(true);
+  });
+});

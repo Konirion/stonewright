@@ -3,6 +3,7 @@
 import { ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, INN_MAX_SLOT_LEVELS, PLANT_SECONDS, ITEMS, ItemId, METALS, NODES, PROJECTS, ProjectId, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
 import { addLeadership, addXp, canAfford, have, hirelingRate, hirelingRateFor, level, log, pay, tick } from './engine';
 import { checkAchievements, checkApplicant, payWages } from './hirelings';
+import { checkDiaries, checkQuests, eventOn, researchAmount, rollMorning, season } from './journal';
 import { BASE_ACTION, OFFLINE_LIMIT_S, actionTime, foodPerFish, rungForLevel, xpPerAction } from './formulas';
 import { Commission, GameState } from './state';
 
@@ -154,7 +155,8 @@ export function deliverLock(s: GameState, c: Commission): string | null {
 
 /** Hand over a commission's goods and collect `share` of its reward. */
 function settle(s: GameState, c: Commission, share: number): number {
-  const paid = Math.round(c.reward * share);
+  // Journal: Ledgers research and fair days pay a little more.
+  const paid = Math.round(c.reward * share * (1 + researchAmount(s, 'commissions') + (eventOn(s, 'fair') ? 0.15 : 0)));
   pay(s, { [c.item]: c.qty });
   s.crowns += paid;
   s.stats.commissions += 1;
@@ -349,12 +351,15 @@ export function advance(s: GameState, dt: number): void {
       // Each Morning: traders sell from the fresh board, the taproom pays out, then wages are due.
       for (let d = s.wageDay; d < day; d++) {
         runTraders(s);
-        s.crowns += taproomIncome(s);
+        s.crowns += taproomIncome(s) * (eventOn(s, 'caravan') ? 2 : 1) * (season(s) === 'Winter' ? 1.5 : 1);
+        rollMorning(s, rng(s.seed ^ Math.imul(d + 1, 40503)));
         payWages(s);
       }
       s.wageDay = day;
     }
     checkAchievements(s);
+    checkQuests(s);
+    checkDiaries(s);
     checkApplicant(s, idx);
   }
 }

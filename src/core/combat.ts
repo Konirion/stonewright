@@ -5,6 +5,7 @@ import { healFor, levelFromXp, tripTime } from './formulas';
 import { GameState, Job } from './state';
 import { addXp, buffEffect, deposit, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility } from './engine';
 import { AGILITY_ACTIONS_PER_TRIP } from './data';
+import { areaTripMult, researchAmount, secretFound, tally } from './journal';
 import { xpPerAction } from './formulas';
 
 export type GearSlot = (typeof GEAR_PIECES)[number]['slot'];
@@ -75,7 +76,7 @@ export function armour(s: GameState): number {
   }
   return a * gearMult(s);
 }
-export const accuracy = (s: GameState): number => (level(s, 'attack') + 8) * weaponPower(s) * (1 + buffEffect(s, 'fury'));
+export const accuracy = (s: GameState): number => (level(s, 'attack') + 8) * weaponPower(s) * (1 + buffEffect(s, 'fury') + researchAmount(s, 'accuracy'));
 export const defenceRating = (s: GameState): number => (level(s, 'defence') + 8) * (1 + 0.25 * armour(s));
 export const maxHit = (s: GameState): number => Math.floor(1 + ((strengthLevel(s) + 8) * weaponPower(s) / 4) * (1 + ringEffect(s, 'melee damage') + buffEffect(s, 'fury')));
 export const enemyDefence = (e: EnemyDef): number => (e.defence + 8) * (1 + 0.25 * power(e.area));
@@ -159,7 +160,7 @@ type FightJob = Extract<Job, { kind: 'fight' }>;
 function legTime(s: GameState, j: FightJob): number {
   // The same trips as gathering, with the Handcart, the Wayfarer's Ring and Haste.
   const cart = s.cartHolders.includes('you') ? 0.85 : 1;
-  return (tripTime(j.area) / 2) * cart * (1 - ringEffect(s, 'trip time')) * (1 - 0.01 * s.roads);
+  return (tripTime(j.area) / 2) * cart * (1 - ringEffect(s, 'trip time')) * (1 - 0.01 * s.roads) * areaTripMult(s, j.area);
 }
 
 /** Seconds the current fight step takes (for progress bars). */
@@ -218,6 +219,13 @@ function killBoss(s: GameState, j: FightJob, e: EnemyDef): void {
 function kill(s: GameState, j: FightJob, e: EnemyDef): void {
   if (j.boss) { killBoss(s, j, e); return; }
   s.stats.kills = (s.stats.kills ?? 0) + 1;
+  tally(s, `kill:${j.area}`);
+  // A secret: one quarry rat in 3,000 carries a scrap of map to a forgotten cache.
+  if (j.area === 1 && !s.secrets.includes('ratMap') && rand01(s) < 1 / 3000) {
+    secretFound(s, 'ratMap');
+    s.crowns += 300;
+    hint(s, 'The rat drops a scrap of map. You follow it to a loose stone in the quarry wall, and a purse of old crowns.');
+  }
   const loot = areaLoot(j.area);
   const item = loot[Math.floor(rand01(s) * loot.length)];
   s.pack[item] = (s.pack[item] ?? 0) + 1;

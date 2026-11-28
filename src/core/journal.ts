@@ -1,0 +1,220 @@
+// The Journal (design doc: Journal): tier quests, area diaries, research, seasons, town events and secrets. No DOM.
+// Every bonus here is small and additive, and most stay hidden until you've earned the knowledge to see them.
+import { GEAR_PIECES, ItemId, METALS, MetalDef, NodeDef, SkillId } from './data';
+import { GameState } from './state';
+import { addXp, canAfford, hint, leadershipLevel, level, log, pay, trialProgress } from './engine';
+import { xpPerAction } from './formulas';
+
+const DAY_S = 1200;
+
+// ---------- Tally: what you've made and gathered ----------
+
+/** Count something you did (gathered, made, cooked, killed). Quests and diaries read these. */
+export function tally(s: GameState, key: string, n = 1): void {
+  s.tally[key] = (s.tally[key] ?? 0) + n;
+}
+export const tallied = (s: GameState, ...keys: string[]): number => keys.reduce((a, k) => a + (s.tally[k] ?? 0), 0);
+
+type Progress = (s: GameState) => [number, number];
+export interface Step { label: string; progress: Progress }
+
+// ---------- Quests: each tier's trial is a short story ----------
+
+export interface QuestDef { metal: MetalDef['id']; name: string; intro: string; outro: string; steps: Step[]; crowns: number }
+const set = (m: MetalDef['id']): Step => ({ label: `Forge one of each ${METALS.find((x) => x.id === m)!.name} piece`, progress: (s) => [trialProgress(s, m), GEAR_PIECES.length] });
+const made = (label: string, keys: string[], goal: number): Step => ({ label, progress: (s) => [tallied(s, ...keys), goal] });
+
+export const QUESTS: QuestDef[] = [
+  { metal: 'bronze', name: 'First Forge', crowns: 30,
+    intro: 'The old smith by the quarry says anyone can bang metal. Making something worth keeping is another matter.',
+    outro: 'The smith turns your bronze helm over in his hands, grunts, and points you at the iron in the hills.',
+    steps: [
+      { label: 'Build a Furnace and an Anvil', progress: (s) => [(s.buildings.furnace ? 1 : 0) + (s.buildings.anvil ? 1 : 0), 2] },
+      { label: 'Forge a Bronze pickaxe', progress: (s) => [Math.min(1, s.tools.pickaxe.tier), 1] },
+      set('bronze'),
+    ] },
+  { metal: 'iron', name: 'Down the Vein', crowns: 80,
+    intro: 'Iron runs deeper than copper, and it asks for more fire. The hill folk will want nails for their fences, too.',
+    outro: 'Word spreads that someone in the valley can work iron. The coal pits will want to meet you.',
+    steps: [made('Mine 40 iron ore', ['ironOre'], 40), made('Forge 30 iron nails', ['nails'], 30), set('iron')] },
+  { metal: 'steel', name: 'Coal and Fire', crowns: 200,
+    intro: 'Steel is iron that has been through something. So, by the end of this, will you be.',
+    outro: 'Across the river, the far bank glints. The ferryman says a bridge would be a fine thing.',
+    steps: [made('Mine 100 coal', ['coal'], 100), made('Smelt 10 steel bars', ['steelBar'], 10), set('steel')] },
+  { metal: 'titanium', name: 'Across the River', crowns: 500,
+    intro: 'The far bank holds a pale, stubborn metal. First, the town needs a way across.',
+    outro: 'Miners talk of a seam of blue stone in the deep caves, and of things that live down there.',
+    steps: [{ label: 'Build the River Bridge', progress: (s) => [s.projects.includes('bridge') ? 1 : 0, 1] }, { label: 'Forge a Titanium pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 4 ? 1 : 0, 1] }, set('titanium')] },
+  { metal: 'cobalt', name: 'Into the Deep', crowns: 1200,
+    intro: 'Cobalt is cold to the touch and hard to set. Every piece wants a gem to hold its shape.',
+    outro: 'The deep caves go deeper still. That is a story for another day.',
+    steps: [made('Forge 40 cobalt bearings', ['bearings'], 40), { label: 'Forge a Cobalt pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 5 ? 1 : 0, 1] }, set('cobalt')] },
+];
+
+export const questDone = (s: GameState, q: QuestDef): boolean => s.trials.includes(q.metal);
+export const stepDone = (s: GameState, st: Step): boolean => { const [c, g] = st.progress(s); return c >= g; };
+/** The quest you're on: the first one not finished (quests open one after another). */
+export const currentQuest = (s: GameState): QuestDef | null => QUESTS.find((q) => !questDone(s, q)) ?? null;
+
+/** Finish the current quest once every step is done: that's the tier's trial. */
+export function checkQuests(s: GameState): void {
+  const q = currentQuest(s);
+  if (!q || !q.steps.every((st) => stepDone(s, st))) return;
+  s.trials.push(q.metal);
+  s.crowns += q.crowns;
+  const next = METALS[METALS.findIndex((m) => m.id === q.metal) + 1];
+  log(s, `Quest complete: ${q.name}. ${q.outro}${next ? ` ${next.name} is unlocked.` : ''}`);
+}
+
+// ---------- Area diaries: each area asks something different and gives something different ----------
+
+export interface DiaryDef { area: number; name: string; tasks: Step[]; reward: string }
+const beat = (area: number, boss: string): Step => ({ label: `Beat ${boss}`, progress: (s) => [Math.min(1, s.bosses[area] ?? 0), 1] });
+export const DIARIES: DiaryDef[] = [
+  { area: 1, name: 'Quarry and Pines', reward: 'Trips to the quarry and the pines are 10% shorter.',
+    tasks: [made('Mine 500 stone, clay or copper and tin', ['stone', 'clay', 'bronzeOre'], 500), made('Chop 300 softwood logs', ['softwood'], 300), made('Catch 100 shrimp', ['shrimp'], 100), beat(1, 'Old Gnawtooth')] },
+  { area: 2, name: 'The Hills', reward: 'Everything you gather in the hills comes in 5% heavier.',
+    tasks: [made('Mine 300 iron ore', ['ironOre'], 300), made('Mine 100 silver ore', ['silverOre'], 100), made('Harvest 100 wheat', ['wheat'], 100), beat(2, 'Ironbristle')] },
+  { area: 3, name: 'The Coal Pits', reward: 'Sapphires turn up 25% more often in the coal pits.',
+    tasks: [made('Mine 300 coal', ['coal'], 300), made('Chop 200 hardwood logs', ['hardwood'], 200), made('Catch 100 salmon', ['salmon'], 100), beat(3, 'Greymaw')] },
+  { area: 4, name: 'The Far Bank', reward: 'Your hirelings work 5% faster on the far bank.',
+    tasks: [made('Mine 200 titanium ore', ['titaniumOre'], 200), made('Mine 50 gold ore', ['goldOre'], 50), made('Harvest 100 tomatoes', ['tomato'], 100), beat(4, 'Chief Skabble')] },
+  { area: 5, name: 'The Deep Caves', reward: 'Frenzies at the tuna banks are twice as likely, and rubies 25% more common.',
+    tasks: [made('Mine 200 cobalt ore', ['cobaltOre'], 200), made('Chop 100 teak logs', ['exotic'], 100), made('Catch 100 tuna', ['tuna'], 100), beat(5, 'The Pale Lurker')] },
+];
+export const diaryDone = (s: GameState, area: number): boolean => s.diaries.includes(area);
+
+export function checkDiaries(s: GameState): void {
+  for (const d of DIARIES) {
+    if (diaryDone(s, d.area) || !d.tasks.every((t) => stepDone(s, t))) continue;
+    s.diaries.push(d.area);
+    log(s, `Diary complete: ${d.name}. ${d.reward}`);
+  }
+}
+
+// ---------- Research: named upgrades, bought with crowns and materials ----------
+
+export type ResearchEffect =
+  | { kind: 'speed'; skills: SkillId[]; amount: number }
+  | { kind: 'trips'; amount: number } | { kind: 'burn'; amount: number } | { kind: 'commissions'; amount: number }
+  | { kind: 'doses'; amount: number } | { kind: 'hireRate'; amount: number } | { kind: 'accuracy'; amount: number }
+  | { kind: 'gems'; amount: number } | { kind: 'storage'; amount: number } | { kind: 'seasons' };
+export interface ResearchDef { id: string; name: string; desc: string; crowns: number; items: Partial<Record<ItemId, number>>; gate: Step; effect: ResearchEffect }
+const lv = (skill: SkillId, n: number, name: string): Step => ({ label: `${name} ${n}`, progress: (s) => [level(s, skill), n] });
+export const RESEARCH: ResearchDef[] = [
+  { id: 'almanac', name: "The Farmer's Almanac", desc: 'A battered book of sowing days and weather signs. The seasons start to make sense.', crowns: 150, items: { planks: 20 }, gate: lv('farming', 5, 'Farming'), effect: { kind: 'seasons' } },
+  { id: 'whetstones', name: 'Whetstones', desc: 'A keen edge bites deeper. Mining and woodcutting go 3% faster.', crowns: 300, items: { stone: 80 }, gate: lv('mining', 12, 'Mining'), effect: { kind: 'speed', skills: ['mining', 'woodcutting'], amount: 0.03 } },
+  { id: 'bellows', name: 'Better Bellows', desc: 'More air, hotter fire. Smithing goes 3% faster.', crowns: 400, items: { bricks: 20, planks: 20 }, gate: lv('smithing', 15, 'Smithing'), effect: { kind: 'speed', skills: ['smithing'], amount: 0.03 } },
+  { id: 'ledgers', name: 'Ledgers', desc: 'Knowing who pays well, and when. Commissions pay 3% more.', crowns: 600, items: { planks: 40 }, gate: { label: 'Deliver 25 commissions', progress: (s) => [s.stats.commissions, 25] }, effect: { kind: 'commissions', amount: 0.03 } },
+  { id: 'tideTables', name: 'Tide Tables', desc: 'When the water moves, the fish move. Fishing goes 3% faster.', crowns: 600, items: { cord: 20 }, gate: lv('fishing', 15, 'Fishing'), effect: { kind: 'speed', skills: ['fishing'], amount: 0.03 } },
+  { id: 'kitchenNotes', name: 'Kitchen Notes', desc: 'Scribbled warnings in the margins. Dishes burn a little less often.', crowns: 800, items: { bricks: 30 }, gate: lv('cooking', 15, 'Cooking'), effect: { kind: 'burn', amount: 0.02 } },
+  { id: 'herbal', name: 'An Herbal', desc: 'Which leaf, which root, how long to steep. Each brew makes 5% more doses.', crowns: 1000, items: { glimmerleaf: 20 }, gate: lv('herblore', 15, 'Herblore'), effect: { kind: 'doses', amount: 0.05 } },
+  { id: 'surveying', name: "Surveyor's Chain", desc: 'Straighter paths between the places you go. Every trip is 2% shorter.', crowns: 1500, items: { hinges: 20 }, gate: lv('construction', 20, 'Construction'), effect: { kind: 'trips', amount: 0.02 } },
+  { id: 'drills', name: 'Weapon Drills', desc: 'Footwork, guard, strike. Your accuracy in a fight is 3% better.', crowns: 1500, items: { steelBar: 10 }, gate: lv('attack', 15, 'Attack'), effect: { kind: 'accuracy', amount: 0.03 } },
+  { id: 'foreman', name: "Foreman's Notes", desc: 'How to keep a crew working. Hirelings gain 1 point of work rate.', crowns: 2500, items: { hinges: 20, planks: 60 }, gate: { label: 'Leadership 25', progress: (s) => [leadershipLevel(s), 25] }, effect: { kind: 'hireRate', amount: 0.01 } },
+  { id: 'shelving', name: 'Storehouse Shelving', desc: 'Stack it higher, stack it smarter. The Storehouse holds 5% more of each raw item.', crowns: 3000, items: { planks: 80, nails: 60 }, gate: lv('construction', 25, 'Construction'), effect: { kind: 'storage', amount: 0.05 } },
+  { id: 'deepCharts', name: 'Deep-Mine Charts', desc: 'Where the old miners found their gems. Gems turn up 20% more often.', crowns: 4000, items: { gears: 20 }, gate: lv('mining', 35, 'Mining'), effect: { kind: 'gems', amount: 0.2 } },
+];
+
+export const researched = (s: GameState, id: string): boolean => s.research.includes(id);
+export function researchLock(s: GameState, r: ResearchDef): string | null {
+  if (researched(s, r.id)) return 'Done';
+  if (!stepDone(s, r.gate)) return `Needs ${r.gate.label}`;
+  return null;
+}
+export function doResearch(s: GameState, id: string): string | null {
+  const r = RESEARCH.find((x) => x.id === id)!;
+  const lock = researchLock(s, r);
+  if (lock) return lock;
+  if (s.crowns < r.crowns || !canAfford(s, r.items)) return 'Not enough crowns or materials';
+  s.crowns -= r.crowns;
+  pay(s, r.items);
+  s.research.push(id);
+  addXp(s, 'construction', 10 * xpPerAction(1));
+  log(s, `Studied ${r.name}. ${r.desc}`);
+  return null;
+}
+/** The sum of one kind of research effect you've done. */
+export function researchAmount(s: GameState, kind: ResearchEffect['kind'], skill?: SkillId): number {
+  let a = 0;
+  for (const r of RESEARCH) {
+    if (!researched(s, r.id) || r.effect.kind !== kind) continue;
+    const e = r.effect as { amount?: number; skills?: SkillId[] };
+    if (e.skills && skill && !e.skills.includes(skill)) continue;
+    a += e.amount ?? 0;
+  }
+  return a;
+}
+
+// ---------- Seasons: always at work, only explained once you've read the Almanac ----------
+
+export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'] as const;
+export type Season = (typeof SEASONS)[number];
+export const SEASON_TEXT: Record<Season, string> = {
+  Spring: 'Beds planted in spring give one more.',
+  Summer: 'Fish bite more freely: fishing is 10% faster.',
+  Autumn: 'Dry, seasoned wood: woodcutting is 10% faster.',
+  Winter: 'Folk crowd the Inn: the taproom pays half again. Warm kitchens burn less.',
+};
+export const season = (s: GameState): Season => SEASONS[Math.floor(((Math.floor(s.time / DAY_S) % 365) / 365) * 4)];
+export const seasonSpeed = (s: GameState, skill: SkillId): number =>
+  (season(s) === 'Summer' && skill === 'fishing') || (season(s) === 'Autumn' && skill === 'woodcutting') ? 0.1 : 0;
+
+// ---------- Town events: one at a time, each lasting a day ----------
+
+export interface EventDef { id: string; weight: number; msg: string; label: string }
+export const EVENTS: EventDef[] = [
+  { id: 'caravan', weight: 3, label: 'A caravan at the Inn', msg: 'A merchant caravan stops at the Inn. The taproom is busy today.' },
+  { id: 'fair', weight: 3, label: 'Fair day', msg: 'The town holds a fair. People are in a buying mood today.' },
+  { id: 'tinker', weight: 2, label: 'A tinker in town', msg: 'A travelling tinker sharpens your tools for a song.' },
+  { id: 'storm', weight: 2, label: 'Stormy', msg: 'A storm rolls in off the hills. The fish go deep.' },
+  { id: 'warmRain', weight: 2, label: 'Warm rain', msg: 'Warm rain overnight. The beds look heavy this morning.' },
+];
+export const EVENT_CHANCE = 0.2; // per in-game day
+export const eventOn = (s: GameState, id: string): boolean => s.event?.id === id && s.time < s.event.until;
+
+/** Each Morning: maybe start a town event, and very rarely, something stranger. */
+export function rollMorning(s: GameState, r: () => number): void {
+  if (s.event && s.time >= s.event.until) s.event = null;
+  // Once you've read the Almanac, the turn of a season is worth a line.
+  if (s.research.includes('almanac') && season(s) !== season({ ...s, time: Math.max(0, s.time - DAY_S) } as GameState)) hint(s, `${season(s)} comes to the valley. ${SEASON_TEXT[season(s)]}`);
+  // A secret: a ghost light settles on the anvil (1 in 400 mornings, once).
+  if (!s.secrets.includes('ghostLight') && s.buildings.anvil && r() < 1 / 400) {
+    s.secrets.push('ghostLight');
+    hint(s, 'A ghost light drifts over the river before dawn and settles on your anvil. The iron feels lighter in your hands.');
+  }
+  if (s.event || r() >= EVENT_CHANCE) return;
+  let pick = r() * EVENTS.reduce((a, e) => a + e.weight, 0);
+  const e = EVENTS.find((x) => (pick -= x.weight) < 0) ?? EVENTS[0];
+  s.event = { id: e.id, until: s.time + DAY_S };
+  hint(s, e.msg);
+  if (e.id === 'warmRain') for (const b of s.beds) if (b.plantedAt !== null) b.left += 1;
+}
+
+/** Event and secret speed bonuses for a skill (the tinker, the storm, the ghost light). */
+export const eventSpeed = (s: GameState, skill: SkillId): number =>
+  (eventOn(s, 'tinker') && (skill === 'mining' || skill === 'woodcutting') ? 0.1 : 0)
+  - (eventOn(s, 'storm') && skill === 'fishing' ? 0.15 : 0)
+  + (s.secrets.includes('ghostLight') && skill === 'smithing' ? 0.02 : 0);
+
+// ---------- Secrets: rare things, found by chance ----------
+
+export const SECRETS: Record<string, { name: string; text: string }> = {
+  ghostLight: { name: 'The ghost light', text: 'Smithing has felt a little easier ever since.' },
+  moonpearl: { name: 'A moonpearl', text: 'Pulled from a night frenzy. It glows faintly in the Storehouse.' },
+  ratMap: { name: "A rat's map", text: 'A scrap of map from the quarry led to a forgotten cache.' },
+};
+
+export function secretFound(s: GameState, id: string): void {
+  if (!s.secrets.includes(id)) s.secrets.push(id);
+}
+
+// ---------- Area bonuses from diaries and research, for the engine ----------
+
+export const areaTripMult = (s: GameState, area: number): number =>
+  (1 - researchAmount(s, 'trips')) * (area === 1 && diaryDone(s, 1) ? 0.9 : 1);
+export const areaYieldMult = (s: GameState, n: NodeDef): number => (n.rung === 2 && diaryDone(s, 2) ? 1.05 : 1);
+export const gemMult = (s: GameState, rung: number, gem: 'sapphire' | 'ruby'): number =>
+  (1 + researchAmount(s, 'gems')) * (gem === 'sapphire' && rung === 3 && diaryDone(s, 3) ? 1.25 : 1) * (gem === 'ruby' && diaryDone(s, 5) ? 1.25 : 1);
+export const hirelingAreaMult = (s: GameState, rung: number): number => (rung === 4 && diaryDone(s, 4) ? 1.05 : 1);
+export const frenzyMult = (s: GameState, n: NodeDef): number => (n.id === 'tuna' && diaryDone(s, 5) ? 2 : 1);

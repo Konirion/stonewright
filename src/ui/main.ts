@@ -23,6 +23,9 @@ import {
 } from '../core/hirelings';
 import { GameState, clearLocal, deserialize, loadLocal, newGame, saveLocal, serialize } from '../core/state';
 import {
+  DIARIES, EVENTS, QUESTS, RESEARCH, SECRETS, SEASON_TEXT, Step, currentQuest, diaryDone, doResearch, eventOn, questDone, researchLock, researched, season, stepDone,
+} from '../core/journal';
+import {
   GearSlot, STYLES, Style, combatLevel, foeOf, dishHeal, enemyByArea, equip, equipLock, fightJob, fightLock, foodIn, hitChance, maxHit, maxHp,
   strengthLevel, theirHitChance,
 } from '../core/combat';
@@ -153,7 +156,8 @@ function renderTop(): string {
   const on = (Object.keys(state.buffs) as BuffId[]);
   const buffs = on.length ? ` · 🧪 ${on.map((b) => `${BUFFS.find((x) => x.id === b)!.name} ${'I II III IV V'.split(' ')[state.buffs[b]!]}`).join(', ')} (${fmt(have(state, 'doses'))} doses)` : '';
   const carrier = youHaveCart(state) ? HANDCART.name : PACKS.find((p) => p.id === state.packId)!.name;
-  return `Total level ${total} · Carry ${packCapacity(state)} (${carrier})${crowns}${ring}${buffs}`;
+  const ev = state.event && eventOn(state, state.event.id) ? ` · ${EVENTS.find((e) => e.id === state.event!.id)?.label ?? ''}` : '';
+  return `Total level ${total} · Carry ${packCapacity(state)} (${carrier})${crowns}${ring}${buffs}${ev}`;
 }
 
 function renderSkills(): string {
@@ -282,7 +286,10 @@ function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
         <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : slow}</div>
         ${active ? '<span class="meta">Working</span>' : btn(`gather:${n.id}`, 'Gather', { disabled: !!lock, primary: !lock })}</div>`;
     }).join('');
-  return `<div class="rows">${group()}</div>`;
+  // Training trade-off: drop as you go (more XP, no items) or haul home.
+  const drop = `<div class="row${state.dropMode ? ' active' : ''}"><div><div class="name">${state.dropMode ? '🫳 Dropping as you go' : '🎒 Hauling home'}</div>
+      <div class="meta">${state.dropMode ? 'You drop what you gather and never walk home: more XP, but nothing to keep.' : 'You fill your pack and carry it home.'}</div></div>${btn('dropmode', state.dropMode ? 'Haul instead' : 'Drop instead')}</div>`;
+  return `<div class="rows">${drop}${group()}</div>`;
 }
 
 function renderFarming(): string {
@@ -634,7 +641,7 @@ const PHASE_ICON: Record<Phase, string> = { Morning: '🌅', Day: '☀️', Even
 function renderClock(): string {
   const c = calendar(state.time);
   return `<span class="clock-icon" aria-hidden="true">${PHASE_ICON[c.phase]}</span>
-    <span class="clock-text"><strong>${c.phase}</strong><small>Day ${c.day} · Year ${c.year}</small></span>
+    <span class="clock-text" title="${researched(state, 'almanac') ? `${season(state)}: ${SEASON_TEXT[season(state)]}` : ''}"><strong>${c.phase}</strong><small>Day ${c.day}${researched(state, 'almanac') ? ` · ${season(state)}` : ''} · Year ${c.year}</small></span>
     <span class="clock-dial" aria-hidden="true"><i data-dayhand></i></span>`;
 }
 
@@ -772,6 +779,47 @@ function renderTown(): string {
     <div class="board-head"><span>👑 ${fmt(state.crowns)} crowns</span></div>${projects}${roads}${builtRows ? section('built-projects', `Built (${state.projects.length})`, builtRows, false) : ''}${trophies}</div>`;
 }
 
+const stepRow = (st: Step): string => {
+  const [cur, goal] = st.progress(state);
+  const done = cur >= goal;
+  return `<div class="step${done ? ' done' : ''}">${done ? '✓' : '·'} ${st.label}${done || goal <= 1 ? '' : ` <span class="meta">${fmt(Math.min(cur, goal))} / ${fmt(goal)}</span>`}</div>`;
+};
+
+/** The Journal: the quest you're on, area diaries, research, secrets and achievements. */
+function renderJournal(): string {
+  const q = currentQuest(state);
+  const quest = q
+    ? `<div class="row active"><div><div class="name">📜 ${q.name}</div><div class="meta">${q.intro}</div>${q.steps.map(stepRow).join('')}
+        <div class="meta">${METALS[METALS.findIndex((m) => m.id === q.metal) + 1] ? `Finishing it unlocks ${METALS[METALS.findIndex((m) => m.id === q.metal) + 1].name}.` : 'This is the last quest in this version.'}</div></div></div>`
+    : '<p class="hint">Every quest in this version is done.</p>';
+  const finished = QUESTS.filter((x) => questDone(state, x));
+  const done = finished.length ? section('quests-done', `Finished quests (${finished.length})`, finished.map((x) => `<div class="row done"><div><div class="name">📜 ${x.name}</div><div class="meta">${x.outro}</div></div><span class="good">Done</span></div>`).join(''), false) : '';
+  // Diaries: only for areas you've reached (you can gather there).
+  const reached = Math.max(1, ...NODES.filter((n) => !nodeLock(state, n)).map((n) => n.rung));
+  const diaries = DIARIES.filter((d) => d.area <= reached).map((d) => {
+    const fin = diaryDone(state, d.area);
+    return `<div class="row${fin ? ' done' : ''}"><div><div class="name">🗺️ ${d.name}</div>
+      ${fin ? `<div class="meta good">${d.reward}</div>` : `${d.tasks.map(stepRow).join('')}<div class="meta">Finish it for a lasting boon in this area.</div>`}</div>${fin ? '<span class="good">Done</span>' : ''}</div>`;
+  }).join('');
+  // Research: what you can study now, plus a hint that there's more.
+  const open = RESEARCH.filter((r) => !researched(state, r.id) && stepDone(state, r.gate));
+  const locked = RESEARCH.filter((r) => !researched(state, r.id) && !stepDone(state, r.gate));
+  const studied = RESEARCH.filter((r) => researched(state, r.id));
+  const research = open.map((r) => {
+    const ok = !researchLock(state, r) && state.crowns >= r.crowns && canAfford(state, r.items);
+    return `<div class="row"><div><div class="name">📖 ${r.name}</div><div class="meta">${r.desc}</div>
+      <div class="cost"><span class="${state.crowns < r.crowns ? 'short' : ''}">${fmt(r.crowns)} crowns</span>, ${costHtml(r.items)}</div></div>${btn(`study:${r.id}`, 'Study', { disabled: !ok, primary: ok })}</div>`;
+  }).join('') + (locked.length ? `<div class="row unknown"><div><div class="name">❔ More to learn</div><div class="lock">Next: ${locked[0].gate.label}</div></div></div>` : '')
+    + (studied.length ? section('studied', `Studied (${studied.length})`, studied.map((r) => `<div class="row done"><div><div class="name">📖 ${r.name}</div><div class="meta">${r.desc}</div></div></div>`).join(''), false) : '');
+  const secrets = state.secrets.length
+    ? `<div class="section-label">Secrets (${state.secrets.length} found)</div>${state.secrets.map((id) => `<div class="row done"><div><div class="name">✨ ${SECRETS[id].name}</div><div class="meta">${SECRETS[id].text}</div></div></div>`).join('')}`
+    : '';
+  return `<div class="rows"><div class="section-label">Quest</div>${quest}${done}
+    <div class="section-label">Area diaries</div>${diaries}
+    <div class="section-label">Research</div>${research}${secrets}
+    ${section('achievements', `Achievements (${state.achievements.length} of ${ACHIEVEMENTS.length})`, renderAchievements(), false)}</div>`;
+}
+
 function renderAchievements(): string {
   const rows = ACHIEVEMENTS.map((a) => {
     const done = state.achievements.includes(a.id);
@@ -811,11 +859,11 @@ function renderActions(): string {
     tabs.push(['town', `Town${state.board.list.some((c) => !deliverLock(state, c)) ? ' •' : ''}`]);
     tabs.push(['crew', `Crew${state.applicant ? ' •' : ''}`]);
   }
-  tabs.push(['achievements', 'Achievements']);
+  tabs.push(['journal', 'Journal']);
   if (!tabs.some(([id]) => id === ui.actionsTab)) ui.actionsTab = 'work';
   const tabHtml = `<div class="tabs" role="tablist">${tabs.map(([id, l]) => `<button role="tab" aria-selected="${ui.actionsTab === id}" class="${ui.actionsTab === id ? 'on' : ''}" data-act="atab:${id}">${l}</button>`).join('')}</div>`;
   const t = ui.actionsTab;
-  const body = t === 'build' ? renderConstruction() : t === 'town' ? renderCommissions() + renderTown() : t === 'crew' ? renderHirelings() : t === 'achievements' ? renderAchievements() : renderWork();
+  const body = t === 'build' ? renderConstruction() : t === 'town' ? renderCommissions() + renderTown() : t === 'crew' ? renderHirelings() : t === 'journal' ? renderJournal() : renderWork();
   return tabHtml + body;
 }
 
@@ -950,6 +998,8 @@ function act(a: string): void {
     case 'workshop': err = upgradeWorkshop(state, x as WorkshopTrack); break;
     case 'altarup': err = upgradeAltar(state); break;
     case 'strap': err = addStrap(state); break;
+    case 'study': err = doResearch(state, x); break;
+    case 'dropmode': state.dropMode = !state.dropMode; break;
     case 'road': err = buildRoad(state); break;
     case 'scale': ui.enchScale = !ui.enchScale; break;
     case 'bonemeal': state.useBonemeal = !state.useBonemeal; break;

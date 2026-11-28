@@ -30,6 +30,8 @@ describe('Cobalt age', () => {
   it('Cobalt gear takes a cut sapphire per piece, and the full set completes the Cobalt trial', () => {
     const s = smith();
     s.bank = { cobaltBar: 200, titaniumBar: 100, cutSapphire: 12 };
+    s.tally.bearings = 40; // the Into the Deep quest's other steps
+    s.tools.pickaxe = { tier: 5, plus: 0 };
     for (const p of ['weapon', 'body', 'shield', 'helm']) {
       expect(recipeById(`gear-cobalt-${p}`).inputs.cutSapphire).toBe(1);
       const item = `cobalt${p[0].toUpperCase()}${p.slice(1)}` as 'cobaltWeapon';
@@ -51,6 +53,8 @@ describe('Cobalt age', () => {
     const s = smith();
     s.xp.crafting = 0; // no Crafting at all
     s.bank = { cobaltBar: 100, titaniumBar: 100, sapphire: 12 };
+    s.tally.bearings = 40;
+    s.tools.pickaxe = { tier: 5, plus: 0 };
     for (const p of ['weapon', 'body', 'shield', 'helm']) {
       const item = `cobalt${p[0].toUpperCase()}${p.slice(1)}` as 'cobaltWeapon';
       setJob(s, { kind: 'craft', recipe: `gear-cobalt-${p}-rough`, t: 0 });
