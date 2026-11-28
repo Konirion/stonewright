@@ -902,7 +902,6 @@ function renderWork(): string {
 
 /** Phones only (CSS hides it on wider screens): the current job in one line, then the bottom bar. */
 function renderMobileNav(): string {
-  const { title, phase } = jobTitle();
   const active = ui.mobileStore ? 'store' : ui.actionsTab === 'journal' ? 'more' : ui.actionsTab;
   const dot = (on: boolean) => (on ? '<b class="mdot" aria-label="needs you"></b>' : '');
   const items: [string, string, string, boolean][] = [
@@ -912,11 +911,23 @@ function renderMobileNav(): string {
       ['town', '🏘️', 'Town', state.board.list.some((c) => !deliverLock(state, c))] as [string, string, string, boolean],
       ['crew', '🧑‍🔧', 'Crew', !!state.applicant] as [string, string, string, boolean],
     ] : []),
-    ['store', '📦', 'Store', false],
+    ['store', '📦', 'Storage', false],
     ['more', '📜', 'More', false],
   ];
-  return `<button class="mjob" data-act="mtab:work" aria-label="Current job: ${title}"><span class="mjob-title">${title}</span><span class="mjob-phase">${phase}</span><span class="bar"><i data-step></i></span></button>
+  // The latest two log lines sit just above the tabs; tap them for the full log (More).
+  const recent = state.log.slice(0, 2).map((l) => `<span class="${l.hint ? 'hint-line' : ''}">${l.msg}${l.count ? ` ×${l.count}` : ''}</span>`).join('');
+  return `<button class="mlog" data-act="mtab:more" aria-label="Latest log, open the full log">${recent}</button>
     <div class="mtabs">${items.map(([id, icon, label, d]) => `<button class="${active === id ? 'on' : ''}" data-act="mtab:${id}" aria-label="${label}"><span aria-hidden="true">${icon}</span>${label}${dot(d)}</button>`).join('')}</div>`;
+}
+
+/** Phones only: the current job pinned at the top, with its progress and the buttons to stop or head home. */
+function renderMobileTop(): string {
+  const j = state.job;
+  const { title, phase } = jobTitle();
+  const goal = !j ? nextGoal() : null;
+  const btns = j ? `${(j.kind === 'gather' || j.kind === 'fight') && j.phase !== 'back' ? btn('home', 'Home') : ''}${btn('stop', 'Stop')}` : '';
+  return `<div class="mtop-row"><span class="mtop-title${j ? '' : ' idle'}">${title}</span><span class="mtop-btns">${btns}</span></div>
+    <div class="mtop-sub">${goal ? `<span class="good">Next</span> ${goal}` : phase}${j?.kind === 'fight' ? ` · HP ${Math.max(0, Math.round(state.hp))}/${maxHp(state)} · ${fmt(foodIn(state.pack))} food` : j?.kind === 'gather' ? ` · pack ${fmt(packCount(state))}/${packCapacity(state)}` : ''}</div>${j ? '<span class="bar"><i data-step></i></span>' : ''}`;
 }
 
 /** Phones only: the skills you've discovered as a swipeable row of chips at the top of Work. */
@@ -1008,6 +1019,7 @@ function render(): void {
   put('bank-body', renderBank());
   put('log', renderLog());
   put('mnav', renderMobileNav());
+  put('mtop', renderMobileTop());
   document.body.dataset.mtab = ui.mobileStore ? 'store' : ui.actionsTab === 'journal' ? 'more' : ui.actionsTab;
   // Continuous bars are set directly so the panels above only rebuild on real changes.
   const strBar = document.querySelector<HTMLElement>('[data-str]');

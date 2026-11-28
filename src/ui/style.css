@@ -256,9 +256,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .step.done { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
 
 /* ---------- Phones: bottom bar, skill chips, bigger tap targets (UX: mobile layout B) ---------- */
-.mnav, .skill-chips { display: none; }
+.mnav, .skill-chips, .mtop { display: none; }
 @media (max-width: 640px) {
-  body { padding-bottom: 112px; }
+  body { padding-bottom: 120px; }
+  #job { display: none; } /* the pinned bar at the top replaces it */
   #skills { display: none; }
   #actions .tabs[role="tablist"] { display: none; }
   /* Only the section the bottom bar points at is shown. */
@@ -268,7 +269,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   body[data-mtab="store"] #log { display: none; }
   body[data-mtab="more"] .grid > section:nth-of-type(3) { display: flex; }
   body[data-mtab="more"] #bank { display: none; }
-  body:not([data-mtab="work"]) #job { display: none; }
   .skill-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -4px 10px; padding: 0 4px; }
   .skill-chips::-webkit-scrollbar { display: none; }
   .skill-chips button { white-space: nowrap; border-radius: 999px; min-height: 36px; padding: 4px 12px; background: var(--panel-2); }
@@ -278,11 +278,17 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
     background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
   }
-  .mjob { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 6px 12px 4px; font-size: 12px; cursor: pointer; text-align: left; border: 0; border-radius: 0; background: transparent; color: var(--ink); }
-  .mjob .bar { display: block; }
-  .mjob-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mjob-phase { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55vw; }
-  .mjob .bar { grid-column: 1 / -1; height: 3px; }
+  .mlog { display: grid; width: 100%; gap: 1px; padding: 5px 12px; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--ink); font-size: 12px; min-height: 0; }
+  .mlog span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mlog span:nth-child(2) { color: var(--muted); }
+  .mtop { display: block; position: sticky; top: 0; z-index: 15; background: var(--panel); border-bottom: 1px solid var(--line); padding: 6px 16px; }
+  .mtop-row { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+  .mtop-title { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mtop-title.idle { color: var(--muted); }
+  .mtop-btns { display: flex; gap: 6px; }
+  .mtop-btns button { min-height: 36px; padding: 4px 12px; }
+  .mtop-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mtop .bar { display: block; height: 3px; margin-top: 4px; }
   .mtabs { display: flex; }
   .mtabs button {
     flex: 1; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;

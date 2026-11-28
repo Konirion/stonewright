@@ -79,7 +79,9 @@ The crew strip, the hireling status lines, the "Next" goal, hiding drop uses unt
 Chosen: a bottom bar with skill chips (option B of two mockups; the other was a Kittens-style side rail). On screens 640 px and narrower:
 - **Bottom bar:** a fixed bar with Work, Build, Town, Crew, Store and More (the Journal and the log). Town and Crew show a dot when a commission or an applicant needs you. Only the chosen section shows, so the Storehouse and log no longer sit at the bottom of a long scroll.
 - **Skill chips:** the skills you've discovered are a swipeable row of chips at the top of Work, replacing the Skills panel on phones.
-- **Current job:** a one-line strip just above the bar, with its progress, is always visible. Tap it to jump back to Work.
+- **Current job, pinned at the top:** title, progress, Home and Stop buttons, and the pack (or HP and food when fighting). When idle, it shows the next goal. It replaces the job panel on phones.
+- **Latest log, above the tabs:** the two newest lines. Tap them for the full log in More.
+- **Storage:** the Storehouse tab on the bar (renamed from Store).
 - **Bigger buttons:** row buttons, tabs and the bar are at least 44 px tall.
 - **Taps, not scrolls:** buttons act only on a tap, not when a scroll starts on them.
 - **Desktop and tablet** keep the three-column layout.
