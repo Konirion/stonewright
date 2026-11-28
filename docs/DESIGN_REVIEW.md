@@ -1,4 +1,4 @@
-# Adventurescape design review (2026-11-27)
+# Stonewright design review (2026-11-27, written as Adventurescape)
 
 A pass over `ADVENTURESCAPE_DESIGN.md` and `sim/`, looking for gaps that would block a build or break the pacing the doc promises. Ranked by how much they block. Each item has a recommendation. Items v0.0.1 needed are marked **[v0.0.1]** with what the build does now.
 

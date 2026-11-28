@@ -1,4 +1,6 @@
-# Adventurescape v0.0.1
+# Stonewright v0.0.1
+
+*(Working title until 2026-11-28: Adventurescape.)*
 
 A slow idle game with RuneScape-style tiers. This build covers the Bronze, Iron, Steel, Titanium and Cobalt ages: all twelve skills (Mining, Woodcutting, Smithing, Construction, Farming, Fishing, Cooking, Crafting, Herblore, Magic, and Attack and Defence for melee combat in areas 1 to 5); the commission board, Inn, town projects and Roads; a Journal with tier quests, area diaries, research, seasons, town events and secrets; Retirement with Legacy points, heirlooms and masteries; the first three hirelings with chains and the Workshop.
 

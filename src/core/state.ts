@@ -281,6 +281,7 @@ function defaultHolders(carts: number, hirelings: { id: number }[]): ('you' | nu
   return carts <= 0 ? [] : ['you' as const, ...hirelings.slice(0, carts - 1).map((h) => h.id)];
 }
 
+// Kept from the working title (Adventurescape) so existing saves still load.
 const SAVE_KEY = 'adventurescape.save.v1';
 
 export function serialize(s: GameState): string {

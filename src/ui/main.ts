@@ -1111,7 +1111,7 @@ function importSave(): void {
   if (!code) return;
   let next: GameState | null = null;
   try { next = deserialize(decodeURIComponent(escape(atob(code.trim())))); } catch { next = null; }
-  if (!next) { alert('That is not a valid Adventurescape save.'); return; }
+  if (!next) { alert('That is not a valid Stonewright save.'); return; }
   state = next;
   offlineCatchUp();
 }

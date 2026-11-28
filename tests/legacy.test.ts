@@ -69,9 +69,9 @@ describe('Retirement', () => {
 
   it('kept books cost more for deeper research and are known at the start of every run', () => {
     expect(keepBookCost('almanac')).toBe(2); // tier 1
-    expect(keepBookCost('ledgers')).toBe(4); // tier 2
-    expect(keepBookCost('surveying')).toBe(8); // tier 3
-    expect(keepBookCost('deepCharts')).toBe(16); // tier 4
+    expect(keepBookCost('ledgers')).toBe(6); // tier 2
+    expect(keepBookCost('surveying')).toBe(18); // tier 3
+    expect(keepBookCost('deepCharts')).toBe(54); // tier 4: two or three full runs of saving
     const s = midRun();
     s.legacy.held = 10;
     expect(keepBook(s, 'bellows')).toMatch(/Study it first/);
@@ -106,8 +106,8 @@ describe('Retirement', () => {
     expect(buildStrongroom(s)).toBeNull();
     const keeps = strongroomKeeps(s);
     expect(keeps.bronzeWeapon).toBeUndefined();
-    expect(Object.values(keeps).reduce((a, b) => a + (b ?? 0), 0)).toBeLessThanOrEqual(200);
-    expect(Object.values(keeps).reduce((a, b) => a + (b ?? 0), 0)).toBe(200); // full: the most valuable bars and parts first
+    expect(Object.values(keeps).reduce((a, b) => a + (b ?? 0), 0)).toBeLessThanOrEqual(50);
+    expect(Object.values(keeps).reduce((a, b) => a + (b ?? 0), 0)).toBe(50); // a small start: the most valuable bars and parts first
     expect(keeps.bearings).toBeGreaterThan(0);
     const n = retire(s, 0);
     expect(n.strongroom).toBe(1); // the building stays

@@ -1,10 +1,10 @@
-# Adventurescape: Game Design Document
+# Stonewright: Game Design Document
 
 2026-11-27 · @Jake · updated with the decisions in DESIGN_REVIEW.md
 
 ## Overview
 
-Adventurescape is a slow, Kittens-style idle game with RuneScape-style tiers: one active job at a time, capped raw stockpiles, uncapped crafted goods, and every percentage bonus earned slowly. Simulated, a single skill takes about 57 hours of active play to reach level 100 (gathering) and up to 143 hours (Crafting), or about 885 active hours for the ten non-combat skills before hirelings, potions and ascension, plus about 160 for Attack and Defence. Farming runs alongside on real-time growth and takes about 9 to 12 days of check-ins to reach 100.
+Stonewright (formerly Adventurescape) is a slow, Kittens-style idle game with RuneScape-style tiers: one active job at a time, capped raw stockpiles, uncapped crafted goods, and every percentage bonus earned slowly. Simulated, a single skill takes about 57 hours of active play to reach level 100 (gathering) and up to 143 hours (Crafting), or about 885 active hours for the ten non-combat skills before hirelings, potions and ascension, plus about 160 for Attack and Defence. Farming runs alongside on real-time growth and takes about 9 to 12 days of check-ins to reach 100.
 
 **Pillars**
 
@@ -936,7 +936,7 @@ It applies after every other bonus. Held points also add 10 minutes of offline t
 - A starting Satchel: 2 points.
 - One extra starting farm bed: 2 points.
 - Start knowing the Almanac: 2 points.
-- **Keep a book of research for good:** the price doubles each research tier: 2, 4, 8 and 16 points. Tier 1 books (the Almanac, Whetstones, Better Bellows) cost 2, and tier 4 (Storehouse Shelving, Deep-Mine Charts) cost 16. You must have studied it this run. A kept book is known at the start of every future run, so over several retirements you build up a library and start each run further along.
+- **Keep a book of research for good:** the price triples each research tier: 2, 6, 18 and 54 points. Tier 1 books (the Almanac, Whetstones, Better Bellows) cost 2, and tier 4 (Storehouse Shelving, Deep-Mine Charts) cost 54, which is two or three full runs of Legacy (a full first run earns about 22). You must have studied it this run. A kept book is known at the start of every future run, so over several retirements you build up a library and start each run further along.
 - Your first hireling's fee waived: 3 points.
 - Keep one hireling through retirement, with their level: 8 points. (Hirelings now level up as they work; see Hirelings.)
 - **The Strongroom deed:** 5 points. See below.
@@ -944,7 +944,7 @@ It applies after every other bonus. Held points also add 10 minutes of offline t
 **Carrying stock forward: the Strongroom.** With the deed, you can build a Strongroom in each new run. Anything you put in it before you retire is waiting in the next run. This is meant to be real work:
 - **It stands through retirement:** you build it once and enlarge it over several runs. Only what's inside changes hands.
 - **Building it** costs Cobalt-age materials (bearings, teak planks, firebricks) and 5,000 crowns.
-- **It starts holding 200 items in all.** Each upgrade adds half again, costs more of the same materials, and needs Construction.
+- **It starts small: 50 items in all.** Each level holds 1.4× more (about 1,000 at level 10), and the upgrades are expensive: each one doubles the crowns (10,000 for the first) and costs 1.8× the bearings and teak planks.
 - **Anything you store** is gone from the current run.
 - **What's allowed:** raw items, bars and parts only. No gear, tools or crowns, so you carry forward a head start, not a finished kit.
 
@@ -960,7 +960,7 @@ It applies after every other bonus. Held points also add 10 minutes of offline t
 - The Journal's Legacy section shows points held, the bonus, masteries and the family library.
 - **Retire…** shows exactly what you'd earn (split by XP, ages, diaries and achievements) and what your bonus would become, and asks you to confirm.
 - Heirlooms are bought from a folded list. Kept books are priced by tier.
-- The Strongroom is a Town row once you own the deed. It's built and enlarged with crowns, bearings, teak planks and firebricks, holds 200 × 1.5^(level − 1), and keeps the most valuable bars and parts first, then raw items.
+- The Strongroom is a Town row once you own the deed. It's built and enlarged with crowns, bearings, teak planks and firebricks, holds 50 × 1.4^(level − 1), and keeps the most valuable bars and parts first, then raw items.
 - The kept hireling is your most experienced one, level and title intact.
 
 **Sim check (two seeds, `RETIRE_COMPARE=1`):**

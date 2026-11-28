@@ -1,4 +1,6 @@
-# Adventurescape
+# Stonewright
+
+The game is called **Stonewright** (renamed from Adventurescape on 2026-11-28). The folder, the design doc's file name and the save key (`adventurescape.save.v1`) keep the old name so links and saves keep working.
 
 A slow, Kittens Game-style idle game with RuneScape-style tiers. Ironman: nothing is traded or sold.
 

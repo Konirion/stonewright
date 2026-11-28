@@ -50,12 +50,12 @@ export const HEIRLOOMS: HeirloomDef[] = [
 ];
 export const hasHeirloom = (s: GameState, id: string): boolean => s.legacy.heirlooms.includes(id);
 
-/** Research tiers set the price of keeping a book for good, doubling each tier: 2, 4, 8, 16 points. */
+/** Research tiers set the price of keeping a book for good, tripling each tier: 2, 6, 18, 54 points. */
 export const RESEARCH_TIER: Record<string, number> = {
   almanac: 1, whetstones: 1, bellows: 1, ledgers: 2, tideTables: 2, kitchenNotes: 2, herbal: 2,
   surveying: 3, drills: 3, foreman: 3, shelving: 4, deepCharts: 4,
 };
-export const keepBookCost = (id: string): number => 2 ** (RESEARCH_TIER[id] ?? 2);
+export const keepBookCost = (id: string): number => 2 * 3 ** ((RESEARCH_TIER[id] ?? 2) - 1);
 
 export function buyHeirloom(s: GameState, id: string): string | null {
   const h = HEIRLOOMS.find((x) => x.id === id)!;
@@ -82,10 +82,12 @@ export function keepBook(s: GameState, id: string): string | null {
 // ---------- The Strongroom ----------
 
 export const STRONGROOM_MAX = 10;
-export const strongroomCap = (level: number): number => (level <= 0 ? 0 : Math.floor(200 * 1.5 ** (level - 1)));
+/** It starts small (50 items) and grows 1.4x a level, to about 1,000 at level 10. */
+export const strongroomCap = (level: number): number => (level <= 0 ? 0 : Math.floor(50 * 1.4 ** (level - 1)));
 export const strongroomCost = (n: number): { crowns: number; items: Partial<Record<ItemId, number>> } => ({
-  crowns: Math.round(5000 * 1.5 ** n),
-  items: { bearings: Math.ceil(20 * 1.5 ** n), exoticPlanks: Math.ceil(20 * 1.5 ** n), firebricks: 40 },
+  // Expensive on purpose: each level doubles the crowns and costs 1.8x the parts and planks.
+  crowns: Math.round(10000 * 2 ** n),
+  items: { bearings: Math.ceil(40 * 1.8 ** n), exoticPlanks: Math.ceil(40 * 1.8 ** n), firebricks: Math.ceil(60 * 1.5 ** n) },
 });
 export function strongroomLock(s: GameState): string | null {
   if (!hasHeirloom(s, 'strongroom')) return 'Needs the Strongroom deed (Legacy)';
