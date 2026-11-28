@@ -1,6 +1,6 @@
 import './style.css';
 import {
-  HANDCART, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
+  HANDCART, CHAINS, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from '../core/data';
 import {
@@ -33,6 +33,7 @@ const ui = {
   actionsTab: 'work', skill: 'mining' as SkillId, bankTab: 'mining' as SkillId, search: '',
   /** Collapsible sections the player has toggled (id → open). */
   open: {} as Record<string, boolean>,
+  menuOpen: false,
 };
 
 // ---------- Layout helpers ----------
@@ -204,8 +205,13 @@ function renderJob(): string {
     body += btn('stop', 'Stop') + '</div>';
   }
   const goal = nextGoal();
+  const strip = state.hirelings.length
+    ? `<div class="crew-strip">${state.hirelings.map((h) => {
+      const st = crewStatus(h);
+      return `<button class="crew-chip ${st.tone}" data-act="atab:crew" title="${st.text}">🧑‍🔧 ${h.name.split(' ')[0]} · ${st.text.replace(/^Working: /, '')}</button>`;
+    }).join('')}</div>` : '';
   return `<h2>Current job</h2><div class="job-head"><span class="job-title${j ? '' : ' idle'}">${title}</span><span class="job-phase">${phase}</span></div>${body}
-    ${goal ? `<div class="next-goal"><span>Next</span> ${goal}</div>` : ''}`;
+    ${goal ? `<div class="next-goal"><span>Next</span> ${goal}</div>` : ''}${strip}`;
 }
 
 function isActive(kind: string, id: string): boolean {
@@ -235,8 +241,9 @@ function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
       const slow = !lock && tiersShort(state, n) === 1
         ? `<div class="warn">×${UNDER_TIER_PENALTY} slower: your ${TOOL_NAMES[n.tool as ToolSlot].toLowerCase()} is one tier low. ${withArticle(TOOL_TIERS[n.rung])[0].toUpperCase()}${withArticle(TOOL_TIERS[n.rung]).slice(1)} one gathers at full speed.</div>`
         : '';
-      const meta = `Lv ${n.level} · area ${n.rung} · ${t.toFixed(1)} s each · ${xpPerAction(n.rung).toFixed(1)} XP · yield ×${gatherYield(state, n).toFixed(3)}`;
-      return `<div class="row${active ? ' active' : ''}"><div><div class="name">${ITEMS[n.item].icon} ${n.name}</div>
+      const meta = `Lv ${n.level} · ${t.toFixed(1)} s each`;
+      const tip = `Area ${n.rung} · ${xpPerAction(n.rung).toFixed(1)} XP each · yield ×${gatherYield(state, n).toFixed(3)}`;
+      return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ITEMS[n.item].icon} ${n.name}</div>
         <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : slow}</div>
         ${active ? '<span class="meta">Working</span>' : btn(`gather:${n.id}`, 'Gather', { disabled: !!lock, primary: !lock })}</div>`;
     }).join('');
@@ -284,8 +291,9 @@ function renderCooking(): string {
     const crop = cropById(d.crop);
     const burn = burnChance(cl, d.level);
     const serving = 1 / foodPerFish(fish.rung);
-    const meta = `Lv ${d.level} · ${+serving.toFixed(2)} ${ITEMS[d.fish].name} + 1 ${ITEMS[d.crop].name} + a log · ${cookTime(state, d).toFixed(1)} s · ${(levelCost(d.level) / 80).toFixed(1)} XP · burns ${Math.round(burn * 100)}% · heals ${healFor(fish.rung, crop.rung).toFixed(1)}`;
-    return `<div class="row${active ? ' active' : ''}"><div><div class="name">${ITEMS[d.id].icon} ${ITEMS[d.id].name} <small class="meta">(you have ${fmt(have(state, d.id))})</small></div>
+    const meta = `${+serving.toFixed(2)} ${ITEMS[d.fish].name} + ${ITEMS[d.crop].name} + a log · ${cookTime(state, d).toFixed(1)} s`;
+    const tip = `Lv ${d.level} · ${(levelCost(d.level) / 80).toFixed(1)} XP · ${burn > 0.3 ? 'burns often' : burn > 0.1 ? 'sometimes burns' : 'rarely burns'} · heals ${healFor(fish.rung, crop.rung).toFixed(1)}`;
+    return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ITEMS[d.id].icon} ${ITEMS[d.id].name} <small class="meta">(you have ${fmt(have(state, d.id))})</small></div>
       <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : short ? `<div class="lock">${short}</div>` : ''}</div>
       ${active ? '<span class="meta">Working</span>' : btn(`cook:${d.id}`, 'Cook', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
   }).join('');
@@ -300,8 +308,8 @@ function recipeRow(r: RecipeDef): string {
   const short = lock ? null : recipeShort(state, r);
   const active = isActive('craft', r.id);
   const xp = xpPerAction(r.rung) * (r.xpMult ?? 1);
-  return `<div class="row${active ? ' active' : ''}"><div><div class="name">${ITEMS[Object.keys(r.outputs)[0] as ItemId].icon} ${r.name}</div>
-    <div class="meta">Lv ${r.level} · ${amounts(r.inputs)} → ${amounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s · ${xp.toFixed(1)} XP</div>
+  return `<div class="row${active ? ' active' : ''}" title="Lv ${r.level} · ${xp.toFixed(1)} XP each"><div><div class="name">${ITEMS[Object.keys(r.outputs)[0] as ItemId].icon} ${r.name}</div>
+    <div class="meta">${amounts(r.inputs)} → ${amounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s</div>
     ${r.note ? `<div class="meta">${r.note}</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : short ? `<div class="lock">${short}</div>` : ''}</div>
     ${active ? '<span class="meta">Working</span>' : btn(`craft:${r.id}`, 'Start', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
 }
@@ -557,6 +565,18 @@ function innCostView(): string {
     ${btn('inn', n === 0 ? 'Build' : 'Upgrade', { disabled: !ok, primary: ok })}</div>`;
 }
 
+/** One clear status for a hireling: what they're doing, or why they aren't. */
+function crewStatus(h: GameState['hirelings'][number]): { text: string; tone: string } {
+  if (h.unpaid) return { text: "Unpaid: won't work until you pay them", tone: 'lock' };
+  if (!h.job) return { text: 'Idle', tone: 'meta' };
+  if (h.job.kind === 'trade') return { text: 'Minding the market stall', tone: 'good' };
+  if (h.job.kind === 'chain') {
+    const name = CHAINS.find((c) => c.id === (h.job as { chain: string }).chain)!.name;
+    return h.step ? { text: `${name}: ${stepLabel(h.step)}`, tone: 'good' } : { text: `${name}: waiting (stockpile full or inputs short)`, tone: 'meta' };
+  }
+  return { text: `Working: ${stepLabel(h.job)}`, tone: 'good' };
+}
+
 function stepLabel(j: NonNullable<GameState['job']>): string {
   if (j.kind === 'gather') return `gathering ${ITEMS[nodeById(j.node).item].name.toLowerCase()}`;
   if (j.kind === 'craft') return recipeById(j.recipe).name.toLowerCase();
@@ -572,13 +592,13 @@ function renderHirelings(): string {
     const current = jobId(h.job);
     const opts = [`<option value="">Idle</option>`, ...jobs.map((o) => `<option value="${o.id}"${o.id === current ? ' selected' : ''}>${o.label}</option>`)];
     if (current && !jobs.some((o) => o.id === current)) opts.push(`<option value="${current}" selected>${current}</option>`);
-    const status = h.unpaid ? '<span class="lock">Unpaid: waiting for their wage</span>' : h.job ? '<span class="good">Working</span>' : '<span class="meta">Idle</span>';
-    const cartNote = hirelingHasCart(state, state.hirelings.indexOf(h)) ? ' · has a Handcart' : '';
-    const chainNote = h.job?.kind === 'chain'
-      ? ` · ${h.step ? `now: ${stepLabel(h.step)}` : 'waiting: stock is full or inputs are missing'}` : '';
-    const fed = h.fedBonus && h.lastMeal ? ` · ate your ${ITEMS[h.lastMeal].name}` : state.buildings.kitchen ? ' · ate at the Inn' : '';
-    return `<div class="row"><div><div class="name">🧑‍🔧 ${h.name}</div><div class="meta">${h.name.split(' ')[0]} ${h.story}.</div>
-      <div class="meta">${status} · ${Math.round(hirelingRateFor(state, h) * 1000) / 10}% of your speed${fed} · carries ${hirelingHasCart(state, state.hirelings.indexOf(h)) ? HANDCART.carry : HIRELING_CARRY}${cartNote}${chainNote}</div>
+    const st = crewStatus(h);
+    const status = `<span class="${st.tone}">${st.text}</span>`;
+    const cart = hirelingHasCart(state, state.hirelings.indexOf(h));
+    const fed = h.fedBonus && h.lastMeal ? `ate your ${ITEMS[h.lastMeal].name}` : state.buildings.kitchen ? 'ate at the Inn' : '';
+    const details = [`${Math.round(hirelingRateFor(state, h) * 1000) / 10}% of your speed`, fed, cart ? `Handcart (carries ${HANDCART.carry})` : `carries ${HIRELING_CARRY}`].filter(Boolean).join(' · ');
+    return `<div class="row"><div><div class="name">🧑‍🔧 ${h.name}</div><div class="crew-status">${status}</div>
+      <div class="meta">${details}</div><div class="meta">${h.name.split(' ')[0]} ${h.story}.</div>
       <label class="assign">Job <select data-hire-job="${h.id}" aria-label="Job for ${h.name}">${opts.join('')}</select></label>
       ${h.job?.kind === 'chain' && h.job.chain !== 'kitchen' ? `<label class="assign">Stop at <select data-chain-target="${h.id}" aria-label="Stock target for ${h.name}">${[25, 50, 100, 200, 400, 800].map((n) => `<option value="${n}"${(h.chainTarget ?? (h.job?.kind === 'chain' && h.job.chain === 'sawyer' ? 200 : 100)) === n ? ' selected' : ''}>${n} ${h.job?.kind === 'chain' && h.job.chain === 'sawyer' ? 'planks' : 'bars'}</option>`).join('')}</select></label>` : ''}</div>
       <div class="job-btns">${state.carts > 0 ? hirelingHasCart(state, state.hirelings.indexOf(h)) ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : ''}
@@ -674,7 +694,9 @@ function renderActions(): string {
 
 const BANK_TABS: SkillId[] = ['mining', 'woodcutting', 'fishing', 'farming', 'smithing', 'cooking', 'crafting', 'herblore', 'construction'];
 function renderBank(): string {
-  const tabs = `<div class="tabs">${BANK_TABS.map((t) => `<button class="${ui.bankTab === t ? 'on' : ''}" data-act="btab:${t}">${SKILLS.find((s) => s.id === t)!.name}</button>`).join('')}</div>`;
+  const held = BANK_TABS.filter((t) => Object.values(ITEMS).some((i) => i.tab === t && state.bank[i.id] !== undefined));
+  if (held.length && !held.includes(ui.bankTab)) ui.bankTab = held[0];
+  const tabs = held.length > 1 ? `<div class="tabs">${held.map((t) => `<button class="${ui.bankTab === t ? 'on' : ''}" data-act="btab:${t}">${SKILLS.find((s) => s.id === t)!.name}</button>`).join('')}</div>` : '';
   const q = ui.search.trim().toLowerCase();
   const items = (Object.values(ITEMS))
     .filter((i) => (q ? i.name.toLowerCase().includes(q) : i.tab === ui.bankTab))
@@ -709,6 +731,7 @@ function put(id: string, html: string): void {
 
 function render(): void {
   put('top-meta', renderTop());
+  put('menu', ui.menuOpen ? `<div class="menu-pop" role="menu"><button data-act="export">Export save</button><button data-act="import">Import save</button><button data-act="reset" class="danger">Reset game…</button></div>` : '');
   put('clock', renderClock());
   if (!banner && state.trials.includes('titanium') && !state.seenEnd) {
     banner = '<div class="banner"><div><h3>You\'ve reached the end of v0.0.1</h3><p>The Titanium trial is the last tier in this version. Everything keeps running: keep levelling, fill commissions, build up your crew and town. Cobalt and beyond come in a later version.</p></div><button data-act="seenend">OK</button></div>';
@@ -807,9 +830,11 @@ function act(a: string): void {
     case 'sect': ui.open[x] = y !== '1'; break; // y is whether it was open
     case 'btab': ui.bankTab = x as SkillId; break;
     case 'dismiss': banner = ''; break;
-    case 'export': exportSave(); break;
-    case 'import': importSave(); break;
+    case 'menu': ui.menuOpen = !ui.menuOpen; break;
+    case 'export': ui.menuOpen = false; exportSave(); break;
+    case 'import': ui.menuOpen = false; importSave(); break;
     case 'reset':
+      ui.menuOpen = false;
       if (confirm('Start over? This deletes your save in this browser and cannot be undone.')) {
         clearLocal(); state = newGame(); banner = '';
       }
