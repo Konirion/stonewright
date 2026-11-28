@@ -209,7 +209,7 @@ export const eventSpeed = (s: GameState, skill: SkillId): number =>
 export const SECRETS: Record<string, { name: string; text: string }> = {
   ghostLight: { name: 'The ghost light', text: 'Smithing has felt a little easier ever since, and on the mornings it returns, much easier.' },
   moonpearl: { name: 'Moonpearls', text: 'Pulled from night frenzies. They glow faintly in the Storehouse.' },
-  ratMap: { name: "Rats' maps", text: 'Scraps of map from the quarry rats lead to forgotten caches.' },
+  goblinMail: { name: 'Goblin mail', text: "Letters from the far-bank goblins, badly spelled and worse at keeping secrets. Each leads to a stash." },
 };
 
 export function secretFound(s: GameState, id: string): void {

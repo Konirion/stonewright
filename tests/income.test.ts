@@ -58,7 +58,7 @@ describe('Trader duty', () => {
     s.achievements.push('regularSupplier');
     assign(s, 1, 'trade');
     for (let d = 0; d < 8; d++) toMorning(s); // nothing listed for 8 days
-    expect(s.hirelings[0].tradeCredit).toBeCloseTo(5 * traderBudget(s), 0);
+    expect(s.hirelings[0].tradeCredit).toBeCloseTo(5 * traderBudget(s, s.hirelings[0]), 0); // their own rate, which grows as they level
   });
 
   it('saves budget for a bigger item, and the Market Hall lowers their cut to 30%', () => {

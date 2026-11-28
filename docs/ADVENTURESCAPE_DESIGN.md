@@ -585,6 +585,7 @@ Hirelings are the game's parallel income: you still do one job at a time, and ea
 - **Fed hirelings work faster:** +4 points of rate, +2 more per dish tier above the first (Shrimp Hash +4, Shrimp Dumplings +6, salmon dishes +8, tomato dishes +10), inside the 40% cap. Wages are set from the unfed rate, so the bonus is pure gain. This is what makes food worth doing before Combat without making it required: skip it and hirelings simply eat at the Inn.
 - **Managing food well pays more:** a meal that differs from the hireling's last one adds +2 points (a varied diet), so growing two crops and cooking two dishes is worth it; hirelings pick a different dish when they can. Fed hirelings also earn 50% more Leadership XP (a well-fed crew follows you better), and commissions for dishes pay a 1.6× premium instead of 1.25×.
 - **Resting at a full Storehouse (balance review 2026-11-28):** a gathering hireling whose item's pool is full stays home instead of walking out ("Lio sits down: the Storehouse has no room for more coal."). Their card says "Resting: no room for more coal", and they earn no Leadership while resting but are still paid. Reassigning them switches them straight away. In the 200-hour sim, raw items lost to full storehouses fell from 17,000–36,000 to about 6,000–10,000, mostly ore and timber from your own trips. The cost is less surplus ore: 5 of 9 runs reach the Cobalt trial by hour 200, down from 8 of 9, because the scripted player moves resting hirelings around clumsily.
+- **Hireling levels (2026-11-28):** each hireling has one level, from the hours they've actually worked (resting doesn't count). Level n to n + 1 takes 2 × 1.2^(n − 1) hours: 2 h, then 2.4 h, about 10 h by level 10 and 64 h by level 20. So it soft-caps: level 10 takes about 42 hours of work in all, level 20 about 370. Each level adds half a point of work rate, inside the 40% cap, so a level-20 veteran works about 10 points faster than a new hire. Wages don't rise with level. The crew card shows the level and a progress bar, and the log says "Lio is getting the hang of things." on each level. This makes keeping a hireling through retirement worth more.
 - Wages are paid automatically each Morning. If you can't pay, that hireling stops working until the next Morning you can (or until you pay by hand). They never leave and you never go into debt.
 
 **Leadership** (the attribute, 1 to 99, on the usual XP curve) gains XP from:
@@ -883,7 +884,9 @@ Steps stay on the main line (soft gates). In the sim the quests cost a little ti
 |---|---|---|
 | The ghost light | 1 Morning in 400 (with an Anvil): Smithing 2% faster for good | 1 Morning in 30: Smithing 10% faster that day |
 | Moonpearls | 1 catch in 400 during a night frenzy | 1 in 40; each is a Moonpearl in the Storehouse |
-| Rats' maps | 1 quarry-rat kill in 3,000: a cache of 300 crowns | 1 in 300: 60 crowns |
+
+Each goblin-mail stash is worth 2% of the crowns you've earned from commissions this run (at least 25), so it stays a decent chunk at any stage without being silly.
+| Goblin mail | 1 far-bank goblin kill in 3,000: a badly spelled letter to a stash | 1 in 300: another letter |
 
 **Training trade-off: drop as you go.** Each gathering tab has a Haul / Drop toggle. Dropping means you never fill your pack and never walk home, so all your time goes into gathering. You get more XP an hour, especially in far areas where trips are long, but nothing to keep. Your gathering still counts for quests and diaries, and gems still drop. This is the RuneScape "power-mining" choice. Other trade-offs already in the game:
 - The deep iron vein (tier-3 XP, slower ore) against the iron vein.
@@ -931,9 +934,9 @@ It applies after every other bonus. Held points also add 10 minutes of offline t
 - A starting Satchel: 2 points.
 - One extra starting farm bed: 2 points.
 - Start knowing the Almanac: 2 points.
-- Keep one book of research through retirement: 3 points each, chosen when you retire.
+- **Keep a book of research for good:** 3 points each, chosen when you retire. A kept book is known at the start of every future run, so over several retirements you build up a library and start each run further along.
 - Your first hireling's fee waived: 3 points.
-- Keep one hireling through retirement: 8 points.
+- Keep one hireling through retirement, with their level: 8 points. (Hirelings now level up as they work; see Hirelings.)
 - **The Strongroom deed:** 5 points. See below.
 
 **Carrying stock forward: the Strongroom.** With the deed, you can build a Strongroom in each new run. Anything you put in it before you retire is waiting in the next run. This is meant to be real work:

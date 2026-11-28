@@ -99,3 +99,24 @@ describe('Journal', () => {
     expect(s.log.some((l) => /comes to the valley/.test(l.msg))).toBe(true);
   });
 });
+
+it('goblin mail: a far-bank goblin letter leads to 2% of the crowns earned this run', async () => {
+  const { equip, fightJob, maxHp } = await import('../src/core/combat');
+  const s = newGame(0);
+  s.seed = 99;
+  s.buildings = { yard: true };
+  s.projects = ['bridge'];
+  s.xp.attack = s.xp.defence = xpForLevel(40);
+  s.strength = xpForLevel(40);
+  s.packId = 'backpack';
+  for (const slot of ['Weapon', 'Body', 'Shield', 'Helm'] as const) { s.bank[`titanium${slot}` as 'titaniumWeapon'] = 1; equip(s, slot, 'titanium'); }
+  s.bank.shrimpHash = 5000;
+  s.hp = maxHp(s);
+  s.secrets = ['goblinMail']; // already known, so 1 in 300
+  s.stats.crownsEarned = 20_000;
+  setJob(s, fightJob(4));
+  let mail = false;
+  for (let t = 0; t < 6 * 3600; t += 300) { tick(s, 300); mail ||= s.log.some((l) => /goblin mail/.test(l.msg) && /400 crowns/.test(l.msg)); }
+  expect(s.tally['secret:goblinMail']).toBeGreaterThanOrEqual(1);
+  expect(mail).toBe(true); // 2% of 20,000
+});

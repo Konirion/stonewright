@@ -873,7 +873,27 @@ export const hirelingRate = (s: GameState): number =>
  * (Shrimp Hash +4, Shrimp Dumplings +6, salmon dishes +8, tomato dishes +10). Still capped at 40%. Tuned by tests/hireling-sim.test.ts.
  */
 export const fedBonusFor = (d: DishDef): number => 0.04 + 0.02 * (rungForLevel(d.level) - 1);
-export const hirelingRateFor = (s: GameState, h: { fedBonus?: number }): number => Math.min(0.4, hirelingRate(s) + (h.fedBonus ?? 0));
+export const hirelingRateFor = (s: GameState, h: { fedBonus?: number; workHours?: number }): number =>
+  Math.min(0.4, hirelingRate(s) + (h.fedBonus ?? 0) + HIRELING_LEVEL_RATE * (hirelingLevel(h) - 1));
+
+/**
+ * Hireling experience: each hireling has one level, from the hours they've worked. Level n to n + 1 takes
+ * 2 × 1.2^(n − 1) hours of work (2 h, then 2.4 h, ... 10 h by level 10, 64 h by level 20), so it soft-caps.
+ * Each level adds half a point of work rate, inside the 40% cap.
+ */
+export const HIRELING_LEVEL_RATE = 0.005;
+export const hirelingLevelHours = (n: number): number => 2 * 1.2 ** (n - 1);
+export function hirelingLevel(h: { workHours?: number }): number {
+  let lv = 1, left = h.workHours ?? 0;
+  while (lv < 99 && left >= hirelingLevelHours(lv)) { left -= hirelingLevelHours(lv); lv++; }
+  return lv;
+}
+/** Progress (0..1) through a hireling's current level. */
+export function hirelingLevelProgress(h: { workHours?: number }): number {
+  let lv = 1, left = h.workHours ?? 0;
+  while (lv < 99 && left >= hirelingLevelHours(lv)) { left -= hirelingLevelHours(lv); lv++; }
+  return left / hirelingLevelHours(lv);
+}
 
 /** Leadership XP per hireling-hour: 30 actions' XP at the job's tier (tuned by tests/hireling-sim.test.ts). */
 export const LEADERSHIP_ACTIONS_PER_HOUR = 30;
@@ -906,6 +926,9 @@ export function tick(s: GameState, dt: number): void {
     const fedMult = h.fedBonus ? FED_LEADERSHIP_MULT : 1;
     const rungJob = h.job.kind === 'chain' ? h.step ?? h.job : h.job;
     if (checkResting(s, h, h.name)) continue; // resting: no Leadership XP, and it doesn't raise today's wage tier
+    const lvBefore = hirelingLevel(h);
+    if (h.job.kind !== 'chain' || h.step) h.workHours = (h.workHours ?? 0) + dt / 3600; // they learn on the job (not while a chain waits)
+    if (hirelingLevel(h) > lvBefore) hint(s, `${h.name} is getting the hang of things.`);
     h.dayTier = Math.max(h.dayTier ?? 1, jobRung(rungJob)); // wages bill the best job of the day
     addLeadership(s, (LEADERSHIP_ACTIONS_PER_HOUR * fedMult * xpPerAction(jobRung(rungJob)) * dt) / 3600);
     if (h.job.kind === 'chain') runChain(s, h, dt * hirelingRateFor(s, h) * racks * CHAIN_OVERHEAD);

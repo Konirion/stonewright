@@ -27,6 +27,15 @@ export const power = (rung: number): number => 1.15 ** (rung - 1);
 /** Armour shares of a full set. */
 export const ARMOUR_SHARE: Record<Exclude<GearSlot, 'Weapon'>, number> = { Body: 0.5, Shield: 0.3, Helm: 0.2 };
 /** Gem drops in combat: sapphires from area 3, with a pity counter. */
+/** Goblin mail: the stash is 2% of the crowns you've earned this run. */
+export const GOBLIN_MAIL_SHARE = 0.02;
+const GOBLIN_LETTERS = [
+  'GRUMLIK. I MOOVD THE TREZZURE. IT IS NOW UNDER A DIFFRUNT ROK.',
+  'MUM, I AM FINE. HID SHINYS IN THE HOLLO TREE. PLEES SEND SOX.',
+  'TO WHOEVER FINDS THIS: IT IS NOT A TRAP. (IT IS A BIT OF A TRAP.)',
+  'NOTE TO SELF: TREZZURE IS WHERE THE SMELLY BUSH IS. NOT THE OTHER SMELLY BUSH.',
+];
+
 /** Chance a kill drops crowns (the area's number of them). */
 export const CROWN_CHANCE = 0.25;
 export const COMBAT_GEM = { minArea: 3, chance: 1 / 200, pity: 400 };
@@ -221,12 +230,16 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
   s.stats.kills = (s.stats.kills ?? 0) + 1;
   tally(s, `kill:${j.area}`);
   if (eventOn(s, 'storm')) tally(s, `storm:${j.area}`); // diaries: a fight won in a storm
-  // A secret: one quarry rat in 3,000 carries a scrap of map to a forgotten cache; once you know, 1 in 300, for less.
-  if (j.area === 1 && rand01(s) < secretChance(s, 'ratMap', 1 / 3000, 1 / 300)) {
-    const first = !s.secrets.includes('ratMap');
-    secretFound(s, 'ratMap');
-    s.crowns += first ? 300 : 60;
-    hint(s, first ? 'The rat drops a scrap of map. You follow it to a loose stone in the quarry wall, and a purse of old crowns.' : 'Another scrap of map, another loose stone, a few more old crowns.');
+  // A secret: one far-bank goblin in 3,000 is carrying goblin mail (1 in 300 once you know to check their pockets).
+  // The letter points at a stash worth 2% of the crowns you've earned this run: a decent chunk, never silly.
+  if (j.area === 4 && rand01(s) < secretChance(s, 'goblinMail', 1 / 3000, 1 / 300)) {
+    const first = !s.secrets.includes('goblinMail');
+    secretFound(s, 'goblinMail');
+    const found = Math.max(25, Math.round(GOBLIN_MAIL_SHARE * s.stats.crownsEarned));
+    s.crowns += found;
+    hint(s, first
+      ? `The goblin was carrying a letter: "DEER GRUMLIK. TREZZURE UNDER BIG ROK BY RIVVER. DO NOT TELL ANYWUN. ESPESHULLY NOT HUMANS." You tell no one, and find ${found} crowns under the big rock.`
+      : `More goblin mail: "${GOBLIN_LETTERS[Math.floor(rand01(s) * GOBLIN_LETTERS.length)]}" It leads to ${found} crowns.`);
   }
   const loot = areaLoot(j.area);
   const item = loot[Math.floor(rand01(s) * loot.length)];

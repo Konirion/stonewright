@@ -172,3 +172,19 @@ it('reassigning a resting hireling switches them straight away (they are already
   tick(s, 1800); // hirelings work at about a fifth of your speed: one full pack and a trip home
   expect(s.bank.softwood ?? 0).toBeGreaterThan(0);
 });
+
+it('hirelings level up from hours worked: half a point of rate a level, soft-capped', async () => {
+  const { newGame } = await import('../src/core/state');
+  const { tick, hirelingLevel, hirelingRateFor, hirelingLevelHours } = await import('../src/core/engine');
+  const s = newGame(0);
+  s.hirelings.push({ id: 1, name: 'Lio Stannard', story: '', job: { kind: 'gather', node: 'softwood', phase: 'out', t: 0 }, pack: {}, unpaid: false });
+  const h = s.hirelings[0];
+  const r0 = hirelingRateFor(s, h);
+  expect(hirelingLevel(h)).toBe(1);
+  for (let i = 0; i < 2 * 60 + 1; i++) tick(s, 60); // just over two hours of work
+  expect(hirelingLevel(h)).toBe(2);
+  expect(hirelingRateFor(s, h) - r0).toBeCloseTo(0.005, 9);
+  expect(hirelingLevelHours(10)).toBeCloseTo(2 * 1.2 ** 9, 9); // about 10 hours for level 10 to 11
+  h.workHours = 1e9;
+  expect(hirelingRateFor(s, h)).toBeLessThanOrEqual(0.4); // still inside the cap
+});

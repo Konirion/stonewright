@@ -191,7 +191,8 @@ export const TRADER_SHARE_MARKET = 0.7;
 export const TRADER_CARRY_DAYS = 5;
 export const traderShare = (s: GameState): number => (s.projects.includes('marketHall') ? TRADER_SHARE_MARKET : TRADER_SHARE);
 /** Seconds of work value a trader may sell per in-game day. */
-export const traderBudget = (s: GameState): number => hirelingRate(s) * DAY_S;
+/** A trader's selling budget for one day: their own work rate (fed, levelled) times a day. */
+export const traderBudget = (s: GameState, h?: { fedBonus?: number; workHours?: number }): number => (h ? hirelingRateFor(s, h) : hirelingRate(s)) * DAY_S;
 
 export function runTraders(s: GameState): void {
   const share = traderShare(s);
