@@ -183,6 +183,8 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       forgeSet(s, 'bronze');
     }
 
+    workTheBoard(s); // a real player glances at the board between jobs; the loop gets long once more ages open
+    if (s.applicant) hire(s);
     // Iron once it's open: ore, bars, nails, pickaxe, set.
     if (s.trials.includes('bronze') && level(s, 'smithing') >= 10 && level(s, 'mining') >= 10) {
       gatherTo(s, 'ironOre', 1e9, 2400);
@@ -193,6 +195,8 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       forgeSet(s, 'iron');
     }
 
+    workTheBoard(s);
+    if (s.applicant) hire(s);
     // Steel once it's open: iron ore and coal (coal at x4 with an Iron pickaxe until the Steel one), bars, pickaxe, set.
     const steelOpen = s.trials.includes('iron') && level(s, 'smithing') >= 20 && level(s, 'mining') >= 20;
     if (steelOpen) {

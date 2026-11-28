@@ -4,7 +4,7 @@ import {
   packCapacity, packLock, setBuff, setJob, stepDuration, tick, upgradeRing, upgradeWorkshop, wearRing,
 } from '../src/core/engine';
 import { ringUpgradeCost, workshopCost } from '../src/core/data';
-import { tripTime, xpPerAction } from '../src/core/formulas';
+import { earlyXpBoost, tripTime, xpPerAction } from '../src/core/formulas';
 import { GameState, newGame } from '../src/core/state';
 
 function crafter(): GameState {
@@ -111,7 +111,7 @@ describe('Herblore', () => {
     s.bank.stone = 0;
     s.job = { kind: 'gather', node: 'stone', phase: 'gather', t: 0 }; // already at the node
     tick(s, gatherTime(s, nodeById('stone')) + 0.01);
-    expect(s.xp.mining).toBeCloseTo(xpPerAction(1) * 1.01, 9);
+    expect(s.xp.mining).toBeCloseTo(xpPerAction(1) * 1.01 * earlyXpBoost(1), 9); // level 1: the early boost doubles it
     s.xp.mining = xp0;
     setJob(s, null);
     tick(s, 2 * 60); // 2.6 doses a minute

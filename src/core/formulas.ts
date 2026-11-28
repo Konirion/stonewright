@@ -44,6 +44,13 @@ export const actionTime = (base: number, rung: number): number => base * 1.2 ** 
 
 export const BASE_ACTION = { gather: 6, cooking: 10, smithing: 12, herblore: 12, construction: 12, crafting: 15 } as const;
 
+/**
+ * Early levels (Levels and XP: early boost): skill XP is doubled at level 1, fading evenly to normal at level 20,
+ * so the opening goes quicker without touching the long game. Hidden from the player.
+ */
+export const EARLY_BOOST_UNTIL = 20;
+export const earlyXpBoost = (level: number): number => (level >= EARLY_BOOST_UNTIL ? 1 : 1 + (EARLY_BOOST_UNTIL - level) / (EARLY_BOOST_UNTIL - 1));
+
 /** Each skill level gives +0.25% gather yield (+25% at 100). */
 export const yieldBonus = (level: number): number => 0.0025 * level;
 

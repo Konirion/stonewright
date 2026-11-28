@@ -6,7 +6,7 @@ import {
   SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from './data';
 import {
-  BASE_ACTION, TOOL_MAX_PLUS, actionTime, burnChance, foodPerFish, growthHours, levelCost, levelFromXp, rungForLevel, storageCap, toolPower, toolUpgradeCost,
+  BASE_ACTION, earlyXpBoost, TOOL_MAX_PLUS, actionTime, burnChance, foodPerFish, growthHours, levelCost, levelFromXp, rungForLevel, storageCap, toolPower, toolUpgradeCost,
   tripTime, workbenchSpeed, xpPerAction, yieldBonus,
 } from './formulas';
 import { GameState, Job } from './state';
@@ -33,7 +33,7 @@ export const level = (s: GameState, skill: SkillId): number => levelFromXp(s.xp[
 
 export function addXp(s: GameState, skill: SkillId, amount: number): void {
   const before = level(s, skill);
-  s.xp[skill] += amount * (1 + buffEffect(s, 'learning'));
+  s.xp[skill] += amount * (1 + buffEffect(s, 'learning')) * earlyXpBoost(before);
   const after = level(s, skill);
   if (after > before) log(s, `${skill[0].toUpperCase()}${skill.slice(1)} level ${after}!`);
 }

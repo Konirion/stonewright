@@ -3,7 +3,7 @@ import {
   build, buildingLock, buyBed, craftFishTool, have, level, nodeById, nodeLock, setJob, tick,
 } from '../src/core/engine';
 import { BED_YIELD, FOOD_CROP_PER_PICK } from '../src/core/data';
-import { burnChance, xpPerAction } from '../src/core/formulas';
+import { xpForLevel, burnChance, xpPerAction } from '../src/core/formulas';
 import { dailyWage, mealFor, payWages } from '../src/core/hirelings';
 import { hirelingRate, hirelingRateFor } from '../src/core/engine';
 import { GameState, newGame } from '../src/core/state';
@@ -31,12 +31,13 @@ describe('Farming', () => {
 
   it('plant, grow for 2 hours, harvest 12 per bed; XP is 12 actions per planting and 5 per item', () => {
     const s = withPlot();
+    const x0 = (s.xp.farming = xpForLevel(20)); // past the early-level boost, so XP is exact
     setJob(s, { kind: 'farm', t: 0 });
     advance(s, 3 * 30 + 1); // plant 3 beds
     expect(s.beds.every((b) => b.plantedAt !== null)).toBe(true);
     expect(s.job).toBeNull(); // nothing left to do while they grow
     const xpPlant = s.xp.farming;
-    expect(xpPlant).toBeCloseTo(3 * 12 * xpPerAction(1), 6);
+    expect(xpPlant - x0).toBeCloseTo(3 * 12 * xpPerAction(1), 6);
     advance(s, 2 * HOUR);
     setJob(s, { kind: 'farm', t: 0 });
     advance(s, 3 * BED_YIELD * 6 + 3 * 30 + 5); // harvest 36 at 6 s, then replant

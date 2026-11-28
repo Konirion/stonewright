@@ -308,19 +308,23 @@ levelCost(L) = 150 \times 1.075^{L-1} \qquad xpPerAction(tier) = \frac{levelCost
 ```
 
 - Total XP to level 100: about 2.57 million per skill.
+- **Early boost:** skill XP is doubled at level 1 and fades evenly to normal at level 20 (`1 + (20 − level) / 19`), so the opening goes quicker without touching the long game. It isn't shown to the player. Attributes (Strength, Agility, Leadership) don't get it, and Strength's 10% share is of the unboosted XP.
 - Each skill level gives +0.25% gather yield, so +25% at level 100.
 - A new tier resets the pace: actions per level drop back to 80, then climb to about 155 by the tier's last level, so moving up always feels faster.
 - Action time per item = base × 1.2^(tier−1). Base is 6 s for gathering, 10 s for Cooking, 12 s for Smithing, Herblore and Construction, 15 s for Crafting.
 
-**Hours of active play to reach a level (one job, 85% efficiency, no bonuses)**
+**Hours of active play to reach a level (one job, 85% efficiency, no bonuses, with the early boost)**
+
+The early boost (added 2026-11-28) cut levels 1 to 20 by about 30% to 40% and the full run to 100 by only 1 to 3 hours. In the 200-hour sim, the same scripted player hits the Iron trial at 8.1 hours instead of 10.7 to 14.1, the Steel trial at about 29 instead of 39 to 42, and the Titanium trial mostly earlier (61 to 93 hours instead of 83 to 88 for the non-trader runs). The Bronze trial stays at about 3.5 hours because it's held back by bars and the first commissions, not levels.
+
 
 | Skill group | Lv 10 | Lv 20 | Lv 30 | Lv 50 | Lv 100 |
 |---|---|---|---|---|---|
-| Mining, Woodcutting, Fishing | 1.9 | 4.6 | 7.8 | 16 | 57 |
+| Mining, Woodcutting, Fishing | 1.1 | 3.2 | 6.4 | 15 | 56 |
 | Farming (real hours, harvesting as crops ripen) | 10 | 27 | 48 | 80 | 216 |
-| Cooking | 3.2 | 7.6 | 13 | 27 | 96 |
-| Smithing, Herblore, Construction | 3.8 | 9.2 | 16 | 32 | 115 |
-| Crafting | 4.8 | 12 | 19 | 41 | 143 |
+| Cooking | 1.8 | 5.4 | 11 | 25 | 93 |
+| Smithing, Herblore, Construction | 2.2 | 6.5 | 13 | 30 | 112 |
+| Crafting | 2.7 | 8.1 | 16 | 37 | 140 |
 
 The ten non-combat skills to 100 take about 885 active hours (Attack and Defence add about 160 more; see Combat) (926 with Farming counted as a gathering skill, as the earlier sims did) before hirelings, potions, ascension bonuses and overlap. Gathering the inputs for a processing skill trains the gathering skill at the same time, so real totals run lower.
 

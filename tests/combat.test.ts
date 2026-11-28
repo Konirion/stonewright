@@ -105,9 +105,10 @@ describe('Combat', () => {
 
   it('Strength takes 10% of gathering XP and adds 0.5% carry a level', () => {
     const s = newGame(0);
+    const x0 = (s.xp.mining = xpForLevel(20)); // past the early boost (Strength takes 10% of the unboosted XP)
     setJob(s, { kind: 'gather', node: 'stone', phase: 'out', t: 0 });
     tick(s, 600);
-    expect(s.strength).toBeCloseTo(0.1 * s.xp.mining, 6);
+    expect(s.strength).toBeCloseTo(0.1 * (s.xp.mining - x0), 6);
     const t = newGame(0);
     t.packId = 'packFrame';
     t.strength = xpForLevel(21);
