@@ -179,7 +179,7 @@ function jobTitle(): { title: string; phase: string } {
     const then = j.phase === 'back' && j.then !== undefined
       ? j.then === null ? ', then stopping' : ', then switching jobs' : '';
     const sc = j.short ? ' · shortcut!' : '';
-    const phase = j.phase === 'out' ? `Walking out to area ${n.rung}${sc}` : j.phase === 'gather' ? 'Gathering into your pack' : `Walking back to the storehouse${then}${sc}`;
+    const phase = j.phase === 'out' ? `Walking out to area ${n.rung}${sc}` : j.phase === 'gather' ? `Gathering into your pack${j.frenzy ? ' · frenzy!' : ''}` : `Walking back to the storehouse${then}${sc}`;
     return { title: `${verb}: ${n.name}`, phase };
   }
   if (j.kind === 'trade') return { title: 'Trading', phase: 'At the market stall' };
@@ -270,7 +270,8 @@ function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
       const slow = !lock && tiersShort(state, n) === 1
         ? `<div class="warn">×${UNDER_TIER_PENALTY} slower: your ${TOOL_NAMES[n.tool as ToolSlot].toLowerCase()} is one tier low. ${withArticle(TOOL_TIERS[n.rung])[0].toUpperCase()}${withArticle(TOOL_TIERS[n.rung]).slice(1)} one gathers at full speed.</div>`
         : '';
-      const bite = n.bite ? (biting(state, n) ? ' · <span class="good">biting now</span>' : '') : '';
+      const frenzy = state.job?.kind === 'gather' && state.job.node === n.id && state.job.frenzy && biting(state, n);
+      const bite = n.bite ? (frenzy ? ' · <span class="good">frenzy!</span>' : biting(state, n) ? ' · <span class="good">biting now</span>' : '') : '';
       const meta = `Lv ${n.level} · ${t.toFixed(1)} s each${bite}`;
       const tip = `Area ${n.rung} · ${xpPerAction(n.rung).toFixed(1)} XP each · yield ×${gatherYield(state, n).toFixed(3)}${n.bite ? ` · bites best in the ${n.bite.toLowerCase()}` : ''}`;
       return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ITEMS[n.item].icon} ${n.name}</div>

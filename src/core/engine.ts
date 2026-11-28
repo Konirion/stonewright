@@ -1,7 +1,7 @@
 // Game rules that change state. No DOM.
 import {
   AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, CHAIN_OVERHEAD, ChainId, CROPS, RINGS, RING_MAX_PLUS, RingId,
-  BITE_SPEED, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, SAWYER_PLANK_TARGET as SAWYER_DEFAULT, SMELTER_BAR_TARGET as SMELTER_DEFAULT, WORKSHOP_MAX, WORKSHOP_TRACKS,
+  BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, SAWYER_PLANK_TARGET as SAWYER_DEFAULT, SMELTER_BAR_TARGET as SMELTER_DEFAULT, WORKSHOP_MAX, WORKSHOP_TRACKS,
   WorkshopTrack, ringUpgradeCost, workshopCost, Cost, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from './data';
@@ -341,7 +341,8 @@ function baseStepDuration(s: GameState, job: Job): number {
   switch (job.kind) {
     case 'gather': {
       const n = nodeById(job.node);
-      return job.phase === 'gather' ? gatherTime(s, n) : tripTime(n.rung) / 2;
+      if (job.phase !== 'gather') return tripTime(n.rung) / 2;
+      return gatherTime(s, n) / (job.frenzy && biting(s, n) ? FRENZY.speed : 1);
     }
     case 'craft':
       return recipeTime(s, recipeById(job.recipe));
@@ -507,8 +508,18 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         if (n.skill === 'fishing') {
           s.stats.fish += 1;
           const b = biting(s, n);
-          if (rules.player && b && !j.biting) hint(s, `The ${ITEMS[n.item].name.toLowerCase()} are biting.`);
+          const fish = ITEMS[n.item].name.toLowerCase();
+          if (rules.player && b && !j.biting) hint(s, `The ${fish} are biting.`);
           j.biting = b;
+          // Frenzies happen only while they're biting.
+          if (j.frenzy && (!b || --j.frenzy <= 0)) {
+            j.frenzy = undefined;
+            if (rules.player) hint(s, 'The frenzy dies down.');
+          } else if (b && !j.frenzy && rollUnder(s, FRENZY.chance)) {
+            j.frenzy = FRENZY.catches;
+            s.stats.frenzies = (s.stats.frenzies ?? 0) + 1;
+            if (rules.player) hint(s, `The water boils with ${fish}!`);
+          }
         }
         if (n.skill === 'mining' && n.rung >= SAPPHIRE.minRung && level(s, 'mining') >= SAPPHIRE.mining) {
           s.sapphirePity += 1;

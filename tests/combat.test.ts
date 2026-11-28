@@ -8,6 +8,7 @@ import { GameState, newGame } from '../src/core/state';
 /** A fighter at combat level L in a full set of one metal, with plenty of Shrimp Hash and a 40-slot Backpack. */
 function fighter(L: number, metal: 'bronze' | 'iron' | 'steel' | 'titanium' = 'bronze'): GameState {
   const s = newGame(0);
+  s.seed = 12345; // newGame rolls a random seed; fix it so rolls (drops, bosses) repeat run to run
   s.buildings = { furnace: true, anvil: true, sawpit: true, kitchen: true, yard: true };
   s.xp.attack = s.xp.defence = xpForLevel(L);
   s.strength = xpForLevel(L);

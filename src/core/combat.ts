@@ -203,7 +203,10 @@ function killBoss(s: GameState, j: FightJob, e: EnemyDef): void {
   const base = enemyByArea(j.area);
   s.bosses[j.area] = (s.bosses[j.area] ?? 0) + 1;
   s.bank[base.drop] = have(s, base.drop) + BOSS.drops;
-  if (!s.found.includes(base.drop)) s.found.push(base.drop);
+  if (!s.found.includes(base.drop)) {
+    s.found.push(base.drop);
+    hint(s, FIRST_FIND[base.drop] ?? `${e.name} dropped something new.`);
+  }
   s.crowns += BOSS.crowns * j.area;
   if (j.area >= COMBAT_GEM.minArea) { const g = j.area >= 5 ? 'ruby' : 'sapphire'; s.bank[g] = have(s, g) + 1; }
   log(s, `You beat ${e.name}! ${s.bosses[j.area] === 1 ? 'Word of it will be all over town by evening.' : 'It never gets easier.'}`);

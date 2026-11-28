@@ -137,14 +137,16 @@ Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder
 | Lobster | 60 | 17.9 s | 0.33 | Adamantine Cage Trap |
 | Shark | 80 | 25.8 s | 0.21 | Orichalcum Harpoon |
 
-**Bite times (2026-11-28).** Each fish bites best at one time of day on the town clock: shrimp by Day, salmon in the Morning, tuna at Night. During its bite time a catch is 1.5× as fast, which averages +12.5% over a whole day. The log says "The shrimp are biting." when they start, and the row shows "biting now". This is Fishing's mechanic, as burning is Cooking's: it rewards timing your fishing around the clock without punishing you for ignoring it.
+**Bite times (2026-11-28).** Each fish bites best at one time of day on the town clock: shrimp by Day, salmon in the Morning, tuna at Night. During its bite time a catch is 1.25× as fast. The log says "The shrimp are biting." when they start, and the row shows "biting now".
+
+**Frenzies**, only during bite time: 1 catch in 60 starts one ("The water boils with shrimp!"), and the next 20 catches are 1.5× faster again, on top of the bite. A frenzy ends early if the bite time ends. Both bonuses were halved from the first draft so the two together stay small: about +6% from the bite and +2 to 3% more from frenzies over a whole day, or roughly +25% while you fish only at bite times. This is Fishing's mechanic, as burning is Cooking's: it rewards timing your fishing around the clock without punishing you for ignoring it.
 
 **Every side skill has a mechanic of its own:**
 
 | Skill | Mechanic |
 |---|---|
 | Farming | Real-time growth, and bonemeal |
-| Fishing | Bite times |
+| Fishing | Bite times, and frenzies during them |
 | Cooking | Burning |
 | Herblore | Buffs that drain doses |
 | Crafting | One ring worn at a time, and gem cutting against rough gems (soft gates) |

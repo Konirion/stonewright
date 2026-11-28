@@ -148,8 +148,13 @@ export interface NodeDef {
   /** Fishing: the time of day this fish bites best (Fishing: bite times). */
   bite?: 'Morning' | 'Day' | 'Evening' | 'Night';
 }
-/** Fishing: during a fish's bite time, each catch is 1.5x as fast (+12.5% over a whole day). */
-export const BITE_SPEED = 1.5;
+/** Fishing: during a fish's bite time, each catch is 1.25x as fast (about +6% over a whole day). */
+export const BITE_SPEED = 1.25;
+/**
+ * Frenzies, only during bite time: 1 catch in 60 starts one, and the next 20 catches are 1.5x faster again
+ * (on top of the bite). It ends early if the bite time ends.
+ */
+export const FRENZY = { chance: 1 / 60, catches: 20, speed: 1.5 };
 
 // Review #5: Stone, Clay and Coal sit at Mining 1 / rung 1. Review #6: a node's tool tier is its rung; one below works at ×4.
 export const NODES: NodeDef[] = [

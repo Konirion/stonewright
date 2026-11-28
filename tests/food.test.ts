@@ -202,7 +202,7 @@ describe('Cooking', () => {
   });
 });
 
-it('fish bite at their time of day: shrimp by day, salmon in the morning, tuna at night (1.5x as fast)', async () => {
+it('fish bite at their time of day: shrimp by day, salmon in the morning, tuna at night (1.25x as fast)', async () => {
   const { gatherTime, nodeById, biting } = await import('../src/core/engine');
   const s = newGame(0);
   s.buildings = { dock: true };
@@ -213,7 +213,28 @@ it('fish bite at their time of day: shrimp by day, salmon in the morning, tuna a
   expect(biting(s, n)).toBe(false);
   s.time = 400; // Day (5 to 10 minutes into the 20-minute day)
   expect(biting(s, n)).toBe(true);
-  expect(slow / gatherTime(s, n)).toBeCloseTo(1.5, 9);
+  expect(slow / gatherTime(s, n)).toBeCloseTo(1.25, 9);
   expect(nodeById('salmon').bite).toBe('Morning');
   expect(nodeById('tuna').bite).toBe('Night');
+});
+
+it('frenzies only start while the fish are biting, and make 20 catches 1.5x faster again', async () => {
+  const { setJob, tick } = await import('../src/core/engine');
+  const day = newGame(0);
+  day.buildings = { dock: true };
+  day.fishTools = ['net'];
+  day.packId = 'packFrame';
+  day.time = 400; // Day: shrimp are biting (tick doesn't move the clock)
+  setJob(day, { kind: 'gather', node: 'shrimp', phase: 'out', t: 0 });
+  tick(day, 4 * 3600);
+  expect(day.stats.frenzies ?? 0).toBeGreaterThan(0);
+  const morning = newGame(0);
+  morning.buildings = { dock: true };
+  morning.fishTools = ['net'];
+  morning.packId = 'packFrame';
+  morning.time = 0;
+  setJob(morning, { kind: 'gather', node: 'shrimp', phase: 'out', t: 0 });
+  tick(morning, 4 * 3600);
+  expect(morning.stats.frenzies ?? 0).toBe(0);
+  expect(day.stats.fish).toBeGreaterThan(morning.stats.fish * 1.25);
 });
