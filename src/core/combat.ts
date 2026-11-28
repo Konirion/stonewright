@@ -5,7 +5,7 @@ import { healFor, levelFromXp, tripTime } from './formulas';
 import { GameState, Job } from './state';
 import { addXp, buffEffect, deposit, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility } from './engine';
 import { AGILITY_ACTIONS_PER_TRIP } from './data';
-import { areaTripMult, researchAmount, secretFound, tally } from './journal';
+import { areaTripMult, eventOn, researchAmount, secretChance, secretFound, tally } from './journal';
 import { xpPerAction } from './formulas';
 
 export type GearSlot = (typeof GEAR_PIECES)[number]['slot'];
@@ -220,11 +220,13 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
   if (j.boss) { killBoss(s, j, e); return; }
   s.stats.kills = (s.stats.kills ?? 0) + 1;
   tally(s, `kill:${j.area}`);
-  // A secret: one quarry rat in 3,000 carries a scrap of map to a forgotten cache.
-  if (j.area === 1 && !s.secrets.includes('ratMap') && rand01(s) < 1 / 3000) {
+  if (eventOn(s, 'storm')) tally(s, `storm:${j.area}`); // diaries: a fight won in a storm
+  // A secret: one quarry rat in 3,000 carries a scrap of map to a forgotten cache; once you know, 1 in 300, for less.
+  if (j.area === 1 && rand01(s) < secretChance(s, 'ratMap', 1 / 3000, 1 / 300)) {
+    const first = !s.secrets.includes('ratMap');
     secretFound(s, 'ratMap');
-    s.crowns += 300;
-    hint(s, 'The rat drops a scrap of map. You follow it to a loose stone in the quarry wall, and a purse of old crowns.');
+    s.crowns += first ? 300 : 60;
+    hint(s, first ? 'The rat drops a scrap of map. You follow it to a loose stone in the quarry wall, and a purse of old crowns.' : 'Another scrap of map, another loose stone, a few more old crowns.');
   }
   const loot = areaLoot(j.area);
   const item = loot[Math.floor(rand01(s) * loot.length)];

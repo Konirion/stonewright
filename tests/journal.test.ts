@@ -20,15 +20,20 @@ describe('Journal', () => {
     expect(currentQuest(s)?.name).toBe('Down the Vein');
   });
 
-  it('area diaries ask different things per area and give different boons', () => {
+  it('area diaries need something rare to happen there, and give a small account-wide boon', async () => {
+    const { stepDuration } = await import('../src/core/engine');
     expect(new Set(DIARIES.map((d) => d.reward)).size).toBe(DIARIES.length);
     const s = newGame(0);
-    s.tally = { stone: 500, softwood: 300, shrimp: 100 };
+    s.tally = { stone: 500, softwood: 300 };
     s.bosses = { 1: 1 };
-    const before = gatherTime(s, nodeById('stone'));
+    checkDiaries(s);
+    expect(s.diaries).not.toContain(1); // still needs shrimp caught in a frenzy
+    s.tally['frenzy:shrimp'] = 1;
+    const job = { kind: 'gather' as const, node: 'ironOre', phase: 'out' as const, t: 0 };
+    const before = stepDuration(s, job);
     checkDiaries(s);
     expect(s.diaries).toContain(1);
-    void before;
+    expect(stepDuration(s, job) / before).toBeCloseTo(0.98, 6); // trips everywhere, not just area 1
   });
 
   it('research costs crowns and materials, unlocks by level, and its effects are small', () => {

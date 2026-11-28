@@ -26,7 +26,7 @@ export type ItemId =
   | 'bones' | 'boarHide' | 'wolfFang' | 'goblinEar' | 'bonemeal' | 'leather'
   | 'cobaltOre' | 'cobaltBar' | 'bearings' | 'cobaltWeapon' | 'cobaltBody' | 'cobaltShield' | 'cobaltHelm'
   | 'exotic' | 'exoticPlanks' | 'tuna' | 'hemp' | 'rope' | 'ruby' | 'cutRuby' | 'lurkerScale'
-  | 'tunaCroquettes' | 'tunaFlatbread' | 'tunaTomato' | 'lures'
+  | 'tunaCroquettes' | 'tunaFlatbread' | 'tunaTomato' | 'lures' | 'moonpearl'
   | 'stone' | 'clay' | 'coal' | 'bronzeOre' | 'ironOre' | 'softwood' | 'hardwood' | 'charcoal'
   | 'steelBar' | 'hinges' | 'hardPlanks'
   | 'steelWeapon' | 'steelBody' | 'steelShield' | 'steelHelm'
@@ -133,6 +133,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   tunaFlatbread: { id: 'tunaFlatbread', name: 'Tuna Flatbread', tab: 'cooking', icon: '🫓' },
   tunaTomato: { id: 'tunaTomato', name: 'Tomato-Seared Tuna', tab: 'cooking', icon: '🍅' },
   lures: { id: 'lures', name: 'Silver lures', tab: 'crafting', icon: '🪝' },
+  moonpearl: { id: 'moonpearl', name: 'Moonpearl', tab: 'fishing', icon: '🌕' },
 };
 
 export type ToolSlot = 'pickaxe' | 'axe';

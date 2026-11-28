@@ -70,17 +70,20 @@ export function checkQuests(s: GameState): void {
 
 export interface DiaryDef { area: number; name: string; tasks: Step[]; reward: string }
 const beat = (area: number, boss: string): Step => ({ label: `Beat ${boss}`, progress: (s) => [Math.min(1, s.bosses[area] ?? 0), 1] });
+// Each diary also asks for one rare thing to happen while you're there, and its boon is small and account-wide
+// (it applies everywhere, and survives retirement).
+const rare = (label: string, key: string): Step => ({ label, progress: (s) => [Math.min(1, s.tally[key] ?? 0), 1] });
 export const DIARIES: DiaryDef[] = [
-  { area: 1, name: 'Quarry and Pines', reward: 'Trips to the quarry and the pines are 10% shorter.',
-    tasks: [made('Mine 500 stone, clay or copper and tin', ['stone', 'clay', 'bronzeOre'], 500), made('Chop 300 softwood logs', ['softwood'], 300), made('Catch 100 shrimp', ['shrimp'], 100), beat(1, 'Old Gnawtooth')] },
-  { area: 2, name: 'The Hills', reward: 'Everything you gather in the hills comes in 5% heavier.',
-    tasks: [made('Mine 300 iron ore', ['ironOre'], 300), made('Mine 100 silver ore', ['silverOre'], 100), made('Harvest 100 wheat', ['wheat'], 100), beat(2, 'Ironbristle')] },
-  { area: 3, name: 'The Coal Pits', reward: 'Sapphires turn up 25% more often in the coal pits.',
-    tasks: [made('Mine 300 coal', ['coal'], 300), made('Chop 200 hardwood logs', ['hardwood'], 200), made('Catch 100 salmon', ['salmon'], 100), beat(3, 'Greymaw')] },
-  { area: 4, name: 'The Far Bank', reward: 'Your hirelings work 5% faster on the far bank.',
-    tasks: [made('Mine 200 titanium ore', ['titaniumOre'], 200), made('Mine 50 gold ore', ['goldOre'], 50), made('Harvest 100 tomatoes', ['tomato'], 100), beat(4, 'Chief Skabble')] },
-  { area: 5, name: 'The Deep Caves', reward: 'Frenzies at the tuna banks are twice as likely, and rubies 25% more common.',
-    tasks: [made('Mine 200 cobalt ore', ['cobaltOre'], 200), made('Chop 100 teak logs', ['exotic'], 100), made('Catch 100 tuna', ['tuna'], 100), beat(5, 'The Pale Lurker')] },
+  { area: 1, name: 'Quarry and Pines', reward: 'Every trip, anywhere, is 2% shorter.',
+    tasks: [made('Mine 500 stone, clay or copper and tin', ['stone', 'clay', 'bronzeOre'], 500), made('Chop 300 softwood logs', ['softwood'], 300), beat(1, 'Old Gnawtooth'), rare('Catch shrimp in a frenzy', 'frenzy:shrimp')] },
+  { area: 2, name: 'The Hills', reward: 'Everything you gather comes in 1% heavier.',
+    tasks: [made('Mine 300 iron ore', ['ironOre'], 300), made('Harvest 100 wheat', ['wheat'], 100), beat(2, 'Ironbristle'), rare('Mine in the hills while a tinker is in town', 'tinker:hills')] },
+  { area: 3, name: 'The Coal Pits', reward: 'You learn 1% faster in every skill.',
+    tasks: [made('Mine 300 coal', ['coal'], 300), made('Catch 100 salmon', ['salmon'], 100), beat(3, 'Greymaw'), rare('Find a sapphire in the coal pits', 'gem:sapphire:3')] },
+  { area: 4, name: 'The Far Bank', reward: 'Every hireling gains 1 point of work rate.',
+    tasks: [made('Mine 200 titanium ore', ['titaniumOre'], 200), made('Harvest 100 tomatoes', ['tomato'], 100), beat(4, 'Chief Skabble'), rare('Win a fight on the far bank during a storm', 'storm:4')] },
+  { area: 5, name: 'The Deep Caves', reward: 'Gems turn up 10% more often, everywhere.',
+    tasks: [made('Mine 200 cobalt ore', ['cobaltOre'], 200), made('Catch 100 tuna', ['tuna'], 100), beat(5, 'The Pale Lurker'), rare('Find a ruby in the deep caves', 'gem:ruby:5')] },
 ];
 export const diaryDone = (s: GameState, area: number): boolean => s.diaries.includes(area);
 
@@ -151,14 +154,14 @@ export function researchAmount(s: GameState, kind: ResearchEffect['kind'], skill
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'] as const;
 export type Season = (typeof SEASONS)[number];
 export const SEASON_TEXT: Record<Season, string> = {
-  Spring: 'Beds planted in spring give one more.',
+  Spring: 'Beds planted in spring grow 10% faster and give one more.',
   Summer: 'Fish bite more freely: fishing is 10% faster.',
   Autumn: 'Dry, seasoned wood: woodcutting is 10% faster.',
-  Winter: 'Folk crowd the Inn: the taproom pays half again. Warm kitchens burn less.',
+  Winter: 'Frozen ground cracks clean: mining is 10% faster. Folk crowd the Inn (the taproom pays half again), and warm kitchens burn less.',
 };
 export const season = (s: GameState): Season => SEASONS[Math.floor(((Math.floor(s.time / DAY_S) % 365) / 365) * 4)];
 export const seasonSpeed = (s: GameState, skill: SkillId): number =>
-  (season(s) === 'Summer' && skill === 'fishing') || (season(s) === 'Autumn' && skill === 'woodcutting') ? 0.1 : 0;
+  (season(s) === 'Summer' && skill === 'fishing') || (season(s) === 'Autumn' && skill === 'woodcutting') || (season(s) === 'Winter' && skill === 'mining') ? 0.1 : 0;
 
 // ---------- Town events: one at a time, each lasting a day ----------
 
@@ -169,6 +172,7 @@ export const EVENTS: EventDef[] = [
   { id: 'tinker', weight: 2, label: 'A tinker in town', msg: 'A travelling tinker sharpens your tools for a song.' },
   { id: 'storm', weight: 2, label: 'Stormy', msg: 'A storm rolls in off the hills. The fish go deep.' },
   { id: 'warmRain', weight: 2, label: 'Warm rain', msg: 'Warm rain overnight. The beds look heavy this morning.' },
+  { id: 'ghostLight', weight: 0, label: 'The ghost light', msg: '' }, // a secret's return, never rolled
 ];
 export const EVENT_CHANCE = 0.2; // per in-game day
 export const eventOn = (s: GameState, id: string): boolean => s.event?.id === id && s.time < s.event.until;
@@ -178,10 +182,12 @@ export function rollMorning(s: GameState, r: () => number): void {
   if (s.event && s.time >= s.event.until) s.event = null;
   // Once you've read the Almanac, the turn of a season is worth a line.
   if (s.research.includes('almanac') && season(s) !== season({ ...s, time: Math.max(0, s.time - DAY_S) } as GameState)) hint(s, `${season(s)} comes to the valley. ${SEASON_TEXT[season(s)]}`);
-  // A secret: a ghost light settles on the anvil (1 in 400 mornings, once).
-  if (!s.secrets.includes('ghostLight') && s.buildings.anvil && r() < 1 / 400) {
-    s.secrets.push('ghostLight');
-    hint(s, 'A ghost light drifts over the river before dawn and settles on your anvil. The iron feels lighter in your hands.');
+  // A secret: a ghost light settles on the anvil (1 in 400 mornings the first time; once you know to watch, 1 in 30).
+  if (s.buildings.anvil && r() < secretChance(s, 'ghostLight', 1 / 400, 1 / 30)) {
+    const first = !s.secrets.includes('ghostLight');
+    secretFound(s, 'ghostLight');
+    if (first) hint(s, 'A ghost light drifts over the river before dawn and settles on your anvil. The iron feels lighter in your hands.');
+    else if (!s.event) { s.event = { id: 'ghostLight', until: s.time + DAY_S }; hint(s, 'The ghost light is back on your anvil this morning.'); }
   }
   if (s.event || r() >= EVENT_CHANCE) return;
   let pick = r() * EVENTS.reduce((a, e) => a + e.weight, 0);
@@ -195,26 +201,31 @@ export function rollMorning(s: GameState, r: () => number): void {
 export const eventSpeed = (s: GameState, skill: SkillId): number =>
   (eventOn(s, 'tinker') && (skill === 'mining' || skill === 'woodcutting') ? 0.1 : 0)
   - (eventOn(s, 'storm') && skill === 'fishing' ? 0.15 : 0)
-  + (s.secrets.includes('ghostLight') && skill === 'smithing' ? 0.02 : 0);
+  + (s.secrets.includes('ghostLight') && skill === 'smithing' ? 0.02 : 0)
+  + (eventOn(s, 'ghostLight') && skill === 'smithing' ? 0.1 : 0);
 
 // ---------- Secrets: rare things, found by chance ----------
 
 export const SECRETS: Record<string, { name: string; text: string }> = {
-  ghostLight: { name: 'The ghost light', text: 'Smithing has felt a little easier ever since.' },
-  moonpearl: { name: 'A moonpearl', text: 'Pulled from a night frenzy. It glows faintly in the Storehouse.' },
-  ratMap: { name: "A rat's map", text: 'A scrap of map from the quarry led to a forgotten cache.' },
+  ghostLight: { name: 'The ghost light', text: 'Smithing has felt a little easier ever since, and on the mornings it returns, much easier.' },
+  moonpearl: { name: 'Moonpearls', text: 'Pulled from night frenzies. They glow faintly in the Storehouse.' },
+  ratMap: { name: "Rats' maps", text: 'Scraps of map from the quarry rats lead to forgotten caches.' },
 };
 
 export function secretFound(s: GameState, id: string): void {
   if (!s.secrets.includes(id)) s.secrets.push(id);
+  tally(s, `secret:${id}`);
 }
+/** A secret's chance: rare the first time, then moderately common once you know what to look for. */
+export const secretChance = (s: GameState, id: string, first: number, again: number): number => (s.secrets.includes(id) ? again : first);
 
 // ---------- Area bonuses from diaries and research, for the engine ----------
 
-export const areaTripMult = (s: GameState, area: number): number =>
-  (1 - researchAmount(s, 'trips')) * (area === 1 && diaryDone(s, 1) ? 0.9 : 1);
-export const areaYieldMult = (s: GameState, n: NodeDef): number => (n.rung === 2 && diaryDone(s, 2) ? 1.05 : 1);
-export const gemMult = (s: GameState, rung: number, gem: 'sapphire' | 'ruby'): number =>
-  (1 + researchAmount(s, 'gems')) * (gem === 'sapphire' && rung === 3 && diaryDone(s, 3) ? 1.25 : 1) * (gem === 'ruby' && diaryDone(s, 5) ? 1.25 : 1);
-export const hirelingAreaMult = (s: GameState, rung: number): number => (rung === 4 && diaryDone(s, 4) ? 1.05 : 1);
-export const frenzyMult = (s: GameState, n: NodeDef): number => (n.id === 'tuna' && diaryDone(s, 5) ? 2 : 1);
+// Diary boons are account-wide (small, and kept through retirement); research adds to them.
+export const areaTripMult = (s: GameState, _area: number): number => 1 - researchAmount(s, 'trips') - (diaryDone(s, 1) ? 0.02 : 0);
+export const areaYieldMult = (s: GameState, _n: NodeDef): number => (diaryDone(s, 2) ? 1.01 : 1);
+export const diaryXpMult = (s: GameState): number => (diaryDone(s, 3) ? 1.01 : 1);
+export const diaryHireRate = (s: GameState): number => (diaryDone(s, 4) ? 0.01 : 0);
+export const gemMult = (s: GameState, _rung: number, _gem: 'sapphire' | 'ruby'): number => 1 + researchAmount(s, 'gems') + (diaryDone(s, 5) ? 0.1 : 0);
+export const hirelingAreaMult = (_s: GameState, _rung: number): number => 1;
+export const frenzyMult = (_s: GameState, _n: NodeDef): number => 1;

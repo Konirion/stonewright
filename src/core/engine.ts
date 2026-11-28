@@ -11,7 +11,7 @@ import {
 } from './formulas';
 import { GameState, Job } from './state';
 import { addStrength, fightStep, leaveFight, maxHp, runFight, strengthLevel } from './combat';
-import { areaTripMult, areaYieldMult, checkQuests, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretFound, tally } from './journal';
+import { areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally } from './journal';
 
 const LOG_MAX = 60;
 
@@ -34,7 +34,7 @@ export const level = (s: GameState, skill: SkillId): number => levelFromXp(s.xp[
 
 export function addXp(s: GameState, skill: SkillId, amount: number): void {
   const before = level(s, skill);
-  s.xp[skill] += amount * (1 + buffEffect(s, 'learning')) * earlyXpBoost(before);
+  s.xp[skill] += amount * (1 + buffEffect(s, 'learning')) * earlyXpBoost(before) * diaryXpMult(s);
   const after = level(s, skill);
   if (after > before) log(s, `${skill[0].toUpperCase()}${skill.slice(1)} level ${after}!`);
 }
@@ -444,6 +444,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       } else {
         bed.plantedAt = s.farmTime;
         bed.left = BED_YIELD + (season(s) === 'Spring' ? 1 : 0); // Seasons: beds planted in spring give one more
+        if (season(s) === 'Spring') bed.plantedAt! -= 0.1 * growthSeconds(crop.id); // ...and grow 10% faster
         if (s.useBonemeal && have(s, 'bonemeal') >= 1) { s.bank.bonemeal = have(s, 'bonemeal') - 1; bed.left += BONEMEAL_EXTRA; }
         if (rules.player) addXp(s, 'farming', 12 * xpPerAction(crop.rung));
       }
@@ -514,15 +515,18 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         // Drop as you go (you only): no hauling, so no trips home, just XP.
         if (!(rules.player && s.dropMode)) w.pack[n.item] = (w.pack[n.item] ?? 0) + got;
         tally(s, n.item, got);
+        if (n.skill === 'mining' && n.rung === 2 && eventOn(s, 'tinker')) tally(s, 'tinker:hills');
         if (n.skill === 'fishing') {
           s.stats.fish += 1;
           const b = biting(s, n);
           const fish = ITEMS[n.item].name.toLowerCase();
           if (rules.player && b && !j.biting) hint(s, `The ${fish} are biting.`);
           j.biting = b;
-          if (rules.player && j.frenzy && dayPhase(s) === 'Night' && !s.secrets.includes('moonpearl') && rollUnder(s, 1 / 400)) {
+          if (rules.player && j.frenzy && dayPhase(s) === 'Night' && rollUnder(s, secretChance(s, 'moonpearl', 1 / 400, 1 / 40))) {
+            if (!s.secrets.includes('moonpearl')) hint(s, 'Something pale glints in your net and will not stop glowing.');
+            else hint(s, 'Another moonpearl.');
             secretFound(s, 'moonpearl');
-            hint(s, 'Something pale glints in your net and will not stop glowing.');
+            s.bank.moonpearl = have(s, 'moonpearl') + 1;
           }
           // Frenzies happen only while they're biting.
           if (j.frenzy && (!b || --j.frenzy <= 0)) {
@@ -531,6 +535,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
           } else if (b && !j.frenzy && rollUnder(s, (have(s, 'lures') >= 1 ? FRENZY.lureChance : FRENZY.chance) * frenzyMult(s, n))) {
             if (have(s, 'lures') >= 1) s.bank.lures = have(s, 'lures') - 1; // a lure is used up by the frenzy it drew
             j.frenzy = FRENZY.catches;
+            tally(s, `frenzy:${n.id}`);
             s.stats.frenzies = (s.stats.frenzies ?? 0) + 1;
             if (rules.player) hint(s, `The water boils with ${fish}!`);
           }
@@ -540,6 +545,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
           if (s.sapphirePity >= SAPPHIRE.pity || rollUnder(s, SAPPHIRE.chance * gemMult(s, n.rung, 'sapphire'))) {
             s.sapphirePity = 0;
             s.bank.sapphire = have(s, 'sapphire') + 1;
+            tally(s, `gem:sapphire:${n.rung}`);
             log(s, `${rules.name ? `${rules.name} found` : 'You found'} a sapphire!`);
           }
         }
@@ -548,6 +554,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
           if (s.rubyPity >= RUBY.pity || rollUnder(s, RUBY.chance * gemMult(s, n.rung, 'ruby'))) {
             s.rubyPity = 0;
             s.bank.ruby = have(s, 'ruby') + 1;
+            tally(s, `gem:ruby:${n.rung}`);
             log(s, `${rules.name ? `${rules.name} found` : 'You found'} a ruby!`);
           }
         }
@@ -859,7 +866,7 @@ export function addLeadership(s: GameState, xp: number): void {
 
 /** Hirelings: rate = 20% + 0.1 points per Leadership level (+ Mentors later), capped at 40%. */
 export const hirelingRate = (s: GameState): number =>
-  Math.min(0.4, 0.2 + 0.001 * leadershipLevel(s) + WORKSHOP_STEP * s.workshop.mentors + researchAmount(s, 'hireRate'));
+  Math.min(0.4, 0.2 + 0.001 * leadershipLevel(s) + WORKSHOP_STEP * s.workshop.mentors + researchAmount(s, 'hireRate') + diaryHireRate(s));
 
 /**
  * A hireling who ate one of your dishes today works faster: +4 points of rate, +2 more per dish tier above the first

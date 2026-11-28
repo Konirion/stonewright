@@ -799,7 +799,7 @@ function renderJournal(): string {
   const diaries = DIARIES.filter((d) => d.area <= reached).map((d) => {
     const fin = diaryDone(state, d.area);
     return `<div class="row${fin ? ' done' : ''}"><div><div class="name">🗺️ ${d.name}</div>
-      ${fin ? `<div class="meta good">${d.reward}</div>` : `${d.tasks.map(stepRow).join('')}<div class="meta">Finish it for a lasting boon in this area.</div>`}</div>${fin ? '<span class="good">Done</span>' : ''}</div>`;
+      ${fin ? `<div class="meta good">${d.reward}</div>` : `${d.tasks.map(stepRow).join('')}<div class="meta">Finish it for a small boon that lasts, everywhere.</div>`}</div>${fin ? '<span class="good">Done</span>' : ''}</div>`;
   }).join('');
   // Research: what you can study now, plus a hint that there's more.
   const open = RESEARCH.filter((r) => !researched(state, r.id) && stepDone(state, r.gate));
@@ -812,7 +812,7 @@ function renderJournal(): string {
   }).join('') + (locked.length ? `<div class="row unknown"><div><div class="name">❔ More to learn</div><div class="lock">Next: ${locked[0].gate.label}</div></div></div>` : '')
     + (studied.length ? section('studied', `Studied (${studied.length})`, studied.map((r) => `<div class="row done"><div><div class="name">📖 ${r.name}</div><div class="meta">${r.desc}</div></div></div>`).join(''), false) : '');
   const secrets = state.secrets.length
-    ? `<div class="section-label">Secrets (${state.secrets.length} found)</div>${state.secrets.map((id) => `<div class="row done"><div><div class="name">✨ ${SECRETS[id].name}</div><div class="meta">${SECRETS[id].text}</div></div></div>`).join('')}`
+    ? `<div class="section-label">Secrets (${state.secrets.length} found)</div>${state.secrets.map((id) => `<div class="row done"><div><div class="name">✨ ${SECRETS[id].name}${(state.tally[`secret:${id}`] ?? 1) > 1 ? ` ×${state.tally[`secret:${id}`]}` : ''}</div><div class="meta">${SECRETS[id].text}</div></div></div>`).join('')}`
     : '';
   return `<div class="rows"><div class="section-label">Quest</div>${quest}${done}
     <div class="section-label">Area diaries</div>${diaries}

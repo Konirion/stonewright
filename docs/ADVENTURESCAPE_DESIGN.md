@@ -837,15 +837,15 @@ A Journal tab replaces the Achievements tab. It holds the quest you're on, area 
 
 Steps stay on the main line (soft gates). In the sim the quests cost a little time: the Steel trial moved from about 29 to 29–35 hours and Titanium from about 70–86 to 73–99.
 
-**Area diaries.** Each area you can reach has a diary of four tasks: mine, chop or fish there, harvest its crop, and beat its boss. Each gives a different lasting boon, shown only once you finish it.
+**Area diaries.** Each area you can reach has a diary of four tasks: two gathering or harvesting tasks there, its boss, and **one rare thing that has to happen while you're there**. Each gives a small boon that applies **everywhere** and is kept through retirement. The boon is shown only once you finish.
 
-| Area | Diary | Boon |
-|---|---|---|
-| 1 | Quarry and Pines | Trips there 10% shorter |
-| 2 | The Hills | Gathering there 5% heavier |
-| 3 | The Coal Pits | Sapphires 25% more often there |
-| 4 | The Far Bank | Hirelings 5% faster there |
-| 5 | The Deep Caves | Tuna frenzies twice as likely; rubies 25% more common |
+| Area | Diary | Rare task | Boon (account-wide) |
+|---|---|---|---|
+| 1 | Quarry and Pines | Catch shrimp in a frenzy | Every trip 2% shorter |
+| 2 | The Hills | Mine in the hills while a tinker is in town | Gathering 1% heavier |
+| 3 | The Coal Pits | Find a sapphire in the coal pits | 1% more XP in every skill |
+| 4 | The Far Bank | Win a fight there during a storm | Hirelings +1 point of rate |
+| 5 | The Deep Caves | Find a ruby in the deep caves | Gems 10% more often |
 
 **Research.** Named upgrades bought with crowns and materials, in the Kittens style. Each shows up once its gate is met (a skill level, Leadership or commissions delivered), and the next locked one is hinted at. All are small and additive:
 
@@ -865,10 +865,10 @@ Steps stay on the main line (soft gates). In the sim the quests cost a little ti
 | Deep-Mine Charts | Mining 35 | Gems 20% more often |
 
 **Seasons.** A year is 365 in-game days (about 122 real hours), so each season lasts about 30 hours. The effects always apply, but the clock shows the season, its tooltip explains the effect, and the turn of a season is logged only once you've studied the Almanac:
-- **Spring:** beds planted give one more.
+- **Spring:** beds planted grow 10% faster and give one more.
 - **Summer:** fishing 10% faster.
 - **Autumn:** woodcutting 10% faster.
-- **Winter:** the taproom pays 1.5×, and cooking burns 3 points less.
+- **Winter:** mining 10% faster, the taproom pays 1.5×, and cooking burns 3 points less.
 
 **Town events.** Each Morning there's a 20% chance of one event, lasting a day. It's logged in character and shown in the top bar:
 - **A caravan:** the taproom pays double.
@@ -877,10 +877,13 @@ Steps stay on the main line (soft gates). In the sim the quests cost a little ti
 - **A storm:** fishing 15% slower.
 - **Warm rain:** every growing bed gets one more crop.
 
-**Secrets.** Rare, found by chance, once each, and listed in the Journal only once found:
-- **The ghost light:** 1 Morning in 400, once you have an Anvil. Smithing is 2% faster for good.
-- **A moonpearl:** 1 catch in 400 during a night frenzy.
-- **A rat's map:** 1 quarry-rat kill in 3,000. It leads to 300 crowns.
+**Secrets.** Rare the first time and moderately common after that, once you know what to look for. Repeats give a smaller reward. They're listed in the Journal (with a count) only once found.
+
+| Secret | First time | After that |
+|---|---|---|
+| The ghost light | 1 Morning in 400 (with an Anvil): Smithing 2% faster for good | 1 Morning in 30: Smithing 10% faster that day |
+| Moonpearls | 1 catch in 400 during a night frenzy | 1 in 40; each is a Moonpearl in the Storehouse |
+| Rats' maps | 1 quarry-rat kill in 3,000: a cache of 300 crowns | 1 in 300: 60 crowns |
 
 **Training trade-off: drop as you go.** Each gathering tab has a Haul / Drop toggle. Dropping means you never fill your pack and never walk home, so all your time goes into gathering. You get more XP an hour, especially in far areas where trips are long, but nothing to keep. Your gathering still counts for quests and diaries, and gems still drop. This is the RuneScape "power-mining" choice. Other trade-offs already in the game:
 - The deep iron vein (tier-3 XP, slower ore) against the iron vein.
@@ -888,38 +891,67 @@ Steps stay on the main line (soft gates). In the sim the quests cost a little ti
 - Gear (Smithing XP and commission crowns) against parts (cheaper and useful).
 - Cooking a dish you've only just unlocked (more XP, more burns) against one you've mastered.
 
-## Ascension (draft, 2026-11-28, not built)
+## Ascension (draft 2, 2026-11-28, not built)
 
-**Retirement.** Once you finish the last quest in the version (Into the Deep, for now), you can retire. You hand the forge to an apprentice and start a new run with a small permanent bonus. It's the Kittens-style prestige loop, framed in the world so the reset makes sense.
+**Retirement.** You hand the forge to an apprentice and start again, carrying Legacy. It's the Kittens-style loop. Later levels are steep on purpose (the XP curve grows 7.5% a level), so a run slows into a soft wall in the 40s and 50s, and retiring a couple of times is how you get past it.
 
-**What resets:**
-- Skills, attributes (Strength, Agility, Leadership), items, crowns.
-- Buildings, camps, tools, gear and rings.
-- Town projects and Roads.
-- Hirelings, quests and diaries.
+**When you can retire.** From the Iron quest (Down the Vein) on. Legacy scales with what you did, so an early retirement gives a little and a full run gives a lot. Retiring in your 40s should feel like the right call by the second or third run, not a mistake.
 
-**What carries over:**
-- Achievements and secrets.
-- The Trophy Hall's displayed sets, kept as your legacy.
-- Research you've marked as "kept" (see Heirlooms).
-- The calendar year and the number of times you've retired.
+**Legacy points, earned when you retire.** They come from what you accomplished, not from time spent (time alone would reward idling):
 
-**The bonus.** As the doc already set out, +1% per age cleared, over all runs, applied to speed and XP after every other bonus. Clearing all five ages in this version gives +5% per retirement. The offline limit also grows by 10 minutes per retirement, up to the 24-hour hard cap.
+```latex
+points = \lfloor \sqrt{runXP / 5000} \rfloor + 2 \times agesCleared + diaries + \lfloor achievements / 5 \rfloor
+```
 
-**Heirlooms (Legacy points).** Each retirement also earns Legacy points: 1 per quest finished, 1 per diary, and 1 per 5 achievements. You spend them on a short list of permanent starting perks, so each run starts a little further along and feels different:
-- Start with a Satchel (2 points).
-- Keep one researched book through retirement (3 points each, chosen when you retire).
-- Your first hireling's fee is waived (3 points).
-- Start knowing the Almanac (2 points).
-- One extra starting farm bed (2 points).
-- A worn but sturdy Bronze pickaxe and axe at the start (2 points).
+- **XP earned this run, square-rooted.** Getting four main skills to 40 (about 154,000 XP) is worth 5 points. A full Cobalt run in the sim (about 490,000 XP) is worth 9. The square root means grinding one more level is always worth a little, but never dominates.
+- **Ages cleared:** 2 each.
+- **Diaries finished:** 1 each.
+- **Achievements:** 1 per 5.
 
-**Pacing estimate.** With the sim's first run reaching the Cobalt trial at about 150–200 hours, +5% per retirement plus the heirlooms would make the second run about 15–20% faster: the opening heirlooms save several hours on top of the 5%. By the fifth run it would be about 30% faster. This needs a sim pass once it's built.
+An early retirement with four skills at 40 and two ages cleared is worth about 9 points. A full Cobalt run with three diaries is about 22.
+
+**Holding Legacy is the bonus.** Every point you hold adds to XP and action speed, with diminishing returns:
+
+```latex
+bonus = 4\% \times \sqrt{heldPoints}
+```
+
+| Points held | Bonus |
+|---|---|
+| 5 | +9% |
+| 10 | +13% |
+| 20 | +18% |
+| 30 | +22% |
+| 60 | +31% |
+| 100 | +40% |
+
+It applies after every other bonus. Held points also add 10 minutes of offline time per 10 held, up to the 24-hour cap.
+
+**Spending Legacy (heirlooms).** Points you spend are gone, so your bonus drops. Every heirloom is a trade: a better start, or a faster middle and end.
+- A starting Satchel: 2 points.
+- One extra starting farm bed: 2 points.
+- Start knowing the Almanac: 2 points.
+- Keep one book of research through retirement: 3 points each, chosen when you retire.
+- Your first hireling's fee waived: 3 points.
+- Keep one hireling through retirement: 8 points.
+- **The Strongroom deed:** 5 points. See below.
+
+**Carrying stock forward: the Strongroom.** With the deed, you can build a Strongroom in each new run. Anything you put in it before you retire is waiting in the next run. This is meant to be real work:
+- **Building it** costs Cobalt-age materials (bearings, teak planks, firebricks) and 5,000 crowns.
+- **It starts holding 200 items in all.** Each upgrade adds half again, costs more of the same materials, and needs Construction.
+- **Anything you store** is gone from the current run.
+- **What's allowed:** raw items, bars and parts only. No gear, tools or crowns, so you carry forward a head start, not a finished kit.
+
+**What resets and what's kept.**
+- **Resets:** skills and attributes, items (except the Strongroom), crowns, buildings and camps, tools, gear and rings, town projects, Roads, hirelings (unless kept), quests and research (unless kept).
+- **Kept:** achievements, secrets, the Trophy Hall's displayed sets as a legacy wall, and finished **diaries**. Diary boons are small and account-wide, so they're the "account" progress that survives every retirement. Their tasks don't need redoing.
+
+**Why retire early, in practice.** Retiring at four skills around 40 gives about +12% (9 points held). The next run's first 40 levels then go about 12% faster, on top of the early XP boost. A second early retirement brings the total to about 18 points (+17%). With a few heirlooms and the Strongroom, the third run reaches Cobalt well before the first one did. That's the Kittens feeling of being soft-capped until you've reset a couple of times. This all needs a sim pass once it's built.
 
 **Open questions:**
-- Should hirelings be kept? One kept hireling as an heirloom is a strong option.
-- Is +5% per retirement too small while only five ages exist? Raising it to +2% per age (+10% per run) until Mithril arrives is a fallback.
-- Should the first retirement need more than the last quest, such as total level 500, so it isn't rushed?
+- Is 4% × √points the right size? A gentler curve (3%) keeps single runs more important.
+- Should retiring before the Iron quest be allowed at all, for nothing?
+- Should the Strongroom also keep crowns, capped at, say, 1,000?
 
 ## Simulation results and tuning notes
 
