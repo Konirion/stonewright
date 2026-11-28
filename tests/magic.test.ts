@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  build, buildCart, buildingLock, craftRing, hirelingHasCart, stepDuration, enchantBonus, enchantLock, gatherTime, have, nodeById, packCapacity, ringEffect,
+  assignCart, build, buildCart, buildingLock, freeCarts, craftRing, hirelingHasCart, stepDuration, enchantBonus, enchantLock, gatherTime, have, nodeById, packCapacity, ringEffect,
   setJob, tick,
 } from '../src/core/engine';
 import { xpPerAction } from '../src/core/formulas';
@@ -75,6 +75,24 @@ describe('Handcart and Construction XP', () => {
     expect(hirelingHasCart(s, 0)).toBe(false);
     expect(buildCart(s)).toBeNull();
     expect(hirelingHasCart(s, 0)).toBe(true);
+  });
+
+  it('carts can be reassigned: give your cart to a hireling instead', () => {
+    const s = mage();
+    s.xp.construction = 1e6;
+    s.bank = { gears: 100, nails: 100, hardPlanks: 100 };
+    s.packId = 'packFrame';
+    s.hirelings.push({ id: 7, name: 'Bram', story: '', job: null, pack: {}, unpaid: false });
+    buildCart(s);
+    expect(s.cartHolders).toEqual(['you']);
+    expect(assignCart(s, 7, true)).toMatch(/No free Handcart/);
+    expect(assignCart(s, 'you', false)).toBeNull();
+    expect(packCapacity(s)).toBe(80);
+    expect(assignCart(s, 7, true)).toBeNull();
+    expect(hirelingHasCart(s, 0)).toBe(true);
+    expect(freeCarts(s)).toBe(0);
+    buildCart(s); // the next one comes to you, since you have none
+    expect(s.cartHolders).toEqual([7, 'you']);
   });
 
   it('Inn levels and town projects now give Construction XP', () => {

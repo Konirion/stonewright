@@ -47,7 +47,7 @@ export const itemCap = (s: GameState, item: ItemId): number | null => {
 };
 
 export const packCapacity = (s: GameState): number =>
-  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, s.carts >= 1 ? HANDCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack')));
+  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack')));
 
 /** The worn ring's effect: base × (1 + 0.05 × plus). Only one ring at a time. */
 export function ringEffect(s: GameState, effect: string): number {
@@ -186,10 +186,27 @@ export const HIRELING_CARRY = 20;
 /** Workshop: each level is +0.25% (hireling speed, carry), or +0.25 points of rate for Mentors. */
 export const WORKSHOP_STEP = 0.0025;
 export const hirelingCarry = (s: GameState): number => Math.floor(HIRELING_CARRY * (1 + WORKSHOP_STEP * s.workshop.harness));
-const playerRules = (s: GameState): WorkerRules => ({ name: null, carry: packCapacity(s), player: true, tripMult: s.carts >= 1 ? HANDCART.tripMult : 1 });
+const playerRules = (s: GameState): WorkerRules => ({ name: null, carry: packCapacity(s), player: true, tripMult: youHaveCart(s) ? HANDCART.tripMult : 1 });
 
-/** Does hireling i have a Handcart? The first cart is yours; the rest go to hirelings in order. */
-export const hirelingHasCart = (s: GameState, i: number): boolean => i < s.carts - 1;
+export const youHaveCart = (s: GameState): boolean => s.cartHolders.includes('you');
+/** Does hireling i have a Handcart? */
+export const hirelingHasCart = (s: GameState, i: number): boolean => !!s.hirelings[i] && s.cartHolders.includes(s.hirelings[i].id);
+/** Carts built but not given to anyone. */
+export const freeCarts = (s: GameState): number => s.carts - s.cartHolders.length;
+
+/** Give a cart to you or a hireling (from the free ones), or take one back. */
+export function assignCart(s: GameState, holder: 'you' | number, give: boolean): string | null {
+  const has = s.cartHolders.includes(holder);
+  if (give) {
+    if (has) return 'Already has one';
+    if (freeCarts(s) <= 0) return 'No free Handcart: take one back or build another';
+    s.cartHolders.push(holder);
+  } else {
+    if (!has) return 'Has no Handcart';
+    s.cartHolders = s.cartHolders.filter((x) => x !== holder);
+  }
+  return null;
+}
 const hirelingRules = (s: GameState, i: number, quiet = false): WorkerRules => {
   const cart = hirelingHasCart(s, i);
   const h = s.hirelings[i];
@@ -232,7 +249,7 @@ function deposit(s: GameState, w: Worker, rules: WorkerRules): void {
 
 /** Seconds the current step takes at your speed, for progress bars. Hirelings run the same steps slower. */
 export function stepDuration(s: GameState, job: Job, player = true): number {
-  return stepDurationFor(s, job, player, player && s.carts >= 1 ? HANDCART.tripMult : 1);
+  return stepDurationFor(s, job, player, player && youHaveCart(s) ? HANDCART.tripMult : 1);
 }
 
 function stepDurationFor(s: GameState, job: Job, player: boolean, tripMult = 1): number {
@@ -814,7 +831,12 @@ export function cartLock(s: GameState): string | null {
   return null;
 }
 
-/** Build a Handcart: the first is yours, the rest go to hirelings in order. */
+export function nextCartHolder(s: GameState): 'you' | number | null {
+  if (!youHaveCart(s)) return 'you';
+  return s.hirelings.find((h) => !s.cartHolders.includes(h.id))?.id ?? null;
+}
+
+/** Build a Handcart: it goes to you first, then hirelings in order (you can move it). */
 export function buildCart(s: GameState): string | null {
   const lock = cartLock(s);
   if (lock) return lock;
@@ -822,7 +844,10 @@ export function buildCart(s: GameState): string | null {
   pay(s, HANDCART.cost);
   s.carts += 1;
   addXp(s, 'construction', 30 * xpPerAction(rungForLevel(HANDCART.construction)));
-  const who = s.carts === 1 ? 'you' : s.hirelings[s.carts - 2]?.name ?? 'your next hireling';
+  // New carts go to you first, then the first hireling without one; if everyone has one it waits in the shed.
+  const next = nextCartHolder(s);
+  if (next !== null) s.cartHolders.push(next);
+  const who = next === null ? 'the shed (everyone has one)' : next === 'you' ? 'you' : s.hirelings.find((h) => h.id === next)!.name;
   log(s, `Built Handcart ${s.carts}, for ${who}.`);
   return null;
 }

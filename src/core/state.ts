@@ -73,8 +73,10 @@ export interface GameState {
   buffs: Partial<Record<BuffId, number>>;
   /** Agility XP (the attribute, from trips you walk). */
   agility: number;
-  /** Handcarts built: the first is yours, the rest go to hirelings in order. */
+  /** Handcarts built. */
   carts: number;
+  /** Who has each cart: 'you' or a hireling id. New carts go to you first, then hirelings in order; you can move them. */
+  cartHolders: ('you' | number)[];
   /** Enchantment points per target (Magic). */
   enchant: Partial<Record<EnchantTarget, number>>;
   /** Mining actions since the last sapphire (pity counter). */
@@ -137,6 +139,7 @@ export function newGame(now = Date.now()): GameState {
     enchant: {},
     agility: 0,
     carts: 0,
+    cartHolders: [],
     seenEnd: false,
     farmTime: 0,
     storehouse: { ore: 0, timber: 0, fish: 0, farm: 0 },
@@ -184,6 +187,10 @@ function migrateBank(bank: Record<string, number>): Partial<Record<ItemId, numbe
   return out as Partial<Record<ItemId, number>>;
 }
 
+function defaultHolders(carts: number, hirelings: { id: number }[]): ('you' | number)[] {
+  return carts <= 0 ? [] : ['you' as const, ...hirelings.slice(0, carts - 1).map((h) => h.id)];
+}
+
 const SAVE_KEY = 'adventurescape.save.v1';
 
 export function serialize(s: GameState): string {
@@ -209,6 +216,8 @@ export function deserialize(raw: string): GameState | null {
       workshop: { ...base.workshop, ...data.workshop },
       // The Handcart used to be a pack; it's now a vehicle you build (and can share).
       ...(data.packId === 'handcart' ? { packId: 'packFrame', carts: Math.max(1, data.carts ?? 0) } : {}),
+      // Saves from before carts could be assigned: you first, then hirelings in order.
+      cartHolders: data.cartHolders ?? defaultHolders(data.packId === 'handcart' ? Math.max(1, data.carts ?? 0) : data.carts ?? 0, data.hirelings ?? []),
       job: migrateJob(data.job),
       hirelings: (data.hirelings ?? []).map((h: any) => ({ ...h, job: migrateJob(h.job) })),
       bank: migrateBank(data.bank ?? {}),

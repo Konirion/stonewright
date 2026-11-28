@@ -4,7 +4,7 @@ import {
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from '../core/data';
 import {
-  UNDER_TIER_PENALTY, agilityLevel, buildCart, cartLock, hirelingHasCart, shortcutChance, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
+  UNDER_TIER_PENALTY, agilityLevel, assignCart, buildCart, cartLock, freeCarts, hirelingHasCart, nextCartHolder, youHaveCart, shortcutChance, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
   build, buildingLock, canAfford, craftPack, craftTool, gatherTime, gatherYield, have,
   headHome, itemCap, level, log, withArticle, leadershipLevel, hirelingRate, hirelingRateFor, HIRELING_CARRY, nodeById, nodeLock, packCapacity, packCount, packLock, recipeById, recipeLock,
   recipeShort, recipeTime, setJob, trialProgress, stepDuration, tiersShort, toolCraftCost, toolCraftLock, toolUpgradeInfo,
@@ -84,7 +84,7 @@ function renderTop(): string {
   const ring = state.ringOn ? ` · 💍 ${RINGS.find((r) => r.id === state.ringOn)!.name}${state.rings[state.ringOn]?.plus ? ` +${state.rings[state.ringOn]!.plus}` : ''}` : '';
   const on = (Object.keys(state.buffs) as BuffId[]);
   const buffs = on.length ? ` · 🧪 ${on.map((b) => `${BUFFS.find((x) => x.id === b)!.name} ${'I II III IV V'.split(' ')[state.buffs[b]!]}`).join(', ')} (${fmt(have(state, 'doses'))} doses)` : '';
-  const carrier = state.carts >= 1 ? HANDCART.name : PACKS.find((p) => p.id === state.packId)!.name;
+  const carrier = youHaveCart(state) ? HANDCART.name : PACKS.find((p) => p.id === state.packId)!.name;
   return `Total level ${total} · Carry ${packCapacity(state)} (${carrier})${crowns}${ring}${buffs}`;
 }
 
@@ -332,12 +332,18 @@ function renderConstruction(): string {
 function renderVehicles(): string {
   const lock = cartLock(state);
   const ok = !lock && canAfford(state, HANDCART.cost);
-  const crew = Math.max(0, state.carts - 1);
-  const who = state.carts === 0 ? 'none yet' : `you${crew ? ` and ${crew} hireling${crew > 1 ? 's' : ''}` : ''}`;
-  const next = state.carts === 0 ? 'you' : state.hirelings[state.carts - 1]?.name ?? 'your next hireling';
+  const names = state.cartHolders.map((x) => (x === 'you' ? 'you' : state.hirelings.find((h) => h.id === x)?.name ?? '?'));
+  const who = names.length ? names.join(', ') : 'no one';
+  const nh = nextCartHolder(state);
+  const next = nh === null ? 'the shed' : nh === 'you' ? 'you' : state.hirelings.find((h) => h.id === nh)!.name;
+  const free = freeCarts(state);
+  const mine = state.carts > 0
+    ? youHaveCart(state) ? btn('cartme:take', 'Give yours up') : btn('cartme:give', 'Use one yourself', { disabled: free <= 0 })
+    : '';
   return `<div class="section-label">Vehicles</div><div class="row"><div><div class="name">🛒 Handcart × ${state.carts}</div>
-    <div class="meta">Carry ${HANDCART.carry}, trips −${Math.round((1 - HANDCART.tripMult) * 100)}%. In use by ${who}. The next one goes to ${next}.</div>
-    <div class="cost">${costHtml(HANDCART.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn('cart', 'Build', { disabled: !ok, primary: ok })}</div>`;
+    <div class="meta">Carry ${HANDCART.carry}, trips −${Math.round((1 - HANDCART.tripMult) * 100)}%. In use by ${who}${free > 0 ? ` · ${free} free in the shed` : ''}. A new one goes to ${next}. Give or take carts on hireling cards.</div>
+    <div class="cost">${costHtml(HANDCART.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    <div class="job-btns">${mine}${btn('cart', 'Build', { disabled: !ok, primary: ok })}</div></div>`;
 }
 
 function renderWorkshop(): string {
@@ -499,7 +505,8 @@ function renderHirelings(): string {
       <div class="meta">${status} · ${Math.round(hirelingRateFor(state, h) * 1000) / 10}% of your speed${h.job?.kind === 'chain' ? ' (−10% on a chain)' : ''}${fed} · carries ${hirelingHasCart(state, state.hirelings.indexOf(h)) ? HANDCART.carry : HIRELING_CARRY}${cartNote}${chainNote}</div>
       <label class="assign">Job <select data-hire-job="${h.id}" aria-label="Job for ${h.name}">${opts.join('')}</select></label>
       ${h.job?.kind === 'chain' && h.job.chain !== 'kitchen' ? `<label class="assign">Stop at <select data-chain-target="${h.id}" aria-label="Stock target for ${h.name}">${[25, 50, 100, 200, 400, 800].map((n) => `<option value="${n}"${(h.chainTarget ?? (h.job?.kind === 'chain' && h.job.chain === 'sawyer' ? 200 : 100)) === n ? ' selected' : ''}>${n} ${h.job?.kind === 'chain' && h.job.chain === 'sawyer' ? 'planks' : 'bars'}</option>`).join('')}</select></label>` : ''}</div>
-      ${h.unpaid ? btn(`paynow:${h.id}`, `Pay ${wage}`, { disabled: state.crowns < wage, primary: state.crowns >= wage }) : ''}</div>`;
+      <div class="job-btns">${state.carts > 0 ? hirelingHasCart(state, state.hirelings.indexOf(h)) ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : ''}
+      ${h.unpaid ? btn(`paynow:${h.id}`, `Pay ${wage}`, { disabled: state.crowns < wage, primary: state.crowns >= wage }) : ''}</div></div>`;
   }).join('');
   let applicant = '';
   if (state.applicant) {
@@ -685,6 +692,8 @@ function act(a: string): void {
     case 'workshop': err = upgradeWorkshop(state, x as WorkshopTrack); break;
     case 'seenend': state.seenEnd = true; banner = ''; break;
     case 'cart': err = buildCart(state); break;
+    case 'cartme': err = assignCart(state, 'you', x === 'give'); break;
+    case 'cartfor': err = assignCart(state, Number(x), y === 'give'); break;
     case 'enchant': setJob(state, { kind: 'enchant', target: ui.enchTarget, pool: ui.enchPool, tier: ui.enchTier, t: 0 }); break;
     case 'deliver': err = deliver(state, Number(x)); break;
     case 'inn': err = upgradeInn(state); break;
