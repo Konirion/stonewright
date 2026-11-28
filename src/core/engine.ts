@@ -1,7 +1,7 @@
 // Game rules that change state. No DOM.
 import {
   AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, CHAIN_OVERHEAD, ChainId, CROPS, RINGS, RING_MAX_PLUS, RingId,
-  FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, SAWYER_PLANK_TARGET as SAWYER_DEFAULT, SMELTER_BAR_TARGET as SMELTER_DEFAULT, WORKSHOP_MAX, WORKSHOP_TRACKS,
+  BITE_SPEED, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, SAWYER_PLANK_TARGET as SAWYER_DEFAULT, SMELTER_BAR_TARGET as SMELTER_DEFAULT, WORKSHOP_MAX, WORKSHOP_TRACKS,
   WorkshopTrack, ringUpgradeCost, workshopCost, Cost, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from './data';
@@ -127,10 +127,17 @@ export function nodeLock(s: GameState, n: NodeDef): string | null {
   return null;
 }
 
+/** The time of day (the town clock: 20-minute days, four phases). */
+export const dayPhase = (s: GameState): 'Morning' | 'Day' | 'Evening' | 'Night' =>
+  (['Morning', 'Day', 'Evening', 'Night'] as const)[Math.min(3, Math.floor(((s.time % 1200) / 1200) * 4))];
+
+/** Fishing: is this fish biting right now? */
+export const biting = (s: GameState, n: NodeDef): boolean => !!n.bite && dayPhase(s) === n.bite;
+
 export function gatherTime(s: GameState, n: NodeDef): number {
   if (isFishTool(n.tool)) {
     const ft = FISH_TOOLS.find((t) => t.id === n.tool)!;
-    return actionTime(BASE_ACTION.gather, n.rung) / toolPower(ft.tier, 0) / speedFor(s, n.skill);
+    return actionTime(BASE_ACTION.gather, n.rung) / toolPower(ft.tier, 0) / speedFor(s, n.skill) / (biting(s, n) ? BITE_SPEED : 1);
   }
   const tool = s.tools[n.tool];
   const penalty = tiersShort(s, n) === 1 ? UNDER_TIER_PENALTY : 1;
@@ -497,7 +504,12 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       } else if (j.phase === 'gather') {
         // Hirelings have no levels, so no yield bonus and no skill XP (Hirelings: what they do).
         w.pack[n.item] = (w.pack[n.item] ?? 0) + (rules.player ? gatherYield(s, n) : 1);
-        if (n.skill === 'fishing') s.stats.fish += 1;
+        if (n.skill === 'fishing') {
+          s.stats.fish += 1;
+          const b = biting(s, n);
+          if (rules.player && b && !j.biting) hint(s, `The ${ITEMS[n.item].name.toLowerCase()} are biting.`);
+          j.biting = b;
+        }
         if (n.skill === 'mining' && n.rung >= SAPPHIRE.minRung && level(s, 'mining') >= SAPPHIRE.mining) {
           s.sapphirePity += 1;
           if (s.sapphirePity >= SAPPHIRE.pity || rollUnder(s, SAPPHIRE.chance)) {

@@ -2,7 +2,7 @@ import { BuffId, BuildingId, EnchantTarget, MetalDef, ChainId, FishToolId, ItemI
 
 export type Job =
   /** Gathering: walk out (half the round trip), gather until the pack is full, walk back and deposit. */
-  | { kind: 'gather'; node: string; phase: 'out' | 'gather' | 'back'; t: number; then?: Job | null; /** This leg found a shortcut (half time); undefined until rolled. */ short?: boolean }
+  | { kind: 'gather'; node: string; phase: 'out' | 'gather' | 'back'; t: number; then?: Job | null; /** This leg found a shortcut (half time); undefined until rolled. */ short?: boolean; /** Fishing: the fish were biting on the last catch. */ biting?: boolean }
   /** A repeatable action at a station (smelt, forge, saw, charcoal). */
   | { kind: 'craft'; recipe: string; t: number }
   /** Hirelings only: sell goods from your sell list at a market stall. */

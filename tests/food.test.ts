@@ -201,3 +201,19 @@ describe('Cooking', () => {
     expect(c.reward / (c.qty * itemValueSeconds('shrimpHash') / 10)).toBeCloseTo(FOOD_PREMIUM, 1); // fresh food pays 1.6x
   });
 });
+
+it('fish bite at their time of day: shrimp by day, salmon in the morning, tuna at night (1.5x as fast)', async () => {
+  const { gatherTime, nodeById, biting } = await import('../src/core/engine');
+  const s = newGame(0);
+  s.buildings = { dock: true };
+  s.fishTools = ['net'];
+  const n = nodeById('shrimp');
+  s.time = 0; // Morning
+  const slow = gatherTime(s, n);
+  expect(biting(s, n)).toBe(false);
+  s.time = 400; // Day (5 to 10 minutes into the 20-minute day)
+  expect(biting(s, n)).toBe(true);
+  expect(slow / gatherTime(s, n)).toBeCloseTo(1.5, 9);
+  expect(nodeById('salmon').bite).toBe('Morning');
+  expect(nodeById('tuna').bite).toBe('Night');
+});

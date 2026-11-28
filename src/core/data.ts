@@ -145,7 +145,11 @@ export interface NodeDef {
   project?: ProjectId;
   /** A building that must exist (the Dock for fishing). */
   building?: BuildingId;
+  /** Fishing: the time of day this fish bites best (Fishing: bite times). */
+  bite?: 'Morning' | 'Day' | 'Evening' | 'Night';
 }
+/** Fishing: during a fish's bite time, each catch is 1.5x as fast (+12.5% over a whole day). */
+export const BITE_SPEED = 1.5;
 
 // Review #5: Stone, Clay and Coal sit at Mining 1 / rung 1. Review #6: a node's tool tier is its rung; one below works at ×4.
 export const NODES: NodeDef[] = [
@@ -166,10 +170,10 @@ export const NODES: NodeDef[] = [
   // The Cobalt age: area 5. Rubies drop while mining tier-5 nodes from Mining 47.
   { id: 'cobaltOre', name: 'Deep-cave cobalt seam', skill: 'mining', item: 'cobaltOre', level: 40, rung: 5, tool: 'pickaxe' },
   { id: 'exotic', name: 'Teak grove', skill: 'woodcutting', item: 'exotic', level: 45, rung: 5, tool: 'axe' },
-  { id: 'tuna', name: 'Tuna banks', skill: 'fishing', item: 'tuna', level: 40, rung: 5, tool: 'driftNet', building: 'dock' },
   // Fishing: each fish has its own tool at its metal tier.
-  { id: 'shrimp', name: 'Shrimp shallows', skill: 'fishing', item: 'shrimp', level: 1, rung: 1, tool: 'net', building: 'dock' },
-  { id: 'salmon', name: 'Salmon run', skill: 'fishing', item: 'salmon', level: 20, rung: 3, tool: 'rod', building: 'dock' },
+  { id: 'shrimp', name: 'Shrimp shallows', skill: 'fishing', item: 'shrimp', level: 1, rung: 1, tool: 'net', building: 'dock', bite: 'Day' },
+  { id: 'salmon', name: 'Salmon run', skill: 'fishing', item: 'salmon', level: 20, rung: 3, tool: 'rod', building: 'dock', bite: 'Morning' },
+  { id: 'tuna', name: 'Tuna banks', skill: 'fishing', item: 'tuna', level: 40, rung: 5, tool: 'driftNet', building: 'dock', bite: 'Night' },
 ];
 
 export interface FishToolDef { id: FishToolId; name: string; tier: number; cost: Cost; smithing: number; trial?: MetalDef['id'] }

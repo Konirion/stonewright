@@ -137,6 +137,20 @@ Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder
 | Lobster | 60 | 17.9 s | 0.33 | Adamantine Cage Trap |
 | Shark | 80 | 25.8 s | 0.21 | Orichalcum Harpoon |
 
+**Bite times (2026-11-28).** Each fish bites best at one time of day on the town clock: shrimp by Day, salmon in the Morning, tuna at Night. During its bite time a catch is 1.5× as fast, which averages +12.5% over a whole day. The log says "The shrimp are biting." when they start, and the row shows "biting now". This is Fishing's mechanic, as burning is Cooking's: it rewards timing your fishing around the clock without punishing you for ignoring it.
+
+**Every side skill has a mechanic of its own:**
+
+| Skill | Mechanic |
+|---|---|
+| Farming | Real-time growth, and bonemeal |
+| Fishing | Bite times |
+| Cooking | Burning |
+| Herblore | Buffs that drain doses |
+| Crafting | One ring worn at a time, and gem cutting against rough gems (soft gates) |
+| Magic | Diminishing enchantment, and the overflow altar |
+| Attack and Defence | Styles, food in the pack, knockouts and bosses |
+
 **Fibers.** Flax (Farming 1) refines into cord 1:1 (in v0.0.1, spun at the Plot as a Farming action until Crafting exists). Hemp (Farming 35) refines into rope at 0.8:1. They compete with other crops for plots.
 
 | Tool | Fiber and parts, plus bars |
