@@ -238,3 +238,24 @@ it('frenzies only start while the fish are biting, and make 20 catches 1.5x fast
   expect(morning.stats.frenzies ?? 0).toBe(0);
   expect(day.stats.fish).toBeGreaterThan(morning.stats.fish * 1.25);
 });
+
+it('silver lures (Crafting 20) make frenzies likelier, one lure per frenzy', async () => {
+  const { setJob, tick, recipeById } = await import('../src/core/engine');
+  expect(recipeById('craft-lures').outputs.lures).toBe(5);
+  const run = (lures: number) => {
+    const s = newGame(0);
+    s.seed = 7;
+    s.buildings = { dock: true };
+    s.fishTools = ['net'];
+    s.packId = 'packFrame';
+    s.time = 400; // shrimp biting
+    s.bank.lures = lures;
+    setJob(s, { kind: 'gather', node: 'shrimp', phase: 'out', t: 0 });
+    tick(s, 20 * 3600);
+    return s;
+  };
+  const without = run(0);
+  const withLures = run(1000);
+  expect(withLures.stats.frenzies!).toBeGreaterThan(without.stats.frenzies!);
+  expect(1000 - withLures.bank.lures!).toBe(withLures.stats.frenzies);
+});

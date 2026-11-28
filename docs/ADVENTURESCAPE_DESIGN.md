@@ -141,6 +141,8 @@ Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder
 
 **Frenzies**, only during bite time: 1 catch in 60 starts one ("The water boils with shrimp!"), and the next 20 catches are 1.5× faster again, on top of the bite. A frenzy ends early if the bite time ends. Both bonuses were halved from the first draft so the two together stay small: about +6% from the bite and +2 to 3% more from frenzies over a whole day, or roughly +25% while you fish only at bite times. This is Fishing's mechanic, as burning is Cooking's: it rewards timing your fishing around the clock without punishing you for ignoring it.
 
+**Silver lures (Crafting 20).** One silver bar and 2 cord make 5 lures at the Bench (3 actions' XP at tier 3, a little better Crafting XP than silver jewelry from level 20). While you have a lure in the Storehouse, a frenzy starts on 1 catch in 40 during bite time instead of 1 in 60, and each frenzy uses one lure.
+
 **Every side skill has a mechanic of its own:**
 
 | Skill | Mechanic |

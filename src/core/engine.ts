@@ -522,7 +522,8 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
           if (j.frenzy && (!b || --j.frenzy <= 0)) {
             j.frenzy = undefined;
             if (rules.player) hint(s, 'The frenzy dies down.');
-          } else if (b && !j.frenzy && rollUnder(s, FRENZY.chance)) {
+          } else if (b && !j.frenzy && rollUnder(s, have(s, 'lures') >= 1 ? FRENZY.lureChance : FRENZY.chance)) {
+            if (have(s, 'lures') >= 1) s.bank.lures = have(s, 'lures') - 1; // a lure is used up by the frenzy it drew
             j.frenzy = FRENZY.catches;
             s.stats.frenzies = (s.stats.frenzies ?? 0) + 1;
             if (rules.player) hint(s, `The water boils with ${fish}!`);

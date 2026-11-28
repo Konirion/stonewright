@@ -26,7 +26,7 @@ export type ItemId =
   | 'bones' | 'boarHide' | 'wolfFang' | 'goblinEar' | 'bonemeal' | 'leather'
   | 'cobaltOre' | 'cobaltBar' | 'bearings' | 'cobaltWeapon' | 'cobaltBody' | 'cobaltShield' | 'cobaltHelm'
   | 'exotic' | 'exoticPlanks' | 'tuna' | 'hemp' | 'rope' | 'ruby' | 'cutRuby' | 'lurkerScale'
-  | 'tunaCroquettes' | 'tunaFlatbread' | 'tunaTomato'
+  | 'tunaCroquettes' | 'tunaFlatbread' | 'tunaTomato' | 'lures'
   | 'stone' | 'clay' | 'coal' | 'bronzeOre' | 'ironOre' | 'softwood' | 'hardwood' | 'charcoal'
   | 'steelBar' | 'hinges' | 'hardPlanks'
   | 'steelWeapon' | 'steelBody' | 'steelShield' | 'steelHelm'
@@ -132,6 +132,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   tunaCroquettes: { id: 'tunaCroquettes', name: 'Tuna Croquettes', tab: 'cooking', icon: '🍘' },
   tunaFlatbread: { id: 'tunaFlatbread', name: 'Tuna Flatbread', tab: 'cooking', icon: '🫓' },
   tunaTomato: { id: 'tunaTomato', name: 'Tomato-Seared Tuna', tab: 'cooking', icon: '🍅' },
+  lures: { id: 'lures', name: 'Silver lures', tab: 'crafting', icon: '🪝' },
 };
 
 export type ToolSlot = 'pickaxe' | 'axe';
@@ -154,7 +155,7 @@ export const BITE_SPEED = 1.25;
  * Frenzies, only during bite time: 1 catch in 60 starts one, and the next 20 catches are 1.5x faster again
  * (on top of the bite). It ends early if the bite time ends.
  */
-export const FRENZY = { chance: 1 / 60, catches: 20, speed: 1.5 };
+export const FRENZY = { chance: 1 / 60, catches: 20, speed: 1.5, /** with a lure in the Storehouse (one is used per frenzy) */ lureChance: 1 / 40 };
 
 // Review #5: Stone, Clay and Coal sit at Mining 1 / rung 1. Review #6: a node's tool tier is its rung; one below works at ×4.
 export const NODES: NodeDef[] = [
@@ -384,6 +385,8 @@ export const RECIPES: RecipeDef[] = [
   // Fibers: hemp twists into rope at 0.8:1. Rubies are cut at Crafting 50.
   { id: 'twist-rope', name: 'Twist hemp rope', skill: 'crafting', station: 'bench', level: 25, rung: 4, base: 15, inputs: { hemp: 1 }, outputs: { rope: 0.8 } },
   { id: 'cut-ruby', name: 'Cut a ruby', skill: 'crafting', station: 'bench', level: 50, rung: 6, base: 15, inputs: { ruby: 1 }, outputs: { cutRuby: 1 }, xpMult: 3 },
+  // Lures (Crafting 20): a mid-level Crafting item. Owning one makes fishing frenzies likelier; each frenzy uses one.
+  { id: 'craft-lures', name: 'Craft silver lures', skill: 'crafting', station: 'bench', level: 20, rung: 3, base: 15, inputs: { silverBar: 1, cord: 2 }, outputs: { lures: 5 }, xpMult: 3 },
   { id: 'cut-sapphire', name: 'Cut a sapphire', skill: 'crafting', station: 'bench', level: 30, rung: 4, base: 15, inputs: { sapphire: 1 }, outputs: { cutSapphire: 1 }, xpMult: 3 },
   { id: 'gold-jewelry', name: 'Craft gold jewelry', skill: 'crafting', station: 'bench', level: 38, rung: 4, base: 15, inputs: { goldBar: 1 }, outputs: { goldJewelry: 1 }, xpMult: 2 },
   // Herblore at the Still: dosesPerHerb = (0.5 + 0.01 × Herblore level) × 1.2^(herb tier − 1).
@@ -420,7 +423,7 @@ export const SELLABLE: ItemId[] = [
   'ironWeapon', 'ironBody', 'ironShield', 'ironHelm',
   'steelWeapon', 'steelBody', 'steelShield', 'steelHelm',
   'titaniumWeapon', 'titaniumBody', 'titaniumShield', 'titaniumHelm',
-  'bearings', 'exoticPlanks', 'rope', 'cobaltWeapon', 'cobaltBody', 'cobaltShield', 'cobaltHelm', 'tunaCroquettes', 'tunaFlatbread', 'tunaTomato',
+  'bearings', 'exoticPlanks', 'rope', 'lures', 'cobaltWeapon', 'cobaltBody', 'cobaltShield', 'cobaltHelm', 'tunaCroquettes', 'tunaFlatbread', 'tunaTomato',
   'silverJewelry', 'goldJewelry', 'cord', 'shrimpHash', 'shrimpDumplings', 'shrimpPomodoro', 'salmonHash', 'salmonCroute', 'salmonTomato',
 ];
 
