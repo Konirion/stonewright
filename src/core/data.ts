@@ -287,6 +287,11 @@ export const GEAR_PIECES = [
 ] as const;
 export const gearItem = (metal: MetalDef['id'], slot: string) => `${metal}${slot}` as ItemId;
 
+/** Soft gates: where a piece needs a cut gem, three rough (uncut) gems also work. */
+export const ROUGH_GEMS_PER_CUT = 3;
+/** ...and a heavier setting: 1.5x the piece's bars, so brute force costs main-line time (about 12 more bars a set). */
+export const ROUGH_BAR_MULT = 1.5;
+
 function gearRecipes(): RecipeDef[] {
   const out: RecipeDef[] = [];
   METALS.forEach((m, i) => {
@@ -301,6 +306,18 @@ function gearRecipes(): RecipeDef[] {
         level: m.level, rung: m.rung, base: 12 * p.bars, inputs, outputs: { [item]: 1 }, xpMult: p.bars,
         trial: prev?.id, group: 'gear',
       });
+      // Soft gates: a side skill never blocks the main line. Without Crafting to cut the gem, three rough ones will do.
+      if (m.rung >= 5) {
+        const rough: Cost = { ...inputs };
+        delete rough.cutSapphire;
+        rough.sapphire = ROUGH_GEMS_PER_CUT;
+        rough[m.bar] = p.bars * ROUGH_BAR_MULT; // a rough gem needs a heavier setting
+        out.push({
+          id: `gear-${m.id}-${p.slot.toLowerCase()}-rough`, name: `Forge ${ITEMS[item].name} (rough sapphires)`, skill: 'smithing', station: 'anvil',
+          level: m.level, rung: m.rung, base: 12 * p.bars, inputs: rough, outputs: { [item]: 1 }, xpMult: p.bars,
+          trial: prev?.id, group: 'gear',
+        });
+      }
     }
   });
   return out;

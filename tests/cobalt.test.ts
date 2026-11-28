@@ -42,6 +42,25 @@ describe('Cobalt age', () => {
     expect(have(s, 'cutSapphire')).toBe(12 - 4);
   });
 
+  it('soft gate: without cut sapphires, a piece takes 3 rough ones and 1.5x the Cobalt bars', () => {
+    const r = recipeById('gear-cobalt-weapon-rough');
+    expect(r.inputs.sapphire).toBe(3);
+    expect(r.inputs.cutSapphire).toBeUndefined();
+    expect(r.inputs.cobaltBar).toBe(15);
+    expect(r.inputs.titaniumBar).toBe(2.5);
+    const s = smith();
+    s.xp.crafting = 0; // no Crafting at all
+    s.bank = { cobaltBar: 100, titaniumBar: 100, sapphire: 12 };
+    for (const p of ['weapon', 'body', 'shield', 'helm']) {
+      const item = `cobalt${p[0].toUpperCase()}${p.slice(1)}` as 'cobaltWeapon';
+      setJob(s, { kind: 'craft', recipe: `gear-cobalt-${p}-rough`, t: 0 });
+      for (let t = 0; t < 600 && have(s, item) < 1; t += 1) tick(s, 1);
+      setJob(s, null);
+    }
+    expect(s.trials).toContain('cobalt');
+    expect(have(s, 'sapphire')).toBe(0);
+  });
+
   it('a Cobalt pickaxe opens the deep-cave seam, where rubies turn up from Mining 47', () => {
     const s = smith();
     s.bank = { cobaltBar: 4 };

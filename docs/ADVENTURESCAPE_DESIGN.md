@@ -25,6 +25,8 @@ Adventurescape is a slow, Kittens-style idle game with RuneScape-style tiers: on
 
 ## Skills and unlocks
 
+**Soft gates (2026-11-28).** The main line (Mining, Smithing, Woodcutting for fuel, and Construction for buildings and the Bridge) is what each tier's trial needs. Every other skill (Crafting, Farming, Fishing, Cooking, Herblore, Magic and combat) makes progress faster or cheaper but never blocks it. Where a side skill sits on the main path, there's a slower brute-force route that costs more of what the main line gathers. The first case is Cobalt gear: a piece takes one cut sapphire (Crafting 30), or three rough sapphires in a heavier setting (1.5× the piece's Cobalt bars, about 12 more bars a set). Rubies and diamonds will follow the same pattern.
+
 Nine buildings open every skill and none needs a material above level 30. Mining, Woodcutting and Construction are open from the start, and each building needs materials from other skills so breadth comes early.
 
 *[embedded diagram or chart, see the doc]*
@@ -273,7 +275,7 @@ The fifth tier, unlocked by the Titanium trial at level 40, in the deep caves (a
 
 - **Cobalt:** the Deep-cave cobalt seam at Mining 40. A bar is 16 smelting slices, 31.25 ore and 48 coal in all (Smithing 40). Bearings are forged 10 from a bar.
 - **Tools:** a Cobalt pickaxe and axe cost 4 bars each, and +n upgrades are paid in bearings.
-- **Gear:** a Cobalt set (24 bars plus 25% of the Titanium bars per piece) needs **one cut sapphire per piece**. The full set is the Cobalt trial, which is the last tier in this version.
+- **Gear:** a Cobalt set (24 bars plus 25% of the Titanium bars per piece) needs **one cut sapphire per piece**, or three rough sapphires and 1.5× the Cobalt bars if you haven't trained Crafting (soft gates). The full set is the Cobalt trial, which is the last tier in this version.
 - **Teak:** the Teak grove at Woodcutting 45 needs a Cobalt axe. Teak saws into teak planks at 0.512 a log (Construction 35).
 - **Tuna:** the Tuna banks at Fishing 40 need a **Cobalt Drift Net** (2 cobalt bars and 20 rope). Rope is twisted from **hemp** (Farming 35) at the Bench at 0.8 a hemp (Crafting 25). Tuna Croquettes, Tuna Flatbread and Tomato-Seared Tuna are Cooking 40.
 - **Rubies:** 1 in 40 actions at tier-5 mining nodes from Mining 47, guaranteed by the 80th. They're cut at Crafting 50 and set into the **Warrior's Ring** (Crafting 52: 3 gold bars and a cut ruby, +4% melee damage). Combat area 5 drops rubies instead of sapphires.
@@ -286,6 +288,15 @@ The fifth tier, unlocked by the Titanium trial at level 40, in the deep caves (a
 - The Cobalt pickaxe arrives at hours 87–114.
 - The Cobalt trial lands at hours 150–208. In one trader run it isn't reached by hour 200.
 - **The gate is Crafting 30**, for cutting the four sapphires the set needs. The scripted player only starts training Crafting past 20 after the Titanium trial, and gets there at hours 134–170. A player who trains Crafting earlier gets to Cobalt sooner.
+- **Cut against rough, averaged over 6 seeds (run to hour 260, `COBALT_COMPARE=1`):**
+
+  | Path | Cobalt trial (average) | Cobalt trial (median) |
+  |---|---|---|
+  | Cut sapphires, Crafting trained to 30 in the Steel age | about 155 h | about 142 h |
+  | Rough sapphires, no Crafting past 20 | about 154 h | about 156 h |
+  | Cut sapphires, Crafting trained to 30 only after Titanium | about 217 h | |
+
+  So training Crafting early pays a little and brings the Sanctum and Wayfarer's Ring with it. Leaving Crafting until after Titanium is the slow choice. Brute force is a fair fallback for a player who skipped Crafting. The variation between seeds is large (about 125 to 260 hours).
 - Roads get built to levels 9–18 by hour 200. Unspent crowns at hour 200 fall to 1,000–11,000 (from 5,700–19,000), with total earnings about the same (47,000–59,000).
 - Mining and Smithing end around 60–64, because the scripted player mines cobalt for the rest of the run.
 

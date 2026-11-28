@@ -19,6 +19,10 @@ let FOOD_EARLY = false;
 let PACKS_ON = true;
 /** Food runs put hireling 2 on the Kitchen hand chain (once Leadership 10 and the Kitchen allow) instead of doing it yourself. */
 let FOOD_BY_HIRELING = false;
+/** Brute-force Cobalt: skip Crafting 30 and forge Cobalt gear with 3 rough sapphires a piece. */
+let ROUGH_ONLY = false;
+/** Train Crafting to 30 in the Steel age (alongside the Pack Frame) instead of after Titanium. */
+let CRAFT_EARLY = false;
 const kitchenHandOn = (s: GameState) => FOOD_BY_HIRELING && s.hirelings.length >= 2 && !!s.buildings.kitchen && !chainLock(s, 'kitchen');
 const H = (s: GameState) => +(s.time / 3600).toFixed(1);
 
@@ -58,7 +62,11 @@ function workTheBoard(s: GameState) {
 function forgeSet(s: GameState, metal: 'bronze' | 'iron' | 'steel' | 'titanium' | 'cobalt') {
   for (const p of ['Weapon', 'Body', 'Shield', 'Helm']) {
     const item = `${metal}${p}` as ItemId;
-    if (have(s, item) < 1) craft(s, `gear-${metal}-${p.toLowerCase()}`, () => have(s, item) >= 1, 600); // keep one of each in stock
+    if (have(s, item) >= 1) continue; // keep one of each in stock
+    const cut = `gear-${metal}-${p.toLowerCase()}`;
+    // Cobalt: the cutting path waits for cut sapphires; the brute-force path uses three rough ones (soft gate).
+    if (metal === 'cobalt' && ROUGH_ONLY) craft(s, `${cut}-rough`, () => have(s, item) >= 1, 600);
+    else craft(s, cut, () => have(s, item) >= 1, 600);
   }
 }
 
@@ -261,7 +269,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       if (s.tools.pickaxe.tier < 5) craftTool(s, 'pickaxe', 5);
       if (have(s, 'bearings') < 40 && have(s, 'cobaltBar') >= 2) craft(s, 'forge-bearings', () => have(s, 'bearings') >= 40, 600);
       if (s.tools.pickaxe.tier >= 5) {
-        if (have(s, 'cutSapphire') < 4) craft(s, 'cut-sapphire', () => have(s, 'cutSapphire') >= 4 || have(s, 'sapphire') < 1, 900);
+        if (!ROUGH_ONLY && have(s, 'cutSapphire') < 4) craft(s, 'cut-sapphire', () => have(s, 'cutSapphire') >= 4 || have(s, 'sapphire') < 1, 900);
         forgeSet(s, 'cobalt');
       }
     } else if (s.trials.includes('titanium')) {
@@ -316,7 +324,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       }
       if (!s.buildings.bench) build(s, 'bench');
       if (s.buildings.bench) {
-        const craftGoal = s.trials.includes('titanium') ? 30 : s.trials.includes('steel') ? 20 : 10; // Backpack, Pack Frame, then sapphire cutting for Cobalt gear
+        const craftGoal = (s.trials.includes('titanium') || (CRAFT_EARLY && s.trials.includes('steel'))) && !ROUGH_ONLY ? 30 : s.trials.includes('steel') ? 20 : 10; // Backpack, Pack Frame, then sapphire cutting for Cobalt gear
         if (level(s, 'crafting') < craftGoal || (!s.rings.hauler && level(s, 'crafting') >= 14)) {
           gatherTo(s, 'silverOre', 1e9, 2400);
           if (have(s, 'charcoal') < 20) { gatherTo(s, 'softwood', 1e9, 900); craft(s, 'charcoal', () => have(s, 'softwood') < 5, 600); }
@@ -469,4 +477,26 @@ it.skipIf(!(globalThis as { process?: { env: Record<string, string | undefined> 
   FOOD_BY_HIRELING = false;
   FOOD_EARLY = false;
   console.log(`\nNo food, no packs:         ${noPacks}\nNo food:                   ${stat(false)}\nFood, you do it:           ${early}\nFood, Kitchen hand chain:  ${hand}`);
+}, 600_000);
+
+// Optional: COBALT_COMPARE=1 npx vitest run tests/hireling-sim.test.ts — cut sapphires (Crafting 30) vs rough ones, 6 seeds.
+it.skipIf(!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.COBALT_COMPARE)('Cobalt: cutting sapphires vs brute force, averaged over 6 seeds', () => {
+  const seeds = [1, 2, 3, 4, 5, 6];
+  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const stat = () => {
+    const rs = seeds.map((sd) => play(sd, false, 260));
+    const t = (k: string) => rs.map((r) => r.times[k] ?? 280);
+    return `Cobalt trial ${avg(t('Cobalt trial')).toFixed(1)} h (${t('Cobalt trial').join(', ')}; 280 = not by 260) · Cobalt pickaxe ${avg(t('Cobalt pickaxe')).toFixed(1)} h · Crafting 30 ${avg(t('Crafting 30')).toFixed(1)} h`;
+  };
+  const cut = stat();
+  CRAFT_EARLY = true;
+  const early = stat();
+  CRAFT_EARLY = false;
+  ROUGH_ONLY = true;
+  const rough = stat();
+  ROUGH_ONLY = false;
+  console.log(`
+Cut, Crafting 30 after Titanium: ${cut}
+Cut, Crafting 30 in Steel age:   ${early}
+Rough sapphires only:            ${rough}`);
 }, 600_000);
