@@ -27,6 +27,8 @@ export interface Commission { id: number; item: ItemId; qty: number; reward: num
 export interface Hireling {
   /** Hours of work done (their own level comes from this; Hirelings: experience). */
   workHours?: number;
+  /** Hours of work by kind (mining, smithing, trading...), for their title. */
+  jobHours?: Record<string, number>;
   /** The highest job tier they worked today; their wage is billed at it each Morning. */
   dayTier?: number;
   id: number; name: string; story: string;
@@ -171,6 +173,16 @@ export interface GameState {
   event: { id: string; until: number } | null;
   /** Gathering: drop what you gather instead of hauling it home (more XP, no items). */
   dropMode: boolean;
+  /** Retirement (account-wide): Legacy points held and earned, heirlooms, kept books, masteries. */
+  legacy: {
+    held: number; earned: number; retirements: number; heirlooms: string[]; keptResearch: string[]; masteries: SkillId[];
+    /** Diaries and achievements already paid out, so a retirement only pays for new ones. */
+    diariesCounted: number; achievementsCounted: number;
+  };
+  /** This run's Strongroom level (needs the deed). */
+  strongroom: number;
+  /** This run's free first hire has been used (heirloom). */
+  freeHireUsed: boolean;
 }
 
 export function newGame(now = Date.now()): GameState {
@@ -241,6 +253,9 @@ export function newGame(now = Date.now()): GameState {
     secrets: [],
     event: null,
     dropMode: false,
+    legacy: { held: 0, earned: 0, retirements: 0, heirlooms: [], keptResearch: [], masteries: [], diariesCounted: 0, achievementsCounted: 0 },
+    strongroom: 0,
+    freeHireUsed: false,
   };
 }
 
@@ -288,6 +303,7 @@ export function deserialize(raw: string): GameState | null {
       workbench: { ...base.workbench, ...data.workbench },
       board: { ...base.board, ...data.board },
       stats: { ...base.stats, ...data.stats },
+      legacy: { ...base.legacy, ...data.legacy },
       workshop: { ...base.workshop, ...data.workshop },
       // The Handcart used to be a pack; it's now a vehicle you build (and can share).
       ...(data.packId === 'handcart' ? { packId: 'packFrame', carts: Math.max(1, data.carts ?? 0) } : {}),

@@ -4,6 +4,7 @@ import { ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR
 import { addLeadership, addXp, canAfford, have, hirelingRate, hirelingRateFor, level, log, pay, tick } from './engine';
 import { checkAchievements, checkApplicant, payWages } from './hirelings';
 import { checkDiaries, checkQuests, eventOn, researchAmount, rollMorning, season } from './journal';
+import { legacyOffline } from './legacy';
 import { BASE_ACTION, OFFLINE_LIMIT_S, actionTime, foodPerFish, rungForLevel, xpPerAction } from './formulas';
 import { Commission, GameState } from './state';
 
@@ -309,7 +310,7 @@ export const taproomIncome = (s: GameState): number => TAPROOM_PER_LEVEL * s.inn
 // ---------- Inn ----------
 
 /** Storage and offline: 4 hours, plus 6 minutes per Inn level. */
-export const offlineLimit = (s: GameState): number => OFFLINE_LIMIT_S + s.inn * 6 * 60;
+export const offlineLimit = (s: GameState): number => Math.min(24 * 3600, OFFLINE_LIMIT_S + s.inn * 6 * 60 + legacyOffline(s));
 
 export function innLock(s: GameState): string | null {
   const c = innCost(s.inn);

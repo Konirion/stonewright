@@ -1,0 +1,172 @@
+// Retirement and Legacy (design doc: Ascension, draft 2). No DOM.
+// You hand the forge to an apprentice and start again. Legacy points you HOLD speed up every run; points you SPEND
+// buy heirlooms (a better start), which lowers the bonus. Masteries, diaries, secrets and achievements are kept.
+import { ITEMS, ItemId, SKILLS, SkillId } from './data';
+import { GameState, Hireling, newGame } from './state';
+import { RESEARCH, researched } from './journal';
+import { canAfford, hint, log, pay } from './engine';
+import { levelFromXp } from './formulas';
+import { itemValueSeconds } from './town';
+
+// ---------- Legacy points ----------
+
+/** Points for a retirement: √(XP earned this run / 5,000) + 2 per age cleared + new diaries + 1 per 5 new achievements. */
+export function retirePoints(s: GameState): { total: number; xp: number; ages: number; diaries: number; achievements: number } {
+  const runXp = SKILLS.reduce((a, k) => a + s.xp[k.id], 0);
+  const xp = Math.floor(Math.sqrt(runXp / 5000));
+  const ages = 2 * s.trials.length;
+  const diaries = Math.max(0, s.diaries.length - s.legacy.diariesCounted);
+  const achievements = Math.max(0, Math.floor(s.achievements.length / 5) - s.legacy.achievementsCounted);
+  return { total: xp + ages + diaries + achievements, xp, ages, diaries, achievements };
+}
+
+/** Held Legacy speeds up XP and actions: 4% × √held. 10 points held is about +13%, 30 about +22%. */
+export const legacyBonus = (s: GameState): number => 0.04 * Math.sqrt(s.legacy.held);
+/** ...and adds 10 minutes of offline time per 10 points held. */
+export const legacyOffline = (s: GameState): number => Math.floor(s.legacy.held / 10) * 600;
+
+// ---------- Masteries: a skill at 99 ----------
+
+/** A mastered skill learns 10% faster in every future run, and each mastery adds 0.5% XP to every skill. */
+export const masteryXpMult = (s: GameState, skill: SkillId): number =>
+  (s.legacy.masteries.includes(skill) ? 1.1 : 1) * (1 + 0.005 * s.legacy.masteries.length);
+
+export function checkMastery(s: GameState, skill: SkillId): void {
+  if (s.legacy.masteries.includes(skill) || levelFromXp(s.xp[skill]) < 99) return;
+  s.legacy.masteries.push(skill);
+  const name = SKILLS.find((k) => k.id === skill)!.name;
+  hint(s, `Mastery: ${name}. Something about it is simply part of you now.`);
+}
+
+// ---------- Heirlooms ----------
+
+export interface HeirloomDef { id: string; name: string; desc: string; cost: number }
+export const HEIRLOOMS: HeirloomDef[] = [
+  { id: 'satchel', name: 'A good satchel', desc: 'Start every run with a Satchel.', cost: 2 },
+  { id: 'extraBed', name: 'A family plot', desc: 'The Plot comes with one more bed.', cost: 2 },
+  { id: 'freeHire', name: 'A word at the Inn', desc: 'Your first hireling of each run waives the fee.', cost: 3 },
+  { id: 'keepHireling', name: 'A loyal hand', desc: 'Your best hireling stays with you through each retirement, level and all.', cost: 8 },
+  { id: 'strongroom', name: 'The Strongroom deed', desc: 'You may build a Strongroom. What it holds when you retire is waiting next time.', cost: 5 },
+];
+export const hasHeirloom = (s: GameState, id: string): boolean => s.legacy.heirlooms.includes(id);
+
+/** Research tiers set the price of keeping a book for good: 2 points per tier. */
+export const RESEARCH_TIER: Record<string, number> = {
+  almanac: 1, whetstones: 1, bellows: 1, ledgers: 2, tideTables: 2, kitchenNotes: 2, herbal: 2,
+  surveying: 3, drills: 3, foreman: 3, shelving: 4, deepCharts: 4,
+};
+export const keepBookCost = (id: string): number => 2 * (RESEARCH_TIER[id] ?? 2);
+
+export function buyHeirloom(s: GameState, id: string): string | null {
+  const h = HEIRLOOMS.find((x) => x.id === id)!;
+  if (hasHeirloom(s, id)) return 'Already yours';
+  if (s.legacy.held < h.cost) return `Needs ${h.cost} Legacy`;
+  s.legacy.held -= h.cost;
+  s.legacy.heirlooms.push(id);
+  log(s, `Heirloom: ${h.name}.`);
+  return null;
+}
+
+/** Keep a book of research for good: it's known at the start of every future run. Costs more for deeper books. */
+export function keepBook(s: GameState, id: string): string | null {
+  if (s.legacy.keptResearch.includes(id)) return 'Already kept';
+  if (!researched(s, id)) return 'Study it first';
+  const cost = keepBookCost(id);
+  if (s.legacy.held < cost) return `Needs ${cost} Legacy`;
+  s.legacy.held -= cost;
+  s.legacy.keptResearch.push(id);
+  log(s, `You copy ${RESEARCH.find((r) => r.id === id)!.name} into the family library.`);
+  return null;
+}
+
+// ---------- The Strongroom ----------
+
+export const STRONGROOM_MAX = 10;
+export const strongroomCap = (level: number): number => (level <= 0 ? 0 : Math.floor(200 * 1.5 ** (level - 1)));
+export const strongroomCost = (n: number): { crowns: number; items: Partial<Record<ItemId, number>> } => ({
+  crowns: Math.round(5000 * 1.5 ** n),
+  items: { bearings: Math.ceil(20 * 1.5 ** n), exoticPlanks: Math.ceil(20 * 1.5 ** n), firebricks: 40 },
+});
+export function strongroomLock(s: GameState): string | null {
+  if (!hasHeirloom(s, 'strongroom')) return 'Needs the Strongroom deed (Legacy)';
+  if (!s.trials.includes('titanium')) return 'Needs the Titanium trial';
+  if (s.strongroom >= STRONGROOM_MAX) return 'As big as it gets';
+  return null;
+}
+export function buildStrongroom(s: GameState): string | null {
+  const lock = strongroomLock(s);
+  if (lock) return lock;
+  const c = strongroomCost(s.strongroom);
+  if (s.crowns < c.crowns || !canAfford(s, c.items)) return 'Not enough crowns or materials';
+  s.crowns -= c.crowns;
+  pay(s, c.items);
+  s.strongroom += 1;
+  log(s, s.strongroom === 1 ? 'The Strongroom is built: thick walls, one heavy door.' : `The Strongroom is bigger (level ${s.strongroom}).`);
+  return null;
+}
+
+/** What the Strongroom keeps when you retire: bars and parts first, then raw items, the most valuable first. No gear, tools or crowns. */
+export function strongroomKeeps(s: GameState): Partial<Record<ItemId, number>> {
+  let room = strongroomCap(s.strongroom);
+  const out: Partial<Record<ItemId, number>> = {};
+  const isGear = (k: ItemId) => /(Weapon|Body|Shield|Helm)$/.test(k);
+  const kind = (k: ItemId) => (ITEMS[k].pool ? 1 : 0); // bars and parts (no pool) before raw items
+  const items = (Object.keys(s.bank) as ItemId[])
+    .filter((k) => have(s, k) >= 1 && !isGear(k) && ITEMS[k].tab !== 'cooking' && k !== 'doses')
+    .sort((a, b) => kind(a) - kind(b) || safeValue(b) - safeValue(a));
+  for (const k of items) {
+    if (room <= 0) break;
+    const n = Math.min(room, Math.floor(have(s, k)));
+    out[k] = n;
+    room -= n;
+  }
+  return out;
+}
+const have = (s: GameState, k: ItemId): number => s.bank[k] ?? 0;
+const safeValue = (k: ItemId): number => { try { return itemValueSeconds(k); } catch { return 0; } };
+
+// ---------- Retiring ----------
+
+export function retireLock(s: GameState): string | null {
+  if (!s.trials.includes('iron')) return 'Finish the Down the Vein quest first';
+  return null;
+}
+
+/** Retire: a new run starts, carrying Legacy and everything account-wide. Returns the new game. */
+export function retire(s: GameState, now = Date.now()): GameState {
+  const pts = retirePoints(s);
+  const next = newGame(now);
+  // Account-wide: kept through every retirement.
+  next.legacy = {
+    ...s.legacy,
+    held: s.legacy.held + pts.total,
+    earned: s.legacy.earned + pts.total,
+    retirements: s.legacy.retirements + 1,
+    diariesCounted: s.diaries.length,
+    achievementsCounted: Math.floor(s.achievements.length / 5),
+  };
+  next.achievements = [...s.achievements];
+  next.secrets = [...s.secrets];
+  next.diaries = [...s.diaries];
+  next.trophies = [...s.trophies];
+  next.time = s.time; // the calendar keeps turning
+  next.wageDay = s.wageDay;
+  next.lastTick = s.lastTick;
+  next.seenEnd = s.seenEnd;
+  next.tally = Object.fromEntries(Object.entries(s.tally).filter(([k]) => k.startsWith('secret:')));
+  // Heirlooms.
+  next.research = [...s.legacy.keptResearch];
+  if (hasHeirloom(next, 'satchel')) next.packId = 'satchel';
+  if (hasHeirloom(next, 'keepHireling') && s.hirelings.length) {
+    const best = [...s.hirelings].sort((a, b) => (b.workHours ?? 0) - (a.workHours ?? 0))[0];
+    const kept: Hireling = { id: 1, name: best.name, story: best.story, job: null, pack: {}, unpaid: false, workHours: best.workHours, jobHours: best.jobHours };
+    next.hirelings = [kept];
+    next.nextHirelingId = 2;
+  }
+  if (s.strongroom > 0) {
+    const kept = strongroomKeeps(s);
+    for (const [k, v] of Object.entries(kept) as [ItemId, number][]) next.bank[k] = (next.bank[k] ?? 0) + v;
+  }
+  next.log = [{ at: now, msg: `You hand the forge to an apprentice and start again. Legacy +${pts.total} (${next.legacy.held} held).` }];
+  return next;
+}

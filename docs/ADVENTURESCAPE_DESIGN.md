@@ -585,7 +585,9 @@ Hirelings are the game's parallel income: you still do one job at a time, and ea
 - **Fed hirelings work faster:** +4 points of rate, +2 more per dish tier above the first (Shrimp Hash +4, Shrimp Dumplings +6, salmon dishes +8, tomato dishes +10), inside the 40% cap. Wages are set from the unfed rate, so the bonus is pure gain. This is what makes food worth doing before Combat without making it required: skip it and hirelings simply eat at the Inn.
 - **Managing food well pays more:** a meal that differs from the hireling's last one adds +2 points (a varied diet), so growing two crops and cooking two dishes is worth it; hirelings pick a different dish when they can. Fed hirelings also earn 50% more Leadership XP (a well-fed crew follows you better), and commissions for dishes pay a 1.6× premium instead of 1.25×.
 - **Resting at a full Storehouse (balance review 2026-11-28):** a gathering hireling whose item's pool is full stays home instead of walking out ("Lio sits down: the Storehouse has no room for more coal."). Their card says "Resting: no room for more coal", and they earn no Leadership while resting but are still paid. Reassigning them switches them straight away. In the 200-hour sim, raw items lost to full storehouses fell from 17,000–36,000 to about 6,000–10,000, mostly ore and timber from your own trips. The cost is less surplus ore: 5 of 9 runs reach the Cobalt trial by hour 200, down from 8 of 9, because the scripted player moves resting hirelings around clumsily.
-- **Hireling levels (2026-11-28):** each hireling has one level, from the hours they've actually worked (resting doesn't count). Level n to n + 1 takes 2 × 1.2^(n − 1) hours: 2 h, then 2.4 h, about 10 h by level 10 and 64 h by level 20. So it soft-caps: level 10 takes about 42 hours of work in all, level 20 about 370. Each level adds half a point of work rate, inside the 40% cap, so a level-20 veteran works about 10 points faster than a new hire. Wages don't rise with level. The crew card shows the level and a progress bar, and the log says "Lio is getting the hang of things." on each level. This makes keeping a hireling through retirement worth more.
+- **Rate soft cap:** a hireling's work rate counts in full up to 40%. Anything above counts half, and it never passes 60%, so stacking food, levels, Leadership, Mentors, research and diaries can lift a strong crew past 40% but nowhere near your own speed.
+- **Titles:** each hireling has a title from their level and the work they've done most: Green (levels 1–4), Steady (5–9), Seasoned (10–14), Veteran (15–19) or Master (20+), plus miner, woodcutter, angler, farmhand, smith, sawyer, crafter, brewer, cook or trader. For example, "Seasoned miner".
+- **Hireling levels (2026-11-28):** each hireling has one level, from the hours they've actually worked (resting doesn't count). Level n to n + 1 takes 2 × 1.2^(n − 1) hours: 2 h, then 2.4 h, about 10 h by level 10 and 64 h by level 20. So it soft-caps: level 10 takes about 42 hours of work in all, level 20 about 370. Each level adds half a point of work rate (under the rate soft cap), so a level-20 veteran works about 10 points faster than a new hire. Wages don't rise with level. The crew card shows the level and a progress bar, and the log says "Lio is getting the hang of things." on each level. This makes keeping a hireling through retirement worth more.
 - Wages are paid automatically each Morning. If you can't pay, that hireling stops working until the next Morning you can (or until you pay by hand). They never leave and you never go into debt.
 
 **Leadership** (the attribute, 1 to 99, on the usual XP curve) gains XP from:
@@ -894,7 +896,7 @@ Each goblin-mail stash is worth 2% of the crowns you've earned from commissions 
 - Gear (Smithing XP and commission crowns) against parts (cheaper and useful).
 - Cooking a dish you've only just unlocked (more XP, more burns) against one you've mastered.
 
-## Ascension (draft 2, 2026-11-28, not built)
+## Ascension: Retirement (built 2026-11-28)
 
 **Retirement.** You hand the forge to an apprentice and start again, carrying Legacy. It's the Kittens-style loop. Later levels are steep on purpose (the XP curve grows 7.5% a level), so a run slows into a soft wall in the 40s and 50s, and retiring a couple of times is how you get past it.
 
@@ -934,7 +936,7 @@ It applies after every other bonus. Held points also add 10 minutes of offline t
 - A starting Satchel: 2 points.
 - One extra starting farm bed: 2 points.
 - Start knowing the Almanac: 2 points.
-- **Keep a book of research for good:** 3 points each, chosen when you retire. A kept book is known at the start of every future run, so over several retirements you build up a library and start each run further along.
+- **Keep a book of research for good:** 2 points per research tier. Tier 1 books (the Almanac, Whetstones, Better Bellows) cost 2, and tier 4 (Storehouse Shelving, Deep-Mine Charts) cost 8. You must have studied it this run. A kept book is known at the start of every future run, so over several retirements you build up a library and start each run further along.
 - Your first hireling's fee waived: 3 points.
 - Keep one hireling through retirement, with their level: 8 points. (Hirelings now level up as they work; see Hirelings.)
 - **The Strongroom deed:** 5 points. See below.
@@ -950,6 +952,25 @@ It applies after every other bonus. Held points also add 10 minutes of offline t
 - **Kept:** achievements, secrets, the Trophy Hall's displayed sets as a legacy wall, and finished **diaries**. Diary boons are small and account-wide, so they're the "account" progress that survives every retirement. Their tasks don't need redoing.
 
 **Why retire early, in practice.** Retiring at four skills around 40 gives about +12% (9 points held). The next run's first 40 levels then go about 12% faster, on top of the early XP boost. A second early retirement brings the total to about 18 points (+17%). With a few heirlooms and the Strongroom, the third run reaches Cobalt well before the first one did. That's the Kittens feeling of being soft-capped until you've reset a couple of times. This all needs a sim pass once it's built.
+
+**Masteries (secret achievements).** Reaching 99 in a skill is a mastery, logged as "Mastery: Mining. Something about it is simply part of you now." It's kept through every retirement. That skill learns 10% faster in every later run, and each mastery adds 0.5% XP to every skill.
+
+**What's built (2026-11-28):**
+- The Journal's Legacy section shows points held, the bonus, masteries and the family library.
+- **Retire…** shows exactly what you'd earn (split by XP, ages, diaries and achievements) and what your bonus would become, and asks you to confirm.
+- Heirlooms are bought from a folded list. Kept books are priced by tier.
+- The Strongroom is a Town row once you own the deed. It's built and enlarged with crowns, bearings, teak planks and firebricks, holds 200 × 1.5^(level − 1), and keeps the most valuable bars and parts first, then raw items.
+- The kept hireling is your most experienced one, level and title intact.
+
+**Sim check (two seeds, `RETIRE_COMPARE=1`):**
+
+| Run | Steel trial | Titanium trial | Cobalt trial |
+|---|---|---|---|
+| First run | 34–35 h | about 75 h | 150–160 h |
+| After retiring at 200 h (+22 held) | about 26 h | 55–57 h | 102–140 h |
+| After retiring early, at 60 h (+12 held) | 22–26 h | 75–86 h | 145–148 h |
+
+A full first run makes the second about 25% faster to Titanium. An early retirement speeds up the opening most. Retiring early only pays off over several runs, which is the Kittens pattern. Spending 5 points on heirlooms made little difference in two seeds (the scripted player doesn't use them well).
 
 **Open questions:**
 - Is 4% × √points the right size? A gentler curve (3%) keeps single runs more important.

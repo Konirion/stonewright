@@ -110,10 +110,10 @@ function fight(s: GameState, maxS = 1800) {
   settle(s);
 }
 
-interface Result { seed: number; trader: boolean; food: boolean; times: Record<string, number>; end: string }
+interface Result { seed: number; trader: boolean; food: boolean; times: Record<string, number>; end: string; state: GameState }
 
-function play(seed: number, trader = false, maxHours = 200, food = false, combat = false): Result {
-  const s = newGame(0);
+function play(seed: number, trader = false, maxHours = 200, food = false, combat = false, from?: GameState): Result {
+  const s = from ?? newGame(0);
   COOK_S = 0; FIGHT_S = 0;
   s.seed = seed;
   const times: Record<string, number> = {};
@@ -435,7 +435,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
   const end = `${trader ? 'Trader ' : food ? 'Food   ' : '       '}${H(s)} h${foodNote} · Strength ${strengthLevel(s)} · Agility ${agilityLevel(s)} (${s.stats.shortcuts ?? 0} shortcuts in ${s.stats.trips} trips) · lost to full storehouses ${Math.round(s.lostToCap)} · Construction ${level(s, 'construction')} Crafting ${level(s, 'crafting')} · spent ${spent} on projects · Mining ${level(s, 'mining')} Smithing ${level(s, 'smithing')} · roads ${s.roads} · lost by pool ${JSON.stringify(Object.fromEntries(Object.entries(s.stats.lostByPool ?? {}).map(([k, v]) => [k, Math.round(v as number)])))} · storehouse ${JSON.stringify(s.storehouse)} · skills at 50: ${SKILLS_AT(s)} · Leadership ${leadershipLevel(s)} · ${Math.floor(s.crowns)} crowns · earned ${Math.round(s.stats.crownsEarned + (s.stats.traderCrowns ?? 0))} (stall ${Math.round(s.stats.traderCrowns ?? 0)}) from ${s.stats.commissions} commissions · Inn ${s.inn} · Construction ${level(s, 'construction')}`;
   const combatNote = combat ? `
         combat: Attack ${level(s, 'attack')} Defence ${level(s, 'defence')} Strength ${strengthLevel(s)} (combat level ${combatLevel(s)}) · ${s.stats.kills ?? 0} kills · ${s.stats.eaten ?? 0} eaten · ${s.stats.knockouts ?? 0} knockouts · bosses met ${s.stats.bossesMet ?? 0}, beaten ${Object.values(s.bosses).reduce((a, b) => a + b, 0)} · crops ${s.stats.crops} dishes ${s.stats.dishes} meals ${s.stats.meals ?? 0} beds ${s.beds.length} farmTime ${(s.farmTime / 3600).toFixed(0)} h · fought ${(FIGHT_S / 3600).toFixed(1)} h, cooked ${(COOK_S / 3600).toFixed(1)} h · drops ${['bones', 'boarHide', 'wolfFang', 'goblinEar'].map((k) => `${k} ${Math.floor(have(s, k as ItemId))}`).join(', ')}` : '';
-  return { seed, trader, food, times, end: end + combatNote };
+  return { seed, trader, food, times, end: end + combatNote, state: s };
 }
 
 it('hireling slots unlock at a sensible pace, with crowns binding first', () => {
@@ -525,4 +525,31 @@ it.skipIf(!(globalThis as { process?: { env: Record<string, string | undefined> 
 Cut, Crafting 30 after Titanium: ${cut}
 Cut, Crafting 30 in Steel age:   ${early}
 Rough sapphires only:            ${rough}`);
+}, 600_000);
+
+// Optional: RETIRE_COMPARE=1 npx vitest run tests/hireling-sim.test.ts — a first run, then a second after retiring.
+it.skipIf(!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.RETIRE_COMPARE)('Retirement: a second run after retiring early or late', async () => {
+  const { retire, retirePoints, buyHeirloom } = await import('../src/core/legacy');
+  const keys = ['Iron trial', 'Steel trial', 'Hired #2', 'Titanium trial', 'Hired #3', 'Cobalt trial'];
+  const row = (label: string, r: Result) => `${label.padEnd(34)} ${keys.map((k) => String(r.times[k] ?? '—').padStart(8)).join('')}`;
+  const again = (first: Result, spend: string[] = []) => {
+    const pts = retirePoints(first.state).total;
+    const n = retire(first.state, 0);
+    n.time = 0; n.wageDay = 0; n.seed = first.seed;
+    for (const h of spend) buyHeirloom(n, h);
+    return { r: play(first.seed, false, 200, false, false, n), pts, held: n.legacy.held };
+  };
+  const out: string[] = [`${''.padEnd(34)} ${keys.map((k) => k.padStart(8)).join('')}`];
+  for (const seed of [11, 22]) {
+    const first = play(seed, false, 200);
+    out.push(row(`seed ${seed}, first run`, first));
+    const early = play(seed, false, 60); // retire early, around the Steel age
+    const e = again(early);
+    out.push(row(`  after retiring at 60 h (+${e.pts}, hold ${e.held})`, e.r));
+    const late = again(first);
+    out.push(row(`  after retiring at 200 h (+${late.pts}, hold ${late.held})`, late.r));
+    const spent = again(first, ['satchel', 'freeHire']);
+    out.push(row(`  same, spending 5 on heirlooms`, spent.r));
+  }
+  console.log(['', ...out].join(String.fromCharCode(10)));
 }, 600_000);

@@ -186,5 +186,6 @@ it('hirelings level up from hours worked: half a point of rate a level, soft-cap
   expect(hirelingRateFor(s, h) - r0).toBeCloseTo(0.005, 9);
   expect(hirelingLevelHours(10)).toBeCloseTo(2 * 1.2 ** 9, 9); // about 10 hours for level 10 to 11
   h.workHours = 1e9;
-  expect(hirelingRateFor(s, h)).toBeLessThanOrEqual(0.4); // still inside the cap
+  expect(hirelingRateFor(s, h)).toBeGreaterThan(0.4); // past the soft cap, but only half counts...
+  expect(hirelingRateFor(s, h)).toBeLessThanOrEqual(0.6); // ...and never past 60%
 });

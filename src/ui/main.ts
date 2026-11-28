@@ -4,7 +4,7 @@ import {
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from '../core/data';
 import {
-  UNDER_TIER_PENALTY, agilityLevel, assignCart, buildCart, cartLock, freeCarts, hirelingHasCart, nextCartHolder, youHaveCart, shortcutChance, biting, hirelingLevel, hirelingLevelProgress, altarReady, setAltar, altarLock, upgradeAltar, addStrap, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
+  UNDER_TIER_PENALTY, agilityLevel, assignCart, buildCart, cartLock, freeCarts, hirelingHasCart, nextCartHolder, youHaveCart, shortcutChance, biting, hirelingLevel, hirelingLevelProgress, hirelingTitle, altarReady, setAltar, altarLock, upgradeAltar, addStrap, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
   build, buildingLock, canAfford, craftPack, craftTool, gatherTime, gatherYield, have,
   headHome, itemCap, level, log, withArticle, leadershipLevel, hirelingRateFor, HIRELING_CARRY, nodeById, nodeLock, packCapacity, packCount, packLock, recipeById, recipeLock,
   recipeShort, recipeTime, setJob, trialProgress, stepDuration, tiersShort, toolCraftCost, toolCraftLock, toolUpgradeInfo,
@@ -25,6 +25,10 @@ import { GameState, clearLocal, deserialize, loadLocal, newGame, saveLocal, seri
 import {
   DIARIES, EVENTS, QUESTS, RESEARCH, SECRETS, SEASON_TEXT, Step, currentQuest, diaryDone, doResearch, eventOn, questDone, researchLock, researched, season, stepDone,
 } from '../core/journal';
+import {
+  HEIRLOOMS, buildStrongroom, buyHeirloom, hasHeirloom, keepBook, keepBookCost, legacyBonus, retire, retireLock, retirePoints, strongroomCap, strongroomCost,
+  strongroomLock,
+} from '../core/legacy';
 import {
   GearSlot, STYLES, Style, combatLevel, foeOf, dishHeal, enemyByArea, equip, equipLock, fightJob, fightLock, foodIn, hitChance, maxHit, maxHp,
   strengthLevel, theirHitChance,
@@ -723,7 +727,7 @@ function renderHirelings(): string {
     const cart = hirelingHasCart(state, state.hirelings.indexOf(h));
     const fed = h.fedBonus && h.lastMeal ? `ate your ${ITEMS[h.lastMeal].name}` : state.buildings.kitchen ? 'ate at the Inn' : '';
     const details = [`${Math.round(hirelingRateFor(state, h) * 1000) / 10}% of your speed`, fed, cart ? `Handcart (carries ${HANDCART.carry})` : `carries ${HIRELING_CARRY}`, `today's wage ${dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h))}`].filter(Boolean).join(' · ');
-    return `<div class="row"><div><div class="name">🧑‍🔧 ${h.name} <span class="meta">· level ${hirelingLevel(h)}</span></div><div class="crew-status">${status}</div>
+    return `<div class="row"><div><div class="name">🧑‍🔧 ${h.name} <span class="meta">· ${hirelingTitle(h)}, level ${hirelingLevel(h)}</span></div><div class="crew-status">${status}</div>
       <div class="bar"><i style="width:${Math.round(hirelingLevelProgress(h) * 100)}%"></i></div>
       <div class="meta">${details}</div><div class="meta">${h.name.split(' ')[0]} ${h.story}.</div>
       <label class="assign">Job <select data-hire-job="${h.id}" aria-label="Job for ${h.name}">${opts.join('')}</select></label>
@@ -776,8 +780,14 @@ function renderTown(): string {
     ? `<div class="section-label">Roads</div><div class="row"><div><div class="name">🛣️ Roads${state.roads ? ` (level ${state.roads})` : ''}</div>
       <div class="meta">Paved roads make every trip a little shorter, for you and your crew.</div>${rl === 'Every road is paved' ? '' : `<div class="cost">👑 ${fmt(rc.crowns)} · ${costHtml(rc.items)}</div>`}${rl && rl !== 'Every road is paved' ? `<div class="lock">${rl}</div>` : ''}</div>
       ${rl === 'Every road is paved' ? '<span class="good">Done</span>' : btn('road', 'Pave', { disabled: !!rl || state.crowns < rc.crowns || !canAfford(state, rc.items) })}</div>` : '';
+  const sl = strongroomLock(state);
+  const sc = strongroomCost(state.strongroom);
+  const strong = hasHeirloom(state, 'strongroom')
+    ? `<div class="section-label">Strongroom</div><div class="row"><div><div class="name">🔒 Strongroom${state.strongroom ? ` (level ${state.strongroom}, holds ${fmt(strongroomCap(state.strongroom))})` : ''}</div>
+      <div class="meta">When you retire, it keeps bars and parts first, then raw items, most valuable first. No gear, tools or crowns.</div>${sl === 'As big as it gets' ? '' : `<div class="cost">👑 ${fmt(sc.crowns)} · ${costHtml(sc.items)}</div>`}${sl && sl !== 'As big as it gets' ? `<div class="lock">${sl}</div>` : ''}</div>
+      ${sl === 'As big as it gets' ? '<span class="good">Done</span>' : btn('strongroom', state.strongroom ? 'Enlarge' : 'Build', { disabled: !!sl || state.crowns < sc.crowns || !canAfford(state, sc.items) })}</div>` : '';
   return `<div class="rows"><p class="hint">Town projects are one-time builds paid in crowns and materials. Each adds something permanent to the town.</p>
-    <div class="board-head"><span>👑 ${fmt(state.crowns)} crowns</span></div>${projects}${roads}${builtRows ? section('built-projects', `Built (${state.projects.length})`, builtRows, false) : ''}${trophies}</div>`;
+    <div class="board-head"><span>👑 ${fmt(state.crowns)} crowns</span></div>${projects}${roads}${strong}${builtRows ? section('built-projects', `Built (${state.projects.length})`, builtRows, false) : ''}${trophies}</div>`;
 }
 
 const stepRow = (st: Step): string => {
@@ -818,7 +828,36 @@ function renderJournal(): string {
   return `<div class="rows"><div class="section-label">Quest</div>${quest}${done}
     <div class="section-label">Area diaries</div>${diaries}
     <div class="section-label">Research</div>${research}${secrets}
+    ${renderLegacy()}
     ${section('achievements', `Achievements (${state.achievements.length} of ${ACHIEVEMENTS.length})`, renderAchievements(), false)}</div>`;
+}
+
+/** Legacy: points held (the bonus), heirlooms and kept books to spend them on, masteries, and Retirement. */
+function renderLegacy(): string {
+  const L = state.legacy;
+  const pts = retirePoints(state);
+  const lock = retireLock(state);
+  // Nothing about retiring until the Down the Vein quest, unless you already have Legacy.
+  if (lock && L.retirements === 0) return '';
+  const pct = (b: number) => `+${Math.round(b * 100)}%`;
+  const after = 0.04 * Math.sqrt(L.held + pts.total);
+  const heir = HEIRLOOMS.map((h) => {
+    const own = hasHeirloom(state, h.id);
+    return `<div class="row${own ? ' done' : ''}"><div><div class="name">🏺 ${h.name}</div><div class="meta">${h.desc}</div></div>
+      ${own ? '<span class="good">Yours</span>' : btn(`heir:${h.id}`, `${h.cost} Legacy`, { disabled: L.held < h.cost })}</div>`;
+  }).join('');
+  const books = RESEARCH.filter((r) => researched(state, r.id) && !L.keptResearch.includes(r.id)).map((r) =>
+    `<div class="row"><div><div class="name">📚 Keep ${r.name} for good</div><div class="meta">Known at the start of every future run.</div></div>${btn(`keepbook:${r.id}`, `${keepBookCost(r.id)} Legacy`, { disabled: L.held < keepBookCost(r.id) })}</div>`).join('');
+  const kept = L.keptResearch.length ? `<div class="meta">In the family library: ${L.keptResearch.map((id) => RESEARCH.find((r) => r.id === id)!.name).join(', ')}.</div>` : '';
+  const mast = L.masteries.length ? `<div class="meta good">Mastered: ${L.masteries.map((k) => SKILLS.find((x) => x.id === k)!.name).join(', ')}.</div>` : '';
+  const retireRow = `<div class="row"><div><div class="name">🕯️ Retire</div>
+      <div class="meta">Hand the forge to an apprentice and start again. Skills, items, buildings, hirelings and town reset; diaries, secrets, achievements, masteries and Legacy stay.</div>
+      <div class="meta">Retiring now earns <strong>${pts.total} Legacy</strong> (${pts.xp} for XP, ${pts.ages} for ages, ${pts.diaries} for diaries, ${pts.achievements} for achievements). Your bonus would go to ${pct(after)}.</div>
+      ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn('retire', 'Retire…', { disabled: !!lock })}</div>`;
+  return `<div class="section-label">Legacy</div>
+    <div class="board-head"><span>🕯️ ${L.held} Legacy held · ${pct(legacyBonus(state))} to XP and speed</span><span class="meta">${L.retirements} retirement${L.retirements === 1 ? '' : 's'}</span></div>
+    <p class="hint">Points you hold make every run faster. Spending them buys a better start, but lowers the bonus.</p>${mast}${kept}
+    ${retireRow}${section('heirlooms', 'Heirlooms', heir + books, false)}`;
 }
 
 function renderAchievements(): string {
@@ -1000,6 +1039,18 @@ function act(a: string): void {
     case 'altarup': err = upgradeAltar(state); break;
     case 'strap': err = addStrap(state); break;
     case 'study': err = doResearch(state, x); break;
+    case 'heir': err = buyHeirloom(state, x); break;
+    case 'keepbook': err = keepBook(state, x); break;
+    case 'strongroom': err = buildStrongroom(state); break;
+    case 'retire': {
+      const p = retirePoints(state).total;
+      if (!retireLock(state) && confirm(`Retire and start a new run? You keep ${p} new Legacy, your diaries, secrets, achievements and masteries. Everything else starts over.`)) {
+        state = retire(state);
+        banner = '';
+        saveLocal(state);
+      }
+      break;
+    }
     case 'dropmode': state.dropMode = !state.dropMode; break;
     case 'road': err = buildRoad(state); break;
     case 'scale': ui.enchScale = !ui.enchScale; break;

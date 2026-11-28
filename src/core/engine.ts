@@ -11,6 +11,7 @@ import {
 } from './formulas';
 import { GameState, Job } from './state';
 import { addStrength, fightStep, leaveFight, maxHp, runFight, strengthLevel } from './combat';
+import { checkMastery, hasHeirloom, legacyBonus, masteryXpMult } from './legacy';
 import { areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally } from './journal';
 
 const LOG_MAX = 60;
@@ -34,7 +35,8 @@ export const level = (s: GameState, skill: SkillId): number => levelFromXp(s.xp[
 
 export function addXp(s: GameState, skill: SkillId, amount: number): void {
   const before = level(s, skill);
-  s.xp[skill] += amount * (1 + buffEffect(s, 'learning')) * earlyXpBoost(before) * diaryXpMult(s);
+  s.xp[skill] += amount * (1 + buffEffect(s, 'learning')) * earlyXpBoost(before) * diaryXpMult(s) * masteryXpMult(s, skill) * (1 + legacyBonus(s));
+  checkMastery(s, skill);
   const after = level(s, skill);
   if (after > before) log(s, `${skill[0].toUpperCase()}${skill.slice(1)} level ${after}!`);
 }
@@ -153,7 +155,7 @@ export const gatherYield = (s: GameState, n: NodeDef): number =>
 export function speedFor(s: GameState, skill: SkillId): number {
   const bench = (WORKBENCH_SKILLS as readonly string[]).includes(skill) ? workbenchSpeed(s.workbench[skill as WorkbenchSkill]) : 1;
   // Journal: research, the season and today's event each add a little (all small and additive).
-  return bench * (1 + researchAmount(s, 'speed', skill) + seasonSpeed(s, skill) + eventSpeed(s, skill));
+  return bench * (1 + researchAmount(s, 'speed', skill) + seasonSpeed(s, skill) + eventSpeed(s, skill)) * (1 + legacyBonus(s));
 }
 
 // ---------- Station recipes (smelt, forge, saw, charcoal) ----------
@@ -866,7 +868,15 @@ export function addLeadership(s: GameState, xp: number): void {
 
 /** Hirelings: rate = 20% + 0.1 points per Leadership level (+ Mentors later), capped at 40%. */
 export const hirelingRate = (s: GameState): number =>
-  Math.min(0.4, 0.2 + 0.001 * leadershipLevel(s) + WORKSHOP_STEP * s.workshop.mentors + researchAmount(s, 'hireRate') + diaryHireRate(s));
+  softRate(0.2 + 0.001 * leadershipLevel(s) + WORKSHOP_STEP * s.workshop.mentors + researchAmount(s, 'hireRate') + diaryHireRate(s));
+
+/**
+ * Hireling rate soft cap (2026-11-28): up to 40% counts in full, anything above counts half, and it never passes 60%.
+ * Lots of bonuses can still push a crew past 40%, but not anywhere near your own speed.
+ */
+export const RATE_SOFT_CAP = 0.4;
+export const RATE_HARD_CAP = 0.6;
+export const softRate = (r: number): number => (r <= RATE_SOFT_CAP ? r : Math.min(RATE_HARD_CAP, RATE_SOFT_CAP + 0.5 * (r - RATE_SOFT_CAP)));
 
 /**
  * A hireling who ate one of your dishes today works faster: +4 points of rate, +2 more per dish tier above the first
@@ -874,7 +884,10 @@ export const hirelingRate = (s: GameState): number =>
  */
 export const fedBonusFor = (d: DishDef): number => 0.04 + 0.02 * (rungForLevel(d.level) - 1);
 export const hirelingRateFor = (s: GameState, h: { fedBonus?: number; workHours?: number }): number =>
-  Math.min(0.4, hirelingRate(s) + (h.fedBonus ?? 0) + HIRELING_LEVEL_RATE * (hirelingLevel(h) - 1));
+  softRate(rawHirelingRate(s) + (h.fedBonus ?? 0) + HIRELING_LEVEL_RATE * (hirelingLevel(h) - 1));
+/** The hireling rate before the soft cap (so per-hireling bonuses stack before it's applied once). */
+const rawHirelingRate = (s: GameState): number =>
+  0.2 + 0.001 * leadershipLevel(s) + WORKSHOP_STEP * s.workshop.mentors + researchAmount(s, 'hireRate') + diaryHireRate(s);
 
 /**
  * Hireling experience: each hireling has one level, from the hours they've worked. Level n to n + 1 takes
@@ -882,6 +895,28 @@ export const hirelingRateFor = (s: GameState, h: { fedBonus?: number; workHours?
  * Each level adds half a point of work rate, inside the 40% cap.
  */
 export const HIRELING_LEVEL_RATE = 0.005;
+
+/** What kind of work a job is, for hireling titles: the skill it trains, or trading. */
+export function jobKind(j: Job): string {
+  if (j.kind === 'gather') return nodeById(j.node).skill;
+  if (j.kind === 'craft') return recipeById(j.recipe).skill;
+  if (j.kind === 'farm') return 'farming';
+  if (j.kind === 'cook') return 'cooking';
+  if (j.kind === 'trade') return 'trading';
+  return 'odd jobs';
+}
+const TITLE_RANKS: [number, string][] = [[1, 'Green'], [5, 'Steady'], [10, 'Seasoned'], [15, 'Veteran'], [20, 'Master']];
+const TITLE_ROLES: Record<string, string> = {
+  mining: 'miner', woodcutting: 'woodcutter', fishing: 'angler', farming: 'farmhand', smithing: 'smith', construction: 'sawyer',
+  crafting: 'crafter', herblore: 'brewer', cooking: 'cook', trading: 'trader', 'odd jobs': 'hand',
+};
+/** A hireling's title, from their level and the work they've done most: "Seasoned miner". */
+export function hirelingTitle(h: { workHours?: number; jobHours?: Record<string, number> }): string {
+  const lv = hirelingLevel(h);
+  const rank = [...TITLE_RANKS].reverse().find(([n]) => lv >= n)![1];
+  const top = Object.entries(h.jobHours ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
+  return `${rank} ${top ? TITLE_ROLES[top] ?? 'hand' : 'hand'}`;
+}
 export const hirelingLevelHours = (n: number): number => 2 * 1.2 ** (n - 1);
 export function hirelingLevel(h: { workHours?: number }): number {
   let lv = 1, left = h.workHours ?? 0;
@@ -927,7 +962,11 @@ export function tick(s: GameState, dt: number): void {
     const rungJob = h.job.kind === 'chain' ? h.step ?? h.job : h.job;
     if (checkResting(s, h, h.name)) continue; // resting: no Leadership XP, and it doesn't raise today's wage tier
     const lvBefore = hirelingLevel(h);
-    if (h.job.kind !== 'chain' || h.step) h.workHours = (h.workHours ?? 0) + dt / 3600; // they learn on the job (not while a chain waits)
+    if (h.job.kind !== 'chain' || h.step) {
+      h.workHours = (h.workHours ?? 0) + dt / 3600; // they learn on the job (not while a chain waits)
+      const kind = jobKind(h.job.kind === 'chain' ? h.step! : h.job);
+      (h.jobHours ??= {})[kind] = (h.jobHours[kind] ?? 0) + dt / 3600;
+    }
     if (hirelingLevel(h) > lvBefore) hint(s, `${h.name} is getting the hang of things.`);
     h.dayTier = Math.max(h.dayTier ?? 1, jobRung(rungJob)); // wages bill the best job of the day
     addLeadership(s, (LEADERSHIP_ACTIONS_PER_HOUR * fedMult * xpPerAction(jobRung(rungJob)) * dt) / 3600);
@@ -1118,7 +1157,7 @@ export function build(s: GameState, id: BuildingId): string | null {
   pay(s, b.cost);
   if (id === 'sanctum') { delete s.rings.hauler; if (s.ringOn === 'hauler') s.ringOn = null; }
   s.buildings[id] = true;
-  if (id === 'plot') s.beds = Array.from({ length: 3 }, () => ({ crop: 'potato' as ItemId, plantedAt: null, left: 0 }));
+  if (id === 'plot') s.beds = Array.from({ length: 3 + (hasHeirloom(s, 'extraBed') ? 1 : 0) }, () => ({ crop: 'potato' as ItemId, plantedAt: null, left: 0 }));
   addXp(s, 'construction', 20 * xpPerAction(1));
   log(s, `Built the ${b.name}.`);
   return null;
