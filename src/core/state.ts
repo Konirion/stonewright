@@ -57,6 +57,8 @@ export interface Stats {
   kills?: number; eaten?: number; knockouts?: number; bossesMet?: number;
   /** Fishing frenzies started. */
   frenzies?: number;
+  /** Raw items lost to full storehouses, by pool. */
+  lostByPool?: Partial<Record<PoolId, number>>;
   shortcuts?: number;
 }
 

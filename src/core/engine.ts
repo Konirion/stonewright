@@ -293,7 +293,11 @@ export function upgradeAltar(s: GameState): string | null {
 function overflow(s: GameState, item: ItemId, n: number): number {
   const target = altarReady(s);
   const tier = rawRung(item);
-  if (!target || tier < 1 || tier > magicTier(s)) return n;
+  if (!target || tier < 1 || tier > magicTier(s)) {
+    const pool = ITEMS[item].pool;
+    if (pool) (s.stats.lostByPool ??= {})[pool] = (s.stats.lostByPool[pool] ?? 0) + n;
+    return n;
+  }
   s.enchant[target] = (s.enchant[target] ?? 0) + (n * altarEfficiency(s.altarLevel) / ENCHANT_ITEMS) * 1.2 ** (tier - 1);
   s.altarItems += n;
   return 0;
