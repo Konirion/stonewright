@@ -359,7 +359,7 @@ Three stats run 1 to 99 on the same XP curve as skills, and you never train them
 
 Gathering alone gets Strength to about level 86 by the time all four gathering skills reach 100 (a hand estimate, not simulated), and combat finishes it. Strength applies to the packs you carry. Hirelings have no levels, so they use Harnesses (a Workshop track) instead. Leadership's XP sources and slot gates are in Hirelings, Leadership and achievements.
 
-Derived readouts: Carry (pack × Strength), Damage (weapon × Strength), Combat Level (Combat plus Strength), Max HP (from Combat Level), Total Level (sum of all skills).
+Derived readouts: Carry (pack × Strength), Max hit (weapon × Strength), Combat Level (Attack, Strength and Defence), Max HP (from Combat Level), Total Level (sum of all skills).
 
 **Hauling with Strength and Agility.** The first pack that stays at or above 80% efficiency in each area:
 
@@ -654,13 +654,90 @@ burn = clamp\left(0.5 - 0.012 \times (cookingLevel - dishLevel),\ 0.01,\ 0.5\rig
 
 A new dish's first level takes about 145 attempts instead of 80. The Kitchen's Specialty part cuts burn by 0.5 points per level.
 
+## Combat (proposed 2026-11-28, not built)
+
+Melee only, fought as a job like everything else: pick an area, walk out with food in your pack, fight until the food runs out or the pack is full of loot, walk home and deposit. Numbers come from `sim/sim8_combat.py`.
+
+**Skills.** Two new skills, **Attack** (accuracy) and **Defence** (avoiding hits), on the usual curve. **Strength** stays an attribute and sets your max hit. That makes twelve skills, which changes a settled decision, so it needs your OK. Hitpoints stay derived, not trained:
+
 ```latex
-HP = 10 + \lfloor 0.9 \times (combatLevel - 1) \rfloor
+combatLevel = \lfloor (Attack + Strength + Defence) / 3 \rfloor \qquad HP = 10 + \lfloor 0.9 \times (combatLevel - 1) \rfloor
 ```
 
-HP runs from 10 at combat level 1 to 99 at level 100. Healing uses the dish formula above (6 for the first dish, 22.2 for the best), and you auto-eat at 50% HP.
+**Styles.** You choose a style, and damage you deal turns into XP for that style's skill:
 
-**Combat (hooks only).** The Training Yard unlocks combat after Cooking, and you need a weapon from Smithing. Reserve a weapon slot, body and hand armor, the HP and food loop, and later hireling fighting.
+| Style | XP goes to |
+|---|---|
+| Accurate | Attack |
+| Aggressive | Strength |
+| Defensive | Defence |
+| Controlled | Split three ways |
+
+Strength also gets 10% of the XP from any other style, on top of its 10% of gathering XP.
+
+**Hits.** Both sides swing every 2.4 s. You eat automatically below 50% HP, and eating costs your next swing.
+
+```latex
+accuracy = (Attack + 8) \times power(weapon) \qquad defence = (Defence + 8) \times (1 + 0.25 \times armour)
+```
+
+```latex
+hitChance = \frac{accuracy}{accuracy + theirDefence} \qquad maxHit = \lfloor 1 + (Strength + 8) \times power(weapon) / 4 \rfloor
+```
+
+A hit does 1 to max hit damage, evenly spread. `power(t) = 1.15^(t−1)` is the metal power from Tiers. Armour is the sum of each piece's power times its share: body 50%, shield 30%, helm 20%, so a full set of one metal scores that metal's power.
+
+**Gear needs levels.** Wielding a weapon needs Attack at its metal's unlock level, and wearing armour needs Defence at that level (Bronze 1, Iron 10, Steel 20 and so on). The gear sets you already forge become the combat gear, and the Gear enchantment (+25% weapon and armour power) and the Warrior's Ring (+4% melee damage) start to matter.
+
+**XP.** Every point of damage gives `0.46 × 1.25^(area−1)` XP. Trained on its own, one combat skill reaches level 100 in about 80 hours. That's between gathering (57 h) and Cooking (96 h). Attack and Defence add about 160 hours to a full run, and Strength, which gathering already takes to the mid 80s, finishes in a few more.
+
+| Hours to level, one combat skill | Lv 10 | Lv 20 | Lv 30 | Lv 50 | Lv 100 |
+|---|---|---|---|---|---|
+| Attack or Defence | 3.9 | 7.7 | 11.6 | 20.5 | 80 |
+
+**Areas and enemies.** There's one enemy per area, at the area's unlock level + 5, fought on the same trips and travel times as gathering. Each area's enemy is tuned to three targets at matched level and gear:
+
+- About 18 s a kill in area 1, growing 8% per area.
+- An enemy's max hit is 15% of the HP a player of its level has.
+- Food eaten per hour is about 40% of what an hour of cooking at that tier makes, so a cooking session feeds a couple of fighting sessions.
+
+| Area | Enemy level | HP | Max hit | Kill time | Kills an hour | Food an hour |
+|---|---|---|---|---|---|---|
+| 1 | 6 | 8 | 2 | 17 s | 146 | 89 |
+| 2 | 15 | 15 | 3 | 19 s | 133 | 71 |
+| 3 | 25 | 26 | 5 | 21 s | 121 | 59 |
+| 4 | 35 | 45 | 6 | 23 s | 109 | 53 |
+| 5 | 45 | 70 | 7 | 25 s | 99 | 42 |
+| 6 | 55 | 104 | 9 | 26 s | 89 | 29 |
+| 7 | 65 | 156 | 10 | 29 s | 79 | 23 |
+| 8 | 75 | 187 | 11 | 31 s | 68 | 20 |
+| 9 | 85 | 321 | 13 | 33 s | 57 | 13 |
+| 10 | 95 | 380 | 14 | 36 s | 47 | 12 |
+
+Kills and food an hour include walking and eating, at 85% efficiency, with a 50-slot pack and the best dish your Cooking allows. Enemy names and looks are still to be written; they should fit each area (the quarry, the river, the far bank and so on).
+
+**Fighting up or down.** One area above your level gives about 10% to 15% more XP an hour for 40% to 80% more food. One area below costs XP and saves food. Two areas up early is how you get knocked out. Gear one metal behind costs about 15% damage, matching the metal power curve.
+
+**Food and the pack.** Food and loot share your pack. The pack is what makes better dishes worth cooking: in area 9, Shrimp Hash lets you fight 59% of each trip and the best dish 68%, and you eat 43 dishes an hour instead of 13. Strength, packs, the Handcart and the Burden potion all help combat for the same reason.
+
+**Getting knocked out.** At 0 HP you're carried home. You keep your gear, and the loot in your pack is lost. When the food runs out you walk home on your own and the job stops, with an in-world log line ("You've run out of food and head home.").
+
+**Loot.** Each kill drops one item into your pack:
+
+- Mostly raw items of that area's tier (ore, logs, fish, crops and herb seeds), which go into the capped pools. Overflow goes to the altar as usual.
+- A few crowns, small next to commissions.
+- Gems as rare drops: sapphire from area 3, ruby from area 5, with a pity counter like Mining's.
+
+Nothing new to gather or sell is added.
+
+**Unlock.** The Training Yard (Titanium age: titanium bars, firebricks, Cooking 10 and a weapon) opens combat. You arrive with Strength already in the 20s or 30s from gathering, so the first areas go quickly.
+
+**Later.** Hooks only for now:
+
+- A boss for each area after enough kills there, with a trophy for the Trophy Hall and a guaranteed gem.
+- Hirelings as guards.
+- Ranged.
+- Herblore's Haste and Learning potions working in combat.
 
 ## Ascension
 
@@ -696,7 +773,8 @@ These numbers ignore hirelings, potions and the Inn, so real runs will be shorte
 - [ ] Should ascension keep camps, or reset them too?
 - [x] Decimal bars or whole-bar batches when smelting? Decimal (slices), as the Smelting section describes.
 - [ ] Should hirelings auto-haul stash to the storehouse once you own a cart?
-- [ ] Whether levels 70 and 90 should ever get a new metal, and the combat design (stats, enemies, hireling fighting).
+- [ ] Whether levels 70 and 90 should ever get a new metal.
+- [ ] Combat (proposed in the Combat section): OK the two new skills (Attack, Defence), then enemy names, bosses and hireling guards.
 - [ ] Should crafted goods have any sink besides tier trials, enchanting and Workshop levels?
 - [ ] Should crafted goods (bars, food, potions) also show x/y caps in the Storehouse, or stay uncapped?
 - [ ] Should buffs switch off at 0 doses, or fade instead?
