@@ -382,7 +382,8 @@ function recipeRow(r: RecipeDef): string {
   const xp = xpPerAction(r.rung) * (r.xpMult ?? 1);
   const altLine = alt ? `<div class="meta">or ${amounts(alt.inputs)}${use === alt ? ' <span class="good">(using rough)</span>' : ''}</div>` : '';
   return `<div class="row${active ? ' active' : ''}" title="Lv ${r.level} · ${xp.toFixed(1)} XP each"><div><div class="name">${ITEMS[Object.keys(r.outputs)[0] as ItemId].icon} ${r.name}</div>
-    <div class="meta">${amounts(r.inputs)} → ${amounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s${short ? ` · <span class="short">${short}</span>` : ''}</div>${altLine}
+    <div class="meta">${amounts(r.inputs)} → ${amounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s</div>${altLine}
+    ${short ? `<div class="meta short">${short[0].toUpperCase()}${short.slice(1)}</div>` : ''}
     ${r.note ? `<div class="meta">${r.note}</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
     ${active ? '<span class="meta">Working</span>' : btn(`craft:${use.id}`, 'Start', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
 }
@@ -413,7 +414,7 @@ function renderSmithing(): string {
     return section(`gear-${m.id}`, `${m.name} gear · ${n} of ${GEAR_PIECES.length} forged`, recipes.map(recipeRow).join(''));
   }).join('');
   return `<div class="rows">${at('furnace', 'Furnace')}${at('anvil', 'Anvil')}
-    <p class="hint">Forging gear trains Smithing, and a full set is a trial of skill.</p>${gear}</div>`;
+    ${gear}</div>`;
 }
 
 function renderTools(): string {
