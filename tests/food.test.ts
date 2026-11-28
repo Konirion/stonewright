@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   build, buildingLock, buyBed, craftFishTool, have, level, nodeById, nodeLock, setJob, tick,
 } from '../src/core/engine';
-import { BED_YIELD } from '../src/core/data';
+import { BED_YIELD, FOOD_CROP_PER_PICK } from '../src/core/data';
 import { burnChance, xpPerAction } from '../src/core/formulas';
 import { dailyWage, mealFor, payWages } from '../src/core/hirelings';
 import { hirelingRate, hirelingRateFor } from '../src/core/engine';
@@ -40,7 +40,7 @@ describe('Farming', () => {
     advance(s, 2 * HOUR);
     setJob(s, { kind: 'farm', t: 0 });
     advance(s, 3 * BED_YIELD * 6 + 3 * 30 + 5); // harvest 36 at 6 s, then replant
-    expect(have(s, 'potato')).toBe(3 * BED_YIELD);
+    expect(have(s, 'potato')).toBe(3 * BED_YIELD * FOOD_CROP_PER_PICK); // food crops give 3 a pick
     expect(s.xp.farming - xpPlant).toBeCloseTo(36 * 5 * xpPerAction(1) + 3 * 12 * xpPerAction(1), 6);
     expect(s.stats.crops).toBe(36);
   });

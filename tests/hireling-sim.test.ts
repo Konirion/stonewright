@@ -5,9 +5,11 @@ import {
   agilityLevel, build, buyBed, canAfford, chainLock, craftPack, craftRing, wearRing, cookLock, cookShort, craftFishTool, craftTool, dishById, have, itemCap, leadershipLevel, level,
   nodeById, recipeById, recipeLock, recipeShort, setBedCrop, setJob, upgradeStorehouse,
 } from '../src/core/engine';
-import { DISHES, ItemId, PROJECTS, RECIPES, innCost, storehouseCost } from '../src/core/data';
+import { DISHES, ItemId, PROJECTS, RECIPES, bedCost, innCost, maxBeds, storehouseCost } from '../src/core/data';
 import { SLOTS, assign, hire, slotGates } from '../src/core/hirelings';
 import { GameState, newGame } from '../src/core/state';
+import { combatLevel, equip, fightJob, fightLock, strengthLevel } from '../src/core/combat';
+import { ENEMIES } from '../src/core/data';
 import { advance, buildProject, deliver, displayTrophy, toggleSell, upgradeInn } from '../src/core/town';
 
 const STEP = 30;
@@ -69,19 +71,40 @@ function tendFarm(s: GameState, maxS = 1800) {
   settle(s);
 }
 
+/** Seconds spent cooking and fighting in the current run (combat runs report the split). */
+let COOK_S = 0, FIGHT_S = 0;
+
 function cook(s: GameState, dish: ItemId, until: () => boolean, maxS = 1800) {
   const d = dishById(dish);
   if (cookLock(s, d) || cookShort(s, d)) return;
   setJob(s, { kind: 'cook', dish, t: 0 });
   let t = 0;
   while (s.job && !until() && t < maxS) { advance(s, STEP); t += STEP; }
+  COOK_S += t;
+  settle(s);
+}
+
+/** Combat runs: wear the best gear you can, train your lowest combat stat in the highest area within reach. */
+function fight(s: GameState, maxS = 1800) {
+  for (const slot of ['Weapon', 'Body', 'Shield', 'Helm'] as const) {
+    for (const m of ['titanium', 'steel', 'iron', 'bronze'] as const) if (equip(s, slot, m) === null) break;
+  }
+  const a = level(s, 'attack'), d = level(s, 'defence'), st = strengthLevel(s);
+  s.style = a <= d && a <= st ? 'accurate' : d <= st ? 'defensive' : 'aggressive';
+  const area = [...ENEMIES].reverse().find((e) => !fightLock(s, e.area) && e.level <= combatLevel(s) + 4)?.area ?? 1;
+  if (fightLock(s, area)) return;
+  setJob(s, fightJob(area));
+  let t = 0;
+  while (s.job && t < maxS) { advance(s, STEP); t += STEP; }
+  FIGHT_S += t;
   settle(s);
 }
 
 interface Result { seed: number; trader: boolean; food: boolean; times: Record<string, number>; end: string }
 
-function play(seed: number, trader = false, maxHours = 200, food = false): Result {
+function play(seed: number, trader = false, maxHours = 200, food = false, combat = false): Result {
   const s = newGame(0);
+  COOK_S = 0; FIGHT_S = 0;
   s.seed = seed;
   const times: Record<string, number> = {};
   const mark = (k: string, cond: boolean) => { if (cond && times[k] === undefined) times[k] = H(s); };
@@ -126,6 +149,12 @@ function play(seed: number, trader = false, maxHours = 200, food = false): Resul
     mark('Bench', !!s.buildings.bench);
     mark('Backpack', ['backpack', 'packFrame'].includes(s.packId));
     mark('Pack Frame', s.packId === 'packFrame');
+    mark('Training Yard', !!s.buildings.yard);
+    mark('Attack 10', level(s, 'attack') >= 10);
+    mark('Attack 20', level(s, 'attack') >= 20);
+    mark('Defence 20', level(s, 'defence') >= 20);
+    mark('Combat level 25', combatLevel(s) >= 25);
+    mark('Combat level 35', combatLevel(s) >= 35);
   };
 
   gatherTo(s, 'stone', 30); gatherTo(s, 'clay', 20); gatherTo(s, 'softwood', 20);
@@ -133,7 +162,10 @@ function play(seed: number, trader = false, maxHours = 200, food = false): Resul
   gatherTo(s, 'stone', 20); gatherTo(s, 'softwood', 30);
   build(s, 'sawpit');
 
+  let nextDay = 4 * 3600;
   while (s.time < maxHours * 3600) {
+    // Combat runs play 4 hours a day: the farm keeps growing through the other 20 (crops grow in real time).
+    if (combat && s.time >= nextDay) { s.farmTime += 20 * 3600; nextDay += 4 * 3600; }
     // Basics, storage and planks.
     gatherTo(s, 'stone', 150); gatherTo(s, 'softwood', 180);
     const needC = s.hirelings.length >= 1 ? innCost(s.inn).construction : 1;
@@ -259,6 +291,36 @@ function play(seed: number, trader = false, maxHours = 200, food = false): Resul
       }
     }
 
+    // Combat (combat runs, after the Titanium trial): the Training Yard, then about half an hour of fighting a loop,
+    // with food cooked to keep about 60 dishes in stock.
+    if (combat && food && s.trials.includes('titanium') && s.buildings.kitchen) {
+      // A fighter needs far more dishes than the crew: dig every bed the Plot allows (more potatoes and wheat).
+      for (let g = 0; g < 12 && s.beds.length < maxBeds(level(s, 'farming')); g++) {
+        if (!canAfford(s, bedCost(s.beds.length))) craft(s, 'forge-nails', () => have(s, 'nails') >= 60, 600);
+        if (buyBed(s) !== null) break;
+      }
+      if (!s.buildings.yard) {
+        if (level(s, 'cooking') < 5) {
+          tendFarm(s, 900);
+          gatherTo(s, 'shrimp', 200, 1800);
+          if (have(s, 'softwood') < 60) gatherTo(s, 'softwood', 120, 900); // every cook burns a log
+          cook(s, 'shrimpHash', () => level(s, 'cooking') >= 5, 3600);
+        }
+        if (have(s, 'hardPlanks') < 30) craft(s, 'saw-hardwood', () => have(s, 'hardPlanks') >= 30, 900);
+        if (have(s, 'firebricks') < 20) { gatherTo(s, 'clay', 150); craft(s, 'mix-fireclay', () => have(s, 'fireClay') >= 40, 900); craft(s, 'fire-firebricks', () => have(s, 'firebricks') >= 20, 900); }
+        build(s, 'yard');
+      }
+      if (s.buildings.yard) {
+        const dishes = () => have(s, 'shrimpHash') + have(s, 'shrimpDumplings');
+        tendFarm(s, 900);
+        if (dishes() < 60) {
+          gatherTo(s, 'shrimp', 150, 1200);
+          cook(s, level(s, 'cooking') >= 15 && have(s, 'wheat') >= 1 ? 'shrimpDumplings' : 'shrimpHash', () => dishes() >= 90, 1800);
+        }
+        fight(s, 1800);
+      }
+    }
+
     // Town projects, in the order they matter.
     if (s.hirelings.length >= 2) {
       if (s.trials.includes('steel')) buildProject(s, 'bridge'); // the gate to Titanium comes first
@@ -299,15 +361,18 @@ function play(seed: number, trader = false, maxHours = 200, food = false): Resul
   marks();
   const spent = PROJECTS.filter((p) => s.projects.includes(p.id)).reduce((a, p) => a + p.crowns, 0) + 1000 * s.trophies.length;
   const foodNote = food ? ` · Farming ${level(s, 'farming')} Fishing ${level(s, 'fishing')} Cooking ${level(s, 'cooking')} · ${s.stats.meals ?? 0} meals saved ${Math.round(s.stats.mealSavings ?? 0)} crowns` : '';
-  const end = `${trader ? 'Trader ' : food ? 'Food   ' : '       '}${H(s)} h${foodNote} · Agility ${agilityLevel(s)} (${s.stats.shortcuts ?? 0} shortcuts in ${s.stats.trips} trips) · lost to full storehouses ${Math.round(s.lostToCap)} · Construction ${level(s, 'construction')} Crafting ${level(s, 'crafting')} · spent ${spent} on projects · Leadership ${leadershipLevel(s)} · ${Math.floor(s.crowns)} crowns · earned ${Math.round(s.stats.crownsEarned + (s.stats.traderCrowns ?? 0))} (stall ${Math.round(s.stats.traderCrowns ?? 0)}) from ${s.stats.commissions} commissions · Inn ${s.inn} · Construction ${level(s, 'construction')}`;
-  return { seed, trader, food, times, end };
+  const end = `${trader ? 'Trader ' : food ? 'Food   ' : '       '}${H(s)} h${foodNote} · Strength ${strengthLevel(s)} · Agility ${agilityLevel(s)} (${s.stats.shortcuts ?? 0} shortcuts in ${s.stats.trips} trips) · lost to full storehouses ${Math.round(s.lostToCap)} · Construction ${level(s, 'construction')} Crafting ${level(s, 'crafting')} · spent ${spent} on projects · Leadership ${leadershipLevel(s)} · ${Math.floor(s.crowns)} crowns · earned ${Math.round(s.stats.crownsEarned + (s.stats.traderCrowns ?? 0))} (stall ${Math.round(s.stats.traderCrowns ?? 0)}) from ${s.stats.commissions} commissions · Inn ${s.inn} · Construction ${level(s, 'construction')}`;
+  const combatNote = combat ? `
+        combat: Attack ${level(s, 'attack')} Defence ${level(s, 'defence')} Strength ${strengthLevel(s)} (combat level ${combatLevel(s)}) · ${s.stats.kills ?? 0} kills · ${s.stats.eaten ?? 0} eaten · ${s.stats.knockouts ?? 0} knockouts · bosses met ${s.stats.bossesMet ?? 0}, beaten ${Object.values(s.bosses).reduce((a, b) => a + b, 0)} · crops ${s.stats.crops} dishes ${s.stats.dishes} meals ${s.stats.meals ?? 0} beds ${s.beds.length} farmTime ${(s.farmTime / 3600).toFixed(0)} h · fought ${(FIGHT_S / 3600).toFixed(1)} h, cooked ${(COOK_S / 3600).toFixed(1)} h · drops ${['bones', 'boarHide', 'wolfFang', 'goblinEar'].map((k) => `${k} ${Math.floor(have(s, k as ItemId))}`).join(', ')}` : '';
+  return { seed, trader, food, times, end: end + combatNote };
 }
 
 it('hireling slots unlock at a sensible pace, with crowns binding first', () => {
-  const results = [...[11, 22, 33].map((seed) => play(seed)), play(11, true), play(22, true), play(11, false, 200, true), play(22, false, 200, true)];
+  const results = [...[11, 22, 33].map((seed) => play(seed)), play(11, true), play(22, true), play(11, false, 200, true), play(22, false, 200, true),
+    play(11, false, 200, true, true), play(22, false, 200, true, true)];
   const keys = [...new Set(results.flatMap((r) => Object.keys(r.times)))];
   const rows = keys.map((k) => `${k.padEnd(24)} ${results.map((r) => String(r.times[k] ?? '—').padStart(7)).join('')}`);
-  console.log(`\nHours of play at each milestone (seeds ${results.map((r) => `${r.seed}${r.trader ? 'T' : ''}${r.food ? 'F' : ''}`).join(', ')}; T = hireling 2 on Trader duty once unlocked, F = also farms, fishes and cooks)\n${rows.join('\n')}\n\n${results.map((r) => r.end).join('\n')}`);
+  console.log(`\nHours of play at each milestone (seeds ${results.map((r) => `${r.seed}${r.trader ? 'T' : ''}${r.food ? 'F' : ''}`).join(', ')}; T = hireling 2 on Trader duty once unlocked, F = also farms, fishes and cooks; the last two columns also fight after the Titanium trial)\n${rows.join('\n')}\n\n${results.map((r) => r.end).join('\n')}`);
   for (const r of results.filter((x) => !x.food)) { // food runs spend early hours on the Plot, Dock and Kitchen
     expect(r.times['Steel trial']).toBeDefined();
     // Slot 1: the fee is the last gate to fall, and the first hire lands in the first few hours of the town.

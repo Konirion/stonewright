@@ -168,6 +168,8 @@ export const CROPS: CropDef[] = [
 export const SAPPHIRE = { mining: 26, minRung: 3, chance: 1 / 40, pity: 80 };
 /** A bed yields 12 items. Planting takes 30 s. */
 export const BED_YIELD = 12;
+/** Food crops (potato, wheat, tomato) give 3 per pick; Farming XP is per pick, so it doesn't change (pacing review 2026-11-28). */
+export const FOOD_CROP_PER_PICK = 3;
 export const PLANT_SECONDS = 30;
 /** The Plot comes with 3 beds; one more every 8 Farming levels, up to 12. */
 export const maxBeds = (farmingLevel: number): number => Math.min(12, 3 + Math.floor(farmingLevel / 8));
@@ -235,7 +237,7 @@ export const BUILDINGS: BuildingDef[] = [
   // Titanium age: the Sanctum (firebricks, titanium gears, a Hauler's Ring and a cut sapphire). Opens Magic.
   { id: 'sanctum', name: 'Sanctum', desc: "Opens Magic: enchant rings, tools and packs with surplus raw materials. Uses up a Hauler's Ring.", cost: { firebricks: 30, gears: 20, cutSapphire: 1 }, skills: { crafting: 30, construction: 20 } },
   // Titanium age (Skills and unlocks): the Training Yard (titanium bars, firebricks, Cooking 10, a weapon). Opens combat.
-  { id: 'yard', name: 'Training Yard', desc: 'Opens combat: Attack and Defence. You need a weapon to train with.', cost: { titaniumBar: 6, firebricks: 20, hardPlanks: 30 }, skills: { cooking: 10 }, requires: 'kitchen' },
+  { id: 'yard', name: 'Training Yard', desc: 'Opens combat: Attack and Defence. You need a weapon to train with.', cost: { titaniumBar: 6, firebricks: 20, hardPlanks: 30 }, skills: { cooking: 5 }, requires: 'kitchen' },
   // Workshop: global hireling upgrades (Tool Racks, Harnesses, Mentors).
   { id: 'workshop', name: 'Workshop', desc: 'Upgrades for every hireling: Tool Racks (speed), Harnesses (carry), Mentors (rate).', cost: { hardPlanks: 40, hinges: 20, bricks: 40 }, skills: { construction: 15 } },
 ];
@@ -282,6 +284,8 @@ export interface RecipeDef {
   brewTier?: number;
   /** Herblore: a fortified brew (with a wolf fang) makes this many times the doses. */
   brewMult?: number;
+  /** Hidden until you've found this item for the first time (combat signature drops). */
+  needsFound?: ItemId;
 }
 export const RECIPES: RecipeDef[] = [
   { id: 'smelt-bronze', name: 'Smelt Bronze bar', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 12, inputs: { bronzeOre: 1, charcoal: 1 }, outputs: { bronzeBar: 1 } },
@@ -317,10 +321,10 @@ export const RECIPES: RecipeDef[] = [
   { id: 'brew-glimmerleaf', name: 'Brew glimmerleaf', skill: 'herblore', station: 'still', level: 1, rung: 2, base: 12, inputs: { glimmerleaf: 1 }, outputs: { doses: 1 }, brewTier: 2 },
   { id: 'brew-emberthyme', name: 'Brew emberthyme', skill: 'herblore', station: 'still', level: 30, rung: 4, base: 12, inputs: { emberthyme: 1 }, outputs: { doses: 1 }, brewTier: 4 },
   // Combat drops (Combat: signature drops). A wolf fang fortifies 5 brews (+25% doses); hides tan into leather; bones grind into bonemeal.
-  { id: 'brew-glimmerleaf-fang', name: 'Fortified glimmerleaf brew', skill: 'herblore', station: 'still', level: 10, rung: 2, base: 12, inputs: { glimmerleaf: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, brewTier: 2, brewMult: 1.25 },
-  { id: 'brew-emberthyme-fang', name: 'Fortified emberthyme brew', skill: 'herblore', station: 'still', level: 30, rung: 4, base: 12, inputs: { emberthyme: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, brewTier: 4, brewMult: 1.25 },
-  { id: 'tan-leather', name: 'Tan leather', skill: 'crafting', station: 'bench', level: 10, rung: 2, base: 15, inputs: { boarHide: 1 }, outputs: { leather: 1 } },
-  { id: 'grind-bonemeal', name: 'Grind bonemeal', skill: 'farming', station: 'plot', level: 1, rung: 1, base: 12, inputs: { bones: 1 }, outputs: { bonemeal: 1 } },
+  { id: 'brew-glimmerleaf-fang', name: 'Fortified glimmerleaf brew', skill: 'herblore', station: 'still', level: 10, rung: 2, base: 12, inputs: { glimmerleaf: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, brewTier: 2, brewMult: 1.25, needsFound: 'wolfFang' },
+  { id: 'brew-emberthyme-fang', name: 'Fortified emberthyme brew', skill: 'herblore', station: 'still', level: 30, rung: 4, base: 12, inputs: { emberthyme: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, brewTier: 4, brewMult: 1.25, needsFound: 'wolfFang' },
+  { id: 'tan-leather', name: 'Tan leather', skill: 'crafting', station: 'bench', level: 10, rung: 2, base: 15, inputs: { boarHide: 1 }, outputs: { leather: 1 }, needsFound: 'boarHide' },
+  { id: 'grind-bonemeal', name: 'Grind bonemeal', skill: 'farming', station: 'plot', level: 1, rung: 1, base: 12, inputs: { bones: 1 }, outputs: { bonemeal: 1 }, needsFound: 'bones' },
   ...gearRecipes(),
 ];
 
@@ -496,17 +500,23 @@ export function storehouseCost(pool: PoolId, n: number): Cost {
 
 /**
  * Combat (design doc: Combat): one enemy per area at the area's unlock level + 5, tuned in sim/sim8_combat.py to
- * about 18 s a kill (8% longer per area), a max hit of 15% of a same-level player's HP, and food eaten at about 40%
+ * about 18 s a kill (8% longer per area), a max hit of 15% of a same-level player's HP, and food eaten at about 25%
  * of an hour of cooking at that tier. `accuracy` is their accuracy rating; `defence` is a level.
  */
-export interface EnemyDef { area: number; name: string; level: number; hp: number; maxHit: number; accuracy: number; defence: number; project?: ProjectId; /** Signature drop: 1 kill in 8, pity at 16. */ drop: ItemId }
+export interface EnemyDef { area: number; name: string; level: number; hp: number; maxHit: number; accuracy: number; defence: number; project?: ProjectId; /** Signature drop: 1 kill in 8, pity at 16. */ drop: ItemId; /** The area's boss: a big one with a name. */ boss: string }
 export const ENEMIES: EnemyDef[] = [
-  { area: 1, name: 'Quarry rat', level: 6, hp: 8, maxHit: 2, accuracy: 9, defence: 6, drop: 'bones' },
-  { area: 2, name: 'Hill boar', level: 15, hp: 15, maxHit: 3, accuracy: 8, defence: 15, drop: 'boarHide' },
-  { area: 3, name: 'Pit wolf', level: 25, hp: 26, maxHit: 5, accuracy: 8, defence: 25, drop: 'wolfFang' },
-  { area: 4, name: 'Far-bank goblin', level: 35, hp: 45, maxHit: 6, accuracy: 9, defence: 35, project: 'bridge', drop: 'goblinEar' },
+  { area: 1, name: 'Quarry rat', level: 6, hp: 8, maxHit: 2, accuracy: 5, defence: 6, drop: 'bones', boss: 'Old Gnawtooth' },
+  { area: 2, name: 'Hill boar', level: 15, hp: 15, maxHit: 3, accuracy: 5, defence: 15, drop: 'boarHide', boss: 'Ironbristle' },
+  { area: 3, name: 'Pit wolf', level: 25, hp: 26, maxHit: 5, accuracy: 5, defence: 25, drop: 'wolfFang', boss: 'Greymaw' },
+  { area: 4, name: 'Far-bank goblin', level: 35, hp: 45, maxHit: 6, accuracy: 5, defence: 35, project: 'bridge', drop: 'goblinEar', boss: 'Chief Skabble' },
 ];
 export const SIGNATURE_DROP = { chance: 1 / 8, pity: 16 };
+/**
+ * Bosses (Combat: bosses): each trip out has a 4% chance that the area's boss turns up first. A boss has 5x the HP,
+ * 1.5x the max hit and accuracy, and +10 defence. Beating one gives 3 of the area's signature drop, 10x the area in
+ * crowns, and a sapphire from area 3.
+ */
+export const BOSS = { chance: 0.04, hp: 5, hit: 1.5, accuracy: 1.5, defence: 10, drops: 3, crowns: 10 };
 /** Leather straps (Crafting): +2% carry each, up to 5. Strap n + 1 costs 5(n + 1) leather and needs Crafting 15 + 5n. */
 export const STRAPS_MAX = 5;
 export const STRAP_CARRY = 0.02;

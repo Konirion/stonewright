@@ -607,7 +607,7 @@ dosesPerHerb = (0.5 + 0.01 \times herbloreLevel) \times 1.2^{herbTier-1}
 
 The buff families are Learning (XP), Harvest (yield), Haste (action speed), Burden (pack size) and, from combat, Fury (accuracy and max hit, which also uses goblin ears). Several can run at once and their drains add. Twelve plots of one herb make about 1 to 1.5 doses per minute at mid Herblore, which sustains one tier I buff, so higher tiers run part of the time. Herbs compete with food crops for plots.
 
-**Cooking.** The Kitchen unlocks Cooking. A dish is one fish serving plus one crop, and any fish tier mixes with any crop tier. Dish level is the higher of the fish's and the crop's levels, and XP per action is `levelCost(dish level) ÷ 80`. Food heals HP and feeds hirelings.
+**Cooking.** The Kitchen unlocks Cooking. A dish is one fish serving plus one crop (food crops give 3 per pick at harvest), and any fish tier mixes with any crop tier. Dish level is the higher of the fish's and the crop's levels, and XP per action is `levelCost(dish level) ÷ 80`. Food heals HP and feeds hirelings.
 
 ```latex
 heal = 4 \times 1.2^{fishRung-1} + 2 \times 1.2^{cropRung-1}
@@ -699,20 +699,20 @@ A hit does 1 to max hit damage, evenly spread. `power(t) = 1.15^(t−1)` is the 
 
 - About 18 s a kill in area 1, growing 8% per area.
 - An enemy's max hit is 15% of the HP a player of its level has.
-- Food eaten per hour is about 40% of what an hour of cooking at that tier makes, so a cooking session feeds a couple of fighting sessions.
+- Food eaten per hour is about 25% of what an hour of cooking at that tier makes, so a cooking session feeds several fighting sessions. (The pacing review cut this from 40%.)
 
 | Area | Enemy level | HP | Max hit | Kill time | Kills an hour | Food an hour |
 |---|---|---|---|---|---|---|
-| 1 | 6 | 8 | 2 | 17 s | 146 | 89 |
-| 2 | 15 | 15 | 3 | 19 s | 133 | 71 |
-| 3 | 25 | 26 | 5 | 21 s | 121 | 59 |
-| 4 | 35 | 45 | 6 | 23 s | 109 | 53 |
-| 5 | 45 | 70 | 7 | 25 s | 99 | 42 |
-| 6 | 55 | 104 | 9 | 26 s | 89 | 29 |
-| 7 | 65 | 156 | 10 | 29 s | 79 | 23 |
-| 8 | 75 | 187 | 11 | 31 s | 68 | 20 |
-| 9 | 85 | 321 | 13 | 33 s | 57 | 13 |
-| 10 | 95 | 380 | 14 | 36 s | 47 | 12 |
+| 1 | 6 | 8 | 2 | 17 s | 147 | 59 |
+| 2 | 15 | 15 | 3 | 19 s | 134 | 45 |
+| 3 | 25 | 26 | 5 | 21 s | 122 | 42 |
+| 4 | 35 | 45 | 6 | 23 s | 110 | 29 |
+| 5 | 45 | 70 | 7 | 25 s | 101 | 23 |
+| 6 | 55 | 104 | 9 | 26 s | 90 | 22 |
+| 7 | 65 | 156 | 10 | 29 s | 80 | 18 |
+| 8 | 75 | 187 | 11 | 31 s | 70 | 11 |
+| 9 | 85 | 321 | 13 | 33 s | 59 | 9 |
+| 10 | 95 | 380 | 14 | 36 s | 48 | 8 |
 
 Kills and food an hour include walking and eating, at 85% efficiency, with a 50-slot pack and the best dish your Cooking allows. Enemy names and looks are still to be written; they should fit each area (the quarry, the river, the far bank and so on).
 
@@ -741,9 +741,20 @@ Nothing new to gather or sell is added.
 
 At about 15 signature drops an hour, an hour of fighting goblins keeps Fury running for about an hour, and the 75 leather for all five straps takes about 5 hours of boars.
 
-**Unlock.** The Training Yard (Titanium age: 6 titanium bars, 20 firebricks, 30 hardwood planks, Cooking 10 and a weapon to train with, after the Kitchen) opens combat. You arrive with Strength already in the 20s or 30s from gathering, so the first areas go quickly. Saves from before Strength existed start it at 1.
+**Discovering drops.** A drop's uses stay hidden until you find it the first time: Grind bonemeal and the bonemeal switch, Tan leather and the straps, the fortified brews, and the Fury buff. The first find logs an in-world hint ("Herbalists swear by these.").
 
-**In v0.0.1** areas 1 to 4 are open: the Quarry rat, Hill boar, Pit wolf and Far-bank goblin (across the River Bridge). You bring up to half your pack in your best dishes. The engine's rates land close to the sim: an hour at matched level gives 136 kills and 75 dishes in area 2 (sim: 133 and 71), and 115 kills in area 4 (sim: 109). Strength's +0.5% carry per level is live too.
+**Bosses.** Each area has a named boss, the same beast made big: Old Gnawtooth (quarry rat), Ironbristle (hill boar), Greymaw (pit wolf) and Chief Skabble (goblin). On each trip out there's a 4% chance the boss is waiting when you arrive, so you meet one every 25 trips or so (about every 4 to 8 hours of fighting). A boss has 5x the HP, 1.5x the max hit and accuracy, and +10 defence. If you run out of food it gets away. Beating one gives 3 of the area's signature drop, 10x the area in crowns, and a sapphire from area 3, and the Combat screen remembers who you've beaten.
+
+**Unlock.** The Training Yard (Titanium age: 6 titanium bars, 20 firebricks, 30 hardwood planks, Cooking 5 and a weapon to train with, after the Kitchen) opens combat. You arrive with Strength already in the 20s or 30s from gathering, so the first areas go quickly. Saves from before Strength existed start it at 1.
+
+**Pacing review (2026-11-28).** The 200-hour scripted player (`tests/hireling-sim.test.ts`) now has two runs that farm, cook and fight after the Titanium trial, playing 4 hours a day while crops keep growing. What it found and what changed:
+
+- **Crops, not cooking time, limited Cooking.** Every cook uses a crop. Cooking 10 needs about 1,750 attempts, while 7 potato beds gave 84 potatoes per 2-hour harvest. The food runs reached only Cooking 5 to 7 by hour 200, so the Training Yard's Cooking 10 arrived after hour 200. **Change:** food crops (potato, wheat, tomato) give 3 per pick, with Farming XP still per pick, and the Training Yard needs Cooking 5.
+- **Early fighting ate an hour of cooking per hour of fighting.** Low levels eat the most (10 to 20 HP, 6-heal dishes) and low Cooking burns half of what it cooks. **Change:** enemies tuned to 25% of a cooking hour instead of 40%, which cut early eating from about 98 to 69 dishes an hour.
+- **Result:** the Training Yard lands around hour 115, Attack 10 around hour 170, and combat level 20 by hour 200 with about 7 hours of fighting and 6 of cooking. Strength from gathering alone is 28 to 31 by hour 200, so a new fighter hits harder than their Attack suggests. That's intended. The other runs' milestones (hirelings, trials, projects) are unchanged.
+- **Still open:** hirelings eat 450 to 500 meals by hour 200 and compete with combat for dishes. The farm pool loses more to its cap now (about 22,000 to 28,000 items over 200 hours), which the overflow altar and Storehouse levels absorb.
+
+**In v0.0.1** areas 1 to 4 are open: the Quarry rat, Hill boar, Pit wolf and Far-bank goblin (across the River Bridge). You bring up to half your pack in your best dishes. The engine's kill rates land close to the sim (136 kills an hour in area 2 against 133, before the food retune). Strength's +0.5% carry per level is live too.
 
 **Later.** Hooks only for now:
 

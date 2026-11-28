@@ -1,6 +1,6 @@
 // Combat (design doc: Combat). Melee only, fought as a job: walk out with food, fight until the food runs out or the
 // pack is full of loot, walk home and deposit. Numbers are tuned in sim/sim8_combat.py. No DOM.
-import { ENEMIES, EnemyDef, SIGNATURE_DROP, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem } from './data';
+import { BOSS, ENEMIES, EnemyDef, SIGNATURE_DROP, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem } from './data';
 import { healFor, levelFromXp, tripTime } from './formulas';
 import { GameState, Job } from './state';
 import { addXp, buffEffect, deposit, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility } from './engine';
@@ -30,7 +30,22 @@ export const ARMOUR_SHARE: Record<Exclude<GearSlot, 'Weapon'>, number> = { Body:
 export const CROWN_CHANCE = 0.25;
 export const COMBAT_GEM = { minArea: 3, chance: 1 / 200, pity: 400 };
 
+/** In-world hints the first time each signature drop turns up: where it might be useful, not how. */
+const FIRST_FIND: Partial<Record<ItemId, string>> = {
+  bones: 'A rat leaves behind a pile of bones. Ground up, they might feed a garden.',
+  boarHide: 'You skin a tough boar hide. A crafter could do something with that.',
+  wolfFang: 'You prise a fang from the wolf. Herbalists swear by these.',
+  goblinEar: "A goblin ear. Nasty, but a brewer might know a use for it.",
+};
+
 export const enemyByArea = (area: number): EnemyDef => ENEMIES.find((e) => e.area === area)!;
+/** The area's boss: the same beast, much bigger. */
+export const bossOf = (area: number): EnemyDef => {
+  const e = enemyByArea(area);
+  return { ...e, name: e.boss, hp: e.hp * BOSS.hp, maxHit: Math.ceil(e.maxHit * BOSS.hit), accuracy: e.accuracy * BOSS.accuracy, defence: e.defence + BOSS.defence };
+};
+/** Who you're facing on this fight job right now. */
+export const foeOf = (j: { area: number; boss?: boolean }): EnemyDef => (j.boss ? bossOf(j.area) : enemyByArea(j.area));
 const metal = (id: MetalDef['id']) => METALS.find((m) => m.id === id)!;
 
 // ---------- Strength (an attribute: 10% of gathering XP, plus combat XP) ----------
@@ -176,13 +191,28 @@ function eat(s: GameState): boolean {
 }
 
 function goHome(j: FightJob): void {
+  j.boss = undefined;
   j.phase = 'back';
   j.t = 0;
   j.foe = undefined;
   j.wait = undefined;
 }
 
+function killBoss(s: GameState, j: FightJob, e: EnemyDef): void {
+  const base = enemyByArea(j.area);
+  s.bosses[j.area] = (s.bosses[j.area] ?? 0) + 1;
+  s.bank[base.drop] = have(s, base.drop) + BOSS.drops;
+  if (!s.found.includes(base.drop)) s.found.push(base.drop);
+  s.crowns += BOSS.crowns * j.area;
+  if (j.area >= COMBAT_GEM.minArea) s.bank.sapphire = have(s, 'sapphire') + 1;
+  log(s, `You beat ${e.name}! ${s.bosses[j.area] === 1 ? 'Word of it will be all over town by evening.' : 'It never gets easier.'}`);
+  j.boss = undefined;
+  j.foe = undefined;
+  j.wait = RESPAWN;
+}
+
 function kill(s: GameState, j: FightJob, e: EnemyDef): void {
+  if (j.boss) { killBoss(s, j, e); return; }
   s.stats.kills = (s.stats.kills ?? 0) + 1;
   const loot = areaLoot(j.area);
   const item = loot[Math.floor(rand01(s) * loot.length)];
@@ -202,6 +232,10 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
   if (s.dropPity[j.area] >= SIGNATURE_DROP.pity || rand01(s) < SIGNATURE_DROP.chance) {
     s.dropPity[j.area] = 0;
     s.bank[e.drop] = have(s, e.drop) + 1;
+    if (!s.found.includes(e.drop)) {
+      s.found.push(e.drop);
+      hint(s, FIRST_FIND[e.drop] ?? `The ${e.name.toLowerCase()} dropped something new.`);
+    }
   }
   j.foe = undefined;
   j.wait = RESPAWN;
@@ -212,7 +246,7 @@ export function runFight(s: GameState, dt: number): number {
   let guard = 0;
   while (dt > 1e-9 && s.job?.kind === 'fight' && guard++ < 1_000_000) {
     const j = s.job;
-    const e = enemyByArea(j.area);
+    const e = foeOf(j);
     if (j.phase === 'out' && j.t === 0 && !j.packed) {
       const lock = fightLock(s, j.area);
       if (lock) { log(s, `Stopped fighting: ${lock}.`); s.job = null; break; }
@@ -225,6 +259,12 @@ export function runFight(s: GameState, dt: number): number {
     j.t = 0;
     if (j.phase === 'out') {
       j.phase = 'fight';
+      // Bosses: now and then the area's boss is waiting when you arrive.
+      if (rand01(s) < BOSS.chance) {
+        j.boss = true;
+        s.stats.bossesMet = (s.stats.bossesMet ?? 0) + 1;
+        hint(s, `${bossOf(j.area).name} blocks the way. This one is bigger than the rest.`);
+      }
       continue;
     }
     if (j.phase === 'back') {
@@ -282,6 +322,7 @@ export function leaveFight(s: GameState, next: Job | null): void {
   j.t = Math.max(0, legTime(s, j) - walked);
   j.foe = undefined;
   j.wait = undefined;
+  j.boss = undefined;
   j.then = next;
 }
 

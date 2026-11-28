@@ -17,7 +17,7 @@ export type Job =
   | { kind: 'chain'; chain: ChainId; metal?: string; t: number }
   /** Combat: walk out with food, fight until it runs out or the pack is full, walk home and deposit. */
   | { kind: 'fight'; area: number; phase: 'out' | 'fight' | 'back'; t: number; foe?: number; wait?: number; eating?: boolean;
-      packed?: boolean; ko?: boolean; then?: Job | null };
+      packed?: boolean; ko?: boolean; then?: Job | null; /** The area's boss is the one in front of you. */ boss?: boolean };
 
 /** A farm bed: its chosen crop, when it was planted (game seconds) and how many items are left to harvest. */
 export interface Bed { crop: ItemId; plantedAt: number | null; left: number }
@@ -52,7 +52,7 @@ export interface Stats {
   /** Dishes eaten by hirelings, and the crowns that saved on wages. */
   meals?: number; mealSavings?: number;
   /** Combat: kills, dishes eaten and knockouts. */
-  kills?: number; eaten?: number; knockouts?: number;
+  kills?: number; eaten?: number; knockouts?: number; bossesMet?: number;
   shortcuts?: number;
 }
 
@@ -144,6 +144,10 @@ export interface GameState {
   straps: number;
   /** Use bonemeal when planting (on by default). */
   useBonemeal: boolean;
+  /** Items found for the first time (their uses show up from then on). */
+  found: ItemId[];
+  /** Areas whose boss you've beaten, with how many times. */
+  bosses: Record<number, number>;
 }
 
 export function newGame(now = Date.now()): GameState {
@@ -204,6 +208,8 @@ export function newGame(now = Date.now()): GameState {
     dropPity: {},
     straps: 0,
     useBonemeal: true,
+    found: [],
+    bosses: {},
   };
 }
 

@@ -1,7 +1,7 @@
 // Game rules that change state. No DOM.
 import {
   AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, CHAIN_OVERHEAD, ChainId, CROPS, RINGS, RING_MAX_PLUS, RingId,
-  BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, SAWYER_PLANK_TARGET as SAWYER_DEFAULT, SMELTER_BAR_TARGET as SMELTER_DEFAULT, WORKSHOP_MAX, WORKSHOP_TRACKS,
+  FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, SAWYER_PLANK_TARGET as SAWYER_DEFAULT, SMELTER_BAR_TARGET as SMELTER_DEFAULT, WORKSHOP_MAX, WORKSHOP_TRACKS,
   WorkshopTrack, ringUpgradeCost, workshopCost, Cost, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from './data';
@@ -157,7 +157,11 @@ export function recipeTime(s: GameState, r: RecipeDef): number {
 }
 
 /** Why a recipe can't run at all (station or level), or null. Missing inputs are checked separately. */
+/** Have you ever found this item? Uses of combat drops stay hidden until then. */
+export const found = (s: GameState, item: ItemId): boolean => s.found.includes(item);
+
 export function recipeLock(s: GameState, r: RecipeDef): string | null {
+  if (r.needsFound && !found(s, r.needsFound)) return 'Not discovered yet';
   if (!s.buildings[r.station]) return `Needs a ${BUILDINGS.find((b) => b.id === r.station)!.name}`;
   if (level(s, r.skill) < r.level) return `Needs ${SKILL_NAME[r.skill]} ${r.level}`;
   if (r.trial && !s.trials.includes(r.trial)) return `Needs the ${metalById(r.trial).name} trial: forge one of each ${metalById(r.trial).name} gear piece`;
@@ -421,7 +425,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       const bed = s.beds[j.bed];
       const crop = cropById(bed.crop);
       if (j.task === 'harvest') {
-        addToStorehouse(s, crop.id, 1);
+        addToStorehouse(s, crop.id, crop.use === 'Food' ? FOOD_CROP_PER_PICK : 1);
         s.stats.crops += 1;
         bed.left -= 1;
         // Farming XP is per bed: 5 actions per harvested item and 12 for planting (review #4).
@@ -861,6 +865,7 @@ export function buffLock(s: GameState, id: BuffId, tier: number): string | null 
   if (!s.buildings.still) return 'Needs the Still';
   if (level(s, 'herblore') < BUFF_TIERS[tier].herblore) return `Needs Herblore ${BUFF_TIERS[tier].herblore}`;
   if (have(s, 'doses') <= 0) return 'No potion doses';
+  if (id === 'fury' && !found(s, 'goblinEar')) return 'Not discovered yet';
   if (id === 'fury' && have(s, 'goblinEar') < 1) return 'Needs goblin ears';
   return null;
 }

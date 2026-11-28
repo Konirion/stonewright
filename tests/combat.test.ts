@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { build, have, packCapacity, setJob, tick } from '../src/core/engine';
+import { build, have, packCapacity, recipeById, recipeLock, setJob, tick } from '../src/core/engine';
 import { combatLevel, equip, fightJob, hitChance, maxHit, maxHp, strengthLevel, theirHitChance, xpPerDamage } from '../src/core/combat';
 import { ENEMIES } from '../src/core/data';
 import { xpForLevel } from '../src/core/formulas';
@@ -27,7 +27,7 @@ describe('Combat', () => {
     expect(maxHp(s)).toBe(14);
     expect(maxHit(s)).toBe(4); // floor(1 + (6 + 8) × 1 / 4)
     expect(hitChance(s, rat)).toBeCloseTo(14 / (14 + 14 * 1.25), 6); // 44%
-    expect(theirHitChance(s, rat)).toBeCloseTo(9 / (9 + 14 * 1.25), 6); // 34%
+    expect(theirHitChance(s, rat)).toBeCloseTo(5 / (5 + 14 * 1.25), 6); // 22%
     expect(xpPerDamage(1)).toBeCloseTo(0.46, 9);
     expect(xpPerDamage(4)).toBeCloseTo(0.46 * 1.25 ** 3, 9);
   });
@@ -48,11 +48,11 @@ describe('Combat', () => {
     tick(s, 3600);
     const kills = s.stats.kills ?? 0;
     const eaten = s.stats.eaten ?? 0;
-    // sim: 146 kills and 89 dishes an hour at 85% efficiency (here 100%, and you level up as you go)
+    // sim: 147 kills and 59 dishes an hour at 85% efficiency (here 100%, and you level up as you go)
     expect(kills).toBeGreaterThan(120);
     expect(kills).toBeLessThan(240);
-    expect(eaten).toBeGreaterThan(40);
-    expect(eaten).toBeLessThan(140);
+    expect(eaten).toBeGreaterThan(25);
+    expect(eaten).toBeLessThan(95);
     expect(s.xp.attack).toBeGreaterThan(xpForLevel(6));
     expect(s.xp.defence).toBe(xpForLevel(6)); // Accurate trains Attack, not Defence
     expect(s.crowns).toBeGreaterThan(0);
@@ -136,6 +136,8 @@ describe('Signature drops', () => {
     expect(bones).toBeGreaterThan(kills / 14);
     expect(bones).toBeLessThan(kills / 4); // ~1 in 7 with the pity counter; this seed runs lucky
     expect(have(s, 'boarHide')).toBe(0);
+    expect(s.found).toEqual(['bones']);
+    expect(s.log.some((l) => l.hint && l.msg.includes('pile of bones'))).toBe(true);
   });
 
   it('bones grind into bonemeal, and a bed planted with it yields one more', async () => {
@@ -170,10 +172,14 @@ describe('Signature drops', () => {
     s.buildings = { still: true, yard: true };
     s.xp.herblore = xpForLevel(10);
     s.bank = { glimmerleaf: 10, wolfFang: 1 };
+    expect(recipeLock(s, recipeById('brew-glimmerleaf-fang'))).toBe('Not discovered yet');
+    s.found = ['wolfFang'];
     setJob(s, { kind: 'craft', recipe: 'brew-glimmerleaf-fang', t: 0 });
     tick(s, 3600);
     expect(have(s, 'wolfFang')).toBeCloseTo(0, 9);
     expect(have(s, 'doses')).toBeCloseTo(5 * (0.5 + 0.01 * 10) * 1.2 * 1.25, 6);
+    expect(setBuff(s, 'fury', 0)).toBe('Not discovered yet');
+    s.found.push('goblinEar');
     expect(setBuff(s, 'fury', 0)).toMatch(/goblin ears/);
     s.bank.goblinEar = 2;
     s.bank.doses = 100;
@@ -184,5 +190,36 @@ describe('Signature drops', () => {
     expect(maxHit(f)).toBeGreaterThanOrEqual(base);
     tick(f, 301);
     expect(f.buffs.fury).toBeUndefined();
+  });
+});
+
+describe('Bosses', () => {
+  it('a boss is the area enemy made big, and beating it gives 3 signature drops and 10x the area in crowns', async () => {
+    const { bossOf } = await import('../src/core/combat');
+    const g = bossOf(1);
+    expect(g.name).toBe('Old Gnawtooth');
+    expect(g.hp).toBe(40);
+    expect(g.maxHit).toBe(3);
+    const s = fighter(10);
+    s.job = { kind: 'fight', area: 1, phase: 'fight', t: 0, packed: true, boss: true };
+    s.pack.shrimpHash = 20;
+    const crowns = s.crowns;
+    let t = 0;
+    while (!s.bosses[1] && t < 900) { tick(s, 5); t += 5; }
+    expect(s.bosses[1]).toBe(1);
+    expect(have(s, 'bones')).toBeGreaterThanOrEqual(3);
+    expect(s.crowns - crowns).toBeGreaterThanOrEqual(10);
+    expect(s.log.some((l) => l.msg.startsWith('You beat Old Gnawtooth!'))).toBe(true);
+  });
+
+  it('turns up on about 4% of trips', () => {
+    const s = fighter(10);
+    setJob(s, fightJob(1));
+    tick(s, 40 * 3600);
+    const trips = s.stats.trips;
+    const met = s.stats.bossesMet ?? 0;
+    expect(trips).toBeGreaterThan(100);
+    expect(met / trips).toBeGreaterThan(0.01);
+    expect(met / trips).toBeLessThan(0.1);
   });
 });

@@ -35,7 +35,7 @@ EFF = 0.85
 # Enemies: one per area, level = the area's unlock level + 5. Their stats are tuned per area (solve_enemies)
 # against three targets at matched level and gear:
 KILL_S = lambda t: 18 * 1.08 ** (t - 1)   # seconds per kill, slowly longer
-FOOD_SHARE = 0.4                           # food eaten per hour = 40% of an hour of cooking at that tier
+FOOD_SHARE = 0.25                          # food eaten per hour = 25% of an hour of cooking at that tier (pacing review: was 40%)
 MAXHIT_SHARE = 0.15                        # their max hit = 15% of the HP of a player of their level
 ENEMY_LEVEL = lambda t: RL[t - 1] + 5
 ENEMIES = {}  # t -> dict(hp, mx, att, dfn)

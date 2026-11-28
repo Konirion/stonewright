@@ -4,7 +4,7 @@ import {
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from '../core/data';
 import {
-  UNDER_TIER_PENALTY, agilityLevel, assignCart, buildCart, cartLock, freeCarts, hirelingHasCart, nextCartHolder, youHaveCart, shortcutChance, altarReady, setAltar, altarLock, upgradeAltar, addStrap, strapLock, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
+  UNDER_TIER_PENALTY, agilityLevel, assignCart, buildCart, cartLock, freeCarts, hirelingHasCart, nextCartHolder, youHaveCart, shortcutChance, altarReady, setAltar, altarLock, upgradeAltar, addStrap, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
   build, buildingLock, canAfford, craftPack, craftTool, gatherTime, gatherYield, have,
   headHome, itemCap, level, log, withArticle, leadershipLevel, hirelingRateFor, HIRELING_CARRY, nodeById, nodeLock, packCapacity, packCount, packLock, recipeById, recipeLock,
   recipeShort, recipeTime, setJob, trialProgress, stepDuration, tiersShort, toolCraftCost, toolCraftLock, toolUpgradeInfo,
@@ -23,7 +23,7 @@ import {
 } from '../core/hirelings';
 import { GameState, clearLocal, deserialize, loadLocal, newGame, saveLocal, serialize } from '../core/state';
 import {
-  GearSlot, STYLES, Style, combatLevel, dishHeal, enemyByArea, equip, equipLock, fightJob, fightLock, foodIn, hitChance, maxHit, maxHp,
+  GearSlot, STYLES, Style, combatLevel, foeOf, dishHeal, enemyByArea, equip, equipLock, fightJob, fightLock, foodIn, hitChance, maxHit, maxHp,
   strengthLevel, theirHitChance,
 } from '../core/combat';
 
@@ -191,8 +191,9 @@ function jobTitle(): { title: string; phase: string } {
   if (j.kind === 'enchant') return { title: `Enchanting: ${ENCHANT_TARGETS.find((t) => t.id === j.target)!.name}`, phase: `At the Sanctum · tier ${j.tier} ${POOL_NAMES[j.pool].toLowerCase()}` };
   if (j.kind === 'fight') {
     const e = enemyByArea(j.area);
+    const foeName = j.boss ? enemyByArea(j.area).boss : null;
     const then = j.phase === 'back' && j.then !== undefined ? (j.then === null ? ', then stopping' : ', then switching jobs') : '';
-    const phase = j.phase === 'out' ? `Walking out to area ${j.area}` : j.phase === 'fight' ? (j.wait ? 'Waiting for the next one' : `Fighting a ${e.name.toLowerCase()}`)
+    const phase = j.phase === 'out' ? `Walking out to area ${j.area}` : j.phase === 'fight' ? (j.wait ? 'Waiting for the next one' : foeName ? `Fighting ${foeName}!` : `Fighting a ${e.name.toLowerCase()}`)
       : j.ko ? 'Being carried home' : `Walking home with the spoils${then}`;
     return { title: `Fighting: ${e.name}s`, phase };
   }
@@ -218,7 +219,7 @@ function renderJob(): string {
     if (j.kind === 'fight') {
       const cap = packCapacity(state);
       const hpMax = maxHp(state);
-      const foe = j.phase === 'fight' && j.foe !== undefined ? ` · their HP ${j.foe}/${enemyByArea(j.area).hp}` : '';
+      const foe = j.phase === 'fight' && j.foe !== undefined ? ` · their HP ${j.foe}/${foeOf(j).hp}` : '';
       body += `<div><div class="job-row-label"><span>Hitpoints</span><span>${Math.max(0, Math.round(state.hp))} / ${hpMax}${foe}</span></div>
         <div class="bar big hp"><i style="width:${Math.max(0, Math.min(100, (state.hp / hpMax) * 100))}%"></i></div></div>
         <div><div class="job-row-label"><span>Pack</span><span>${fmt(foodIn(state.pack))} food · ${fmt(packCount(state) - foodIn(state.pack))} spoils · ${cap} slots</span></div>
@@ -298,10 +299,10 @@ function renderFarming(): string {
   return `<div class="rows"><p class="hint">Crops grow while you're away, and wait for you once they're ripe.</p>
     <div class="job-btns">${tending ? '<span class="meta">Tending the farm</span>' : btn('farm', 'Tend the farm', { primary: true })}</div>
     <div class="section-label">Beds (${state.beds.length} of ${maxBeds(fl)})</div>${beds}
-    ${have(state, 'bones') >= 1 || have(state, 'bonemeal') >= 1 ? `<div class="row"><div><div class="name">🥣 Use bonemeal when planting</div><div class="meta">${fmt(have(state, 'bonemeal'))} left · a bed planted with it gives a little more</div></div>${btn('bonemeal', state.useBonemeal ? 'On' : 'Off', { primary: state.useBonemeal })}</div>` : ''}
+    ${found(state, 'bones') ? `<div class="row"><div><div class="name">🥣 Use bonemeal when planting</div><div class="meta">${fmt(have(state, 'bonemeal'))} left · a bed planted with it gives a little more</div></div>${btn('bonemeal', state.useBonemeal ? 'On' : 'Off', { primary: state.useBonemeal })}</div>` : ''}
     <div class="row"><div><div class="name">Dig a new bed</div><div class="cost">${bl === 'All 12 beds built' ? '' : costHtml(bc)}</div>${bl ? `<div class="lock">${bl}</div>` : ''}</div>
       ${btn('bed', 'Dig', { disabled: !!bl || !canAfford(state, bc) })}</div>
-    <div class="section-label">At the Plot</div>${RECIPES.filter((r) => r.skill === 'farming').map(recipeRow).join('')}</div>`;
+    <div class="section-label">At the Plot</div>${RECIPES.filter((r) => r.skill === 'farming' && (!r.needsFound || found(state, r.needsFound))).map(recipeRow).join('')}</div>`;
 }
 
 function renderCooking(): string {
@@ -477,7 +478,7 @@ function renderCrafting(): string {
     const lock = buildingLock(state, 'bench');
     return `<div class="rows"><p class="hint">Build the Bench (Build tab) to start Crafting${lock ? `: ${lock.toLowerCase()}` : ''}. Packs are in the Tools & packs tab.</p></div>`;
   }
-  const recipes = nextLockedOnly(RECIPES.filter((r) => r.skill === 'crafting'), (r) => !!recipeLock(state, r)).map(recipeRow).join('');
+  const recipes = nextLockedOnly(RECIPES.filter((r) => r.skill === 'crafting' && (!r.needsFound || found(state, r.needsFound))), (r) => !!recipeLock(state, r)).map(recipeRow).join('');
   const rings = nextLockedOnly(RINGS, (r) => !state.rings[r.id] && !!ringLock(state, r.id)).map((r) => {
     const made = state.rings[r.id];
     const worn = state.ringOn === r.id;
@@ -495,7 +496,7 @@ function renderCrafting(): string {
       <div class="job-btns">${worn ? '' : btn(`wear:${r.id}`, 'Wear', { primary: true })}${btn(`ringup:${r.id}`, 'Upgrade', { disabled: !!up || !canAfford(state, upCost) })}</div></div>`;
   }).join('');
   const sl = strapLock(state);
-  const straps = have(state, 'leather') >= 1 || have(state, 'boarHide') >= 1 || state.straps > 0
+  const straps = found(state, 'boarHide') || state.straps > 0
     ? `<div class="section-label">Pack straps</div><div class="row"><div><div class="name">🟤 Leather straps${state.straps ? ` ×${state.straps}` : ''}</div>
       <div class="meta">Each one helps your pack carry a little more.</div>${sl === 'Maxed' ? '' : `<div class="cost">${costHtml(strapCost(state.straps))}</div>`}${sl && sl !== 'Maxed' ? `<div class="lock">${sl}</div>` : ''}</div>
       ${sl === 'Maxed' ? '<span class="good">Done</span>' : btn('strap', 'Stitch', { disabled: !!sl || !canAfford(state, strapCost(state.straps)) })}</div>` : '';
@@ -562,7 +563,7 @@ function renderCombat(): string {
     if (lock && lock !== 'Wield a weapon first') return `<div class="row unknown"><div><div class="name">❔ Something across the river</div><div class="lock">${lock}</div></div></div>`;
     const active = isActive('fight', String(e.area));
     const tip = `You hit ${Math.round(hitChance(state, e) * 100)}% of the time; they hit you ${Math.round(theirHitChance(state, e) * 100)}% of the time`;
-    return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">⚔️ ${e.name}</div><div class="meta">Lv ${e.level} · area ${e.area} · hits up to ${e.maxHit}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">⚔️ ${e.name}</div><div class="meta">Lv ${e.level} · area ${e.area} · hits up to ${e.maxHit}${state.bosses[e.area] ? ` · beat ${e.boss}${state.bosses[e.area] > 1 ? ` ×${state.bosses[e.area]}` : ''}` : ''}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? '<span class="meta">Fighting</span>' : btn(`fight:${e.area}`, 'Fight', { disabled: !!lock, primary: !lock })}</div>`;
   }).join('');
   return `<div class="rows"><p class="hint">Walk out with food, fight until it runs out or your pack is full of spoils, then come home. Better food goes further in a pack.</p>
@@ -578,8 +579,8 @@ function renderHerblore(): string {
     return `<div class="rows"><p class="hint">Build the Still (Build tab) to start Herblore${lock ? `: ${lock.toLowerCase()}` : ''}. Grow Glimmerleaf on the farm from Farming 10.</p></div>`;
   }
   const hl = level(state, 'herblore');
-  const brews = RECIPES.filter((r) => r.skill === 'herblore').map(recipeRow).join('');
-  const buffs = BUFFS.map((b) => {
+  const brews = RECIPES.filter((r) => r.skill === 'herblore' && (!r.needsFound || found(state, r.needsFound))).map(recipeRow).join('');
+  const buffs = BUFFS.filter((b) => b.id !== 'fury' || found(state, 'goblinEar')).map((b) => {
     const cur = state.buffs[b.id];
     const opts = [`<option value="">Off</option>`, ...BUFF_TIERS.map((t, i) => `<option value="${i}"${cur === i ? ' selected' : ''}${hl < t.herblore ? ' disabled' : ''}>${'I II III IV V'.split(' ')[i]}: +${t.effect * 100}%, ${t.drain}/min${hl < t.herblore ? ` (Herblore ${t.herblore})` : ''}</option>`)];
     return `<div class="row${cur !== undefined ? ' active' : ''}"><div><div class="name">🧪 ${b.name}</div><div class="meta">${b.effect}</div>
