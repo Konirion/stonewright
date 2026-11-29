@@ -100,3 +100,67 @@ describe('Outposts', () => {
     expect(outpostStock(s, 4)).toBe(left);
   });
 });
+
+describe('Outpost levels', () => {
+  it('each level: the crew carries 50% more, the walk is 10% shorter, and upkeep rises', async () => {
+    const { haulRate, outpostUpgradeCost, upgradeOutpost, upkeepFor, OUTPOST_MAX } = await import('../src/core/outposts');
+    const s = saltreach();
+    buildOutpost(s, 4);
+    const o = OUTPOSTS.find((x) => x.area === 4)!;
+    const walk0 = tripFor(s, 4);
+    expect(haulRate(s, o)).toBe(300);
+    const c = outpostUpgradeCost(s, 4);
+    expect(c.items).toEqual({ hardPlanks: 20, hinges: 10, titaniumBar: 4 });
+    s.xp.construction = xpForLevel(50);
+    s.crowns = 1e6;
+    s.bank = { hardPlanks: 999, hinges: 999, titaniumBar: 999 };
+    expect(upgradeOutpost(s, 4)).toBeNull();
+    expect(haulRate(s, o)).toBe(450);
+    expect(tripFor(s, 4)).toBeCloseTo(walk0 * 0.9, 9);
+    expect(upkeepFor(s, o)).toBe(Math.round(15 * 1.5));
+    for (let i = 1; i < OUTPOST_MAX; i++) expect(upgradeOutpost(s, 4)).toBeNull();
+    expect(upgradeOutpost(s, 4)).toBe('As big as it gets');
+    expect(haulRate(s, o)).toBe(300 * 3.5);
+  });
+});
+
+describe('Outpost buildings', () => {
+  it('the Harbour pays toward the crew (never more than 80% of it), and at level 3 adds a commission', async () => {
+    const { upgradeBuilding, crewOffset, upkeepFor, buildingLevel } = await import('../src/core/outposts');
+    const { boardSlots } = await import('../src/core/town');
+    const s = saltreach();
+    buildOutpost(s, 4);
+    const o = OUTPOSTS.find((x) => x.area === 4)!;
+    s.xp.construction = xpForLevel(60);
+    s.crowns = 1e6;
+    s.bank = { hardPlanks: 999, hinges: 999 };
+    const slots = boardSlots(s);
+    expect(upgradeBuilding(s, 4)).toBeNull();
+    expect(crewOffset(s, o)).toBe(4);
+    upgradeBuilding(s, 4); upgradeBuilding(s, 4);
+    expect(buildingLevel(s, 4)).toBe(3);
+    expect(boardSlots(s)).toBe(slots + 1);
+    upgradeBuilding(s, 4); upgradeBuilding(s, 4);
+    expect(crewOffset(s, o)).toBe(Math.floor(0.8 * upkeepFor(s, o))); // 20 a day, capped at 80% of 15
+    const before = s.crowns;
+    advance(s, DAY_S);
+    expect(before - s.crowns).toBe(upkeepFor(s, o) - crewOffset(s, o)); // the crew still costs something
+  });
+
+  it('the Dive Crew brings up sapphires, and rubies from level 3', async () => {
+    const { upgradeBuilding } = await import('../src/core/outposts');
+    const s = saltreach();
+    s.projects.push('ferry');
+    s.xp.construction = xpForLevel(70);
+    s.crowns = 1e7;
+    const o = OUTPOSTS.find((x) => x.area === 5)!;
+    for (const [k, v] of Object.entries(o.items)) s.bank[k as keyof typeof s.bank] = v;
+    expect(buildOutpost(s, 5)).toBeNull();
+    s.bank = { exoticPlanks: 999, bearings: 999 };
+    for (let i = 0; i < 5; i++) expect(upgradeBuilding(s, 5)).toBeNull();
+    s.bank.sapphire = 0; s.bank.ruby = 0;
+    advance(s, 30 * DAY_S);
+    expect(have(s, 'sapphire')).toBeGreaterThan(20); // about 1 a day at level 5
+    expect(have(s, 'ruby')).toBeGreaterThan(2); // about 1 in 5 days
+  });
+});

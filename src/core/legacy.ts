@@ -43,7 +43,7 @@ export function checkMastery(s: GameState, skill: SkillId): void {
 export interface HeirloomDef { id: string; name: string; desc: string; cost: number }
 export const HEIRLOOMS: HeirloomDef[] = [
   { id: 'satchel', name: 'A good satchel', desc: 'Start every run with a Satchel.', cost: 2 },
-  { id: 'extraBed', name: 'A family plot', desc: 'The Plot comes with one more bed.', cost: 2 },
+  { id: 'extraBed', name: 'A family plot', desc: 'The Farm comes with one more plot.', cost: 2 },
   { id: 'freeHire', name: 'A word at the Inn', desc: 'Your first hireling of each run waives the fee.', cost: 3 },
   { id: 'keepHireling', name: 'A loyal hand', desc: 'Your best hireling stays with you through each retirement, level and all.', cost: 8 },
   { id: 'strongroom', name: 'The Strongroom deed', desc: 'You may build a Strongroom. What it holds when you retire is waiting next time.', cost: 5 },

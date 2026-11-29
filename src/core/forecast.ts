@@ -51,7 +51,7 @@ export function farmNote(s: GameState, now: number): AwayNote | null {
   const what = crops.length === 1 ? crops[0] : `${crops.slice(0, -1).join(', ')} and ${crops[crops.length - 1]}`;
   return {
     at: now + (last - s.farmTime) * 1000,
-    title: group.length === 1 ? 'A bed is ready' : `${group.length} beds are ready`,
+    title: group.length === 1 ? 'A plot is ready' : `${group.length} plots are ready`,
     body: `Your ${what} ${group.length === 1 && !what.endsWith('s') ? 'is' : 'are'} ready to harvest.`,
     tag: 'farm',
   };

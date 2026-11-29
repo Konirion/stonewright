@@ -66,7 +66,7 @@ describe('Job runway', () => {
 });
 
 describe('Farm alert', () => {
-  it('sends one alert for the next bed, counting beds that finish just after it', async () => {
+  it('sends one alert for the next plot, counting plots that finish just after it', async () => {
     const { farmNote } = await import('../src/core/forecast');
     const { growthSeconds } = await import('../src/core/engine');
     const s = newGame(0);
@@ -78,7 +78,7 @@ describe('Farm alert', () => {
       { crop: 'potato', plantedAt: 1000 - g + 7200, left: 3 } as never, // much later: not in this one
     ];
     const n = farmNote(s, 0)!;
-    expect(n.title).toBe('2 beds are ready');
+    expect(n.title).toBe('2 plots are ready');
     expect(n.at).toBe(1200 * 1000);
     expect(n.tag).toBe('farm');
     s.job = { kind: 'farm', t: 0 }; // you're tending it: no alert

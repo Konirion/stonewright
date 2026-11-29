@@ -58,3 +58,26 @@ describe('Foraging and wild berries', () => {
     expect(have(s, 'berries') + (s.pack.berries ?? 0)).toBeLessThan(40);
   });
 });
+
+describe('Foraging gets better with Agility', () => {
+  it('+4% berries per Agility level: about twice as many at Agility 25', async () => {
+    const { berryMult } = await import('../src/core/explore');
+    const { xpForLevel } = await import('../src/core/formulas');
+    const count = (agility: number) => {
+      const s = hollowDone();
+      s.agility = xpForLevel(agility);
+      setJob(s, { kind: 'explore', area: 1, t: 0 });
+      tick(s, 60 * exploreSeconds(1) + 1);
+      return have(s, 'berries');
+    };
+    const s = hollowDone();
+    s.agility = xpForLevel(25);
+    expect(berryMult(s)).toBeCloseTo(1.96, 6);
+    s.agility = xpForLevel(60);
+    expect(berryMult(s)).toBeCloseTo(1.96, 6); // tops out at Agility 25
+    s.agility = xpForLevel(25);
+    const low = count(1), high = count(25);
+    expect(high / low).toBeGreaterThan(1.6);
+    expect(high / low).toBeLessThan(2.4);
+  });
+});

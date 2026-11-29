@@ -1,7 +1,7 @@
 // Game rules that change state. No DOM.
 import {
   ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RingId,
-  BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, SAWYER_PLANK_TARGET as SAWYER_DEFAULT, SMELTER_BAR_TARGET as SMELTER_DEFAULT, WORKSHOP_MAX, WORKSHOP_TRACKS,
+  BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
   WorkshopTrack, ringUpgradeCost, workshopCost, Cost, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from './data';
@@ -13,7 +13,7 @@ import { GameState, Job } from './state';
 import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel } from './combat';
 import { checkMastery, hasHeirloom, legacyBonus, masteryXpMult } from './legacy';
 import { areaTo, eatRation, expedition, exploreLock, exploreSeconds, finishStretch } from './explore';
-import { depositAtOutpost, outpostAt } from './outposts';
+import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
 import { areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally } from './journal';
 
 const LOG_MAX = 60;
@@ -215,7 +215,7 @@ export function recipeShort(s: GameState, r: RecipeDef): string | null {
 
 /** Anyone who can work a job. GameState is your own worker; each hireling is another. */
 export interface Worker { job: Job | null; pack: Partial<Record<ItemId, number>> }
-export interface WorkerRules { name: string | null; carry: number; player: boolean; quiet?: boolean; /** Trip-time multiplier from a vehicle. */ tripMult?: number }
+export interface WorkerRules { name: string | null; carry: number; player: boolean; quiet?: boolean; /** Hirelings: whose plots they tend. */ id?: number; /** Trip-time multiplier from a vehicle. */ tripMult?: number }
 
 /** Hirelings carry a hired satchel (Hirelings: hauling). */
 export const HIRELING_CARRY = 20;
@@ -247,7 +247,7 @@ const hirelingRules = (s: GameState, i: number, quiet = false): WorkerRules => {
   const cart = hirelingHasCart(s, i);
   const h = s.hirelings[i];
   return {
-    name: h.name, player: false, quiet,
+    name: h.name, player: false, quiet, id: h.id,
     carry: cart ? Math.floor(HANDCART.carry * (1 + WORKSHOP_STEP * s.workshop.harness)) : hirelingCarry(s),
     tripMult: cart ? HANDCART.tripMult : 1,
   };
@@ -317,7 +317,7 @@ function overflow(s: GameState, item: ItemId, n: number): number {
 
 /** Deposit a pack into the Storehouse. Raw items above their cap feed the altar, or are lost. */
 /** A round trip to an area: to the outpost (a valley-head walk) where there is one, or all the way home. */
-export const tripFor = (s: GameState, rung: number): number => tripTime(outpostAt(s, rung) ? VALLEY_AREAS : rung);
+export const tripFor = (s: GameState, rung: number): number => (outpostAt(s, rung) ? tripTime(VALLEY_AREAS) * outpostWalk(s, rung) : tripTime(rung));
 
 export function deposit(s: GameState, w: Worker, rules: WorkerRules, area?: number): void {
   if (area !== undefined && outpostAt(s, area)) {
@@ -449,9 +449,9 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       continue;
     }
     if (j.kind === 'farm') {
-      if (!s.buildings.plot) { stop(s, w, rules, 'Stopped: needs the Plot.'); break; }
+      if (!s.buildings.plot) { stop(s, w, rules, 'Stopped: needs the Farm.'); break; }
       if (j.task === undefined || j.bed === undefined || !farmTaskValid(s, j.bed, j.task)) {
-        const pick = pickFarmTask(s);
+        const pick = pickFarmTask(s, rules.id);
         if (!pick) { stop(s, w, rules, 'Nothing to tend right now: the next crop is still growing.'); break; }
         j.bed = pick.bed; j.task = pick.task; j.t = 0;
       }
@@ -460,7 +460,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       dt -= need;
       j.t = 0;
       const bed = s.beds[j.bed];
-      const crop = cropById(bed.crop);
+      let crop = cropById(bed.crop);
       if (j.task === 'harvest') {
         addToStorehouse(s, crop.id, crop.use === 'Food' ? FOOD_CROP_PER_PICK : 1);
         tally(s, crop.id, crop.use === 'Food' ? FOOD_CROP_PER_PICK : 1); // your crew's work counts too
@@ -470,6 +470,9 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         if (rules.player) addXp(s, 'farming', 5 * xpPerAction(crop.rung));
         if (bed.left <= 0) { bed.plantedAt = null; bed.left = 0; }
       } else {
+        // A hireling's plot grows what their job needs.
+        const want = bed.owner !== undefined ? plotCrop(s, bed.owner) : null;
+        if (want && want !== bed.crop && level(s, 'farming') >= cropById(want).level) { bed.crop = want; crop = cropById(want); }
         bed.plantedAt = s.farmTime;
         bed.left = BED_YIELD + (season(s) === 'Spring' ? 1 : 0); // Seasons: beds planted in spring give one more
         if (season(s) === 'Spring') bed.plantedAt! -= 0.1 * growthSeconds(crop.id); // ...and grow 10% faster
@@ -693,8 +696,8 @@ export function chainLock(s: GameState, chain: ChainId): string | null {
 export function makeTarget(item: ItemId): number {
   if (DISHES.some((d) => d.id === item)) return DISH_TARGET;
   if (RECIPES.some((r) => r.group === 'gear' && r.outputs[item])) return GEAR_TARGET;
-  if (item === 'planks' || item === 'hardPlanks' || item === 'exoticPlanks') return SAWYER_DEFAULT;
-  return SMELTER_DEFAULT;
+  if (item === 'planks' || item === 'hardPlanks' || item === 'exoticPlanks') return PLANK_TARGET;
+  return BAR_TARGET;
 }
 
 /** The recipe a hireling would use to make `item`: the plain one (not the rough-gem fallback) you have unlocked. */
@@ -709,13 +712,14 @@ const MAKE_BATCH = 10;
  * (or gathered) first, ore to bars, logs to charcoal and planks, bars to parts and gear. Null means wait:
  * the target is reached, or something it needs can't be made (a gem that only drops, a locked recipe).
  */
-export function planMake(s: GameState, item: ItemId, target: number, depth = 0): Step | null {
+export function planMake(s: GameState, item: ItemId, target: number, depth = 0, owner?: number): Step | null {
   if (depth > 6 || have(s, item) >= target - 1e-9) return null;
+  if (CROPS.some((c) => c.id === item)) return pickFarmTask(s, owner) ? { job: { kind: 'farm', t: 0 }, goal: null } : null; // grown, not made
   const dish = DISHES.find((d) => d.id === item);
   if (dish) {
     if (cookLock(s, dish)) return null;
     if (have(s, dish.fish) < 1) { const n = bestNode(s, dish.fish); return n ? gatherStep(n) : null; }
-    if (have(s, dish.crop) < 1) { const f = pickFarmTask(s); return f ? { job: { kind: 'farm', t: 0 }, goal: null } : null; }
+    if (have(s, dish.crop) < 1) { const f = pickFarmTask(s, owner); return f ? { job: { kind: 'farm', t: 0 }, goal: null } : null; }
     if (cookShort(s, dish)) { const n = bestNode(s, 'softwood'); return n ? gatherStep(n) : null; }
     return { job: { kind: 'cook', dish: dish.id, t: 0 }, goal: { item, qty: target } };
   }
@@ -724,7 +728,7 @@ export function planMake(s: GameState, item: ItemId, target: number, depth = 0):
     for (const [k, v] of Object.entries(r.inputs) as [ItemId, number][]) {
       if (have(s, k) + 1e-9 >= v) continue;
       const cap = itemCap(s, k) ?? Infinity;
-      return planMake(s, k, Math.min(cap, have(s, k) + v * MAKE_BATCH), depth + 1);
+      return planMake(s, k, Math.min(cap, have(s, k) + v * MAKE_BATCH), depth + 1, owner);
     }
     if (recipeShort(s, r)) return null; // its output has no room
     return craftStep(r.id, item, target);
@@ -746,16 +750,16 @@ const gatherStep = (n: NodeDef): Step => ({ job: { kind: 'gather', node: n.id, p
 const craftStep = (recipe: string, item: ItemId, qty: number): Step => ({ job: { kind: 'craft', recipe, t: 0 }, goal: { item, qty } });
 
 /** The next step of a chain: whatever is short, nearest the finished good first. Null means nothing to do. */
-export function chooseChainStep(s: GameState, job: Extract<Job, { kind: 'chain' }>, stockTarget?: number): Step | null {
+export function chooseChainStep(s: GameState, job: Extract<Job, { kind: 'chain' }>, stockTarget?: number, owner?: number): Step | null {
   if (chainLock(s, job.chain)) return null;
-  if (job.chain === 'make') return job.item ? planMake(s, job.item, stockTarget ?? makeTarget(job.item)) : null;
+  if (job.chain === 'make') return job.item ? planMake(s, job.item, stockTarget ?? makeTarget(job.item), 0, owner) : null;
   // Kitchen hand: crops, then fish, then whichever dish is lowest.
   const target = kitchenTarget(s);
   const dishes = DISHES.filter((d) => !cookLock(s, d));
   if (!dishes.length) return null;
   const cookable = dishes.filter((d) => !cookShort(s, d) && have(s, d.id) < target).sort((a, b) => have(s, a.id) - have(s, b.id));
   const cropsLow = dishes.some((d) => have(s, d.crop) < target);
-  if (cropsLow && pickFarmTask(s)) return { job: { kind: 'farm', t: 0 }, goal: null };
+  if (cropsLow && pickFarmTask(s, owner)) return { job: { kind: 'farm', t: 0 }, goal: null };
   const fishLow = dishes.map((d) => d.fish).find((f) => have(s, f) < target && bestNode(s, f));
   if (fishLow && !cookable.length) return gatherStep(bestNode(s, fishLow)!);
   if (cookable.length) return { job: { kind: 'cook', dish: cookable[0].id, t: 0 }, goal: { item: cookable[0].id, qty: target } };
@@ -775,7 +779,7 @@ function runChain(s: GameState, h: GameState['hirelings'][number], dt: number): 
   for (let guard = 0; left > 1e-9 && guard < 10_000; guard++) {
     const reached = h.stepGoal && have(s, h.stepGoal.item) >= h.stepGoal.qty;
     if (!h.step || reached) {
-      const next = chooseChainStep(s, job, h.chainTarget);
+      const next = chooseChainStep(s, job, h.chainTarget, h.id);
       if (!next) { // nothing short: wait
         if (h.step) hint(s, `${h.name} has filled the stockpile and is waiting.`);
         h.step = null; h.stepGoal = null; return;
@@ -816,15 +820,60 @@ function farmTaskValid(s: GameState, i: number, task: 'plant' | 'harvest'): bool
 }
 
 /** Harvest the first ready bed, else plant the first empty one. */
-export function pickFarmTask(s: GameState): { bed: number; task: 'plant' | 'harvest' } | null {
-  for (let i = 0; i < s.beds.length; i++) if (farmTaskValid(s, i, 'harvest')) return { bed: i, task: 'harvest' };
-  for (let i = 0; i < s.beds.length; i++) if (farmTaskValid(s, i, 'plant')) return { bed: i, task: 'plant' };
+/**
+ * Plots for hirelings (design doc: Farming, Plots for hirelings): a hireling with plots of their own tends only
+ * those; you and anyone without plots tend the unassigned ones.
+ */
+export const plotsOf = (s: GameState, owner: number): number[] => s.beds.flatMap((b, i) => (b.owner === owner ? [i] : []));
+const tends = (s: GameState, i: number, owner?: number): boolean =>
+  owner !== undefined && plotsOf(s, owner).length ? s.beds[i].owner === owner : s.beds[i].owner === undefined;
+
+export function pickFarmTask(s: GameState, owner?: number): { bed: number; task: 'plant' | 'harvest' } | null {
+  for (let i = 0; i < s.beds.length; i++) if (tends(s, i, owner) && farmTaskValid(s, i, 'harvest')) return { bed: i, task: 'harvest' };
+  for (let i = 0; i < s.beds.length; i++) if (tends(s, i, owner) && farmTaskValid(s, i, 'plant')) return { bed: i, task: 'plant' };
+  return null;
+}
+
+/** The crop somewhere in what `item` is made from (potatoes for crispy shrimp hash, flax for rope's cord), or null. */
+export function cropIn(item: ItemId, depth = 0): ItemId | null {
+  if (depth > 5) return null;
+  if (CROPS.some((c) => c.id === item)) return item;
+  const dish = DISHES.find((d) => d.id === item);
+  if (dish) return dish.crop;
+  const r = RECIPES.find((x) => (x.outputs[item] ?? 0) > 0 && !x.id.endsWith('-rough'));
+  for (const k of Object.keys(r?.inputs ?? {}) as ItemId[]) { const c = cropIn(k, depth + 1); if (c) return c; }
+  return null;
+}
+
+/** What a hireling's plots should grow: the crop their product needs, or for the Kitchen hand the dish crop that's lowest. */
+export function plotCrop(s: GameState, owner: number): ItemId | null {
+  const h = s.hirelings.find((x) => x.id === owner);
+  const j = h?.job;
+  if (!j) return null;
+  if (j.kind === 'chain' && j.chain === 'make' && j.item) return cropIn(j.item);
+  if (j.kind === 'cook') return DISHES.find((d) => d.id === j.dish)?.crop ?? null;
+  if (j.kind === 'craft') return cropIn(Object.keys(recipeById(j.recipe).outputs)[0] as ItemId);
+  if (j.kind === 'chain' && j.chain === 'kitchen') {
+    const crops = [...new Set(DISHES.filter((d) => !cookLock(s, d)).map((d) => d.crop))];
+    return crops.sort((a, b) => have(s, a) - have(s, b))[0] ?? null;
+  }
+  return null;
+}
+
+/** Give a hireling `n` plots: claim unassigned ones (the last first) or hand back their own. */
+export function setPlots(s: GameState, owner: number, n: number): string | null {
+  if (!s.hirelings.some((h) => h.id === owner)) return 'No such hireling';
+  const mine = plotsOf(s, owner);
+  if (n < mine.length) { for (const i of mine.slice(n)) delete s.beds[i].owner; return null; }
+  const free = s.beds.flatMap((b, i) => (b.owner === undefined ? [i] : [])).reverse();
+  if (n - mine.length > free.length) return 'Not enough free plots';
+  for (const i of free.slice(0, n - mine.length)) s.beds[i].owner = owner;
   return null;
 }
 
 export function setBedCrop(s: GameState, i: number, crop: ItemId): string | null {
   const b = s.beds[i];
-  if (!b) return 'No such bed';
+  if (!b) return 'No such plot';
   const c = cropById(crop);
   if (!c) return 'Unknown crop';
   if (level(s, 'farming') < c.level) return `Needs Farming ${c.level}`;
@@ -833,9 +882,9 @@ export function setBedCrop(s: GameState, i: number, crop: ItemId): string | null
 }
 
 export function bedLock(s: GameState): string | null {
-  if (!s.buildings.plot) return 'Needs the Plot';
+  if (!s.buildings.plot) return 'Needs the Farm';
   if (s.beds.length >= maxBeds(level(s, 'farming'))) {
-    return s.beds.length >= 12 ? 'All 12 beds built' : `Next bed at Farming ${(s.beds.length - 2) * 8}`;
+    return s.beds.length >= 12 ? 'All 12 plots dug' : `Next plot at Farming ${(s.beds.length - 2) * 8}`;
   }
   return null;
 }
@@ -847,7 +896,7 @@ export function buyBed(s: GameState): string | null {
   if (!canAfford(s, cost)) return 'Not enough materials';
   pay(s, cost);
   s.beds.push({ crop: 'potato', plantedAt: null, left: 0 });
-  log(s, `Dug farm bed ${s.beds.length}.`);
+  log(s, `Dug plot ${s.beds.length}.`);
   return null;
 }
 

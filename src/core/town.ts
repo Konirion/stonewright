@@ -1,8 +1,8 @@
 // Calendar, item values, the commission board and the Inn. No DOM.
 // Design doc: "Town: calendar, commissions and crowns".
-import { ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, INN_MAX_SLOT_LEVELS, PLANT_SECONDS, ITEMS, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
-import { addLeadership, addXp, canAfford, have, hirelingRate, hirelingRateFor, leadershipLevel, level, log, pay, tick } from './engine';
-import { haulOutposts, payOutposts } from './outposts';
+import { ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, INN_MAX_SLOT_LEVELS, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
+import { addLeadership, addXp, canAfford, have, hirelingRate, hirelingRateFor, leadershipLevel, level, log, pay, rand01, tick } from './engine';
+import { harbourSlots, haulOutposts, payOutposts } from './outposts';
 import { checkAchievements, checkApplicant, payWages } from './hirelings';
 import { QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmount, rollMorning, season, stepDone } from './journal';
 import { legacyOffline } from './legacy';
@@ -95,7 +95,7 @@ function rng(seed: number): () => number {
   };
 }
 
-export const boardSlots = (s: GameState): number => 2 + Math.min(s.inn, INN_MAX_SLOT_LEVELS);
+export const boardSlots = (s: GameState): number => 2 + Math.min(s.inn, INN_MAX_SLOT_LEVELS) + harbourSlots(s);
 
 /** Each commission asks for about 10 to 30 minutes of work. */
 export function makeCommission(item: ItemId, roll: number, id: number): Commission {
@@ -152,7 +152,7 @@ export function reroll(s: GameState, id: number): string | null {
 export const LEADERSHIP_PER_CROWN = 0.75;
 
 export function deliverLock(s: GameState, c: Commission): string | null {
-  return have(s, c.item) >= c.qty ? null : `Needs ${c.qty} ${ITEMS[c.item].name}`;
+  return have(s, c.item) >= c.qty ? null : `Needs ${c.qty} ${itemName(c.item, c.qty).toLowerCase()}`;
 }
 
 /** Hand over a commission's goods and collect `share` of its reward. */
@@ -174,7 +174,7 @@ export function deliver(s: GameState, id: number): string | null {
   const lock = deliverLock(s, c);
   if (lock) return lock;
   settle(s, c, 1);
-  log(s, `Delivered ${c.qty} ${ITEMS[c.item].name.toLowerCase()} for ${c.reward} crowns.`);
+  log(s, `Delivered ${c.qty} ${itemName(c.item, c.qty).toLowerCase()} for ${c.reward} crowns.`);
   checkAchievements(s);
   return null;
 }
@@ -221,7 +221,7 @@ export function runTraders(s: GameState): void {
     if (crowns > 0) {
       s.crowns += crowns;
       s.stats.traderCrowns = (s.stats.traderCrowns ?? 0) + crowns;
-      const what = (Object.entries(sold) as [ItemId, number][]).map(([k, n]) => `${n} ${ITEMS[k].name.toLowerCase()}`).join(', ');
+      const what = (Object.entries(sold) as [ItemId, number][]).map(([k, n]) => `${n} ${itemName(k, n).toLowerCase()}`).join(', ');
       log(s, `${h.name} sold ${what} at the stall for ${Math.round(crowns)} crowns.`);
     }
   }
@@ -371,7 +371,7 @@ export function advance(s: GameState, dt: number): void {
         s.crowns += taproomIncome(s) * (eventOn(s, 'caravan') ? 2 : 1) * (season(s) === 'Winter' ? 1.5 : 1);
         rollMorning(s, rng(s.seed ^ Math.imul(d + 1, 40503)));
         payWages(s);
-        payOutposts(s);
+        payOutposts(s, () => rand01(s));
       }
       s.wageDay = day;
     }

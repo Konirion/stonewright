@@ -2,7 +2,7 @@
 // Things in an area start hidden. Exploring takes time; each stretch has a chance to turn up the next thing there.
 // Finding a spot doesn't unlock it: level, tool and project requirements still apply.
 import { GameState } from './state';
-import { addToStorehouse, hint, level, log } from './engine';
+import { addToStorehouse, agilityLevel, hint, level, log } from './engine';
 import { VALLEY_AREAS, xpPerAction } from './formulas';
 import { ItemId, NODES } from './data';
 import { canFight, foods } from './combat';
@@ -124,13 +124,16 @@ export const EXPLORE = { chance: 0.25, pity: 6, agilityActions: 10 };
  * turns up a little of what grows or lies about. Slow on purpose: berries keep you fighting before you can cook,
  * and the raw finds are far below gathering. A fifth of a stretch's Agility, so it doesn't replace trips.
  */
-export const FORAGE = { berryChance: 0.5, berries: [2, 4], findChance: 1 / 3, finds: [1, 3], agilityActions: 2 } as const;
+export const FORAGE = { berryChance: 0.5, berries: [2, 4], findChance: 1 / 3, finds: [1, 3], agilityActions: 2, berriesPerAgility: 0.04 } as const;
+/** You get better at foraging as you do it: +4% berries per Agility level past 1, topping out at Agility 25 (about 2x). Past that, cooking is the food source. */
+export const BERRY_AGILITY_CAP = 25;
+export const berryMult = (s: GameState): number => 1 + FORAGE.berriesPerAgility * (Math.min(agilityLevel(s), BERRY_AGILITY_CAP) - 1);
 const between = (roll: () => number, [lo, hi]: readonly [number, number]) => lo + Math.floor(roll() * (hi - lo + 1));
 
 function forage(s: GameState, area: number, roll: () => number): void {
   if (area === 1 && roll() < FORAGE.berryChance) {
     if (!s.bank.berries && !(s.tally.berries ?? 0)) hint(s, 'You find wild berries in Kettle Hollow. You can eat them raw on a fight.');
-    const n = between(roll, FORAGE.berries);
+    const n = Math.round(between(roll, FORAGE.berries) * berryMult(s));
     addToStorehouse(s, 'berries', n);
     s.tally.berries = (s.tally.berries ?? 0) + n;
   }

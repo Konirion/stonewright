@@ -2,15 +2,15 @@ import './style.css';
 import { ic, gi, installIconSprite, ICON_CREDITS } from './icons';
 import { pushSupported, notifyOn, enableNotify, disableNotify, loadPush, scheduleAway } from './push';
 import { forecast, jobRunway, type Runway } from '../core/forecast';
-import { OUTPOSTS, buildOutpost, outpostAt, outpostLock, outpostStock, outpostVisible } from '../core/outposts';
+import { OUTPOSTS, buildOutpost, buildingCost, buildingLevel, buildingLock as outpostBuildingLock, crewOffset, upgradeBuilding, haulRate, outpostAt, outpostLevel, outpostLock, outpostStock, outpostUpgradeCost, outpostVisible, upgradeLock, upgradeOutpost, upkeepFor } from '../core/outposts';
 import { ATTRS, type AttrId, hirelingOutput, howToTrain, nextUnlockLevels, trainingNow } from '../core/skillinfo';
 import {
-  HANDCART, CHAINS, altarCost, ENEMIES, gearItem, strapCost, roadCost, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
+  HANDCART, CHAINS, altarCost, ENEMIES, gearItem, strapCost, roadCost, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, itemName, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from '../core/data';
 import {
   UNDER_TIER_PENALTY, agilityLevel, assignCart, buildCart, cartLock, freeCarts, hirelingHasCart, nextCartHolder, youHaveCart, shortcutChance, biting, hirelingLevel, hirelingLevelProgress, hirelingTitle, altarReady, setAltar, altarLock, upgradeAltar, addStrap, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
-  build, buildingLock, canAfford, craftPack, craftTool, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, tripFor, makeTarget,
+  build, buildingLock, canAfford, craftPack, craftTool, plotCrop, plotsOf, setPlots, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, tripFor, makeTarget,
   headHome, itemCap, level, log, withArticle, leadershipLevel, hirelingRateFor, HIRELING_CARRY, nodeById, nodeLock, packCapacity, packCount, packLock, recipeById, recipeLock,
   recipeShort, recipeTime, setJob, trialProgress, stepDuration, tiersShort, toolCraftCost, toolCraftLock, toolUpgradeInfo,
   upgradeStorehouse, upgradeTool, upgradeWorkbench, workbenchLock,
@@ -184,7 +184,7 @@ function nextGoal(): string | null {
   if (state.inn < 1) return 'Build the Inn.';
   if (!state.hirelings.length) return 'Save some crowns. Someone may come asking for work.';
   if (!state.trials.includes('iron')) return 'Build the Blast Furnace (Town tab) to open the Steel age.';
-  if (!b.plot) return 'Clear a Plot and start a farm.';
+  if (!b.plot) return 'Build the Farm (Camp tab) and grow some crops.';
   if (!state.trials.includes('steel')) return 'Build the River Bridge (Town tab) to leave the valley.';
   if (!state.projects.includes('bridge')) return 'The Saltreach is across the river. The town needs a bridge.';
   if (!state.trials.includes('titanium')) return 'Build the Island Ferry (Town tab) to open the Cobalt age.';
@@ -201,7 +201,7 @@ function offlineCatchUp(now = Date.now()): void {
   const gains = (Object.keys(ITEMS) as ItemId[])
     .map((k) => [k, have(state, k) - (before.bank[k] ?? 0)] as const)
     .filter(([, d]) => Math.abs(d) >= 1)
-    .map(([k, d]) => `${d > 0 ? '+' : ''}${fmt(d)} ${ITEMS[k].name.toLowerCase()}`);
+    .map(([k, d]) => `${d > 0 ? '+' : ''}${fmt(d)} ${itemName(k, Math.abs(Math.floor(d))).toLowerCase()}`);
   const lvls = SKILLS.filter((s) => level(state, s.id) > before.lv[s.id]).map((s) => `${s.name} ${level(state, s.id)}`);
   const capped = awayS > offlineLimit(state) ? ` (away ${dur(awayS)}, the offline limit is ${dur(offlineLimit(state))})` : '';
   const lost = state.lostToCap - before.lost;
@@ -238,7 +238,7 @@ const ITEM_ORDER = new Map(Object.keys(ITEMS).map((k, i) => [k, i]));
 const ordered = (c: Cost) => (Object.entries(c) as [ItemId, number][]).sort(([a], [b]) => (ITEM_ORDER.get(a) ?? 0) - (ITEM_ORDER.get(b) ?? 0));
 function costHtml(c: Cost): string {
   return ordered(c)
-    .map(([k, v]) => `<span class="${have(state, k) + 1e-9 < v ? 'short' : ''}">${fmt(v, isBar(k) ? 2 : 0)} ${ITEMS[k].name}</span>`)
+    .map(([k, v]) => `<span class="${have(state, k) + 1e-9 < v ? 'short' : ''}">${fmt(v, isBar(k) ? 2 : 0)} ${itemName(k, v)}</span>`)
     .join(', ');
 }
 const btn = (act: string, label: string, opts: { disabled?: boolean; primary?: boolean } = {}) =>
@@ -289,13 +289,13 @@ function jobTitle(): { title: string; phase: string } {
   }
   if (j.kind === 'trade') return { title: 'Trading', phase: 'At the market stall' };
   if (j.kind === 'farm') {
-    const what = j.task === 'harvest' && j.bed !== undefined ? `Harvesting ${ITEMS[state.beds[j.bed].crop].name.toLowerCase()} (bed ${j.bed + 1})`
-      : j.task === 'plant' && j.bed !== undefined ? `Planting ${ITEMS[state.beds[j.bed].crop].name.toLowerCase()} (bed ${j.bed + 1})` : 'Looking over the beds';
+    const what = j.task === 'harvest' && j.bed !== undefined ? `Harvesting ${ITEMS[state.beds[j.bed].crop].name.toLowerCase()} (plot ${j.bed + 1})`
+      : j.task === 'plant' && j.bed !== undefined ? `Planting ${ITEMS[state.beds[j.bed].crop].name.toLowerCase()} (plot ${j.bed + 1})` : 'Looking over the plots';
     return { title: 'Tending the farm', phase: what };
   }
-  if (j.kind === 'cook') return { title: `Cooking ${ITEMS[j.dish].name}`, phase: 'At the Kitchen' };
+  if (j.kind === 'cook') return { title: `Cooking ${ITEMS[j.dish].name}`, phase: 'At the kitchen' };
   if (j.kind === 'chain') return { title: 'Chain', phase: '' };
-  if (j.kind === 'enchant') return { title: `Enchanting: ${ENCHANT_TARGETS.find((t) => t.id === j.target)!.name}`, phase: `At the Sanctum · tier ${j.tier} ${POOL_NAMES[j.pool].toLowerCase()}` };
+  if (j.kind === 'enchant') return { title: `Enchanting: ${ENCHANT_TARGETS.find((t) => t.id === j.target)!.name}`, phase: `At the sanctum · tier ${j.tier} ${POOL_NAMES[j.pool].toLowerCase()}` };
   if (j.kind === 'explore') {
     const [f, t] = exploredCount(state, j.area);
     if (foraging(state, j.area)) return { title: `Foraging ${areaPlace(j.area)}`, phase: j.area === 1 ? 'Berries and odds and ends' : 'Odds and ends' };
@@ -310,7 +310,7 @@ function jobTitle(): { title: string; phase: string } {
     return { title: `Fighting: ${e.name}s`, phase };
   }
   const r = recipeById(j.recipe);
-  return { title: r.name, phase: `At the ${BUILDINGS.find((b) => b.id === r.station)!.name}` };
+  return { title: r.name, phase: `At the ${BUILDINGS.find((b) => b.id === r.station)!.name.toLowerCase()}` };
 }
 
 // How long the current job runs with what's in the Storehouse now. A 24-hour look ahead is too slow for every
@@ -367,6 +367,19 @@ const levelChip = (sk: SkillId | AttrId): string => { const t = trainingFor(sk);
 function unlockLevels(id: SkillId | AttrId, lv: number): number[] {
   if (id === 'leadership') return [...new Set([...SLOTS.map((x) => x.leadership), ...PROJECTS.map((p) => p.leadership ?? 0)])].filter((l) => l > lv).sort((a, b) => a - b).slice(0, 2);
   return isAttr(id) ? [] : nextUnlockLevels(state, id);
+}
+
+/** An outpost's own building: what it pays toward the crew, its extra, and the next level. */
+function outpostBuildingRow(o: (typeof OUTPOSTS)[number]): string {
+  const b = o.building;
+  const lv = buildingLevel(state, o.area);
+  const lock = outpostBuildingLock(state, o.area);
+  const c = buildingCost(state, o.area);
+  const ok = !lock && state.crowns >= c.crowns && canAfford(state, c.items);
+  const now = lv ? `Pays ${crewOffset(state, o)} of the crew's ${upkeepFor(state, o)} crowns a day.` : `Each level pays ${b.perLevel} crowns a day toward the crew (up to 80% of their wage).`;
+  return `<div class="row"><div><div class="name">${gi('built')} ${b.name}${lv ? ` (level ${lv})` : ''}</div><div class="meta">${b.desc} ${now} ${b.extra}</div>
+    ${lock === 'As big as it gets' ? '' : `<div class="cost"><span class="${state.crowns < c.crowns ? 'short' : ''}">${fmt(c.crowns)} crowns</span>, ${costHtml(c.items)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}`}</div>
+    ${lock === 'As big as it gets' ? '<span class="good">Done</span>' : btn(`obuild:${o.area}`, lv ? 'Enlarge' : 'Build', { disabled: !ok, primary: ok && !lv })}</div>`;
 }
 
 /** The skill sheet: how close the next level is, and how to get there. Unlocks show only their level. */
@@ -515,7 +528,7 @@ function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
 function renderFarming(): string {
   if (!state.buildings.plot) {
     const lock = buildingLock(state, 'plot');
-    return `<div class="rows"><p class="hint">Build the Plot (Camp tab) to start Farming${lock ? `: ${lcFirst(lock)}` : ''}. It comes with 3 beds.</p></div>`;
+    return `<div class="rows"><p class="hint">Build the Farm (Camp tab) to start Farming${lock ? `: ${lcFirst(lock)}` : ''}. It comes with 3 plots.</p></div>`;
   }
   const fl = level(state, 'farming');
   const beds = state.beds.map((b, i) => {
@@ -525,19 +538,26 @@ function renderFarming(): string {
     const status = b.plantedAt === null ? '<span class="meta">Empty</span>'
       : state.farmTime >= ready! ? `<span class="good">Ready: ${b.left} to harvest</span>`
         : `<span class="meta">Growing · <span data-bed-left="${i}"></span></span>`;
-    return `<div class="row"><div><div class="name">${ic(crop.id)} Bed ${i + 1}</div><div>${status}</div>
-      <label class="assign">Crop <select data-bed-crop="${i}" aria-label="Crop for bed ${i + 1}">${opts}</select></label></div></div>`;
+    const owner = b.owner !== undefined ? state.hirelings.find((h) => h.id === b.owner) : undefined;
+    if (owner) { // a hireling's plot: they pick the crop for their job
+      const want = plotCrop(state, owner.id);
+      const job = owner.job ? jobTitleFor(owner.job) : 'no job';
+      return `<div class="row"><div><div class="name">${ic(crop.id)} Plot ${i + 1} <span class="meta">· ${owner.name.split(' ')[0]}</span></div><div>${status}</div>
+        <div class="meta">${want ? `${itemName(want, 2)} for ${job}` : `Nothing to grow for ${job}`}. Change it on ${owner.name.split(' ')[0]}'s card (Crew tab).</div></div></div>`;
+    }
+    return `<div class="row"><div><div class="name">${ic(crop.id)} Plot ${i + 1}</div><div>${status}</div>
+      <label class="assign">Crop <select data-bed-crop="${i}" aria-label="Crop for plot ${i + 1}">${opts}</select></label></div></div>`;
   }).join('');
   const bl = bedLock(state);
   const bc = bedCost(state.beds.length);
   const tending = isActive('farm', '');
   return `<div class="rows"><p class="hint">Crops grow while you're away, and wait for you once they're ripe.</p>
     <div class="job-btns">${tending ? '<span class="meta">Tending the farm</span>' : btn('farm', 'Tend the farm', { primary: true })}</div>
-    <div class="section-label">Beds (${state.beds.length} of ${maxBeds(fl)})</div>${beds}
-    ${found(state, 'bones') ? `<div class="row"><div><div class="name">${gi('bonemeal')} Use bonemeal when planting</div><div class="meta">${fmt(have(state, 'bonemeal'))} left · a bed planted with it gives a little more</div></div>${btn('bonemeal', state.useBonemeal ? 'On' : 'Off', { primary: state.useBonemeal })}</div>` : ''}
-    <div class="row"><div><div class="name">Dig a new bed</div><div class="cost">${bl === 'All 12 beds built' ? '' : costHtml(bc)}</div>${bl ? `<div class="lock">${bl}</div>` : ''}</div>
+    <div class="section-label">Plots (${state.beds.length} of ${maxBeds(fl)})</div>${beds}
+    ${found(state, 'bones') ? `<div class="row"><div><div class="name">${gi('bonemeal')} Use bonemeal when planting</div><div class="meta">${fmt(have(state, 'bonemeal'))} left · a plot planted with it gives a little more</div></div>${btn('bonemeal', state.useBonemeal ? 'On' : 'Off', { primary: state.useBonemeal })}</div>` : ''}
+    <div class="row"><div><div class="name">Dig a new plot</div><div class="cost">${bl === 'All 12 plots dug' ? '' : costHtml(bc)}</div>${bl ? `<div class="lock">${bl}</div>` : ''}</div>
       ${btn('bed', 'Dig', { disabled: !!bl || !canAfford(state, bc) })}</div>
-    <div class="section-label">At the Plot</div>${learnLast(RECIPES.filter((r) => r.skill === 'farming' && (!r.needsFound || found(state, r.needsFound))).sort((a, b) => a.level - b.level).map(recipeRow))}</div>`;
+    <div class="section-label">At the farm</div>${learnLast(RECIPES.filter((r) => r.skill === 'farming' && (!r.needsFound || found(state, r.needsFound))).sort((a, b) => a.level - b.level).map(recipeRow))}</div>`;
 }
 
 function renderCooking(): string {
@@ -813,7 +833,7 @@ function renderMagic(): string {
   const pools = (Object.keys(POOL_NAMES) as PoolId[]).map((p) => `<option value="${p}"${ui.enchPool === p ? ' selected' : ''}>${POOL_NAMES[p]}</option>`).join('');
   const tiers = Array.from({ length: maxTier }, (_, i) => `<option value="${i + 1}"${ui.enchTier === i + 1 ? ' selected' : ''}>Tier ${i + 1}</option>`).join('');
   const lock = enchantLock(state, ui.enchTarget, ui.enchPool, ui.enchTier);
-  const stock = rawOfTier(state, ui.enchPool, ui.enchTier).map((x) => `${fmt(x.have)} ${ITEMS[x.item].name}`).join(', ') || 'nothing of this tier';
+  const stock = rawOfTier(state, ui.enchPool, ui.enchTier).map((x) => `${fmt(x.have)} ${itemName(x.item, Math.floor(x.have)).toLowerCase()}`).join(', ') || 'nothing of this tier';
   const active = state.job?.kind === 'enchant';
   const list = owned.map((t) => {
     const E = state.enchant[t.id] ?? 0;
@@ -854,7 +874,7 @@ function renderCombat(): string {
     const lock = waiting ? equipLock(state, slot, waiting.id) : null;
     return `<div class="gear-line"><span class="meta">${slot}</span> <span>${worn ? ITEMS[gearItem(worn, slot)].name : 'Nothing yet'}</span>${waiting && lock ? ` <span class="meta">· ${ITEMS[gearItem(waiting.id, slot)].name.toLowerCase()} waiting: ${lock.toLowerCase()}</span>` : ''}</div>`;
   }).join('');
-  const food = foods().filter((f) => have(state, f) >= 1).map((f) => `${fmt(have(state, f))} ${ITEMS[f].name.toLowerCase()} (heals ${dishHeal(f).toFixed(1)})`).join(', ');
+  const food = foods().filter((f) => have(state, f) >= 1).map((f) => `${fmt(have(state, f))} ${itemName(f, Math.floor(have(state, f))).toLowerCase()} (heals ${dishHeal(f).toFixed(1)})`).join(', ');
   const armed = !!state.equip.Weapon;
   const areas = nextLockedOnly(ENEMIES, (e) => !!fightLock(state, e.area) && fightLock(state, e.area) !== 'Wield a weapon first').map((e) => {
     const raw = fightLock(state, e.area);
@@ -908,7 +928,7 @@ function renderCommissions(): string {
     ? state.board.list.map((c) => {
       const lock = deliverLock(state, c);
       const rc = rerollCost(c);
-      return `<div class="row${c.rush ? ' rush' : ''}"><div><div class="name">${c.rush ? '<span class="badge">Rush · until Evening</span> ' : ''}${ic(c.item)} ${c.qty} × ${ITEMS[c.item].name}</div>
+      return `<div class="row${c.rush ? ' rush' : ''}"><div><div class="name">${c.rush ? '<span class="badge">Rush · until Evening</span> ' : ''}${ic(c.item)} ${c.qty} ${itemName(c.item, c.qty).toLowerCase()}</div>
         <div class="meta">Pays ${fmt(c.reward)} crowns · you have ${fmt(have(state, c.item))}</div></div>
         <div class="job-btns">${btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock })}${btn(`reroll:${c.id}`, `Reroll (${rc})`, { disabled: state.crowns < rc })}</div></div>`;
     }).join('')
@@ -984,10 +1004,28 @@ function crewOutput(h: GameState['hirelings'][number]): string {
   const c = crewOut.get(h.id);
   if (c && c.key === key && now - c.at < 30_000) return c.text;
   const out = h.job && !h.unpaid ? hirelingOutput(state, h.id) : [];
-  const rate = (o: { item: ItemId; perHour: number }) => o.perHour >= 1 ? `${fmt(o.perHour)} ${ITEMS[o.item].name.toLowerCase()} an hour` : `1 ${ITEMS[o.item].name.toLowerCase()} every ${hrs(3600 / o.perHour)}`;
+  const rate = (o: { item: ItemId; perHour: number }) => o.perHour >= 1 ? `${fmt(o.perHour)} ${itemName(o.item, Math.floor(o.perHour)).toLowerCase()} an hour` : `1 ${itemName(o.item, 1).toLowerCase()} every ${hrs(3600 / o.perHour)}`;
   const text = out.length ? `About ${out.map(rate).join(' and ')}` : '';
   crewOut.set(h.id, { key, at: now, text });
   return text;
+}
+
+/** A hireling's plots: how many of the Farm's plots are theirs to grow what their job needs. */
+function plotsPicker(h: GameState['hirelings'][number]): string {
+  if (!state.buildings.plot || !state.beds.length) return '';
+  const mine = plotsOf(state, h.id).length;
+  const free = state.beds.filter((b) => b.owner === undefined).length;
+  const want = plotCrop(state, h.id);
+  const opts = Array.from({ length: mine + free + 1 }, (_, n) => `<option value="${n}"${n === mine ? ' selected' : ''}>${n}</option>`).join('');
+  return `<label class="assign">Plots <select data-plots="${h.id}" aria-label="Plots for ${h.name}">${opts}</select>${mine && want ? `<span class="meta">growing ${itemName(want, 2).toLowerCase()}</span>` : ''}</label>`;
+}
+
+/** A job's name for a sentence: "crispy shrimp hash", "rope", "the kitchen". */
+function jobTitleFor(j: NonNullable<GameState['job']>): string {
+  if (j.kind === 'chain') return j.chain === 'kitchen' ? 'the kitchen' : j.item ? itemName(j.item, 2).toLowerCase() : 'their job';
+  if (j.kind === 'cook') return itemName(j.dish, 2).toLowerCase();
+  if (j.kind === 'craft') return recipeById(j.recipe).name.toLowerCase();
+  return 'their job';
 }
 
 function renderHirelings(): string {
@@ -1005,8 +1043,8 @@ function renderHirelings(): string {
     return `<div class="row"><div><div class="name">${gi('hireling')} ${h.name} <span class="meta">· ${hirelingTitle(h)}, level ${hirelingLevel(h)}</span></div><div class="crew-status">${status}</div>${crewOutput(h) ? `<div class="meta crew-out">${crewOutput(h)}</div>` : ''}
       <div class="bar"><i style="width:${Math.round(hirelingLevelProgress(h) * 100)}%"></i></div>
       <div class="meta">${details}</div><div class="meta">${h.name.split(' ')[0]} ${h.story}.</div>
-      <div class="assign">Job ${pick}</div>
-      ${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? (() => { const item = h.job.item; const cur = h.chainTarget ?? makeTarget(item); const opts = [...new Set([5, 10, 25, 50, 100, 200, 400, 800, cur])].sort((a, b) => a - b); return `<label class="assign">Stop at <select data-chain-target="${h.id}" aria-label="Stock target for ${h.name}">${opts.map((n) => `<option value="${n}"${cur === n ? ' selected' : ''}>${n} ${ITEMS[item].name.toLowerCase()}</option>`).join('')}</select></label>`; })() : ''}</div>
+      <div class="assign">Job ${pick}</div>${plotsPicker(h)}
+      ${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? (() => { const item = h.job.item; const cur = h.chainTarget ?? makeTarget(item); const opts = [...new Set([5, 10, 25, 50, 100, 200, 400, 800, cur])].sort((a, b) => a - b); return `<label class="assign">Stop at <select data-chain-target="${h.id}" aria-label="Stock target for ${h.name}">${opts.map((n) => `<option value="${n}"${cur === n ? ' selected' : ''}>${n} ${itemName(item, n).toLowerCase()}</option>`).join('')}</select></label>`; })() : ''}</div>
       <div class="job-btns">${state.carts > 0 ? hirelingHasCart(state, state.hirelings.indexOf(h)) ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : ''}
       ${h.unpaid ? btn(`paynow:${h.id}`, `Pay ${dailyWage(state, !!mealFor(state), wageTier(h))}`, { disabled: state.crowns < dailyWage(state, !!mealFor(state), wageTier(h)), primary: state.crowns >= dailyWage(state, !!mealFor(state), wageTier(h)) }) : ''}</div></div>`;
   }).join('');
@@ -1057,11 +1095,17 @@ function renderTown(): string {
       ${rl === 'Every road is paved' ? '<span class="good">Done</span>' : btn('road', 'Pave', { disabled: !!rl || state.crowns < rc.crowns || !canAfford(state, rc.items) })}</div>` : '';
   const outposts = OUTPOSTS.filter((o) => outpostVisible(state, o)).map((o) => {
     const op = state.outposts[o.area];
-    const crew = `A crew carries about ${o.haulPerHour} items an hour home for ${o.upkeep} crowns a day, paid each Morning.`;
+    const crew = `A crew carries about ${fmt(haulRate(state, o))} items an hour home for ${upkeepFor(state, o)} crowns a day, paid each Morning.`;
     if (op) {
       const waiting = outpostStock(state, o.area);
-      return `<div class="row done"><div><div class="name">${gi('camp')} ${o.name}</div><div class="meta">Your trips ${areaPlace(o.area)} end here. ${crew}</div>
-        <div class="meta">${waiting >= 1 ? `Waiting to be carried home: ${fmt(waiting)} items.` : 'Nothing waiting.'}</div>${op.unpaid ? '<div class="lock">The crew is unpaid and has stopped carrying.</div>' : ''}</div><span class="good">Built</span></div>`;
+      const lv = outpostLevel(state, o.area);
+      const ul = upgradeLock(state, o.area);
+      const uc = outpostUpgradeCost(state, o.area);
+      const canUp = !ul && state.crowns >= uc.crowns && canAfford(state, uc.items);
+      return `<div class="row"><div><div class="name">${gi('camp')} ${o.name}${lv ? ` (level ${lv})` : ''}</div><div class="meta">Your trips ${areaPlace(o.area)} end here. ${crew}</div>
+        <div class="meta">${waiting >= 1 ? `Waiting to be carried home: ${fmt(waiting)} items.` : 'Nothing waiting.'}</div>${op.unpaid ? '<div class="lock">The crew is unpaid and has stopped carrying.</div>' : ''}
+        ${ul === 'As big as it gets' ? '' : `<div class="meta">Level ${lv + 1}: the crew carries ${fmt(o.haulPerHour / 2)} more an hour, and the walk is a little shorter.</div><div class="cost"><span class="${state.crowns < uc.crowns ? 'short' : ''}">${fmt(uc.crowns)} crowns</span>, ${costHtml(uc.items)}</div>${ul ? `<div class="lock">${ul}</div>` : ''}`}</div>
+        ${ul === 'As big as it gets' ? '<span class="good">Done</span>' : btn(`outpostup:${o.area}`, 'Enlarge', { disabled: !canUp })}</div>${outpostBuildingRow(o)}`;
     }
     const lock = outpostLock(state, o.area);
     const ok = !lock && state.crowns >= o.crowns && canAfford(state, o.items);
@@ -1355,7 +1399,7 @@ function jobNote(j: NonNullable<GameState['job']>): string {
   if (j.kind === 'gather') { const n = nodeById(j.node); return `${ITEMS[n.item].name} · tier ${n.rung}`; }
   if (j.kind === 'craft') { const r = recipeById(j.recipe); return `${SKILLS.find((x) => x.id === r.skill)!.name} ${r.level} · tier ${r.rung}`; }
   if (j.kind === 'cook') return 'Feeds the crew';
-  if (j.kind === 'farm') return 'Plants and harvests your beds';
+  if (j.kind === 'farm') return 'Plants and harvests your plots';
   if (j.kind === 'chain') return j.chain === 'make' ? 'Gathers and makes everything it needs' : CHAINS.find((c) => c.id === j.chain)!.desc;
   if (j.kind === 'trade') return 'Works a market stall each Morning';
   return '';
@@ -1560,6 +1604,8 @@ function act(a: string): void {
     case 'reroll': err = reroll(state, Number(x)); break;
     case 'project': err = buildProject(state, x as ProjectId); break;
     case 'outpost': err = buildOutpost(state, Number(x)); break;
+    case 'outpostup': err = upgradeOutpost(state, Number(x)); break;
+    case 'obuild': err = upgradeBuilding(state, Number(x)); break;
     case 'trophy': err = displayTrophy(state, x); break;
     case 'turnaway': turnAway(state, Math.floor(state.time / 600)); break;
     case 'paynow': err = payNow(state, Number(x)); break;
@@ -1663,6 +1709,12 @@ document.addEventListener('change', (e) => {
   const buffSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-buff]');
   if (buffSel) {
     const err = setBuff(state, buffSel.dataset.buff as BuffId, buffSel.value === '' ? null : Number(buffSel.value));
+    if (err) log(state, err, Date.now());
+    saveLocal(state); render(); return;
+  }
+  const plotsSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-plots]');
+  if (plotsSel) {
+    const err = setPlots(state, Number(plotsSel.dataset.plots), Number(plotsSel.value));
     if (err) log(state, err, Date.now());
     saveLocal(state); render(); return;
   }

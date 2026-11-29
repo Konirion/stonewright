@@ -139,6 +139,27 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   moonpearl: { id: 'moonpearl', name: 'Moonpearl', tab: 'fishing', icon: '🌕' },
 };
 
+/**
+ * Item names with a number in front (writing style: "4 bronze bars", "1 softwood log"). A name in ITEMS is the
+ * label form. Names that are already plural or a mass noun ("Softwood logs", "Clay") get a singular for counts
+ * of one; countable singular names ("Bronze bar") get a plural.
+ */
+const ONE: Partial<Record<ItemId, string>> = {
+  potato: 'Potato', tomato: 'Tomato', berries: 'Wild berry', softwood: 'Softwood log', hardwood: 'Hardwood log', exotic: 'Teak log',
+  planks: 'Softwood plank', hardPlanks: 'Hardwood plank', exoticPlanks: 'Teak plank', bricks: 'Brick', firebricks: 'Firebrick',
+  rivets: 'Bronze rivet', nails: 'Iron nail', hinges: 'Steel hinge', gears: 'Titanium gear', bearings: 'Cobalt bearing', pipes: 'Iron pipe',
+  lures: 'Silver lure', doses: 'Potion dose', bones: 'Bone', tunaCroquettes: 'Tuna Croquette',
+};
+const COUNTABLE = /( bar| sword| platebody| shield| helm|apphire| ruby| fang| hide| ear| scale|pearl|^Ruby|^Sapphire)$/;
+const plural = (name: string): string => (name.endsWith('y') && !/[aeiou]y$/.test(name) ? `${name.slice(0, -1)}ies` : `${name}s`);
+/** An item's name for `n` of it: "Bronze bar" / "Bronze bars", "Softwood log" / "Softwood logs". */
+export function itemName(id: ItemId, n: number): string {
+  const name = ITEMS[id].name;
+  const one = Math.abs(n - 1) < 1e-9;
+  if (one) return ONE[id] ?? name;
+  return COUNTABLE.test(name) ? plural(name) : name;
+}
+
 export type ToolSlot = 'pickaxe' | 'axe';
 /** Fishing tools live on a small tool belt, one per fish type (Gathering ladders: Fishing). */
 export type FishToolId = 'net' | 'rod' | 'driftNet';
@@ -275,7 +296,7 @@ export const BUILDINGS: BuildingDef[] = [
   { id: 'sawpit', name: 'Sawpit', desc: 'Saw logs into planks. Construction trains here.', cost: { stone: 20, softwood: 30 } },
   { id: 'anvil', name: 'Anvil', desc: 'Forge bars into parts and tools.', cost: { stone: 40, bronzeBar: 3, planks: 10 }, requires: 'furnace' },
   // Iron age (Skills and unlocks): Plot (nails and planks), Dock (nails and flax cord, Farming 5).
-  { id: 'plot', name: 'Plot', desc: 'Three farm beds. Opens Farming.', cost: { nails: 50, planks: 40, stone: 40 }, skills: { mining: 10, smithing: 10, woodcutting: 5 } },
+  { id: 'plot', name: 'Farm', desc: 'Three plots to grow crops in. Opens Farming.', cost: { nails: 50, planks: 40, stone: 40 }, skills: { mining: 10, smithing: 10, woodcutting: 5 } },
   { id: 'dock', name: 'Dock', desc: 'Opens Fishing.', cost: { nails: 80, cord: 20, planks: 40 }, skills: { farming: 5 }, requires: 'plot' },
   // Steel age: Kitchen (steel hinges, bricks, planks).
   { id: 'kitchen', name: 'Kitchen', desc: 'Opens Cooking. Hirelings eat your food instead of eating at the Inn.', cost: { hinges: 16, bricks: 40, planks: 60 }, skills: { smithing: 20 }, requires: 'dock' },
@@ -416,8 +437,8 @@ export const CHAINS: ChainDef[] = [
   { id: 'make', name: 'Making', desc: 'Gathers and makes everything the product needs, up to the stock you set.' },
 ];
 /** Where a make job stops by default: bars and parts 100, planks 200, gear 5, dishes 50 (you can change it). */
-export const SMELTER_BAR_TARGET = 100;
-export const SAWYER_PLANK_TARGET = 200;
+export const BAR_TARGET = 100;
+export const PLANK_TARGET = 200;
 export const GEAR_TARGET = 5;
 export const DISH_TARGET = 50;
 

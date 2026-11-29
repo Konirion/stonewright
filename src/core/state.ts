@@ -24,7 +24,7 @@ export type Job =
       packed?: boolean; ko?: boolean; then?: Job | null; /** The area's boss is the one in front of you. */ boss?: boolean };
 
 /** A farm bed: its chosen crop, when it was planted (game seconds) and how many items are left to harvest. */
-export interface Bed { crop: ItemId; plantedAt: number | null; left: number }
+export interface Bed { crop: ItemId; plantedAt: number | null; left: number; /** A hireling's plot: only they tend it, and they pick its crop. */ owner?: number }
 
 export interface Commission { id: number; item: ItemId; qty: number; reward: number; /** Market Hall rush order: 1.5× reward, gone at Evening. */ rush?: boolean }
 
@@ -170,7 +170,7 @@ export interface GameState {
   /** Journal: how much of each thing you've gathered, made, cooked or beaten (quests and diaries read it). */
   tally: Record<string, number>;
   /** Outposts by area: stock waiting for the crew to carry home, and whether today's wage went unpaid. */
-  outposts: Record<number, { stock: Partial<Record<ItemId, number>>; unpaid?: boolean }>;
+  outposts: Record<number, { stock: Partial<Record<ItemId, number>>; unpaid?: boolean; /** Upgrades past the first build, 0 to 5. */ level?: number; /** The outpost's own building (Harbour, Dive Crew), 0 to 5. */ building?: number }>;
   /** Journal: research done, area diaries finished, secrets found. */
   research: string[];
   diaries: number[];

@@ -66,3 +66,17 @@ describe('Hauling and storage', () => {
     expect(r1(toolPower(1, 40))).toBe(2.4);
   });
 });
+
+describe('Item names with a count', () => {
+  it('pluralise countable names and singularise plural ones', async () => {
+    const { itemName } = await import('../src/core/data');
+    expect(itemName('bronzeBar', 4)).toBe('Bronze bars');
+    expect(itemName('bronzeBar', 1)).toBe('Bronze bar');
+    expect(itemName('bronzeBody', 2)).toBe('Bronze platebodies');
+    expect(itemName('ruby', 3)).toBe('Rubies');
+    expect(itemName('softwood', 1)).toBe('Softwood log');
+    expect(itemName('softwood', 20)).toBe('Softwood logs');
+    expect(itemName('clay', 20)).toBe('Clay'); // a mass noun stays as it is
+    expect(itemName('bricks', 1)).toBe('Brick');
+  });
+});

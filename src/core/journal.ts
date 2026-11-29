@@ -157,7 +157,7 @@ export function researchAmount(s: GameState, kind: ResearchEffect['kind'], skill
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'] as const;
 export type Season = (typeof SEASONS)[number];
 export const SEASON_TEXT: Record<Season, string> = {
-  Spring: 'Beds planted in spring grow 10% faster and give one more.',
+  Spring: 'Plots planted in spring grow 10% faster and give one more.',
   Summer: 'Fishing is 10% faster.',
   Autumn: 'Woodcutting is 10% faster.',
   Winter: 'Mining is 10% faster, the taproom pays half as much again, and dishes burn less.',
@@ -174,7 +174,7 @@ export const EVENTS: EventDef[] = [
   { id: 'fair', weight: 3, label: 'Fair day', msg: 'The town holds a fair. People are in a buying mood today.' },
   { id: 'tinker', weight: 2, label: 'A tinker in town', msg: 'A travelling tinker is in town, sharpening tools.' },
   { id: 'storm', weight: 2, label: 'Stormy', msg: 'A storm rolls in off the hills. The fish go deep.' },
-  { id: 'warmRain', weight: 2, label: 'Warm rain', msg: 'Warm rain overnight. The beds look heavy this morning.' },
+  { id: 'warmRain', weight: 2, label: 'Warm rain', msg: 'Warm rain overnight. The crops look heavy this morning.' },
   { id: 'ghostLight', weight: 0, label: 'The ghost light', msg: '' }, // a secret's return, never rolled
 ];
 export const EVENT_CHANCE = 0.2; // per in-game day

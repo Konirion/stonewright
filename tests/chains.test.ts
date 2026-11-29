@@ -152,3 +152,39 @@ describe('Chains vs reassigning by hand', () => {
     expect(DAY_S).toBe(1200);
   });
 });
+
+describe('Plots for hirelings', () => {
+  function farm(): GameState {
+    const s = base();
+    s.buildings = { ...s.buildings, plot: true };
+    s.beds = [0, 1, 2, 3].map(() => ({ crop: 'potato' as const, plantedAt: null, left: 0 }));
+    return s;
+  }
+
+  it('a hireling tends only their own plots; you tend the rest', async () => {
+    const { setPlots, plotsOf, pickFarmTask } = await import('../src/core/engine');
+    const s = farm();
+    expect(setPlots(s, 1, 2)).toBeNull();
+    expect(plotsOf(s, 1)).toEqual([2, 3]); // the last ones first
+    expect(pickFarmTask(s, 1)?.bed).toBe(2);
+    expect(pickFarmTask(s)?.bed).toBe(0); // yours
+    expect(setPlots(s, 1, 9)).toMatch(/Not enough/);
+    expect(setPlots(s, 1, 0)).toBeNull();
+    expect(plotsOf(s, 1)).toEqual([]);
+  });
+
+  it('their plots grow what their job needs: flax for cord, and they make the cord', async () => {
+    const { setPlots, plotCrop } = await import('../src/core/engine');
+    const s = farm();
+    s.xp.farming = 1e5;
+    s.xp.crafting = 1e5;
+    s.buildings = { ...s.buildings, bench: true };
+    expect(assign(s, 1, 'chain:make:cord')).toBeNull();
+    setPlots(s, 1, 2);
+    expect(plotCrop(s, 1)).toBe('flax');
+    advance(s, 8 * HOUR);
+    expect(s.beds[2].crop).toBe('flax');
+    expect(s.beds[0].crop).toBe('potato'); // yours are left alone
+    expect(have(s, 'cord')).toBeGreaterThan(0);
+  });
+});
