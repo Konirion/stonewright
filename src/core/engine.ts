@@ -166,6 +166,16 @@ export const metalById = (id: string) => METALS.find((m) => m.id === id)!;
 export const recipeById = (id: string): RecipeDef => RECIPES.find((r) => r.id === id)!;
 const SKILL_NAME = SKILL_LABEL;
 
+/**
+ * The action floor (design doc: Levels and XP, The 2-second floor): no action is faster than 2 s. Speed past
+ * that turns into more per action at the same rate, so a 1 s action becomes a 2 s action that gives twice as much.
+ */
+export const MIN_ACTION_S = 2;
+/** How much one action gives at a raw time of `t` seconds: 1 down to the floor, then 2 / t. */
+export const floorMult = (t: number): number => Math.max(1, MIN_ACTION_S / t);
+/** One gathering action's raw time, before the floor (a frenzy is faster). */
+const gatherRaw = (s: GameState, n: NodeDef, j: { frenzy?: number }): number => gatherTime(s, n) / (j.frenzy && biting(s, n) ? FRENZY.speed : 1);
+
 export function recipeTime(s: GameState, r: RecipeDef): number {
   return actionTime(r.base, r.rung) / speedFor(s, r.skill);
 }
@@ -346,10 +356,10 @@ function baseStepDuration(s: GameState, job: Job): number {
     case 'gather': {
       const n = nodeById(job.node);
       if (job.phase !== 'gather') return tripTime(n.rung) / 2;
-      return gatherTime(s, n) / (job.frenzy && biting(s, n) ? FRENZY.speed : 1);
+      return Math.max(MIN_ACTION_S, gatherRaw(s, n, job));
     }
     case 'craft':
-      return recipeTime(s, recipeById(job.recipe));
+      return Math.max(MIN_ACTION_S, recipeTime(s, recipeById(job.recipe)));
     case 'trade':
     case 'chain':
       return DAY_SECONDS;
@@ -528,7 +538,8 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         j.short = undefined;
       } else if (j.phase === 'gather') {
         // Hirelings have no levels, so no yield bonus and no skill XP (Hirelings: what they do).
-        const got = rules.player ? gatherYield(s, n) : 1;
+        const extra = floorMult(gatherRaw(s, n, j)); // past the 2 s floor, speed becomes yield
+        const got = (rules.player ? gatherYield(s, n) : 1) * extra;
         // Drop as you go (you only): no hauling, so no trips home, just XP.
         if (!(rules.player && s.dropMode)) w.pack[n.item] = (w.pack[n.item] ?? 0) + got;
         tally(s, n.item, got);
@@ -559,7 +570,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         }
         if (n.skill === 'mining' && n.rung >= SAPPHIRE.minRung && level(s, 'mining') >= SAPPHIRE.mining) {
           s.sapphirePity += 1;
-          if (s.sapphirePity >= SAPPHIRE.pity || rollUnder(s, SAPPHIRE.chance * gemMult(s, n.rung, 'sapphire'))) {
+          if (s.sapphirePity >= SAPPHIRE.pity || rollUnder(s, SAPPHIRE.chance * gemMult(s, n.rung, 'sapphire') * extra)) {
             s.sapphirePity = 0;
             s.bank.sapphire = have(s, 'sapphire') + 1;
             tally(s, `gem:sapphire:${n.rung}`);
@@ -568,7 +579,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         }
         if (n.skill === 'mining' && n.rung >= RUBY.minRung && level(s, 'mining') >= RUBY.mining) {
           s.rubyPity += 1;
-          if (s.rubyPity >= RUBY.pity || rollUnder(s, RUBY.chance * gemMult(s, n.rung, 'ruby'))) {
+          if (s.rubyPity >= RUBY.pity || rollUnder(s, RUBY.chance * gemMult(s, n.rung, 'ruby') * extra)) {
             s.rubyPity = 0;
             s.bank.ruby = have(s, 'ruby') + 1;
             tally(s, `gem:ruby:${n.rung}`);
@@ -576,8 +587,8 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
           }
         }
         if (rules.player) {
-          addXp(s, n.skill, xpPerAction(n.rung));
-          addStrength(s, 0.1 * xpPerAction(n.rung)); // Strength: 10% of every gathering action's XP
+          addXp(s, n.skill, xpPerAction(n.rung) * extra);
+          addStrength(s, 0.1 * xpPerAction(n.rung) * extra); // Strength: 10% of every gathering action's XP
         }
         if (packCount(w) >= rules.carry) { j.phase = 'back'; j.short = undefined; }
       } else {
@@ -594,10 +605,14 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       if (dt < need) { j.t += dt; dt = 0; break; }
       dt -= need;
       j.t = 0;
-      pay(s, r.inputs);
-      const outputs = r.brewTier
+      // Past the 2 s floor one action works a bigger batch, as far as the materials go.
+      const afford = Math.min(...(Object.entries(r.inputs) as [ItemId, number][]).map(([k, v]) => (v > 0 ? have(s, k) / v : Infinity)));
+      const batch = Math.max(1, Math.min(floorMult(recipeTime(s, r)), afford));
+      pay(s, Object.fromEntries((Object.entries(r.inputs) as [ItemId, number][]).map(([k, v]) => [k, v * batch])));
+      const one = r.brewTier
         ? { doses: (0.5 + 0.01 * level(s, 'herblore')) * 1.2 ** (r.brewTier - 1) * (r.brewMult ?? 1) * (1 + researchAmount(s, 'doses')) }
         : r.outputs;
+      const outputs = Object.fromEntries((Object.entries(one) as [ItemId, number][]).map(([k, v]) => [k, v * batch]));
       for (const [k, v] of Object.entries(outputs) as [ItemId, number][]) {
         s.bank[k] = have(s, k) + v;
         tally(s, k, v);
@@ -609,7 +624,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         s.board.refreshIdx = -1; // the clock posts the first commissions on its next step
         log(s, `A trader in town admires your ${ITEMS[Object.keys(r.outputs)[0] as ItemId].name.toLowerCase()}. The commission board is open.`);
       }
-      if (rules.player) addXp(s, r.skill, xpPerAction(r.rung) * (r.xpMult ?? 1));
+      if (rules.player) addXp(s, r.skill, xpPerAction(r.rung) * (r.xpMult ?? 1) * batch);
       if (r.group === 'gear') checkQuests(s);
     }
   }

@@ -136,3 +136,29 @@ describe('Bronze age bootstrap', () => {
     expect(s.lastTick).toBe(10 * 3600 * 1000);
   });
 });
+
+describe('The 2-second action floor', () => {
+  it('stops actions at 2 s and turns the extra speed into yield, at the same rate', async () => {
+    const { MIN_ACTION_S, floorMult, gatherTime, gatherYield, nodeById, setJob, tick } = await import('../src/core/engine');
+    const { newGame } = await import('../src/core/state');
+    const s = newGame(0);
+    s.tools.pickaxe = { tier: 5, plus: 60 }; // absurdly fast, well under the floor
+    const n = nodeById('stone');
+    const raw = gatherTime(s, n);
+    expect(raw).toBeLessThan(MIN_ACTION_S);
+    expect(floorMult(raw)).toBeCloseTo(MIN_ACTION_S / raw, 9);
+    s.dropMode = true; // no trips: every second is gathering
+    setJob(s, { kind: 'gather', node: 'stone', phase: 'gather', t: 0 });
+    while (s.job?.kind === 'gather' && s.job.phase !== 'gather') tick(s, 0.5); // the walk out comes first
+    if (s.job?.kind === 'gather') s.job.t = 0;
+    const before = s.tally.stone ?? 0;
+    const y = gatherYield(s, n);
+    s.xp.mining = 1e12; // level 100 from the start, so the yield bonus doesn't change mid-test
+    const y100 = gatherYield(s, n);
+    tick(s, 600);
+    const got = (s.tally.stone ?? 0) - before;
+    const actions = Math.floor(600 / MIN_ACTION_S);
+    expect(y100).toBeGreaterThan(y);
+    expect(got).toBeCloseTo(actions * floorMult(gatherTime(s, n)) * y100, 3); // same items as 600 / raw actions
+  });
+});

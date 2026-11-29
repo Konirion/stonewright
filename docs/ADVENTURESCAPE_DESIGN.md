@@ -461,6 +461,8 @@ Derived readouts: Carry (pack × Strength), Max hit (weapon × Strength), Combat
 
 At 99 and 99 a Pack Frame is still 83% efficient in the last area, so the Handcart is no longer forced and later vehicles only add streaming income. If that is too soft, halve Agility's effect or move Strength's cap down.
 
+**The 2-second floor (added 2026-11-29).** No gathering or crafting action takes less than 2 seconds. Speed past that turns into more per action at the same rate: an action that would take 1 second takes 2 and gives twice as much (items, XP, Strength, and the chance of a gem), so throughput is unchanged. A crafting action works a bigger batch the same way, as far as the materials go. Hirelings get the same conversion. The gathering row shows it as "2.0 s each, ×1.4 yield". It only matters late, once tools, workbenches and Legacy stack up.
+
 ## Storage and offline
 
 Early on, storage fills in under an hour and limits you. Later, high-tier materials arrive slowly enough that the 4-hour offline limit is what binds. Storage only matters while you are limited by it, so the crossover is a design target.
@@ -483,6 +485,8 @@ cap(n) = 200 \times 1.09^n \qquad \text{storage binds while } cap(n) < itemsPerH
 | 9 Orichalcum | 119 | 1.69 h | 11 | 516 |
 
 Items per hour assume 85% efficiency. Bronze storage binds for 27 upgrades, but Orichalcum is limited by the offline cap after only 11. Tune the base cap per pool if you want that crossover earlier or later.
+
+**Away alerts (added 2026-11-29).** With alerts on (gear menu), leaving the game sends a small push server the times things are expected to happen in the next four hours: a Storehouse item fills, your job stops, a hireling stops, and time away stops counting. Coming back cancels them. The farm gets one alert of its own for the next bed to be ready, counting any beds that finish within 15 minutes after it, so a full farm doesn't send five alerts. It can be later than four hours, since crops keep growing, and there's none while you, a farmhand or the kitchen hand is tending the farm.
 
 ## Camps, tools, Workshop and hirelings
 

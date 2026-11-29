@@ -2,7 +2,7 @@
 // (a storehouse item fills, your job ends, a hireling stops) and when time away stops counting.
 // The UI sends these times to the push server when the game goes into the background.
 import { ITEMS, type ItemId } from './data';
-import { have, itemCap, nodeById, recipeById } from './engine';
+import { bedReadyAt, have, itemCap, nodeById, recipeById } from './engine';
 import { deserialize, serialize, type GameState } from './state';
 import { advance, offlineLimit } from './town';
 import { foraging } from './explore';
@@ -28,6 +28,34 @@ const hoursMins = (sec: number): string => {
   const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
   return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
 };
+
+/** Beds that finish within this long of the first one share its note, so a full farm doesn't buzz five times. */
+const FARM_GROUP_S = 15 * 60;
+
+/**
+ * One note for the farm: when the next bed is ready to harvest, counting any that finish soon after it.
+ * Crops keep growing past the offline limit, so this can be later than the other notes. None when someone
+ * is already tending the farm (you, a farmhand or the kitchen hand), since they'll harvest it.
+ */
+export function farmNote(s: GameState, now: number): AwayNote | null {
+  const tending = s.job?.kind === 'farm' || s.hirelings.some((h) => !h.unpaid && (h.job?.kind === 'farm' || (h.job?.kind === 'chain' && h.job.chain === 'kitchen')));
+  if (tending) return null;
+  const growing = s.beds
+    .map((b) => ({ crop: b.crop, at: bedReadyAt(b) }))
+    .filter((b): b is { crop: ItemId; at: number } => b.at !== null && b.at > s.farmTime)
+    .sort((a, b) => a.at - b.at);
+  if (!growing.length) return null;
+  const group = growing.filter((b) => b.at <= growing[0].at + FARM_GROUP_S);
+  const last = group[group.length - 1].at;
+  const crops = [...new Set(group.map((b) => ITEMS[b.crop].name.toLowerCase()))];
+  const what = crops.length === 1 ? crops[0] : `${crops.slice(0, -1).join(', ')} and ${crops[crops.length - 1]}`;
+  return {
+    at: now + (last - s.farmTime) * 1000,
+    title: group.length === 1 ? 'A bed is ready' : `${group.length} beds are ready`,
+    body: `Your ${what} ${group.length === 1 && !what.endsWith('s') ? 'is' : 'are'} ready to harvest.`,
+    tag: 'farm',
+  };
+}
 
 /** The notes to expect if you leave now. `now` is the real time in ms; the game state is not changed. */
 export function forecast(state: GameState, now: number): AwayNote[] {
@@ -62,6 +90,8 @@ export function forecast(state: GameState, now: number): AwayNote[] {
     }
   }
   notes.splice(MAX_NOTES);
+  const farm = farmNote(state, now);
+  if (farm) notes.push(farm);
   notes.push({ at: now + limit * 1000, title: 'Time away has stopped counting', body: `Stonewright only counts ${hoursMins(limit)} while you're away. Open it to keep things moving.`, tag: 'offline' });
   return notes;
 }

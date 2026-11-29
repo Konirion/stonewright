@@ -64,3 +64,24 @@ describe('Job runway', () => {
     expect(ms).toBeLessThan(250);
   });
 });
+
+describe('Farm alert', () => {
+  it('sends one alert for the next bed, counting beds that finish just after it', async () => {
+    const { farmNote } = await import('../src/core/forecast');
+    const { growthSeconds } = await import('../src/core/engine');
+    const s = newGame(0);
+    const g = growthSeconds('potato');
+    s.farmTime = 1000;
+    s.beds = [
+      { crop: 'potato', plantedAt: 1000 - g + 600, left: 3 } as never, // ready in 10 min
+      { crop: 'potato', plantedAt: 1000 - g + 1200, left: 3 } as never, // 10 min after that: same alert
+      { crop: 'potato', plantedAt: 1000 - g + 7200, left: 3 } as never, // much later: not in this one
+    ];
+    const n = farmNote(s, 0)!;
+    expect(n.title).toBe('2 beds are ready');
+    expect(n.at).toBe(1200 * 1000);
+    expect(n.tag).toBe('farm');
+    s.job = { kind: 'farm', t: 0 }; // you're tending it: no alert
+    expect(farmNote(s, 0)).toBeNull();
+  });
+});

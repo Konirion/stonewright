@@ -2,20 +2,20 @@ import './style.css';
 import { ic, gi, installIconSprite, ICON_CREDITS } from './icons';
 import { pushSupported, notifyOn, enableNotify, disableNotify, loadPush, scheduleAway } from './push';
 import { forecast, jobRunway, type Runway } from '../core/forecast';
-import { howToTrain, nextUnlockLevels, timeToLevel, trainingNow } from '../core/skillinfo';
+import { ATTRS, type AttrId, hirelingOutput, howToTrain, nextUnlockLevels, trainingNow } from '../core/skillinfo';
 import {
   HANDCART, CHAINS, altarCost, ENEMIES, gearItem, strapCost, roadCost, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
 } from '../core/data';
 import {
   UNDER_TIER_PENALTY, agilityLevel, assignCart, buildCart, cartLock, freeCarts, hirelingHasCart, nextCartHolder, youHaveCart, shortcutChance, biting, hirelingLevel, hirelingLevelProgress, hirelingTitle, altarReady, setAltar, altarLock, upgradeAltar, addStrap, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, craftRing, ringLock, ringUpgradeLock, setBuff, upgradeRing, upgradeWorkshop, wearRing, workshopLock, bedLock, bedReadyAt, buyBed, cookLock, cookShort, cookTime, craftFishTool, cropById, fishToolLock, setBedCrop,
-  build, buildingLock, canAfford, craftPack, craftTool, gatherTime, gatherYield, have,
+  build, buildingLock, canAfford, craftPack, craftTool, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult,
   headHome, itemCap, level, log, withArticle, leadershipLevel, hirelingRateFor, HIRELING_CARRY, nodeById, nodeLock, packCapacity, packCount, packLock, recipeById, recipeLock,
   recipeShort, recipeTime, setJob, trialProgress, stepDuration, tiersShort, toolCraftCost, toolCraftLock, toolUpgradeInfo,
   upgradeStorehouse, upgradeTool, upgradeWorkbench, workbenchLock,
 } from '../core/engine';
 import {
-  OFFLINE_LIMIT_S, burnChance, foodPerFish, healFor, levelCost, haulEfficiency, levelProgress, xpForLevel, storageCap, toolPower, tripTime, workbenchSpeed, xpPerAction,
+  OFFLINE_LIMIT_S, burnChance, foodPerFish, healFor, levelCost, haulEfficiency, levelProgress, levelFromXp, xpForLevel, storageCap, toolPower, tripTime, workbenchSpeed, xpPerAction,
 } from '../core/formulas';
 import { buildRoad, roadLock,
   DAY_S, Phase, TAPROOM_PER_LEVEL, advance, boardSlots, taproomIncome, toggleSell, buildProject, displayTrophy,
@@ -59,7 +59,7 @@ const ui = {
   /** The hireling job picker (a sheet from the bottom): whose job, and which skill tab is showing. */
   picker: null as { hireling: number; group: string } | null,
   /** The skill sheet: which skill, and its training options (worked out once when it opens). */
-  skillSheet: null as { skill: SkillId; how: { label: string; perHour: number }[] } | null,
+  skillSheet: null as { skill: SkillId | AttrId; how: { label: string; perHour: number }[] } | null,
 };
 
 // ---------- Layout helpers ----------
@@ -264,12 +264,12 @@ function renderSkills(): string {
       <span>${s.name}${ndot(hasNew((v) => v === skillView(s.id)))}${levelChip(s.id)}</span><span class="lv"><small class="pct">${pct(s.id)}</small> ${lv}</span>
       <div class="bar"><i data-xp="${s.id}"></i></div></button>`;
   }).join('');
-  const lead = `<div class="skill attr" title="${fmt(state.leadership)} XP"><span>Leadership</span><span class="lv"><small class="pct">${pct('leadership')}</small> ${leadershipLevel(state)}</span>
-    <div class="bar"><i data-lead></i></div></div>`;
-  const agi = `<button class="skill skill-nav${ui.explorePage && ui.actionsTab === 'work' ? ' on' : ''}" data-act="explorepage" title="${fmt(state.agility)} XP · ${(shortcutChance(state) * 100).toFixed(1)}% shortcut chance per trip leg"><span>Agility${ndot(hasNew((v) => v === 'explore'))}</span><span class="lv"><small class="pct">${pct('agility')}</small> ${agilityLevel(state)}</span>
+  const lead = `<button class="skill skill-nav attr" data-act="skillinfo:leadership" title="${fmt(state.leadership)} XP"><span>Leadership${levelChip('leadership')}</span><span class="lv"><small class="pct">${pct('leadership')}</small> ${leadershipLevel(state)}</span>
+    <div class="bar"><i data-lead></i></div></button>`;
+  const agi = `<button class="skill skill-nav${ui.explorePage && ui.actionsTab === 'work' ? ' on' : ''}" data-act="explorepage" title="${fmt(state.agility)} XP · ${(shortcutChance(state) * 100).toFixed(1)}% shortcut chance per trip leg"><span>Agility${ndot(hasNew((v) => v === 'explore'))}${levelChip('agility')}</span><span class="lv"><small class="pct">${pct('agility')}</small> ${agilityLevel(state)}</span>
     <div class="bar"><i data-agi></i></div></button>`;
-  const str = `<div class="skill attr" title="${fmt(state.strength)} XP · sets your max hit and adds to your carry"><span>Strength</span><span class="lv"><small class="pct">${pct('strength')}</small> ${strengthLevel(state)}</span>
-    <div class="bar"><i data-str></i></div></div>`;
+  const str = `<button class="skill skill-nav attr" data-act="skillinfo:strength" title="${fmt(state.strength)} XP · sets your max hit and adds to your carry"><span>Strength${levelChip('strength')}</span><span class="lv"><small class="pct">${pct('strength')}</small> ${strengthLevel(state)}</span>
+    <div class="bar"><i data-str></i></div></button>`;
   return `<h2>Skills</h2><div class="list">${rows}${str}${agi}${lead}</div>`;
 }
 
@@ -321,50 +321,75 @@ function currentRunway(): Runway | null {
   return runway.r;
 }
 const hrs = (sec: number): string => (sec < 3600 ? `${Math.max(1, Math.round(sec / 60))} min` : `${(sec / 3600).toFixed(1)} h`);
-// What your current job trains and how fast, worked out like the runway: every 15 s or when the job changes.
-let training: { key: string; at: number; r: ReturnType<typeof trainingNow> } = { key: '', at: 0, r: null };
-function currentTraining(): ReturnType<typeof trainingNow> {
-  const key = state.job ? JSON.stringify({ ...state.job, t: 0, phase: 0, resting: 0, short: 0, biting: 0, frenzy: 0, then: 0, foe: 0, wait: 0, eating: 0 }) : '';
+// What your work trains and how fast: your job, plus your crew (they train Leadership). Worked out like the
+// runway: every 15 s, or at once when your job or a hireling's changes.
+let training: { key: string; at: number; r: ReturnType<typeof trainingNow> | null } = { key: '-', at: 0, r: null };
+const strip = (j: unknown) => (j ? JSON.stringify({ ...(j as object), t: 0, phase: 0, resting: 0, short: 0, biting: 0, frenzy: 0, then: 0, foe: 0, wait: 0, eating: 0 }) : '');
+function currentTraining(): ReturnType<typeof trainingNow> | null {
+  const key = strip(state.job) + state.hirelings.map((h) => strip(queuedJob(h.job)) + (h.unpaid ? 'u' : '')).join('|');
   const now = performance.now();
-  if (key !== training.key || now - training.at > 15_000) training = { key, at: now, r: key ? trainingNow(state) : null };
+  if (key !== training.key || now - training.at > 15_000) training = { key, at: now, r: trainingNow(state) };
   return training.r;
 }
-/** Seconds to this skill's next level if your current job trains it, else null. */
-function trainingFor(sk: SkillId): number | null {
-  const t = currentTraining();
-  if (!t || t.skill !== sk) return null;
-  const sec = timeToLevel(state, sk, t.perHour);
-  return Number.isFinite(sec) ? sec : null;
+const isAttr = (id: string): id is AttrId => ATTRS.some((a) => a.id === id);
+/** A skill's or attribute's name, level and XP. */
+function levelInfo(id: SkillId | AttrId): { name: string; lv: number; xp: number } {
+  if (isAttr(id)) {
+    const xp = state[id];
+    return { name: ATTRS.find((a) => a.id === id)!.name, lv: Math.min(99, levelFromXp(xp)), xp };
+  }
+  return { name: SKILLS.find((x) => x.id === id)!.name, lv: level(state, id), xp: state.xp[id] };
+}
+/** XP an hour from what's going on now, or null when nothing trains it. */
+function rateFor(id: SkillId | AttrId): number | null {
+  const r = currentTraining()?.rates[id];
+  return r && r > 0 ? r : null;
+}
+/** Seconds to the next level at the current rate, or null. Skills count only when your own job trains them. */
+function trainingFor(id: SkillId | AttrId): number | null {
+  if (!isAttr(id) && currentTraining()?.skill !== id) return null;
+  const r = rateFor(id);
+  if (!r) return null;
+  const { lv, xp } = levelInfo(id);
+  const sec = ((xpForLevel(lv + 1) - xp) / r) * 3600;
+  return Number.isFinite(sec) && sec > 0 ? sec : null;
 }
 const pct = (sk: SkillId | string): string => {
   const attr: Record<string, number> = { strength: state.strength, agility: state.agility, leadership: state.leadership };
   const xp = attr[sk] ?? (state.xp as Record<string, number>)[sk];
   return xp === undefined ? '' : `${Math.floor(levelProgress(xp) * 100)}%`;
 };
-const levelChip = (sk: SkillId): string => { const t = trainingFor(sk); return t ? ` <small class="lvl-chip">+1 in ${hrs(t)}</small>` : ''; };
+const levelChip = (sk: SkillId | AttrId): string => { const t = trainingFor(sk); return t ? ` <small class="lvl-chip">+1 in ${hrs(t)}</small>` : ''; };
+
+/** Levels that open something: skills from their recipes and spots, Leadership from hireling slots and chains. */
+function unlockLevels(id: SkillId | AttrId, lv: number): number[] {
+  if (id === 'leadership') return [...new Set([...SLOTS.map((x) => x.leadership), ...CHAINS.map((c) => c.leadership)])].filter((l) => l > lv).sort((a, b) => a - b).slice(0, 2);
+  return isAttr(id) ? [] : nextUnlockLevels(state, id);
+}
 
 /** The skill sheet: how close the next level is, and how to get there. Unlocks show only their level. */
 function renderSkillSheet(): string {
   const sh = ui.skillSheet;
   if (!sh) return '';
   const sk = sh.skill;
-  const name = SKILLS.find((x) => x.id === sk)!.name;
-  const lv = level(state, sk);
-  const xp = state.xp[sk], lo = xpForLevel(lv), hi = xpForLevel(lv + 1);
-  const t = currentTraining();
-  const rate = t && t.skill === sk ? t.perHour : null;
-  const now = rate ? jobTitle().title : null;
-  const tiles = rate ? `<div class="sk-tiles"><div><small>Next level</small><b>${hrs(timeToLevel(state, sk, rate))}</b></div><div><small>XP an hour</small><b>${fmt(rate)}</b></div></div>` : '';
-  const unlocks = nextUnlockLevels(state, sk).map((l) => {
+  const attr = isAttr(sk) ? ATTRS.find((a) => a.id === sk)! : null;
+  const { name, lv, xp } = levelInfo(sk);
+  const lo = xpForLevel(lv), hi = xpForLevel(lv + 1);
+  const trained = attr ? rateFor(sk) : currentTraining()?.skill === sk ? rateFor(sk) : null;
+  const rate = trained;
+  const now = attr ? (rate ? (sk === 'leadership' ? 'Your crew is training this now' : 'Your current job is training this') : 'Nothing is training this right now') : rate ? `Training now: ${jobTitle().title}` : 'Not training this right now';
+  const tiles = rate ? `<div class="sk-tiles"><div><small>Next level</small><b>${hrs(((hi - xp) / rate) * 3600)}</b></div><div><small>XP an hour</small><b>${fmt(rate)}</b></div></div>` : '';
+  const unlocks = unlockLevels(sk, lv).map((l) => {
     const away = rate ? ` · about ${hrs(((xpForLevel(l) - xp) / rate) * 3600)} at this rate` : '';
     return `<div class="sk-row">${gi('unknown')}<span><b>Something new at ${name} ${l}</b><small>${l - lv} level${l - lv === 1 ? '' : 's'} away${away}</small></span></div>`;
   }).join('');
-  const how = !rate ? `<h4>How to train</h4>${sh.how.length ? sh.how.map((o, i) => `<div class="sk-row"><span class="sk-n">${i + 1}</span><span><b>${o.label}</b><small>about ${fmt(o.perHour)} XP an hour</small></span></div>`).join('') : '<p class="empty">Nothing you can do right now trains this. Check what it needs on its page.</p>'}` : '';
+  const how = attr ? `<h4>How it trains</h4><p class="meta">${attr.trains}</p>`
+    : !rate ? `<h4>How to train</h4>${sh.how.length ? sh.how.map((o, i) => `<div class="sk-row"><span class="sk-n">${i + 1}</span><span><b>${o.label}</b><small>about ${fmt(o.perHour)} XP an hour</small></span></div>`).join('') : '<p class="empty">Nothing you can do right now trains this. Check what it needs on its page.</p>'}` : '';
   return `<button class="sheet-back" data-act="pickclose" aria-label="Close" tabindex="-1"></button>
     <div class="sheet" role="dialog" aria-modal="true" aria-label="${name} details">
       <div class="sheet-head"><span class="grip" aria-hidden="true"></span><h3>${name} ${lv}</h3><button class="x" data-act="pickclose" aria-label="Close">✕</button></div>
       <div class="sheet-list sk-body">
-        <div class="meta">${now ? `Training now: ${now}` : 'Not training this right now'}</div>
+        <div class="meta">${now}</div>
         <div class="bar big"><i style="width:${Math.min(100, levelProgress(xp) * 100)}%"></i></div>
         <div class="sk-xp"><span>${fmt(xp - lo)} / ${fmt(hi - lo)} XP · ${pct(sk)}</span><span>${fmt(hi - xp)} to go</span></div>
         ${tiles}
@@ -374,9 +399,9 @@ function renderSkillSheet(): string {
     </div>`;
 }
 
-function openSkillSheet(sk: SkillId): void {
+function openSkillSheet(sk: SkillId | AttrId): void {
   ui.picker = null;
-  ui.skillSheet = { skill: sk, how: currentTraining()?.skill === sk ? [] : howToTrain(state, sk) };
+  ui.skillSheet = { skill: sk, how: isAttr(sk) || currentTraining()?.skill === sk ? [] : howToTrain(state, sk) };
   history.pushState({ picker: true }, '');
   document.body.classList.add('sheet-open');
 }
@@ -471,7 +496,7 @@ function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
         : '';
       const frenzy = state.job?.kind === 'gather' && state.job.node === n.id && state.job.frenzy && biting(state, n);
       const bite = n.bite ? (frenzy ? ' · <span class="good">frenzy!</span>' : biting(state, n) ? ' · <span class="good">biting now</span>' : '') : '';
-      const meta = `Lv ${n.level} · ${t.toFixed(1)} s each${bite}`;
+      const meta = `Lv ${n.level} · ${t < MIN_ACTION_S ? `${MIN_ACTION_S.toFixed(1)} s each, ×${floorMult(t).toFixed(1)} yield` : `${t.toFixed(1)} s each`}${bite}`;
       const tip = `${areaName(n.rung)} · ${xpPerAction(n.rung).toFixed(1)} XP each · yield ×${gatherYield(state, n).toFixed(3)}${n.bite ? ` · bites best in the ${n.bite.toLowerCase()}` : ''}`;
       return `<div class="row${active ? ' active' : ''}${nc(`node:${n.id}`)}" title="${tip}"><div><div class="name">${ic(n.item)} ${n.name}${nt(`node:${n.id}`)}</div>
         <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : slow}</div>
@@ -627,7 +652,8 @@ function renderTools(): string {
     const name = `${TOOL_TIERS[t.tier]} ${TOOL_NAMES[slot].toLowerCase()}${t.plus ? ` +${t.plus}` : ''}`;
     const up = toolUpgradeInfo(state, slot);
     const h = `<div class="row"><div><div class="name">${gi(slot === 'pickaxe' ? 'pickaxe' : 'axe')} ${name}</div>
-      <div class="meta">Power ×${toolPower(t.tier, t.plus).toFixed(3)}${up.lock ? '' : `, next ×${toolPower(t.tier, t.plus + 1).toFixed(3)} · <span class="cost">${costHtml(up.cost)}</span>`}</div>
+      <div class="meta">Power ×${toolPower(t.tier, t.plus).toFixed(3)}${up.lock ? '' : `, next ×${toolPower(t.tier, t.plus + 1).toFixed(3)}`}</div>
+      ${up.lock ? '' : `<div class="meta"><span class="cost">${costHtml(up.cost)}</span></div>`}
       ${up.lock && t.tier > 0 ? `<div class="lock">${up.lock}</div>` : ''}</div>
       ${t.tier > 0 ? btn(`upg:${slot}`, `Upgrade to +${t.plus + 1}`, { disabled: !!up.lock || !canAfford(state, up.cost) }) : ''}</div>`;
     const next = t.tier + 1;
@@ -637,8 +663,8 @@ function renderTools(): string {
       const lock = toolCraftLock(state, slot, next);
       const cost = toolCraftCost(next);
       forge.push([next, `<div class="row"><div><div class="name">Forge a ${TOOL_TIERS[next]} ${TOOL_NAMES[slot].toLowerCase()}</div>
-        <div class="meta">Power ×${toolPower(next, 0).toFixed(3)} · <span class="cost">${costHtml(cost)}</span>
-        ${slot === 'pickaxe' && next <= AREAS.length ? ` · full speed ${areaPlace(next)}` : ''}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+        <div class="meta">Power ×${toolPower(next, 0).toFixed(3)}${slot === 'pickaxe' && next <= AREAS.length ? ` · full speed ${areaPlace(next)}` : ''}</div>
+        <div class="meta"><span class="cost">${costHtml(cost)}</span></div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
         ${btn(`tool:${slot}:${next}`, 'Forge', { disabled: !!lock || !canAfford(state, cost), primary: !lock && canAfford(state, cost) })}</div>`]);
     }
     return h;
@@ -946,6 +972,20 @@ function stepLabel(j: NonNullable<GameState['job']>): string {
   return j.kind;
 }
 
+// What each hireling brings in an hour, from an hour's run of a copy of the game with only them working.
+// Worked out again every 30 seconds, or at once when their job changes.
+const crewOut = new Map<number, { key: string; at: number; text: string }>();
+function crewOutput(h: GameState['hirelings'][number]): string {
+  const key = JSON.stringify(queuedJob(h.job));
+  const now = performance.now();
+  const c = crewOut.get(h.id);
+  if (c && c.key === key && now - c.at < 30_000) return c.text;
+  const out = h.job && !h.unpaid ? hirelingOutput(state, h.id) : [];
+  const text = out.length ? `About ${out.map((o) => `${fmt(o.perHour)} ${ITEMS[o.item].name.toLowerCase()}`).join(' and ')} an hour` : '';
+  crewOut.set(h.id, { key, at: now, text });
+  return text;
+}
+
 function renderHirelings(): string {
   const wage = dailyWage(state);
   const jobs = hirelingJobs(state);
@@ -958,7 +998,7 @@ function renderHirelings(): string {
     const cart = hirelingHasCart(state, state.hirelings.indexOf(h));
     const fed = h.fedBonus && h.lastMeal ? `ate your ${ITEMS[h.lastMeal].name.toLowerCase()}` : state.buildings.kitchen ? 'ate at the Inn' : '';
     const details = [`${Math.round(hirelingRateFor(state, h) * 1000) / 10}% of your speed`, fed, cart ? `Handcart (carries ${HANDCART.carry})` : `carries ${HIRELING_CARRY}`, `today's wage ${dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h))}`].filter(Boolean).join(' · ');
-    return `<div class="row"><div><div class="name">${gi('hireling')} ${h.name} <span class="meta">· ${hirelingTitle(h)}, level ${hirelingLevel(h)}</span></div><div class="crew-status">${status}</div>
+    return `<div class="row"><div><div class="name">${gi('hireling')} ${h.name} <span class="meta">· ${hirelingTitle(h)}, level ${hirelingLevel(h)}</span></div><div class="crew-status">${status}</div>${crewOutput(h) ? `<div class="meta crew-out">${crewOutput(h)}</div>` : ''}
       <div class="bar"><i style="width:${Math.round(hirelingLevelProgress(h) * 100)}%"></i></div>
       <div class="meta">${details}</div><div class="meta">${h.name.split(' ')[0]} ${h.story}.</div>
       <div class="assign">Job ${pick}</div>
@@ -1041,7 +1081,7 @@ function renderJournal(): string {
   const diaries = DIARIES.filter((d) => d.area <= reached).map((d) => {
     const fin = diaryDone(state, d.area);
     return `<div class="row${fin ? ' done' : ''}"><div><div class="name">${gi('map')} ${d.name}</div>
-      ${fin ? `<div class="meta good">${d.reward}</div>` : `${d.tasks.map(stepRow).join('')}<div class="meta">Finish it for a small boon that lasts, everywhere.</div>`}</div>${fin ? '<span class="good">Done</span>' : ''}</div>`;
+      ${fin ? `<div class="meta good">${d.reward}</div>` : `${d.tasks.map(stepRow).join('')}<div class="meta">Finishing it gives a small bonus everywhere.${retirementKnown() ? ' You keep it when you retire.' : ''}</div>`}</div>${fin ? '<span class="good">Done</span>' : ''}</div>`;
   }).join('');
   // Research: what you can study now, plus a hint that there's more.
   const open = RESEARCH.filter((r) => !researched(state, r.id) && stepDone(state, r.gate));
@@ -1063,13 +1103,15 @@ function renderJournal(): string {
     ${ACHIEVEMENTS.some(achievementShown) ? section('achievements', `Achievements (${state.achievements.length} done)`, renderAchievements(), false) : ''}</div>`;
 }
 
+/** Retiring is mentioned only once you could retire (after Down the Vein) or already have. */
+const retirementKnown = (): boolean => !retireLock(state) || state.legacy.retirements > 0;
+
 /** Legacy: points held (the bonus), heirlooms and kept books to spend them on, masteries, and Retirement. */
 function renderLegacy(): string {
   const L = state.legacy;
   const pts = retirePoints(state);
   const lock = retireLock(state);
-  // Nothing about retiring until the Down the Vein quest, unless you already have Legacy.
-  if (lock && L.retirements === 0) return '';
+  if (!retirementKnown()) return '';
   const pct = (b: number) => `+${Math.round(b * 100)}%`;
   const after = 0.04 * Math.sqrt(L.held + pts.total);
   const heir = HEIRLOOMS.map((h) => {
@@ -1122,15 +1164,17 @@ function renderExplore(): string {
 }
 
 /** Top of a skill's page: level, how close the next one is, and the details sheet. */
-function skillHead(sk: SkillId): string {
+function skillHead(sk: SkillId | AttrId): string {
   const t = trainingFor(sk);
-  return `<div class="skill-head"><span><b>${SKILLS.find((x) => x.id === sk)!.name} ${level(state, sk)}</b> <span class="meta">· ${pct(sk)} to ${level(state, sk) + 1}${t ? ` · next level in ${hrs(t)}` : ''}</span></span>
+  const { name, lv } = levelInfo(sk);
+  return `<div class="skill-head"><span><b>${name} ${lv}</b> <span class="meta">· ${pct(sk)} to ${lv + 1}${t ? ` · next level in ${hrs(t)}` : ''}</span></span>
     <button class="ghost-btn" data-act="skillinfo:${sk}" aria-haspopup="dialog">Details</button></div>`;
 }
 
 function renderWork(): string {
   const body = renderWorkBody();
-  return ui.explorePage || !skillOpen(ui.skill) ? body : skillHead(ui.skill) + body;
+  if (ui.explorePage) return skillHead('agility') + body;
+  return !skillOpen(ui.skill) ? body : skillHead(ui.skill) + body;
 }
 
 function renderWorkBody(): string {
@@ -1200,8 +1244,8 @@ function renderSkillGrid(): string {
     `<button class="sg-cell" data-act="skill:${id}"><span class="sg-name">${name}${ndot(hasNew((v) => v === skillView(id)))}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span>${pct(id) ? `<span class="sg-pct">${pct(id)}${trainingFor(id as SkillId) ? ` · ${hrs(trainingFor(id as SkillId)!)}` : ''}</span>` : ''}</button>`;
   const skills = SKILLS.filter((s) => skillOpen(s.id)).map((s) => cell(s.id, s.name, level(state, s.id), `data-xp="${s.id}"`)).join('');
   const attr = (name: string, lv: number, data: string) =>
-    `<div class="sg-cell"><span class="sg-name">${name}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span><span class="sg-pct">${pct(name.toLowerCase())}</span></div>`;
-  return `<div class="skill-grid">${skills}${attr('Strength', strengthLevel(state), 'data-str')}<button class="sg-cell" data-act="explorepage"><span class="sg-name">Agility</span><span class="sg-lv">${agilityLevel(state)}</span><span class="bar"><i data-agi></i></span><span class="sg-pct">${pct('agility')}</span></button>${attr('Leadership', leadershipLevel(state), 'data-lead')}</div>`;
+    `<button class="sg-cell" data-act="skillinfo:${name.toLowerCase()}"><span class="sg-name">${name}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span><span class="sg-pct">${pct(name.toLowerCase())}${trainingFor(name.toLowerCase() as AttrId) ? ` · ${hrs(trainingFor(name.toLowerCase() as AttrId)!)}` : ''}</span></button>`;
+  return `<div class="skill-grid">${skills}${attr('Strength', strengthLevel(state), 'data-str')}<button class="sg-cell" data-act="explorepage"><span class="sg-name">Agility</span><span class="sg-lv">${agilityLevel(state)}</span><span class="bar"><i data-agi></i></span><span class="sg-pct">${pct('agility')}${trainingFor('agility') ? ` · ${hrs(trainingFor('agility')!)}` : ''}</span></button>${attr('Leadership', leadershipLevel(state), 'data-lead')}</div>`;
 }
 
 /** Phones only: the skills you've discovered as a swipeable row of chips at the top of Work. */
@@ -1471,7 +1515,7 @@ function act(a: string): void {
     case 'cartme': err = assignCart(state, 'you', x === 'give'); break;
     case 'cartfor': err = assignCart(state, Number(x), y === 'give'); break;
     case 'pick': openPicker(Number(x)); break;
-    case 'skillinfo': openSkillSheet(x as SkillId); break;
+    case 'skillinfo': openSkillSheet(x as SkillId | AttrId); break;
     case 'pickgroup':
       if (ui.picker) { ui.picker.group = a.slice('pickgroup:'.length); document.querySelector('.sheet-list')?.scrollTo({ top: 0 }); }
       break;
