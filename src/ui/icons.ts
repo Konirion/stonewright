@@ -35,6 +35,7 @@ const ICON: Partial<Record<ItemId, [string, string]>> = {
   hemp: ['hemp', '#6aa84f'], glimmerleaf: ['leaf-swirl', '#5fcfb8'], emberthyme: ['flamed-leaf', '#e2793a'],
   berries: ['berries-bowl', '#6a5fd0'], cord: ['sewing-string', '#cdbb8e'], rope: ['rope-coil', '#bf9d6b'],
   shrimp: ['shrimp', '#ef8668'], salmon: ['salmon', '#ee7d6c'], tuna: ['tropical-fish', '#4e7fae'],
+  grilledShrimp: ['fish-cooked', '#ef8668'], grilledSalmon: ['fish-cooked', '#ee7d6c'], grilledTuna: ['fish-cooked', '#4e7fae'],
   shrimpHash: ['hot-meal', COOKED], shrimpDumplings: ['dumpling', COOKED], shrimpPomodoro: ['noodles', COOKED],
   salmonHash: ['hot-meal', COOKED], salmonCroute: ['pie-slice', COOKED], salmonTomato: ['fish-cooked', COOKED],
   tunaCroquettes: ['meal', COOKED], tunaFlatbread: ['bread', COOKED], tunaTomato: ['sushis', COOKED],

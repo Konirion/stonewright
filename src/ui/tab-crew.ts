@@ -1,4 +1,5 @@
 // The Crew tab: hireling cards and the job picker.
+import { choice } from './choice';
 import { ic, gi } from './icons';
 import { hirelingOutput } from '../core/skillinfo';
 import { HANDCART, CHAINS, DISHES, ITEMS, itemName, ItemId, RECIPES, SKILLS } from '../core/data';
@@ -57,8 +58,10 @@ export function plotsPicker(h: GameState['hirelings'][number]): string {
   const free = state.beds.filter((b) => b.owner === undefined).length;
   const want = plotCrop(state, h.id);
   if (!want && !mine) return ''; // only when their job grows something (or they have plots to hand back)
-  const opts = Array.from({ length: mine + free + 1 }, (_, n) => `<option value="${n}"${n === mine ? ' selected' : ''}>${n}</option>`).join('');
-  return `<label class="assign">Plots <select data-plots="${h.id}" aria-label="Plots for ${h.name}">${opts}</select>${mine && want ? `<span class="meta">growing ${itemName(want, 2).toLowerCase()}</span>` : ''}</label>`;
+  // A stepper, not a dropdown: fewer taps, and it looks like the rest of the game.
+  const step = (n: number, label: string, text: string, off: boolean) =>
+    `<button class="step" data-act="plots:${h.id}:${n}" aria-label="${label}"${off ? ' disabled' : ''}>${text}</button>`;
+  return `<div class="assign">Plots <span class="stepper">${step(mine - 1, `One fewer plot for ${h.name}`, '−', mine <= 0)}<b aria-live="polite">${mine}</b>${step(mine + 1, `One more plot for ${h.name}`, '+', free <= 0)}</span>${mine && want ? `<span class="meta">growing ${itemName(want, 2).toLowerCase()}</span>` : !free && !mine ? '<span class="meta">no free plots</span>' : ''}</div>`;
 }
 
 /** A job's name for a sentence: "crispy shrimp hash", "rope", "the kitchen". */
@@ -85,7 +88,7 @@ export function renderHirelings(): string {
       <div class="bar"><i style="width:${Math.round(hirelingLevelProgress(h) * 100)}%"></i></div>
       <div class="meta">${details}</div><div class="meta">${h.name.split(' ')[0]} ${h.story}.</div>
       <div class="assign">Job ${pick}</div>${plotsPicker(h)}
-      ${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? (() => { const item = h.job.item; const cur = h.chainTarget ?? makeTarget(item); const opts = [...new Set([5, 10, 25, 50, 100, 200, 400, 800, cur])].sort((a, b) => a - b); return `<label class="assign">Stop at <select data-chain-target="${h.id}" aria-label="Stock target for ${h.name}">${opts.map((n) => `<option value="${n}"${cur === n ? ' selected' : ''}>${n} ${itemName(item, n).toLowerCase()}</option>`).join('')}</select></label>`; })() : ''}</div>
+      ${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? (() => { const item = h.job.item; const cur = h.chainTarget ?? makeTarget(item); const opts = [...new Set([5, 10, 25, 50, 100, 200, 400, 800, cur])].sort((a, b) => a - b); return `<div class="assign">Stop at ${choice(`stop:${h.id}`, `${h.name.split(' ')[0]} stops at`, String(cur), opts.map((n) => ({ value: String(n), label: `${n} ${itemName(item, n).toLowerCase()}`, icon: ic(item) })), (v) => { h.chainTarget = Number(v); })}</div>`; })() : ''}</div>
       <div class="job-btns">${state.carts > 0 ? hirelingHasCart(state, state.hirelings.indexOf(h)) ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : ''}
       ${h.unpaid ? btn(`paynow:${h.id}`, `Pay ${dailyWage(state, !!mealFor(state), wageTier(h))}`, { disabled: state.crowns < dailyWage(state, !!mealFor(state), wageTier(h)), primary: state.crowns >= dailyWage(state, !!mealFor(state), wageTier(h)) }) : ''}</div></div>`;
   }).join('');
@@ -187,10 +190,11 @@ export function openPicker(id: number): void {
 }
 
 export function closePicker(fromBack = false): void {
-  if (!ui.picker && !ui.skillSheet && !ui.myPicker) return;
+  if (!ui.picker && !ui.skillSheet && !ui.myPicker && !ui.choice) return;
   ui.picker = null;
   ui.skillSheet = null;
   ui.myPicker = null;
+  ui.choice = null;
   document.body.classList.remove('sheet-open');
   if (!fromBack && history.state?.picker) history.back();
 }

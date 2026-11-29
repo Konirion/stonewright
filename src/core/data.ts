@@ -36,6 +36,7 @@ export type ItemId =
   | 'bronzeBar' | 'ironBar' | 'rivets' | 'nails' | 'planks'
   | 'bronzeWeapon' | 'bronzeBody' | 'bronzeShield' | 'bronzeHelm'
   | 'ironWeapon' | 'ironBody' | 'ironShield' | 'ironHelm'
+  | 'grilledShrimp' | 'grilledSalmon' | 'grilledTuna'
   | 'potato' | 'flax' | 'wheat' | 'tomato' | 'cord' | 'shrimp' | 'salmon'
   | 'shrimpHash' | 'shrimpDumplings' | 'shrimpPomodoro' | 'salmonHash' | 'salmonCroute' | 'salmonTomato'
   | 'silverOre' | 'goldOre' | 'sapphire' | 'cutSapphire' | 'silverBar' | 'goldBar' | 'silverJewelry' | 'goldJewelry'
@@ -91,6 +92,10 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   cord: { id: 'cord', name: 'Flax cord', tab: 'farming', icon: '🧵' },
   shrimp: { id: 'shrimp', name: 'Shrimp', pool: 'fish', tab: 'fishing', icon: '🦐' },
   salmon: { id: 'salmon', name: 'Salmon', pool: 'fish', tab: 'fishing', icon: '🐟' },
+  // Grilled fish (design doc: Cooking, the Firepit): a plain food from the Firepit, before the Kitchen.
+  grilledShrimp: { id: 'grilledShrimp', name: 'Grilled shrimp', tab: 'cooking', icon: '🍤' },
+  grilledSalmon: { id: 'grilledSalmon', name: 'Grilled salmon', tab: 'cooking', icon: '🐟' },
+  grilledTuna: { id: 'grilledTuna', name: 'Grilled tuna', tab: 'cooking', icon: '🐟' },
   shrimpHash: { id: 'shrimpHash', name: 'Crispy Shrimp Hash', tab: 'cooking', icon: '🍳' },
   shrimpDumplings: { id: 'shrimpDumplings', name: 'Shrimp Dumplings', tab: 'cooking', icon: '🥟' },
   shrimpPomodoro: { id: 'shrimpPomodoro', name: 'Shrimp Pomodoro', tab: 'cooking', icon: '🍝' },
@@ -243,9 +248,12 @@ export function bedCost(n: number): Cost {
   return { planks: g(20), stone: g(20), nails: g(10) };
 }
 
-/** Cooking: a dish is one fish serving plus one crop; dish level is the higher of the two. */
-export interface DishDef { id: ItemId; fish: ItemId; crop: ItemId; level: number }
+/** Cooking: a dish is one fish serving plus one crop; dish level is the higher of the two. Firepit dishes are fish alone. */
+export interface DishDef { id: ItemId; fish: ItemId; crop?: ItemId; level: number; /** Grilled over the Firepit: no crop, burns more, heals less, half the XP. */ station?: 'firepit' }
 export const DISHES: DishDef[] = [
+  { id: 'grilledShrimp', fish: 'shrimp', level: 1, station: 'firepit' },
+  { id: 'grilledSalmon', fish: 'salmon', level: 20, station: 'firepit' },
+  { id: 'grilledTuna', fish: 'tuna', level: 40, station: 'firepit' },
   { id: 'shrimpHash', fish: 'shrimp', crop: 'potato', level: 1 },
   { id: 'shrimpDumplings', fish: 'shrimp', crop: 'wheat', level: 15 },
   { id: 'shrimpPomodoro', fish: 'shrimp', crop: 'tomato', level: 30 },
@@ -284,7 +292,7 @@ export const TOOL_BARS = 4; // a new pickaxe or axe costs 4 bars at every tier
 
 export type Cost = Partial<Record<ItemId, number>>;
 
-export type BuildingId = 'furnace' | 'anvil' | 'sawpit' | 'plot' | 'dock' | 'kitchen' | 'bench' | 'workshop' | 'still' | 'sanctum' | 'yard';
+export type BuildingId = 'furnace' | 'anvil' | 'sawpit' | 'plot' | 'dock' | 'firepit' | 'kitchen' | 'bench' | 'workshop' | 'still' | 'sanctum' | 'yard';
 export interface BuildingDef {
   id: BuildingId; name: string; desc: string; cost: Cost; requires?: BuildingId;
   /** Skill levels needed to build it (Skills and unlocks). */
@@ -299,6 +307,7 @@ export const BUILDINGS: BuildingDef[] = [
   { id: 'plot', name: 'Farm', desc: 'Three plots to grow crops in. Opens Farming.', cost: { nails: 50, planks: 40, stone: 40 }, skills: { mining: 10, smithing: 10, woodcutting: 5 } },
   { id: 'dock', name: 'Dock', desc: 'Opens Fishing.', cost: { nails: 80, cord: 20, planks: 40 }, skills: { farming: 5 }, requires: 'plot' },
   // Steel age: Kitchen (steel hinges, bricks, planks).
+  { id: 'firepit', name: 'Firepit', desc: 'Opens Cooking: grill fish over an open fire. It burns more than a kitchen, and fish alone is a plain meal.', cost: { stone: 30, clay: 10, softwood: 20 }, skills: {}, requires: 'dock' },
   { id: 'kitchen', name: 'Kitchen', desc: 'Opens Cooking. Hirelings eat your food instead of eating at the Inn.', cost: { hinges: 16, bricks: 40, planks: 60 }, skills: { smithing: 20 }, requires: 'dock' },
   // Iron age (moved from Steel, review #38): Bench (iron bars and planks, Construction 5). Opens Crafting.
   { id: 'bench', name: 'Bench', desc: 'Opens Crafting: packs, jewelry, gem cutting and rings.', cost: { ironBar: 4, planks: 30 }, skills: { construction: 5 }, requires: 'anvil' },

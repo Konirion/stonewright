@@ -412,3 +412,18 @@ body.sheet-open { overflow: hidden; }
 /* Worn gear: one line a slot, read-only (it goes on by itself). */
 .gear-line { font-size: 13px; padding: 2px 0; }
 .gear-line > .meta:first-child { display: inline-block; min-width: 52px; }
+
+/* Steppers (a hireling's plots): − n +, in the game's button style instead of a dropdown. */
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.stepper b { min-width: 28px; text-align: center; font-weight: 600; color: var(--ink); font-size: 13px; }
+.stepper .step { width: 32px; min-height: 30px; padding: 0; border: 0; border-radius: 0; background: var(--panel-2); color: var(--accent); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.stepper .step:disabled { color: var(--muted); opacity: 0.5; cursor: default; }
+
+/* Themed choices: a button with the current pick that opens a sheet (choice.ts), in place of dropdowns. */
+.choice { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; max-width: 100%; padding: 4px 8px;
+  font: inherit; font-size: 13px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; text-align: left; }
+.choice > span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice .gi { width: 18px; height: 18px; flex: none; }
+.choice .caret { color: var(--muted); font-size: 11px; }
+.pick-row:disabled { opacity: 0.55; cursor: default; }
+.pick-row:disabled:hover { background: none; }

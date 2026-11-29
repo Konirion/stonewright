@@ -30,4 +30,6 @@ export const ui = {
   skillSheet: null as { skill: SkillId | AttrId; how: { label: string; perHour: number }[] } | null,
   /** Your own job picker: the jobs you can do now with their XP rates (worked out when it opens), and the tab showing. */
   myPicker: null as { group: string; rows: PlayerJob[] } | null,
+  /** An open themed choice (see choice.ts), by its key. */
+  choice: null as string | null,
 };

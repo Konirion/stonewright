@@ -7,7 +7,7 @@ import {
 } from './data';
 import {
   BASE_ACTION, earlyXpBoost, TOOL_MAX_PLUS, actionTime, burnChance, foodPerFish, growthHours, levelCost, levelFromXp, rungForLevel, storageCap, toolPower, toolUpgradeCost,
-  tripTime, VALLEY_AREAS, workbenchSpeed, xpPerAction, yieldBonus,
+  tripTime, VALLEY_AREAS, FIREPIT_BURN, FIREPIT_XP, workbenchSpeed, xpPerAction, yieldBonus,
 } from './formulas';
 import { GameState, Job } from './state';
 import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel } from './combat';
@@ -518,7 +518,8 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       j.t = 0;
       pay(s, cookInputs(s, d));
       const burnAdj = researchAmount(s, 'burn') + (season(s) === 'Winter' ? 0.03 : 0);
-      const burnt = rollUnder(s, Math.max(0.01, burnChance(level(s, 'cooking'), d.level) - burnAdj));
+      const pit = d.station === 'firepit' ? FIREPIT_BURN : 0; // an open fire burns more
+      const burnt = rollUnder(s, Math.min(0.65, Math.max(0.01, burnChance(level(s, 'cooking'), d.level) + pit - burnAdj)));
       if (!burnt) {
         s.bank[d.id] = have(s, d.id) + 1;
         tally(s, d.id);
@@ -526,7 +527,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         if (!s.made.includes(d.id)) s.made.push(d.id);
       }
       // XP per attempt is levelCost(dish level) / 80; a burnt dish gives 10%.
-      if (rules.player) addXp(s, 'cooking', (levelCost(d.level) / 80) * (burnt ? 0.1 : 1));
+      if (rules.player) addXp(s, 'cooking', (levelCost(d.level) / 80) * (burnt ? 0.1 : 1) * (d.station === 'firepit' ? FIREPIT_XP : 1));
       continue;
     }
     if (j.kind === 'gather') {
@@ -719,7 +720,7 @@ export function planMake(s: GameState, item: ItemId, target: number, depth = 0, 
   if (dish) {
     if (cookLock(s, dish)) return null;
     if (have(s, dish.fish) < 1) { const n = bestNode(s, dish.fish); return n ? gatherStep(n) : null; }
-    if (have(s, dish.crop) < 1) { const f = pickFarmTask(s, owner); return f ? { job: { kind: 'farm', t: 0 }, goal: null } : null; }
+    if (dish.crop && have(s, dish.crop) < 1) { const f = pickFarmTask(s, owner); return f ? { job: { kind: 'farm', t: 0 }, goal: null } : null; }
     if (cookShort(s, dish)) { const n = bestNode(s, 'softwood'); return n ? gatherStep(n) : null; }
     return { job: { kind: 'cook', dish: dish.id, t: 0 }, goal: { item, qty: target } };
   }
@@ -755,10 +756,10 @@ export function chooseChainStep(s: GameState, job: Extract<Job, { kind: 'chain' 
   if (job.chain === 'make') return job.item ? planMake(s, job.item, stockTarget ?? makeTarget(job.item), 0, owner) : null;
   // Kitchen hand: crops, then fish, then whichever dish is lowest.
   const target = kitchenTarget(s);
-  const dishes = DISHES.filter((d) => !cookLock(s, d));
+  const dishes = DISHES.filter((d) => d.station !== 'firepit' && !cookLock(s, d)); // meals: grilled fish isn't one
   if (!dishes.length) return null;
   const cookable = dishes.filter((d) => !cookShort(s, d) && have(s, d.id) < target).sort((a, b) => have(s, a.id) - have(s, b.id));
-  const cropsLow = dishes.some((d) => have(s, d.crop) < target);
+  const cropsLow = dishes.some((d) => !!d.crop && have(s, d.crop) < target);
   if (cropsLow && pickFarmTask(s, owner)) return { job: { kind: 'farm', t: 0 }, goal: null };
   const fishLow = dishes.map((d) => d.fish).find((f) => have(s, f) < target && bestNode(s, f));
   if (fishLow && !cookable.length) return gatherStep(bestNode(s, fishLow)!);
@@ -839,7 +840,7 @@ export function cropIn(item: ItemId, depth = 0): ItemId | null {
   if (depth > 5) return null;
   if (CROPS.some((c) => c.id === item)) return item;
   const dish = DISHES.find((d) => d.id === item);
-  if (dish) return dish.crop;
+  if (dish) return dish.crop ?? null;
   const r = RECIPES.find((x) => (x.outputs[item] ?? 0) > 0 && !x.id.endsWith('-rough'));
   for (const k of Object.keys(r?.inputs ?? {}) as ItemId[]) { const c = cropIn(k, depth + 1); if (c) return c; }
   return null;
@@ -854,7 +855,7 @@ export function plotCrop(s: GameState, owner: number): ItemId | null {
   if (j.kind === 'cook') return DISHES.find((d) => d.id === j.dish)?.crop ?? null;
   if (j.kind === 'craft') return cropIn(Object.keys(recipeById(j.recipe).outputs)[0] as ItemId);
   if (j.kind === 'chain' && j.chain === 'kitchen') {
-    const crops = [...new Set(DISHES.filter((d) => !cookLock(s, d)).map((d) => d.crop))];
+    const crops = [...new Set(DISHES.filter((d) => d.crop && !cookLock(s, d)).map((d) => d.crop!))];
     return crops.sort((a, b) => have(s, a) - have(s, b))[0] ?? null;
   }
   return null;
@@ -933,14 +934,14 @@ export function cookTime(s: GameState, d: DishDef): number {
 
 /** One fish serving (1 ÷ food per fish), one crop and one log of fuel: Hardwood burns for 2 cooks, Softwood for 1. */
 export function cookInputs(s: GameState, d: DishDef): Cost {
-  const c: Cost = { [d.fish]: 1 / foodPerFish(fishNode(d.fish).rung), [d.crop]: 1 };
+  const c: Cost = { [d.fish]: 1 / foodPerFish(fishNode(d.fish).rung), ...(d.crop ? { [d.crop]: 1 } : {}) };
   if (have(s, 'hardwood') >= 0.5) c.hardwood = 0.5;
   else c.softwood = 1;
   return c;
 }
 
 export function cookLock(s: GameState, d: DishDef): string | null {
-  if (!s.buildings.kitchen) return 'Needs the Kitchen';
+  if (d.station === 'firepit' ? !s.buildings.firepit && !s.buildings.kitchen : !s.buildings.kitchen) return d.station === 'firepit' ? 'Needs the Firepit' : 'Needs the Kitchen';
   if (level(s, 'cooking') < d.level) return `Needs Cooking ${d.level}`;
   return null;
 }

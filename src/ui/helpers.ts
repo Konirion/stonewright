@@ -33,7 +33,7 @@ export function section(id: string, label: string, body: string, open = true): s
 
 /** The building that opens each skill. Mining, Woodcutting and Construction are open from the start. */
 export const SKILL_BUILDING: Partial<Record<SkillId, BuildingId>> = {
-  smithing: 'furnace', farming: 'plot', fishing: 'dock', cooking: 'kitchen', crafting: 'bench', herblore: 'still', magic: 'sanctum',
+  smithing: 'furnace', farming: 'plot', fishing: 'dock', cooking: 'firepit', crafting: 'bench', herblore: 'still', magic: 'sanctum',
 };
 // ---------- Formatting ----------
 

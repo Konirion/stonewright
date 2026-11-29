@@ -64,7 +64,7 @@ export function itemValueSeconds(item: ItemId): number {
   } else if (dish) {
     // A fish serving, a crop, a log of fuel and the cook.
     const fish = NODES.find((n) => n.item === dish.fish)!;
-    v = itemValueSeconds(dish.fish) / foodPerFish(fish.rung) + itemValueSeconds(dish.crop) + itemValueSeconds('softwood')
+    v = itemValueSeconds(dish.fish) / foodPerFish(fish.rung) + (dish.crop ? itemValueSeconds(dish.crop) : 0) + itemValueSeconds('softwood')
       + actionTime(BASE_ACTION.cooking, rungForLevel(dish.level));
   } else if (item === 'sapphire' || item === 'ruby') {
     // Gems: about 40 mining actions at their tier per find (1 in 40, pity at 80).

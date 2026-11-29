@@ -1,9 +1,10 @@
 // The Town tab: commissions, the Inn, town projects, outposts and roads.
+import { choice } from './choice';
 import { ic, gi } from './icons';
 import { OUTPOSTS, buildingCost, buildingLevel, buildingLock as outpostBuildingLock, crewOffset, haulRate, outpostLevel, outpostLock, outpostStock, outpostUpgradeCost, outpostVisible, upgradeLock, upkeepFor } from '../core/outposts';
-import { roadCost, INN_MAX_SLOT_LEVELS, ITEMS, itemName, TROPHY_CROWNS, innCost, METALS } from '../core/data';
+import { roadCost, INN_MAX_SLOT_LEVELS, ITEMS, itemName, TROPHY_CROWNS, innCost, METALS, ItemId } from '../core/data';
 import { canAfford, have } from '../core/engine';
-import { roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, rerollCost, trophyLock, calendar, deliverLock, innLock, offlineLimit, secondsToRefresh } from '../core/town';
+import { roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, rerollCost, trophyLock, calendar, deliverLock, innLock, offlineLimit, secondsToRefresh, toggleSell } from '../core/town';
 
 import { areaPlace } from '../core/explore';
 import { hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
@@ -43,11 +44,11 @@ export function renderCommissions(): string {
     const listed = state.sellList.map((k) => `<button class="chip" data-act="unsell:${k}" title="Take off the list">${ic(k)} ${ITEMS[k].name} <small>${fmt(have(state, k))}</small> ✕</button>`).join('');
     const addable = state.made.filter((k) => !state.sellList.includes(k))
       .sort((a, b) => ITEMS[a].name.localeCompare(ITEMS[b].name))
-      .map((k) => `<option value="${k}">${ITEMS[k].name} (${fmt(have(state, k))})</option>`).join('');
+      .map((k) => ({ value: k, label: ITEMS[k].name, icon: ic(k), note: `You have ${fmt(have(state, k))}` }));
     const note = `${traders ? `${traders} trader${traders > 1 ? 's' : ''} on duty.` : 'No one is minding the stall: give a hireling the Trader job (Crew tab).'} Each Morning a trader sells what they can from this list, most valuable first, and keeps a cut.`;
     sellBox = `<div class="section-label${nc('stall')}">Market stall${nt('stall')}</div><p class="hint">${note}</p>
       <div class="sell-list">${listed || '<span class="meta">Nothing on the list yet.</span>'}</div>
-      ${addable ? `<label class="assign">Add <select data-selladd aria-label="Add an item to the sell list"><option value="">Choose an item…</option>${addable}</select></label>` : ''}`;
+      ${addable.length ? `<div class="assign">${choice('selladd', 'Add to the sell list', '', addable, (v) => { toggleSell(state, v as ItemId); }, 'Add an item…')}</div>` : ''}`;
   }
   return `<div class="rows"><div class="board-head">
       <span class="meta">New commissions at ${nextPhase.toLowerCase()}, in <span data-refresh-left></span> · ${boardSlots(state)} slots</span></div>

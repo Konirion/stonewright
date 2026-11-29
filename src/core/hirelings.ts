@@ -236,7 +236,7 @@ export const wageTier = (h: Hireling): number => h.dayTier ?? 1;
 /** The dish a hireling eats today: the best one in the Storehouse (biggest work bonus), once you have a Kitchen. */
 export function mealFor(s: GameState, last?: ItemId): ItemId | null {
   if (!s.buildings.kitchen) return null;
-  const options = DISHES.filter((d) => have(s, d.id) >= 1).sort((a, b) => b.level - a.level);
+  const options = DISHES.filter((d) => d.station !== 'firepit' && have(s, d.id) >= 1).sort((a, b) => b.level - a.level); // grilled fish isn't a meal
   // Prefer the best dish that's different from their last meal, for the variety bonus.
   return (options.find((d) => d.id !== last) ?? options[0])?.id ?? null;
 }

@@ -1,11 +1,12 @@
 // The Work tab: each skill's page (gathering, smithing, farming, cooking, crafting, herblore, magic, combat) and exploring.
+import { choice } from './choice';
 import { ic, gi } from './icons';
-import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RingId, ringUpgradeCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot } from '../core/data';
-import { UNDER_TIER_PENALTY, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeById, nodeLock, recipeById, recipeLock, trialProgress, tiersShort } from '../core/engine';
-import { burnChance, foodPerFish, healFor, levelCost, xpPerAction } from '../core/formulas';
+import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RingId, ringUpgradeCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId } from '../core/data';
+import { UNDER_TIER_PENALTY, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeById, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log } from '../core/engine';
+import { burnChance, foodPerFish, FIREPIT_BURN, FIREPIT_XP, levelCost, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, areaPlace, areaTo, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
-import { STYLES, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance } from '../core/combat';
+import { STYLES, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, Style } from '../core/combat';
 import { GEAR_SLOTS, SKILL_BUILDING, btn, costHtml, fmt, isActive, lcFirst, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, recipeRow, section } from './helpers';
 import { nc, nt, skillOpen } from './reveals';
 import { skillHead } from './skills';
@@ -60,7 +61,7 @@ export function renderFarming(): string {
   const fl = level(state, 'farming');
   const beds = state.beds.map((b, i) => {
     const crop = cropById(b.crop);
-    const opts = CROPS.map((c) => `<option value="${c.id}"${c.id === b.crop ? ' selected' : ''}${fl < c.level ? ' disabled' : ''}>${c.name}${fl < c.level ? ` (Farming ${c.level})` : ''}</option>`).join('');
+    const opts = CROPS.map((c) => ({ value: c.id, label: c.name, icon: ic(c.id), note: c.use, locked: fl < c.level ? `Needs Farming ${c.level}` : undefined }));
     const ready = bedReadyAt(b);
     const status = b.plantedAt === null ? '<span class="meta">Empty</span>'
       : state.farmTime >= ready! ? `<span class="good">Ready: ${b.left} to harvest</span>`
@@ -73,7 +74,7 @@ export function renderFarming(): string {
         <div class="meta">${want ? `${itemName(want, 2)} for ${job}` : `Nothing to grow for ${job}`}. Change it on ${owner.name.split(' ')[0]}'s card (Crew tab).</div></div></div>`;
     }
     return `<div class="row"><div><div class="name">${ic(crop.id)} Plot ${i + 1}</div><div>${status}</div>
-      <label class="assign">Crop <select data-bed-crop="${i}" aria-label="Crop for plot ${i + 1}">${opts}</select></label></div></div>`;
+      <div class="assign">Crop ${choice(`crop:${i}`, `Crop for plot ${i + 1}`, b.crop, opts, (v) => { const err = setBedCrop(state, i, v as ItemId); if (err) log(state, err, Date.now()); })}</div></div></div>`;
   }).join('');
   const bl = bedLock(state);
   const bc = bedCost(state.beds.length);
@@ -88,28 +89,32 @@ export function renderFarming(): string {
 }
 
 export function renderCooking(): string {
-  if (!state.buildings.kitchen) {
-    const lock = buildingLock(state, 'kitchen');
-    return `<div class="rows"><p class="hint">Build the Kitchen (Camp tab) to start Cooking${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
+  if (!state.buildings.firepit && !state.buildings.kitchen) {
+    const lock = buildingLock(state, 'firepit');
+    return `<div class="rows"><p class="hint">Build a Firepit (Camp tab) to start Cooking${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   const cl = level(state, 'cooking');
+  const kitchen = !!state.buildings.kitchen;
   const rows = nextLockedOnly(DISHES, (d) => !!cookLock(state, d)).map((d) => {
     const lock = cookLock(state, d);
-    const gate = lock && state.buildings.kitchen ? moreToLearn([['cooking', d.level]]) : null;
+    const gate = lock && lock.startsWith('Needs Cooking') ? moreToLearn([['cooking', d.level]]) : null;
     if (gate) return gate;
     const short = lock ? null : cookShort(state, d);
     const active = isActive('cook', d.id);
-    const fish = nodeById(d.fish === 'shrimp' ? 'shrimp' : 'salmon');
-    const crop = cropById(d.crop);
-    const burn = burnChance(cl, d.level);
+    const fish = NODES.find((n) => n.item === d.fish)!;
+    const pit = d.station === 'firepit';
+    const burn = burnChance(cl, d.level) + (pit ? FIREPIT_BURN : 0);
     const serving = 1 / foodPerFish(fish.rung);
-    const meta = `${+serving.toFixed(2)} ${ITEMS[d.fish].name} + ${ITEMS[d.crop].name} + a log · ${cookTime(state, d).toFixed(1)} s`;
-    const tip = `Lv ${d.level} · ${(levelCost(d.level) / 80).toFixed(1)} XP · ${burn > 0.3 ? 'burns often' : burn > 0.1 ? 'sometimes burns' : 'rarely burns'} · heals ${healFor(fish.rung, crop.rung).toFixed(1)}`;
+    const meta = `${+serving.toFixed(2)} ${ITEMS[d.fish].name.toLowerCase()}${d.crop ? ` + ${ITEMS[d.crop].name.toLowerCase()}` : ''} + a log · ${cookTime(state, d).toFixed(1)} s · ${burn > 0.3 ? 'burns often' : burn > 0.1 ? 'sometimes burns' : 'rarely burns'} · heals ${dishHeal(d.id).toFixed(1)}`;
+    const tip = `Lv ${d.level} · ${((levelCost(d.level) / 80) * (pit ? FIREPIT_XP : 1)).toFixed(1)} XP${pit ? ' · on the Firepit' : ''}`;
     return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ic(d.id)} ${ITEMS[d.id].name} <small class="meta">(you have ${fmt(have(state, d.id))})</small></div>
       <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : short ? `<div class="lock">${short}</div>` : ''}</div>
-      ${active ? '<span class="meta">Working</span>' : btn(`cook:${d.id}`, 'Cook', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
+      ${active ? '<span class="meta">Working</span>' : btn(`cook:${d.id}`, d.station === 'firepit' ? 'Grill' : 'Cook', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">A dish is one fish and one crop, cooked over a log. Some attempts burn. Your crew eats what you cook.</p>${learnLastHtml(rows)}</div>`;
+  const hint = kitchen
+    ? 'A dish is one fish and one crop, cooked over a log. Some attempts burn. Your crew eats what you cook.'
+    : 'Grill fish over the Firepit: plain food for fighting, and it burns more than a kitchen would. A Kitchen (Camp tab) makes proper dishes your crew will eat.';
+  return `<div class="rows"><p class="hint">${hint}</p>${learnLastHtml(rows)}</div>`;
 }
 
 export function renderSmithing(): string {
@@ -184,9 +189,9 @@ export function renderMagic(): string {
   if (ui.enchTier > maxTier) ui.enchTier = maxTier;
   const owned = ENCHANT_TARGETS.filter((t) => !t.id.startsWith('ring:') || !!state.rings[t.id.slice(5) as RingId] || (state.enchant[t.id] ?? 0) > 0);
   if (!owned.some((t) => t.id === ui.enchTarget)) ui.enchTarget = owned[0].id;
-  const targets = owned.map((t) => `<option value="${t.id}"${ui.enchTarget === t.id ? ' selected' : ''}>${t.name}</option>`).join('');
-  const pools = (Object.keys(POOL_NAMES) as PoolId[]).map((p) => `<option value="${p}"${ui.enchPool === p ? ' selected' : ''}>${POOL_NAMES[p]}</option>`).join('');
-  const tiers = Array.from({ length: maxTier }, (_, i) => `<option value="${i + 1}"${ui.enchTier === i + 1 ? ' selected' : ''}>Tier ${i + 1}</option>`).join('');
+  const targets = choice('ench:target', 'Enchant target', ui.enchTarget, owned.map((t) => ({ value: t.id, label: t.name, icon: gi('sparkle'), note: `+${(enchantBonus(state, t.id) * 100).toFixed(1)}% ${t.effect}` })), (v) => { ui.enchTarget = v as EnchantTarget; });
+  const pools = choice('ench:pool', 'Spend from', ui.enchPool, (Object.keys(POOL_NAMES) as PoolId[]).map((p) => ({ value: p, label: POOL_NAMES[p] })), (v) => { ui.enchPool = v as PoolId; });
+  const tiers = choice('ench:tier', 'Tier to spend', String(ui.enchTier), Array.from({ length: maxTier }, (_, i) => ({ value: String(i + 1), label: `Tier ${i + 1}` })), (v) => { ui.enchTier = Number(v); });
   const lock = enchantLock(state, ui.enchTarget, ui.enchPool, ui.enchTier);
   const stock = rawOfTier(state, ui.enchPool, ui.enchTier).map((x) => `${fmt(x.have)} ${itemName(x.item, Math.floor(x.have)).toLowerCase()}`).join(', ') || 'nothing of this tier';
   const active = state.job?.kind === 'enchant';
@@ -197,14 +202,14 @@ export function renderMagic(): string {
   }).join('');
   return `<div class="rows"><p class="hint">Spend raw materials to enchant a target. Higher Magic levels let you use rarer ones. Hirelings can't enchant.</p>
     <div class="row"><div>
-      <label class="assign">Target <select data-ench="target" aria-label="Enchant target">${targets}</select></label>
-      <label class="assign">Spend <select data-ench="pool" aria-label="Pool to spend">${pools}</select> <select data-ench="tier" aria-label="Tier to spend">${tiers}</select></label>
+      <div class="assign">Target ${targets}</div>
+      <div class="assign">Spend ${pools} ${tiers}</div>
       <div class="meta">You have ${stock}.</div>${lock ? `<div class="lock">${lock}</div>` : ''}
       ${found(state, 'lurkerScale') ? `<div class="job-btns">${btn('scale', ui.enchScale ? `Setting lurker scales: on (${fmt(have(state, 'lurkerScale'))})` : 'Set a lurker scale in each: off', { primary: ui.enchScale })}</div>` : ''}</div>
       ${active ? '<span class="meta">Enchanting</span>' : btn('enchant', 'Enchant', { disabled: !!lock, primary: !lock })}</div>
     <div class="row${altarReady(state) ? ' active' : ''}"><div><div class="name">${gi('candle')} Overflow altar</div>
       <div class="meta">Raw items the Storehouse can't hold are drawn into the altar instead of lost, if you can channel their tier. It's weaker than enchanting by hand and teaches you nothing.</div>
-      <label class="assign">Feeds <select data-altar aria-label="Overflow altar target"><option value="">Nothing (overflow is lost)</option>${owned.map((t) => `<option value="${t.id}"${state.altar === t.id ? ' selected' : ''}>${t.name}</option>`).join('')}</select></label>
+      <div class="assign">Feeds ${choice('altar', 'The altar feeds', state.altar ?? '', [{ value: '', label: 'Nothing', note: 'Overflow is lost' }, ...owned.map((t) => ({ value: t.id, label: t.name, icon: gi('sparkle') }))], (v) => { setAltar(state, v === '' ? null : v as EnchantTarget); })}</div>
       ${state.altar && !altarReady(state) ? '<div class="lock">Make that ring first</div>' : ''}${state.altarItems >= 1 ? `<div class="meta">Drawn in so far: ${fmt(state.altarItems)} items.</div>` : ''}
       ${altarRow()}</div>${altarLock(state) === 'Maxed' ? '' : btn('altarup', 'Attune', { disabled: !!altarLock(state) || !canAfford(state, altarCost(state.altarLevel)) })}</div>
     <div class="section-label">Enchantments</div>${list}</div>`;
@@ -219,7 +224,7 @@ export function altarRow(): string {
 
 export function renderCombat(): string {
   const hpMax = maxHp(state);
-  const styles = STYLES.map((st) => `<option value="${st.id}"${state.style === st.id ? ' selected' : ''}>${st.name} (trains ${st.trains})</option>`).join('');
+  const styles = choice('style', 'Combat style', state.style, STYLES.map((st) => ({ value: st.id, label: st.name, note: `Trains ${st.trains}` })), (v) => { state.style = v as Style; });
   // Worn gear: automatic, the best you own and have the level for. Anything better you've made shows what it's waiting on.
   const gear = GEAR_SLOTS.map((slot) => {
     const worn = state.equip[slot];
@@ -241,7 +246,7 @@ export function renderCombat(): string {
   return `<div class="rows"><p class="hint">Walk out with food, fight until it runs out or your pack is full of spoils, then come home. Better food heals more for each pack slot.</p>
     <div class="board-head"><span>${gi('combat')} Combat level ${combatLevel(state)} · HP ${Math.round(state.hp)}/${hpMax}${armed ? ` · max hit ${maxHit(state)}` : ''}</span></div>
     ${armed ? '' : '<div class="lock">Wield a weapon to fight.</div>'}
-    <div class="row"><div><div class="equip-grid"><label class="assign">Style <select data-style aria-label="Combat style">${styles}</select></label>${gear}</div>
+    <div class="row"><div><div class="equip-grid"><div class="assign">Style ${styles}</div>${gear}</div>
       <div class="meta">${food ? `Food in the Storehouse: ${food}. You take up to half your pack.` : `No food in the Storehouse. Cook something${state.discovered.includes('enemy:1') ? ', or forage Kettle Hollow for wild berries (Agility, then Explore)' : ''}, or you'll head home whenever you're hurt.`}</div></div></div>
     <div class="section-label">Areas</div>${areas}</div>`;
 }
@@ -255,9 +260,9 @@ export function renderHerblore(): string {
   const brews = learnLast(RECIPES.filter((r) => r.skill === 'herblore' && (!r.needsFound || found(state, r.needsFound))).sort((a, b) => a.level - b.level).map(recipeRow));
   const buffs = BUFFS.filter((b) => b.id !== 'fury' || found(state, 'goblinEar')).map((b) => {
     const cur = state.buffs[b.id];
-    const opts = [`<option value="">Off</option>`, ...BUFF_TIERS.map((t, i) => `<option value="${i}"${cur === i ? ' selected' : ''}${hl < t.herblore ? ' disabled' : ''}>${'I II III IV V'.split(' ')[i]}: +${t.effect * 100}%, ${t.drain}/min${hl < t.herblore ? ` (Herblore ${t.herblore})` : ''}</option>`)];
+    const opts = [{ value: '', label: 'Off' }, ...BUFF_TIERS.map((t, i) => ({ value: String(i), label: `Tier ${'I II III IV V'.split(' ')[i]}: +${t.effect * 100}%`, note: `${t.drain} doses a minute`, locked: hl < t.herblore ? `Needs Herblore ${t.herblore}` : undefined }))];
     return `<div class="row${cur !== undefined ? ' active' : ''}"><div><div class="name">${gi('potion')} ${b.name}</div><div class="meta">${b.effect}</div>
-      <label class="assign">Tier <select data-buff="${b.id}" aria-label="${b.name} buff">${opts.join('')}</select></label></div></div>`;
+      <div class="assign">Tier ${choice(`buff:${b.id}`, `${b.name} buff`, cur === undefined ? '' : String(cur), opts, (v) => { const err = setBuff(state, b.id, v === '' ? null : Number(v)); if (err) log(state, err, Date.now()); })}</div></div></div>`;
   }).join('');
   const drain = buffDrain(state);
   return `<div class="rows"><p class="hint">Brew herbs into potion doses. Buffs use them up while they're on.</p>

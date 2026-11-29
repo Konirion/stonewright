@@ -1,18 +1,19 @@
 import './style.css';
 import { installIconSprite, ICON_CREDITS } from './icons';
+import { openChoice, pickChoice, renderChoice } from './choice';
 import { pushSupported, notifyOn, enableNotify, disableNotify, loadPush, scheduleAway } from './push';
 import { forecast } from '../core/forecast';
 import { buildOutpost, upgradeBuilding, upgradeOutpost } from '../core/outposts';
 import { type AttrId } from '../core/skillinfo';
-import { EnchantTarget, BuffId, RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SKILLS, SkillId, ToolSlot, WorkbenchSkill } from '../core/data';
-import { assignCart, buildCart, setAltar, upgradeAltar, addStrap, found, craftRing, setBuff, upgradeRing, upgradeWorkshop, wearRing, bedReadyAt, buyBed, craftFishTool, setBedCrop, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, upgradeWorkbench } from '../core/engine';
+import { RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SKILLS, SkillId, ToolSlot, WorkbenchSkill } from '../core/data';
+import { assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, upgradeWorkbench } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
 import { buildRoad, DAY_S, advance, toggleSell, buildProject, displayTrophy, reroll, deliver, secondsToRefresh, upgradeInn } from '../core/town';
 import { assign, hire, payNow, turnAway } from '../core/hirelings';
 import { GameState, clearLocal, deserialize, newGame, saveLocal, serialize } from '../core/state';
 import { doResearch } from '../core/journal';
 import { buildStrongroom, buyHeirloom, keepBook, retire, retireLock, retirePoints } from '../core/legacy';
-import { Style, autoEquip, fightJob } from '../core/combat';
+import { autoEquip, fightJob } from '../core/combat';
 import { dur } from './helpers';
 import { offlineCatchUp, openMyPicker, renderClock, renderJob, renderMobileTop, renderMyPicker, renderTop } from './job';
 import { markSeen, refreshNew, viewOf } from './reveals';
@@ -23,8 +24,8 @@ import { renderActions, renderBank, renderLog, renderMobileNav } from './tab-sto
 offlineCatchUp();
 autoEquip(state); // saves from before gear went on by itself
 
-window.addEventListener('popstate', () => { if (ui.picker || ui.skillSheet || ui.myPicker) { closePicker(true); render(); } });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (ui.picker || ui.skillSheet || ui.myPicker)) { closePicker(); render(); } });
+window.addEventListener('popstate', () => { if (ui.picker || ui.skillSheet || ui.myPicker || ui.choice) { closePicker(true); render(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (ui.picker || ui.skillSheet || ui.myPicker || ui.choice)) { closePicker(); render(); } });
 
 // ---------- Render loop ----------
 
@@ -60,7 +61,7 @@ function render(): void {
   put('log', renderLog());
   put('mnav', renderMobileNav());
   put('mtop', renderMobileTop());
-  put('picker', renderPicker() || renderSkillSheet() || renderMyPicker());
+  put('picker', renderPicker() || renderSkillSheet() || renderMyPicker() || renderChoice());
   document.body.dataset.mtab = ui.mobileStore ? 'store' : ui.actionsTab === 'journal' ? 'more' : ui.actionsTab;
   // Continuous bars are set directly so the panels above only rebuild on real changes.
   document.querySelectorAll<HTMLElement>('[data-str]').forEach((el) => { el.style.width = `${levelProgress(state.strength) * 100}%`; });
@@ -155,6 +156,9 @@ function act(a: string): void {
       break;
     case 'pickclose': closePicker(); break;
     case 'mypick': openMyPicker(); break;
+    case 'choose': openChoice(a.slice('choose:'.length)); break;
+    case 'choosepick': if (pickChoice(Number(x))) closePicker(); break;
+    case 'plots': err = setPlots(state, Number(x), Number(y)); break;
     case 'mypickgroup':
       if (ui.myPicker) { ui.myPicker.group = a.slice('mypickgroup:'.length); document.querySelector('.sheet-list')?.scrollTo({ top: 0 }); }
       break;
@@ -262,50 +266,6 @@ document.addEventListener('pointerdown', (e) => {
   pointerAt = performance.now();
   e.preventDefault();
   act(b.dataset.act!);
-});
-document.addEventListener('change', (e) => {
-  // Let go of the dropdown so its panel can redraw (see put).
-  if (e.target instanceof HTMLSelectElement) e.target.blur();
-  const styleSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-style]');
-  if (styleSel) { state.style = styleSel.value as Style; saveLocal(state); render(); return; }
-  const altarSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-altar]');
-  if (altarSel) {
-    setAltar(state, altarSel.value === '' ? null : altarSel.value as EnchantTarget);
-    saveLocal(state); render(); return;
-  }
-  const enchSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-ench]');
-  if (enchSel) {
-    if (enchSel.dataset.ench === 'target') ui.enchTarget = enchSel.value as EnchantTarget;
-    if (enchSel.dataset.ench === 'pool') ui.enchPool = enchSel.value as PoolId;
-    if (enchSel.dataset.ench === 'tier') ui.enchTier = Number(enchSel.value);
-    render(); return;
-  }
-  const buffSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-buff]');
-  if (buffSel) {
-    const err = setBuff(state, buffSel.dataset.buff as BuffId, buffSel.value === '' ? null : Number(buffSel.value));
-    if (err) log(state, err, Date.now());
-    saveLocal(state); render(); return;
-  }
-  const plotsSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-plots]');
-  if (plotsSel) {
-    const err = setPlots(state, Number(plotsSel.dataset.plots), Number(plotsSel.value));
-    if (err) log(state, err, Date.now());
-    saveLocal(state); render(); return;
-  }
-  const targetSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-chain-target]');
-  if (targetSel) {
-    const h = state.hirelings.find((x) => x.id === Number(targetSel.dataset.chainTarget));
-    if (h) h.chainTarget = Number(targetSel.value);
-    saveLocal(state); render(); return;
-  }
-  const bedSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-bed-crop]');
-  if (bedSel) {
-    const err = setBedCrop(state, Number(bedSel.dataset.bedCrop), bedSel.value as ItemId);
-    if (err) log(state, err, Date.now());
-    saveLocal(state); render(); return;
-  }
-  const add = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-selladd]');
-  if (add) { if (add.value) toggleSell(state, add.value as ItemId); saveLocal(state); render(); return; }
 });
 document.addEventListener('click', (e) => {
   if (performance.now() - pointerAt < 800) return;

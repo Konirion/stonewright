@@ -1,7 +1,7 @@
 // Combat (design doc: Combat). Melee only, fought as a job: walk out with food, fight until the food runs out or the
 // pack is full of loot, walk home and deposit. Numbers are tuned in sim/sim8_combat.py. No DOM.
 import { BOSS, ENEMIES, EnemyDef, SIGNATURE_DROP, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem } from './data';
-import { healFor, levelFromXp } from './formulas';
+import { healFor, healGrilled, levelFromXp } from './formulas';
 import { GameState, Job } from './state';
 import { addXp, buffEffect, deposit, tripFor, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility } from './engine';
 import { AGILITY_ACTIONS_PER_TRIP } from './data';
@@ -157,7 +157,7 @@ export const BERRY_HEAL = 2;
 export const dishHeal = (dish: ItemId): number => {
   if (dish === 'berries') return BERRY_HEAL;
   const d = DISHES.find((x) => x.id === dish)!;
-  return healFor(fishRung(d.fish), cropRung(d.crop));
+  return d.crop ? healFor(fishRung(d.fish), cropRung(d.crop)) : healGrilled(fishRung(d.fish));
 };
 /** Everything you can eat on a fight, best first: dishes, then berries. */
 export const foods = (): ItemId[] => [...DISHES.map((d) => d.id), 'berries' as ItemId].sort((a, b) => dishHeal(b) - dishHeal(a));

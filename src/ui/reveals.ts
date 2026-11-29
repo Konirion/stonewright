@@ -76,9 +76,9 @@ export const skillOpen = (id: SkillId): boolean => {
   if (id === 'attack' || id === 'defence') return canFight(state); // your first weapon opens combat
   const b = SKILL_BUILDING[id];
   if (id === 'cooking') {
-    // Every dish needs a fish: Cooking appears once there's a Kitchen and something to cook.
+    // Every dish needs a fish: Cooking appears once there's a Firepit or Kitchen and something to cook.
     const fish = NODES.filter((n) => n.skill === 'fishing').some((n) => have(state, n.item) >= 1);
-    return !!state.buildings.kitchen && (fish || state.stats.fish > 0);
+    return !!(state.buildings.firepit || state.buildings.kitchen) && (fish || state.stats.fish > 0);
   }
   return !b || !!state.buildings[b];
 };

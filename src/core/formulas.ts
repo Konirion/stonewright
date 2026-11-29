@@ -102,6 +102,11 @@ export const burnChance = (cookingLevel: number, dishLevel: number): number =>
 
 /** Cooking: heal = 4 × 1.2^(fishRung−1) + 2 × 1.2^(cropRung−1). */
 export const healFor = (fishRung: number, cropRung: number): number => 4 * 1.2 ** (fishRung - 1) + 2 * 1.2 ** (cropRung - 1);
+/** Grilled fish (the Firepit): the fish part alone, so 4 for shrimp against 6 for a hash. */
+export const healGrilled = (fishRung: number): number => 4 * 1.2 ** (fishRung - 1);
+/** The Firepit burns 15 points more often than a kitchen, and gives half the Cooking XP. */
+export const FIREPIT_BURN = 0.15;
+export const FIREPIT_XP = 0.5;
 
 /** Material cost growth for camp parts (Workbench uses 1.15^n). */
 export const scaleCost = (base: number, n: number, growth = 1.15): number => Math.ceil(base * growth ** n);
