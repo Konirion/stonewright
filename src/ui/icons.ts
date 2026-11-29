@@ -6,7 +6,7 @@ import { ITEMS, type ItemId } from '../core/data';
 const RAW = import.meta.glob('./icons/*.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 /** Artists to credit (game-icons.net, CC BY 3.0). */
-export const ICON_CREDITS = ['Lorc', 'Delapouite', 'Faithtoken', 'Caro Asercion', 'DarkZaitzev', 'various artists'];
+export const ICON_CREDITS = ['Lorc', 'Delapouite', 'Faithtoken', 'Caro Asercion', 'DarkZaitzev', 'Skoll', 'Lucasms', 'various artists'];
 
 /** One colour per metal, used for its ore, bar and gear. */
 const METAL = {
@@ -68,6 +68,34 @@ export function installIconSprite(): void {
   document.body.prepend(holder.firstElementChild!);
 }
 
+/**
+ * Everything that isn't an item: tools, places, the clock, tabs. `ink` follows the text colour,
+ * so tab and button icons change with their state like the label does.
+ */
+const INK = 'currentColor';
+const UI = {
+  crown: ['crown', METAL.gold], ring: ['ring', METAL.silver], potion: ['round-bottom-flask', '#9a6ad8'],
+  hireling: ['miner', '#c9935a'], unknown: ['uncertainty', INK], drop: ['open-palm', '#d9a77a'], pack: ['knapsack', '#a5764a'],
+  bonemeal: ['powder-bag', '#ddd3b8'], pickaxe: ['mining', '#8d8f94'], axe: ['wood-axe', '#a5764a'], rod: ['fishing-pole', '#bf9d6b'],
+  cart: ['wheelbarrow', '#a5764a'], straps: ['belt', '#8c5a33'], sparkle: ['sparkles', '#e8c94a'], candle: ['candle-flame', '#f0a848'],
+  combat: ['crossed-swords', '#b9c3cc'], morning: ['sunrise', '#f0a060'], day: ['sun', '#f2c230'], evening: ['sunset', '#e0784a'],
+  night: ['moon', '#c4cbe8'], built: ['greek-temple', '#c9c2ad'], project: ['crane', '#e0a43a'], trophy: ['trophy', METAL.gold],
+  road: ['stone-path', '#9b9d97'], strongroom: ['locked-chest', '#a5764a'], quest: ['scroll-unfurled', '#d8c493'],
+  map: ['treasure-map', '#d8c493'], book: ['open-book', '#8a6ad8'], heirloom: ['column-vase', '#c98a5a'], books: ['book-pile', '#8a6ad8'],
+  compass: ['compass', '#4aa79f'], camp: ['camping-tent', '#6aa84f'], skills: ['progression', INK], town: ['village', '#c98a5a'],
+  storage: ['wooden-crate', '#a5764a'], settings: ['cog', INK],
+  // Tab bar: plain ink so the active tab reads by colour.
+  tabWork: ['mining', INK], tabCamp: ['camping-tent', INK], tabTown: ['village', INK], tabCrew: ['miner', INK],
+  tabStore: ['wooden-crate', INK], tabMore: ['scroll-unfurled', INK],
+} satisfies Record<string, [string, string]>;
+export type UiIcon = keyof typeof UI;
+
+const svg = (glyph: string, tint: string): string =>
+  `<svg class="gi${tint !== INK && isDark(tint) ? ' dk' : ''}${tint === INK ? ' ink' : ''}"${tint === INK ? '' : ` style="color:${tint}"`} aria-hidden="true"><use href="#g-${glyph}"/></svg>`;
+
+/** An interface icon by name (tools, places, clock, tabs). */
+export const gi = (name: UiIcon): string => svg(...UI[name]);
+
 /** Dark tints (coal, charcoal) get a light edge on the dark theme so they don't vanish. */
 const isDark = (hex: string): boolean => {
   const n = parseInt(hex.slice(1), 16);
@@ -78,5 +106,5 @@ const isDark = (hex: string): boolean => {
 export function ic(id: ItemId): string {
   const g = ICON[id];
   if (!g) return ITEMS[id].icon;
-  return `<svg class="gi${isDark(g[1]) ? ' dk' : ''}" style="color:${g[1]}" aria-hidden="true"><use href="#g-${g[0]}"/></svg>`;
+  return svg(g[0], g[1]);
 }

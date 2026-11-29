@@ -333,3 +333,4 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .item .ic .gi { width: 20px; height: 20px; vertical-align: middle; }
 .menu-pop .credits { margin: 6px 0 0; max-width: 16em; font-size: 11px; color: var(--muted); line-height: 1.35; }
 .menu-pop .credits a { color: inherit; }
+.gi.ink { stroke: none; }

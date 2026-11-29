@@ -1,7 +1,7 @@
 // Dev-only swatch of material icons (swatch.html). Not part of the build.
 import './style.css';
 import { ITEMS, type ItemId } from '../core/data';
-import { ic, installIconSprite } from './icons';
+import { ic, gi, installIconSprite, type UiIcon } from './icons';
 
 const GROUPS: [string, ItemId[]][] = [
   ['Ore and stone', ['stone', 'clay', 'coal', 'bronzeOre', 'ironOre', 'titaniumOre', 'cobaltOre', 'silverOre', 'goldOre']],
@@ -14,10 +14,17 @@ const GROUPS: [string, ItemId[]][] = [
   ['Gems and drops', ['sapphire', 'cutSapphire', 'ruby', 'cutRuby', 'silverJewelry', 'goldJewelry', 'bones', 'boarHide', 'wolfFang', 'goblinEar', 'bonemeal', 'leather', 'lurkerScale', 'lures', 'moonpearl']],
 ];
 
+const UI_GROUPS: [string, [UiIcon, string][]][] = [
+  ['Tools and travel', [['pickaxe', 'Pickaxe'], ['axe', 'Axe'], ['rod', 'Fishing tool'], ['pack', 'Pack / hauling'], ['drop', 'Dropping'], ['cart', 'Handcart'], ['straps', 'Pack straps'], ['compass', 'Explore area'], ['unknown', 'Something unknown']]],
+  ['People and places', [['hireling', 'Hireling'], ['camp', 'Camp'], ['town', 'Town'], ['project', 'Town project'], ['built', 'Built project'], ['road', 'Roads'], ['strongroom', 'Strongroom'], ['storage', 'Storage'], ['combat', 'Combat']]],
+  ['Progress', [['crown', 'Crowns'], ['quest', 'Quest'], ['map', 'Discovery'], ['book', 'Research'], ['books', 'Keep book'], ['trophy', 'Trophy'], ['sparkle', 'Enchant / secret'], ['candle', 'Altar / legacy'], ['heirloom', 'Heirloom'], ['ring', 'Ring'], ['potion', 'Buffs'], ['bonemeal', 'Bonemeal']]],
+  ['Clock and tabs', [['morning', 'Morning'], ['day', 'Day'], ['evening', 'Evening'], ['night', 'Night'], ['tabWork', 'Work tab'], ['tabCamp', 'Camp tab'], ['skills', 'Skills tab'], ['tabTown', 'Town tab'], ['tabCrew', 'Crew tab'], ['tabStore', 'Storage tab'], ['tabMore', 'More tab']]],
+];
+const uiCell = ([k, label]: [UiIcon, string]) => `<div class="sw"><span class="new">${gi(k)}</span><span class="nm">${label}</span></div>`;
 const cell = (id: ItemId) =>
   `<div class="sw"><span class="emo">${ITEMS[id].icon}</span><span class="new">${ic(id)}</span><span class="nm">${ITEMS[id].name}</span></div>`;
 const sheet = (theme: string) =>
-  `<section data-theme-box="${theme}" class="sheet"><h2>${theme === 'dark' ? 'Dark' : 'Light'} theme</h2>${GROUPS.map(([g, ids]) => `<h3>${g}</h3><div class="grid">${ids.map(cell).join('')}</div>`).join('')}</section>`;
+  `<section data-theme-box="${theme}" class="sheet"><h2>${theme === 'dark' ? 'Dark' : 'Light'} theme</h2>${GROUPS.map(([g, ids]) => `<h3>${g}</h3><div class="grid">${ids.map(cell).join('')}</div>`).join('')}${UI_GROUPS.map(([g, xs]) => `<h3>${g}</h3><div class="grid">${xs.map(uiCell).join('')}</div>`).join('')}</section>`;
 
 const style = document.createElement('style');
 style.textContent = `

@@ -1,5 +1,5 @@
 import './style.css';
-import { ic, installIconSprite, ICON_CREDITS } from './icons';
+import { ic, gi, installIconSprite, ICON_CREDITS } from './icons';
 import {
   HANDCART, CHAINS, altarCost, ENEMIES, gearItem, strapCost, roadCost, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
@@ -239,10 +239,10 @@ const btn = (act: string, label: string, opts: { disabled?: boolean; primary?: b
 
 function renderTop(): string {
   const total = SKILLS.reduce((a, s) => a + level(state, s.id), 0);
-  const crowns = state.board.unlocked ? ` · <span class="crowns">👑 ${fmt(state.crowns)} crowns</span>` : '';
-  const ring = state.ringOn ? ` · 💍 ${RINGS.find((r) => r.id === state.ringOn)!.name}${state.rings[state.ringOn]?.plus ? ` +${state.rings[state.ringOn]!.plus}` : ''}` : '';
+  const crowns = state.board.unlocked ? ` · <span class="crowns">${gi('crown')} ${fmt(state.crowns)} crowns</span>` : '';
+  const ring = state.ringOn ? ` · ${gi('ring')} ${RINGS.find((r) => r.id === state.ringOn)!.name}${state.rings[state.ringOn]?.plus ? ` +${state.rings[state.ringOn]!.plus}` : ''}` : '';
   const on = (Object.keys(state.buffs) as BuffId[]);
-  const buffs = on.length ? ` · 🧪 ${on.map((b) => `${BUFFS.find((x) => x.id === b)!.name} ${'I II III IV V'.split(' ')[state.buffs[b]!]}`).join(', ')} (${fmt(have(state, 'doses'))} doses)` : '';
+  const buffs = on.length ? ` · ${gi('potion')} ${on.map((b) => `${BUFFS.find((x) => x.id === b)!.name} ${'I II III IV V'.split(' ')[state.buffs[b]!]}`).join(', ')} (${fmt(have(state, 'doses'))} doses)` : '';
   const carrier = youHaveCart(state) ? HANDCART.name : PACKS.find((p) => p.id === state.packId)!.name;
   const ev = state.event && eventOn(state, state.event.id) ? ` · ${EVENTS.find((e) => e.id === state.event!.id)?.label ?? ''}` : '';
   return `Total level ${total} · Carry ${packCapacity(state)} (${carrier})${crowns}${ring}${buffs}${ev}`;
@@ -336,7 +336,7 @@ function renderJob(): string {
   const strip = state.hirelings.length
     ? `<div class="crew-strip">${state.hirelings.map((h) => {
       const st = crewStatus(h);
-      return `<button class="crew-chip ${st.tone}" data-act="atab:crew" title="${st.text}">🧑‍🔧 ${h.name.split(' ')[0]} · ${st.text.replace(/^Working: /, '')}</button>`;
+      return `<button class="crew-chip ${st.tone}" data-act="atab:crew" title="${st.text}">${gi('hireling')} ${h.name.split(' ')[0]} · ${st.text.replace(/^Working: /, '')}</button>`;
     }).join('')}</div>` : '';
   return `<h2>Current job</h2><div class="job-head"><span class="job-title${j ? '' : ' idle'}">${title}</span><span class="job-phase">${phase}</span></div>${body}
     ${goal ? `<div class="next-goal"><span>Next</span> ${goal}</div>` : ''}${strip}`;
@@ -366,11 +366,11 @@ function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
           // Not something you could look for yet: just say what it takes.
           const where = skill === 'mining' ? 'deeper in the hills' : skill === 'woodcutting' ? 'further into the woods' : 'further along the shore';
           const need = level(state, n.skill) < n.level ? `Needs ${SKILLS.find((x) => x.id === n.skill)!.name} ${n.level}` : 'Keep going: there is more out there';
-          return `<div class="row unknown"><div><div class="name">❔ Something ${where}</div><div class="lock">${need}</div></div></div>`;
+          return `<div class="row unknown"><div><div class="name">${gi('unknown')} Something ${where}</div><div class="lock">${need}</div></div></div>`;
         }
         if (lock.startsWith('Not found yet')) {
           const can = true;
-          return `<div class="row unknown"><div><div class="name">❔ Something more ${areaPlace(n.rung)}</div><div class="meta">Explore ${areaTo(n.rung)} to find it.</div></div>${can ? btn(`explore:${n.rung}`, 'Explore') : ''}</div>`;
+          return `<div class="row unknown"><div><div class="name">${gi('unknown')} Something more ${areaPlace(n.rung)}</div><div class="meta">Explore ${areaTo(n.rung)} to find it.</div></div>${can ? btn(`explore:${n.rung}`, 'Explore') : ''}</div>`;
         }
         // Found but not yet usable: show what it is, where, and what it needs.
         return `<div class="row unknown"><div><div class="name">${ic(n.item)} ${n.name} <span class="meta">· ${areaName(n.rung)}</span></div><div class="lock">${lock}</div></div></div>`;
@@ -389,7 +389,7 @@ function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
         ${active ? '<span class="meta">Working</span>' : btn(`gather:${n.id}`, 'Gather', { disabled: !!lock, primary: !lock })}</div>`;
     }).join('');
   // Training trade-off: drop as you go (more XP, no items) or haul home.
-  const drop = `<div class="row${state.dropMode ? ' active' : ''}"><div><div class="name">${state.dropMode ? '🫳 Dropping as you go' : '🎒 Hauling home'}</div>
+  const drop = `<div class="row${state.dropMode ? ' active' : ''}"><div><div class="name">${state.dropMode ? `${gi('drop')} Dropping as you go` : `${gi('pack')} Hauling home`}</div>
       <div class="meta">${state.dropMode ? 'You drop what you gather and never walk home: more XP, but nothing to keep.' : 'You fill your pack and carry it home.'}</div></div>${btn('dropmode', state.dropMode ? 'Haul instead' : 'Drop instead')}</div>`;
   return `<div class="rows">${drop}${group()}</div>`;
 }
@@ -416,7 +416,7 @@ function renderFarming(): string {
   return `<div class="rows"><p class="hint">Crops grow while you're away, and wait for you once they're ripe.</p>
     <div class="job-btns">${tending ? '<span class="meta">Tending the farm</span>' : btn('farm', 'Tend the farm', { primary: true })}</div>
     <div class="section-label">Beds (${state.beds.length} of ${maxBeds(fl)})</div>${beds}
-    ${found(state, 'bones') ? `<div class="row"><div><div class="name">🥣 Use bonemeal when planting</div><div class="meta">${fmt(have(state, 'bonemeal'))} left · a bed planted with it gives a little more</div></div>${btn('bonemeal', state.useBonemeal ? 'On' : 'Off', { primary: state.useBonemeal })}</div>` : ''}
+    ${found(state, 'bones') ? `<div class="row"><div><div class="name">${gi('bonemeal')} Use bonemeal when planting</div><div class="meta">${fmt(have(state, 'bonemeal'))} left · a bed planted with it gives a little more</div></div>${btn('bonemeal', state.useBonemeal ? 'On' : 'Off', { primary: state.useBonemeal })}</div>` : ''}
     <div class="row"><div><div class="name">Dig a new bed</div><div class="cost">${bl === 'All 12 beds built' ? '' : costHtml(bc)}</div>${bl ? `<div class="lock">${bl}</div>` : ''}</div>
       ${btn('bed', 'Dig', { disabled: !!bl || !canAfford(state, bc) })}</div>
     <div class="section-label">At the Plot</div>${learnLast(RECIPES.filter((r) => r.skill === 'farming' && (!r.needsFound || found(state, r.needsFound))).sort((a, b) => a.level - b.level).map(recipeRow))}</div>`;
@@ -470,7 +470,7 @@ function moreToLearn(reqs: [SkillId, number | undefined][]): string | null {
   const miss = reqs.find(([k, v]) => v !== undefined && level(state, k) < v);
   if (!miss) return null;
   const name = SKILLS.find((x) => x.id === miss[0])!.name;
-  return `<div class="row unknown learn"><div><div class="name">❔ More to learn</div><div class="meta">Next unlock at ${name} ${miss[1]}.</div></div></div>`;
+  return `<div class="row unknown learn"><div><div class="name">${gi('unknown')} More to learn</div><div class="meta">Next unlock at ${name} ${miss[1]}.</div></div></div>`;
 }
 const isLearn = (h: string) => h.startsWith('<div class="row unknown learn"');
 /** A list's rows with its "More to learn" teaser last, and only the nearest one. */
@@ -537,7 +537,7 @@ function renderTools(): string {
     const t = state.tools[slot];
     const name = `${TOOL_TIERS[t.tier]} ${TOOL_NAMES[slot].toLowerCase()}${t.plus ? ` +${t.plus}` : ''}`;
     const up = toolUpgradeInfo(state, slot);
-    const h = `<div class="row"><div><div class="name">${slot === 'pickaxe' ? '⛏️' : '🪓'} ${name}</div>
+    const h = `<div class="row"><div><div class="name">${gi(slot === 'pickaxe' ? 'pickaxe' : 'axe')} ${name}</div>
       <div class="meta">Power ×${toolPower(t.tier, t.plus).toFixed(3)}${up.lock ? '' : `, next ×${toolPower(t.tier, t.plus + 1).toFixed(3)} · <span class="cost">${costHtml(up.cost)}</span>`}</div>
       ${up.lock && t.tier > 0 ? `<div class="lock">${up.lock}</div>` : ''}</div>
       ${t.tier > 0 ? btn(`upg:${slot}`, `Upgrade to +${t.plus + 1}`, { disabled: !!up.lock || !canAfford(state, up.cost) }) : ''}</div>`;
@@ -559,18 +559,18 @@ function renderTools(): string {
     const lock = packLock(state, p.id);
     const gate = lock ? moreToLearn([['smithing', p.smithing], ['crafting', p.crafting], ['construction', p.construction]]) : null;
     if (gate) return gate;
-    return `<div class="row"><div><div class="name">🎒 ${p.name} (carry ${p.carry})</div>
+    return `<div class="row"><div><div class="name">${gi('pack')} ${p.name} (carry ${p.carry})</div>
       <div class="meta"><span class="cost">${costHtml(p.cost!)}</span></div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${btn(`pack:${p.id}`, 'Make', { disabled: !!lock || !canAfford(state, p.cost!), primary: !lock && canAfford(state, p.cost!) })}</div>`;
   }).join('');
   let fishGated = false;
   const fishTools = FISH_TOOLS.map((t) => {
     const lock = fishToolLock(state, t.id);
-    if (lock === 'Owned') return `<div class="row done"><div><div class="name">🎣 ${t.name}</div><div class="meta">On your tool belt.</div></div></div>`;
+    if (lock === 'Owned') return `<div class="row done"><div><div class="name">${gi('rod')} ${t.name}</div><div class="meta">On your tool belt.</div></div></div>`;
     const gate = lock ? moreToLearn([['smithing', t.smithing]]) : null;
     if (gate) { if (fishGated) return ''; fishGated = true; return gate; } // only the nearest one
     const ok = !lock && canAfford(state, t.cost);
-    return `<div class="row"><div><div class="name">🎣 ${t.name}</div><div class="cost">${costHtml(t.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    return `<div class="row"><div><div class="name">${gi('rod')} ${t.name}</div><div class="cost">${costHtml(t.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${btn(`fishtool:${t.id}`, 'Make', { disabled: !ok, primary: ok })}</div>`;
   }).join('');
   return `<div class="rows">${section('tools', 'Tools', rows)}${state.buildings.dock ? section('fishtools', 'Fishing tool belt', learnLastHtml(fishTools)) : ''}${packs ? section('packs', 'Packs', learnLastHtml(packs)) : ''}</div>`;
@@ -610,7 +610,7 @@ function renderConstruction(): string {
   const nextHidden = BUILDINGS.find((x) => !state.buildings[x.id] && !state.revealed.includes(`bld:${x.id}`) && (!x.requires || state.buildings[x.requires]));
   const missing = nextHidden ? (Object.keys(nextHidden.cost) as ItemId[]).filter((k) => !heldAll({ [k]: 1 })).map((k) => ITEMS[k].name.toLowerCase()) : [];
   const teaser = !b && missing.length
-    ? `<div class="row unknown"><div><div class="name">❔ Something to build</div><div class="meta">Gather ${missing.join(', ')} and plans will come to you.</div></div></div>` : '';
+    ? `<div class="row unknown"><div><div class="name">${gi('unknown')} Something to build</div><div class="meta">Gather ${missing.join(', ')} and plans will come to you.</div></div></div>` : '';
   return `<div class="rows">${b ? section('build', 'Buildings', b) : teaser}
     ${storehouse ? section('storehouse', 'Storehouse capacity', storehouse) : ''}${nBench ? section('benches', `Skill camps (${nBench})`, benchRows, false) : ''}${vehicles}${renderWorkshop()}
     ${renderTools()}
@@ -628,7 +628,7 @@ function renderVehicles(): string {
   const mine = state.carts > 0
     ? youHaveCart(state) ? btn('cartme:take', 'Give yours up') : btn('cartme:give', 'Use one yourself', { disabled: free <= 0 })
     : '';
-  return `<div class="section-label">Vehicles</div><div class="row${nc('cart')}"><div><div class="name">🛒 Handcart × ${state.carts}${nt('cart')}</div>
+  return `<div class="section-label">Vehicles</div><div class="row${nc('cart')}"><div><div class="name">${gi('cart')} Handcart × ${state.carts}${nt('cart')}</div>
     <div class="meta">Carry ${HANDCART.carry}, trips −${Math.round((1 - HANDCART.tripMult) * 100)}%. In use by ${who}${free > 0 ? ` · ${free} free in the shed` : ''}. A new one goes to ${next}. Give or take carts on hireling cards.</div>
     <div class="cost">${costHtml(HANDCART.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
     <div class="job-btns">${mine}${btn('cart', 'Build', { disabled: !ok, primary: ok })}</div></div>`;
@@ -663,18 +663,18 @@ function renderCrafting(): string {
       const gate = lock && state.buildings.bench ? moreToLearn([['crafting', r.crafting]]) : null;
       if (gate) return gate;
       const ok = !lock && canAfford(state, r.cost);
-      return `<div class="row"><div><div class="name">💍 ${r.name}</div><div class="meta">+${(r.base * 100).toFixed(1)}% ${r.effect} · Crafting ${r.crafting}</div>
+      return `<div class="row"><div><div class="name">${gi('ring')} ${r.name}</div><div class="meta">+${(r.base * 100).toFixed(1)}% ${r.effect} · Crafting ${r.crafting}</div>
         <div class="cost">${costHtml(r.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn(`ring:${r.id}`, 'Make', { disabled: !ok, primary: ok })}</div>`;
     }
     const up = ringUpgradeLock(state, r.id);
     const upCost = { [r.bar]: ringUpgradeCost(made.plus) };
-    return `<div class="row${worn ? ' active' : ''}"><div><div class="name">💍 ${r.name}${made.plus ? ` +${made.plus}` : ''}${worn ? ' <span class="good">Worn</span>' : ''}</div>
+    return `<div class="row${worn ? ' active' : ''}"><div><div class="name">${gi('ring')} ${r.name}${made.plus ? ` +${made.plus}` : ''}${worn ? ' <span class="good">Worn</span>' : ''}</div>
       <div class="meta">+${(eff * 100).toFixed(2)}% ${r.effect}${up ? '' : ` · next +1: <span class="cost">${costHtml(upCost)}</span>`}</div></div>
       <div class="job-btns">${worn ? '' : btn(`wear:${r.id}`, 'Wear', { primary: true })}${btn(`ringup:${r.id}`, 'Upgrade', { disabled: !!up || !canAfford(state, upCost) })}</div></div>`;
   }).join('');
   const sl = strapLock(state);
   const straps = found(state, 'boarHide') || state.straps > 0
-    ? `<div class="section-label">Pack straps</div><div class="row"><div><div class="name">🟤 Leather straps${state.straps ? ` ×${state.straps}` : ''}</div>
+    ? `<div class="section-label">Pack straps</div><div class="row"><div><div class="name">${gi('straps')} Leather straps${state.straps ? ` ×${state.straps}` : ''}</div>
       <div class="meta">Each one helps your pack carry a little more.</div>${sl === 'Maxed' ? '' : `<div class="cost">${costHtml(strapCost(state.straps))}</div>`}${sl && sl !== 'Maxed' ? `<div class="lock">${sl}</div>` : ''}</div>
       ${sl === 'Maxed' ? '<span class="good">Done</span>' : btn('strap', 'Stitch', { disabled: !!sl || !canAfford(state, strapCost(state.straps)) })}</div>` : '';
   return `<div class="rows"><p class="hint">Wear one ring at a time; each remembers its own upgrades.</p>${learnLast(recipes)}
@@ -699,7 +699,7 @@ function renderMagic(): string {
   const list = owned.map((t) => {
     const E = state.enchant[t.id] ?? 0;
     const pct = (enchantBonus(state, t.id) * 100).toFixed(1);
-    return `<div class="row"><div><div class="name">✨ ${t.name}</div><div class="meta">Enchantment ${E.toFixed(1)} · +${pct}% ${t.effect} (up to +${t.cap * 100}%)</div></div></div>`;
+    return `<div class="row"><div><div class="name">${gi('sparkle')} ${t.name}</div><div class="meta">Enchantment ${E.toFixed(1)} · +${pct}% ${t.effect} (up to +${t.cap * 100}%)</div></div></div>`;
   }).join('');
   return `<div class="rows"><p class="hint">Spend raw materials to enchant a target. Deeper Magic lets you draw on rarer ones. Hirelings can't enchant.</p>
     <div class="row"><div>
@@ -708,7 +708,7 @@ function renderMagic(): string {
       <div class="meta">You have ${stock}.</div>${lock ? `<div class="lock">${lock}</div>` : ''}
       ${found(state, 'lurkerScale') ? `<div class="job-btns">${btn('scale', ui.enchScale ? `Setting lurker scales: on (${fmt(have(state, 'lurkerScale'))})` : 'Set a lurker scale in each: off', { primary: ui.enchScale })}</div>` : ''}</div>
       ${active ? '<span class="meta">Enchanting</span>' : btn('enchant', 'Enchant', { disabled: !!lock, primary: !lock })}</div>
-    <div class="row${altarReady(state) ? ' active' : ''}"><div><div class="name">🕯️ Overflow altar</div>
+    <div class="row${altarReady(state) ? ' active' : ''}"><div><div class="name">${gi('candle')} Overflow altar</div>
       <div class="meta">Raw items the Storehouse can't hold are drawn into the altar instead of lost, if you can channel their tier. It's weaker than enchanting by hand and teaches you nothing.</div>
       <label class="assign">Feeds <select data-altar aria-label="Overflow altar target"><option value="">Nothing (overflow is lost)</option>${owned.map((t) => `<option value="${t.id}"${state.altar === t.id ? ' selected' : ''}>${t.name}</option>`).join('')}</select></label>
       ${state.altar && !altarReady(state) ? '<div class="lock">Make that ring first</div>' : ''}${state.altarItems >= 1 ? `<div class="meta">Drawn in so far: ${fmt(state.altarItems)} items.</div>` : ''}
@@ -742,14 +742,14 @@ function renderCombat(): string {
   const areas = nextLockedOnly(ENEMIES, (e) => !!fightLock(state, e.area) && fightLock(state, e.area) !== 'Wield a weapon first').map((e) => {
     const raw = fightLock(state, e.area);
     const lock = raw === 'Wield a weapon first' ? null : raw; // without a weapon, one notice at the top says so
-    if (lock) return `<div class="row unknown"><div><div class="name">❔ ${e.project ? 'Something across the river' : 'Something deeper in the wilds'}</div><div class="lock">${lock}</div></div></div>`;
+    if (lock) return `<div class="row unknown"><div><div class="name">${gi('unknown')} ${e.project ? 'Something across the river' : 'Something deeper in the wilds'}</div><div class="lock">${lock}</div></div></div>`;
     const active = isActive('fight', String(e.area));
     const tip = `You hit ${Math.round(hitChance(state, e) * 100)}% of the time; they hit you ${Math.round(theirHitChance(state, e) * 100)}% of the time`;
-    return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">⚔️ ${e.name}</div><div class="meta">Lv ${e.level} · ${areaName(e.area)} · hits up to ${e.maxHit}${state.bosses[e.area] ? ` · beat ${e.boss}${state.bosses[e.area] > 1 ? ` ×${state.bosses[e.area]}` : ''}` : ''}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${gi('combat')} ${e.name}</div><div class="meta">Lv ${e.level} · ${areaName(e.area)} · hits up to ${e.maxHit}${state.bosses[e.area] ? ` · beat ${e.boss}${state.bosses[e.area] > 1 ? ` ×${state.bosses[e.area]}` : ''}` : ''}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? '<span class="meta">Fighting</span>' : btn(`fight:${e.area}`, 'Fight', { disabled: !!lock || !armed, primary: !lock && armed })}</div>`;
   }).join('');
   return `<div class="rows"><p class="hint">Walk out with food, fight until it runs out or your pack is full of spoils, then come home. Better food goes further in a pack.</p>
-    <div class="board-head"><span>⚔️ Combat level ${combatLevel(state)} · HP ${Math.round(state.hp)}/${hpMax}${armed ? ` · max hit ${maxHit(state)}` : ''}</span></div>
+    <div class="board-head"><span>${gi('combat')} Combat level ${combatLevel(state)} · HP ${Math.round(state.hp)}/${hpMax}${armed ? ` · max hit ${maxHit(state)}` : ''}</span></div>
     ${armed ? '' : '<div class="lock">Wield a weapon to fight.</div>'}
     <div class="row"><div><div class="equip-grid"><label class="assign">Style <select data-style aria-label="Combat style">${styles}</select></label>${gear}</div>
       <div class="meta">${food ? `Food in the Storehouse: ${food}. You take up to half your pack.` : 'No food in the Storehouse. Cook something, or you\'ll head home whenever you\'re hurt.'}</div></div></div>
@@ -766,16 +766,16 @@ function renderHerblore(): string {
   const buffs = BUFFS.filter((b) => b.id !== 'fury' || found(state, 'goblinEar')).map((b) => {
     const cur = state.buffs[b.id];
     const opts = [`<option value="">Off</option>`, ...BUFF_TIERS.map((t, i) => `<option value="${i}"${cur === i ? ' selected' : ''}${hl < t.herblore ? ' disabled' : ''}>${'I II III IV V'.split(' ')[i]}: +${t.effect * 100}%, ${t.drain}/min${hl < t.herblore ? ` (Herblore ${t.herblore})` : ''}</option>`)];
-    return `<div class="row${cur !== undefined ? ' active' : ''}"><div><div class="name">🧪 ${b.name}</div><div class="meta">${b.effect}</div>
+    return `<div class="row${cur !== undefined ? ' active' : ''}"><div><div class="name">${gi('potion')} ${b.name}</div><div class="meta">${b.effect}</div>
       <label class="assign">Tier <select data-buff="${b.id}" aria-label="${b.name} buff">${opts.join('')}</select></label></div></div>`;
   }).join('');
   const drain = buffDrain(state);
   return `<div class="rows"><p class="hint">Brew herbs into potion doses. Buffs use them up while they're on.</p>
-    <div class="board-head"><span>🧪 ${fmt(have(state, 'doses'), 1)} doses</span><span class="meta">${drain ? `draining ${drain.toFixed(1)} a minute` : 'no buffs on'}</span></div>
+    <div class="board-head"><span>${gi('potion')} ${fmt(have(state, 'doses'), 1)} doses</span><span class="meta">${drain ? `draining ${drain.toFixed(1)} a minute` : 'no buffs on'}</span></div>
     ${brews}<div class="section-label">Buffs</div>${buffs}</div>`;
 }
 
-const PHASE_ICON: Record<Phase, string> = { Morning: '🌅', Day: '☀️', Evening: '🌇', Night: '🌙' };
+const PHASE_ICON: Record<Phase, string> = { Morning: gi('morning'), Day: gi('day'), Evening: gi('evening'), Night: gi('night') };
 
 function renderClock(): string {
   const c = calendar(state.time);
@@ -810,7 +810,7 @@ function renderCommissions(): string {
       <div class="sell-list">${listed || '<span class="meta">Nothing on the list yet.</span>'}</div>
       ${addable ? `<label class="assign">Add <select data-selladd aria-label="Add an item to the sell list"><option value="">Choose an item…</option>${addable}</select></label>` : ''}`;
   }
-  return `<div class="rows"><div class="board-head"><span>👑 ${fmt(state.crowns)} crowns</span>
+  return `<div class="rows"><div class="board-head"><span>${gi('crown')} ${fmt(state.crowns)} crowns</span>
       <span class="meta">New commissions at ${nextPhase.toLowerCase()}, in <span data-refresh-left></span> · ${boardSlots(state)} slots</span></div>
     ${list}
     ${sellBox}
@@ -869,7 +869,7 @@ function renderHirelings(): string {
     const cart = hirelingHasCart(state, state.hirelings.indexOf(h));
     const fed = h.fedBonus && h.lastMeal ? `ate your ${ITEMS[h.lastMeal].name}` : state.buildings.kitchen ? 'ate at the Inn' : '';
     const details = [`${Math.round(hirelingRateFor(state, h) * 1000) / 10}% of your speed`, fed, cart ? `Handcart (carries ${HANDCART.carry})` : `carries ${HIRELING_CARRY}`, `today's wage ${dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h))}`].filter(Boolean).join(' · ');
-    return `<div class="row"><div><div class="name">🧑‍🔧 ${h.name} <span class="meta">· ${hirelingTitle(h)}, level ${hirelingLevel(h)}</span></div><div class="crew-status">${status}</div>
+    return `<div class="row"><div><div class="name">${gi('hireling')} ${h.name} <span class="meta">· ${hirelingTitle(h)}, level ${hirelingLevel(h)}</span></div><div class="crew-status">${status}</div>
       <div class="bar"><i style="width:${Math.round(hirelingLevelProgress(h) * 100)}%"></i></div>
       <div class="meta">${details}</div><div class="meta">${h.name.split(' ')[0]} ${h.story}.</div>
       <label class="assign">Job <select data-hire-job="${h.id}" aria-label="Job for ${h.name}">${opts.join('')}</select></label>
@@ -899,18 +899,18 @@ function renderHirelings(): string {
 function renderTown(): string {
   const shownProjects = townProjects();
   const builtRows = shownProjects.filter((p) => state.projects.includes(p.id))
-    .map((p) => `<div class="row done"><div><div class="name">🏛️ ${p.name}</div><div class="meta">${p.desc}</div></div><span class="good">Built</span></div>`).join('');
+    .map((p) => `<div class="row done"><div><div class="name">${gi('built')} ${p.name}</div><div class="meta">${p.desc}</div></div><span class="good">Built</span></div>`).join('');
   const projects = shownProjects.filter((p) => !state.projects.includes(p.id)).map((p) => {
     const lock = projectLock(state, p.id);
     const ok = !lock && state.crowns >= p.crowns && canAfford(state, p.items);
-    return `<div class="row${nc(`proj:${p.id}`)}"><div><div class="name">🏗️ ${p.name}${nt(`proj:${p.id}`)}</div><div class="meta">${p.desc}</div>
+    return `<div class="row${nc(`proj:${p.id}`)}"><div><div class="name">${gi('project')} ${p.name}${nt(`proj:${p.id}`)}</div><div class="meta">${p.desc}</div>
       <div class="cost"><span class="${state.crowns < p.crowns ? 'short' : ''}">${fmt(p.crowns)} crowns</span>, ${costHtml(p.items)}</div>
       ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn(`project:${p.id}`, 'Build', { disabled: !ok, primary: ok })}</div>`;
   }).join('');
   let trophies = '';
   if (state.projects.includes('trophyHall')) {
     trophies = '<div class="section-label">Trophy Hall</div>' + METALS.map((m) => {
-      if (state.trophies.includes(m.id)) return `<div class="row done"><div><div class="name">🏆 ${m.name} set</div><div class="meta">On display.</div></div></div>`;
+      if (state.trophies.includes(m.id)) return `<div class="row done"><div><div class="name">${gi('trophy')} ${m.name} set</div><div class="meta">On display.</div></div></div>`;
       const lock = trophyLock(state, m.id);
       return `<div class="row"><div><div class="name">${m.name} set</div><div class="meta">${fmt(TROPHY_CROWNS)} crowns and one of each ${m.name} piece</div>
         ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn(`trophy:${m.id}`, 'Display', { disabled: !!lock, primary: !lock })}</div>`;
@@ -919,17 +919,17 @@ function renderTown(): string {
   const rl = roadLock(state);
   const rc = roadCost(state.roads);
   const roads = state.trials.includes('titanium') || state.roads > 0
-    ? `<div class="section-label">Roads</div><div class="row"><div><div class="name">🛣️ Roads${state.roads ? ` (level ${state.roads})` : ''}</div>
-      <div class="meta">Paved roads make every trip a little shorter, for you and your crew.</div>${rl === 'Every road is paved' ? '' : `<div class="cost">👑 ${fmt(rc.crowns)} · ${costHtml(rc.items)}</div>`}${rl && rl !== 'Every road is paved' ? `<div class="lock">${rl}</div>` : ''}</div>
+    ? `<div class="section-label">Roads</div><div class="row"><div><div class="name">${gi('road')} Roads${state.roads ? ` (level ${state.roads})` : ''}</div>
+      <div class="meta">Paved roads make every trip a little shorter, for you and your crew.</div>${rl === 'Every road is paved' ? '' : `<div class="cost">${gi('crown')} ${fmt(rc.crowns)} · ${costHtml(rc.items)}</div>`}${rl && rl !== 'Every road is paved' ? `<div class="lock">${rl}</div>` : ''}</div>
       ${rl === 'Every road is paved' ? '<span class="good">Done</span>' : btn('road', 'Pave', { disabled: !!rl || state.crowns < rc.crowns || !canAfford(state, rc.items) })}</div>` : '';
   const sl = strongroomLock(state);
   const sc = strongroomCost(state.strongroom);
   const strong = hasHeirloom(state, 'strongroom')
-    ? `<div class="section-label">Strongroom</div><div class="row"><div><div class="name">🔒 Strongroom${state.strongroom ? ` (level ${state.strongroom}, holds ${fmt(strongroomCap(state.strongroom))})` : ''}</div>
-      <div class="meta">When you retire, it keeps bars and parts first, then raw items, most valuable first. No gear, tools or crowns.</div>${sl === 'As big as it gets' ? '' : `<div class="cost">👑 ${fmt(sc.crowns)} · ${costHtml(sc.items)}</div>`}${sl && sl !== 'As big as it gets' ? `<div class="lock">${sl}</div>` : ''}</div>
+    ? `<div class="section-label">Strongroom</div><div class="row"><div><div class="name">${gi('strongroom')} Strongroom${state.strongroom ? ` (level ${state.strongroom}, holds ${fmt(strongroomCap(state.strongroom))})` : ''}</div>
+      <div class="meta">When you retire, it keeps bars and parts first, then raw items, most valuable first. No gear, tools or crowns.</div>${sl === 'As big as it gets' ? '' : `<div class="cost">${gi('crown')} ${fmt(sc.crowns)} · ${costHtml(sc.items)}</div>`}${sl && sl !== 'As big as it gets' ? `<div class="lock">${sl}</div>` : ''}</div>
       ${sl === 'As big as it gets' ? '<span class="good">Done</span>' : btn('strongroom', state.strongroom ? 'Enlarge' : 'Build', { disabled: !!sl || state.crowns < sc.crowns || !canAfford(state, sc.items) })}</div>` : '';
   return `<div class="rows"><p class="hint">Town projects are one-time builds paid in crowns and materials. Each adds something permanent to the town.</p>
-    <div class="board-head"><span>👑 ${fmt(state.crowns)} crowns</span></div>${projects || '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${roads}${strong}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}</div>`;
+    <div class="board-head"><span>${gi('crown')} ${fmt(state.crowns)} crowns</span></div>${projects || '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${roads}${strong}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}</div>`;
 }
 
 const stepRow = (st: Step): string => {
@@ -942,16 +942,16 @@ const stepRow = (st: Step): string => {
 function renderJournal(): string {
   const q = currentQuest(state);
   const quest = q
-    ? `<div class="row active"><div><div class="name">📜 ${q.name}</div><div class="meta">${q.intro}</div>${q.steps.map(stepRow).join('')}
+    ? `<div class="row active"><div><div class="name">${gi('quest')} ${q.name}</div><div class="meta">${q.intro}</div>${q.steps.map(stepRow).join('')}
         <div class="meta">${METALS[METALS.findIndex((m) => m.id === q.metal) + 1] ? `Finishing it unlocks ${METALS[METALS.findIndex((m) => m.id === q.metal) + 1].name}.` : 'This is the last quest in this version.'}</div></div></div>`
     : '<p class="hint">Every quest in this version is done.</p>';
   const finished = QUESTS.filter((x) => questDone(state, x));
-  const done = finished.length ? section('quests-done', `Completed quests (${finished.length})`, finished.map((x) => `<div class="row done"><div><div class="name">📜 ${x.name}</div><div class="meta">${x.outro}</div></div><span class="good">Done</span></div>`).join(''), false) : '';
+  const done = finished.length ? section('quests-done', `Completed quests (${finished.length})`, finished.map((x) => `<div class="row done"><div><div class="name">${gi('quest')} ${x.name}</div><div class="meta">${x.outro}</div></div><span class="good">Done</span></div>`).join(''), false) : '';
   // Diaries: only for areas you've reached (you can gather there).
   const reached = Math.max(1, ...NODES.filter((n) => !nodeLock(state, n)).map((n) => n.rung));
   const diaries = DIARIES.filter((d) => d.area <= reached).map((d) => {
     const fin = diaryDone(state, d.area);
-    return `<div class="row${fin ? ' done' : ''}"><div><div class="name">🗺️ ${d.name}</div>
+    return `<div class="row${fin ? ' done' : ''}"><div><div class="name">${gi('map')} ${d.name}</div>
       ${fin ? `<div class="meta good">${d.reward}</div>` : `${d.tasks.map(stepRow).join('')}<div class="meta">Finish it for a small boon that lasts, everywhere.</div>`}</div>${fin ? '<span class="good">Done</span>' : ''}</div>`;
   }).join('');
   // Research: what you can study now, plus a hint that there's more.
@@ -960,12 +960,12 @@ function renderJournal(): string {
   const studied = RESEARCH.filter((r) => researched(state, r.id));
   const research = open.map((r) => {
     const ok = !researchLock(state, r) && state.crowns >= r.crowns && canAfford(state, r.items);
-    return `<div class="row${nc(`study:${r.id}`)}"><div><div class="name">📖 ${r.name}${nt(`study:${r.id}`)}</div><div class="meta">${r.desc}</div>
+    return `<div class="row${nc(`study:${r.id}`)}"><div><div class="name">${gi('book')} ${r.name}${nt(`study:${r.id}`)}</div><div class="meta">${r.desc}</div>
       <div class="cost"><span class="${state.crowns < r.crowns ? 'short' : ''}">${fmt(r.crowns)} crowns</span>, ${costHtml(r.items)}</div></div>${btn(`study:${r.id}`, 'Study', { disabled: !ok, primary: ok })}</div>`;
-  }).join('') + (locked.length ? `<div class="row unknown"><div><div class="name">❔ More to learn</div><div class="lock">Next: ${locked[0].gate.label}</div></div></div>` : '')
-    + (studied.length ? section('studied', `Studied (${studied.length})`, studied.map((r) => `<div class="row done"><div><div class="name">📖 ${r.name}</div><div class="meta">${r.desc}</div></div></div>`).join(''), false) : '');
+  }).join('') + (locked.length ? `<div class="row unknown"><div><div class="name">${gi('unknown')} More to learn</div><div class="lock">Next: ${locked[0].gate.label}</div></div></div>` : '')
+    + (studied.length ? section('studied', `Studied (${studied.length})`, studied.map((r) => `<div class="row done"><div><div class="name">${gi('book')} ${r.name}</div><div class="meta">${r.desc}</div></div></div>`).join(''), false) : '');
   const secrets = state.secrets.length
-    ? `<div class="section-label">Secrets (${state.secrets.length} found)</div>${state.secrets.map((id) => `<div class="row done"><div><div class="name">✨ ${SECRETS[id].name}${(state.tally[`secret:${id}`] ?? 1) > 1 ? ` ×${state.tally[`secret:${id}`]}` : ''}</div><div class="meta">${SECRETS[id].text}</div></div></div>`).join('')}`
+    ? `<div class="section-label">Secrets (${state.secrets.length} found)</div>${state.secrets.map((id) => `<div class="row done"><div><div class="name">${gi('sparkle')} ${SECRETS[id].name}${(state.tally[`secret:${id}`] ?? 1) > 1 ? ` ×${state.tally[`secret:${id}`]}` : ''}</div><div class="meta">${SECRETS[id].text}</div></div></div>`).join('')}`
     : '';
   return `<div class="rows"><div class="section-label">Quest</div>${quest}${done}
     <div class="section-label">Area diaries</div>${diaries}
@@ -985,19 +985,19 @@ function renderLegacy(): string {
   const after = 0.04 * Math.sqrt(L.held + pts.total);
   const heir = HEIRLOOMS.map((h) => {
     const own = hasHeirloom(state, h.id);
-    return `<div class="row${own ? ' done' : ''}"><div><div class="name">🏺 ${h.name}</div><div class="meta">${h.desc}</div></div>
+    return `<div class="row${own ? ' done' : ''}"><div><div class="name">${gi('heirloom')} ${h.name}</div><div class="meta">${h.desc}</div></div>
       ${own ? '<span class="good">Yours</span>' : btn(`heir:${h.id}`, `${h.cost} Legacy`, { disabled: L.held < h.cost })}</div>`;
   }).join('');
   const books = RESEARCH.filter((r) => researched(state, r.id) && !L.keptResearch.includes(r.id)).map((r) =>
-    `<div class="row"><div><div class="name">📚 Keep ${r.name} for good</div><div class="meta">Known at the start of every future run.</div></div>${btn(`keepbook:${r.id}`, `${keepBookCost(r.id)} Legacy`, { disabled: L.held < keepBookCost(r.id) })}</div>`).join('');
+    `<div class="row"><div><div class="name">${gi('books')} Keep ${r.name} for good</div><div class="meta">Known at the start of every future run.</div></div>${btn(`keepbook:${r.id}`, `${keepBookCost(r.id)} Legacy`, { disabled: L.held < keepBookCost(r.id) })}</div>`).join('');
   const kept = L.keptResearch.length ? `<div class="meta">In the family library: ${L.keptResearch.map((id) => RESEARCH.find((r) => r.id === id)!.name).join(', ')}.</div>` : '';
   const mast = L.masteries.length ? `<div class="meta good">Mastered: ${L.masteries.map((k) => SKILLS.find((x) => x.id === k)!.name).join(', ')}.</div>` : '';
-  const retireRow = `<div class="row"><div><div class="name">🕯️ Retire</div>
+  const retireRow = `<div class="row"><div><div class="name">${gi('candle')} Retire</div>
       <div class="meta">Hand the forge to an apprentice and start again. Skills, items, buildings, hirelings and town reset; diaries, secrets, achievements, masteries and Legacy stay.</div>
       <div class="meta">Retiring now earns <strong>${pts.total} Legacy</strong> (${pts.xp} for XP, ${pts.ages} for ages, ${pts.diaries} for diaries, ${pts.achievements} for achievements). Your bonus would go to ${pct(after)}.</div>
       ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn('retire', 'Retire…', { disabled: !!lock })}</div>`;
   return `<div class="section-label">Legacy</div>
-    <div class="board-head"><span>🕯️ ${L.held} Legacy held · ${pct(legacyBonus(state))} to XP and speed</span><span class="meta">${L.retirements} retirement${L.retirements === 1 ? '' : 's'}</span></div>
+    <div class="board-head"><span>${gi('candle')} ${L.held} Legacy held · ${pct(legacyBonus(state))} to XP and speed</span><span class="meta">${L.retirements} retirement${L.retirements === 1 ? '' : 's'}</span></div>
     <p class="hint">Points you hold make every run faster. Spending them buys a better start, but lowers the bonus.</p>${mast}${kept}
     ${retireRow}${section('heirlooms', 'Heirlooms', heir + books, false)}`;
 }
@@ -1008,7 +1008,7 @@ function renderAchievements(): string {
     const done = state.achievements.includes(a.id);
     const [cur, goal] = a.progress(state);
     const pct = Math.min(100, (cur / goal) * 100);
-    return `<div class="row${done ? ' done' : ''}${nc(`ach:${a.id}`)}"><div><div class="name">${done ? '🏆' : '·'} ${a.name}${nt(`ach:${a.id}`)}</div>
+    return `<div class="row${done ? ' done' : ''}${nc(`ach:${a.id}`)}"><div><div class="name">${done ? gi('trophy') : '·'} ${a.name}${nt(`ach:${a.id}`)}</div>
       <div class="meta">${a.desc}</div>
       ${done ? '' : `<div class="bar ach"><i style="width:${pct}%"></i></div><div class="meta">${fmt(Math.min(cur, goal))} / ${fmt(goal)}</div>`}</div>
       ${done ? '<span class="good">Done</span>' : ''}</div>`;
@@ -1024,7 +1024,7 @@ function renderExplore(): string {
     const [f, t] = exploredCount(state, a);
     const lock = exploreLock(state, a);
     const found = DISCOVERIES[a].filter((d) => discovered(state, d.id)).map((d) => d.label).join(', ');
-    return `<div class="row${active === a ? ' active' : ''}${nc(`area:${a}`)}"><div><div class="name">🧭 ${areaName(a)}${nt(`area:${a}`)} <span class="meta">· ${f} of ${t} found</span></div>
+    return `<div class="row${active === a ? ' active' : ''}${nc(`area:${a}`)}"><div><div class="name">${gi('compass')} ${areaName(a)}${nt(`area:${a}`)} <span class="meta">· ${f} of ${t} found</span></div>
       ${found ? `<div class="meta">Found ${found}.</div>` : ''}${lock && lock !== 'Nothing more to find here for now' ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active === a ? '<span class="meta">Exploring</span>' : lock ? (f === t ? '<span class="good">Done</span>' : '') : btn(`explore:${a}`, 'Explore', { primary: true })}</div>`;
   }).join('');
@@ -1066,15 +1066,15 @@ function renderMobileNav(): string {
   const active = ui.mobileStore ? 'store' : ui.actionsTab === 'journal' ? 'more' : ui.actionsTab;
   const dot = (on: boolean) => (on ? '<b class="mdot" aria-label="needs you"></b>' : '');
   const items: [string, string, string, boolean][] = [
-    ['work', '⛏️', 'Work', false],
-    ['build', '🏕️', 'Camp', false],
-    ['skills', '📊', 'Skills', false],
+    ['work', gi('tabWork'), 'Work', false],
+    ['build', gi('tabCamp'), 'Camp', false],
+    ['skills', gi('skills'), 'Skills', false],
     ...(state.board.unlocked ? [
-      ['town', '🏘️', 'Town', state.board.list.some((c) => !deliverLock(state, c))] as [string, string, string, boolean],
-      ['crew', '🧑‍🔧', 'Crew', !!state.applicant] as [string, string, string, boolean],
+      ['town', gi('tabTown'), 'Town', state.board.list.some((c) => !deliverLock(state, c))] as [string, string, string, boolean],
+      ['crew', gi('tabCrew'), 'Crew', !!state.applicant] as [string, string, string, boolean],
     ] : []),
-    ['store', '📦', 'Storage', false],
-    ['more', '📜', 'More', false],
+    ['store', gi('tabStore'), 'Storage', false],
+    ['more', gi('tabMore'), 'More', false],
   ];
   // The latest two log lines sit just above the tabs; tap them for the full log (More).
   const recent = state.log.slice(0, 2).map((l) => `<span class="${l.hint ? 'hint-line' : ''}">${l.msg}${l.count ? ` ×${l.count}` : ''}</span>`).join('');
