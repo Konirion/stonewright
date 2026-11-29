@@ -1,5 +1,7 @@
 import './style.css';
 import { ic, gi, installIconSprite, ICON_CREDITS } from './icons';
+import { pushSupported, notifyOn, enableNotify, disableNotify, loadPush, scheduleAway } from './push';
+import { forecast, jobRunway, type Runway } from '../core/forecast';
 import {
   HANDCART, CHAINS, altarCost, ENEMIES, gearItem, strapCost, roadCost, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
@@ -305,6 +307,27 @@ function jobTitle(): { title: string; phase: string } {
   return { title: r.name, phase: `At the ${BUILDINGS.find((b) => b.id === r.station)!.name}` };
 }
 
+// How long the current job runs with what's in the Storehouse now. A 24-hour look ahead is too slow for every
+// frame, so it's worked out again every 15 seconds, or at once when the job changes.
+let runway: { key: string; at: number; r: Runway | null } = { key: '', at: 0, r: null };
+function currentRunway(): Runway | null {
+  const key = state.job ? JSON.stringify({ ...state.job, t: 0, phase: 0, resting: 0, short: 0, biting: 0, frenzy: 0, then: 0 }) : '';
+  const now = performance.now();
+  if (key !== runway.key || now - runway.at > 15_000) runway = { key, at: now, r: key ? jobRunway(state) : null };
+  return runway.r;
+}
+const hrs = (sec: number): string => (sec < 3600 ? `${Math.max(1, Math.round(sec / 60))} min` : `${(sec / 3600).toFixed(1)} h`);
+function runwayHtml(inline = false): string {
+  const r = currentRunway();
+  if (!r) return '';
+  const name = r.item ? ITEMS[r.item].name : '';
+  const [text, tone] = r.seconds === 0 ? [`${name} is full: no room for more`, 'short']
+    : r.kind === 'full' ? [`${name} full in ${hrs(r.seconds!)}`, '']
+      : r.kind === 'out' ? [`Runs out of materials in ${hrs(r.seconds!)}`, '']
+        : ['Runs for 24 h or more', ''];
+  return inline ? ` · <span class="${tone}">${text}</span>` : `<div class="runway ${tone}">${gi('storage')} ${text}</div>`;
+}
+
 function renderJob(): string {
   const j = state.job;
   const { title, phase } = jobTitle();
@@ -340,7 +363,7 @@ function renderJob(): string {
       const st = crewStatus(h);
       return `<button class="crew-chip ${st.tone}" data-act="atab:crew" title="${st.text}">${gi('hireling')} ${h.name.split(' ')[0]} · ${st.text.replace(/^Working: /, '')}</button>`;
     }).join('')}</div>` : '';
-  return `<h2>Current job</h2><div class="job-head"><span class="job-title${j ? '' : ' idle'}">${title}</span><span class="job-phase">${phase}</span></div>${body}
+  return `<h2>Current job</h2><div class="job-head"><span class="job-title${j ? '' : ' idle'}">${title}</span><span class="job-phase">${phase}</span></div>${runwayHtml()}${body}
     ${goal ? `<div class="next-goal"><span>Next</span> ${goal}</div>` : ''}${strip}`;
 }
 
@@ -812,7 +835,7 @@ function renderCommissions(): string {
       <div class="sell-list">${listed || '<span class="meta">Nothing on the list yet.</span>'}</div>
       ${addable ? `<label class="assign">Add <select data-selladd aria-label="Add an item to the sell list"><option value="">Choose an item…</option>${addable}</select></label>` : ''}`;
   }
-  return `<div class="rows"><div class="board-head"><span>${gi('crown')} ${fmt(state.crowns)} crowns</span>
+  return `<div class="rows"><div class="board-head">
       <span class="meta">New commissions at ${nextPhase.toLowerCase()}, in <span data-refresh-left></span> · ${boardSlots(state)} slots</span></div>
     ${list}
     ${sellBox}
@@ -931,7 +954,7 @@ function renderTown(): string {
       <div class="meta">When you retire, it keeps bars and parts first, then raw items, most valuable first. No gear, tools or crowns.</div>${sl === 'As big as it gets' ? '' : `<div class="cost">${gi('crown')} ${fmt(sc.crowns)} · ${costHtml(sc.items)}</div>`}${sl && sl !== 'As big as it gets' ? `<div class="lock">${sl}</div>` : ''}</div>
       ${sl === 'As big as it gets' ? '<span class="good">Done</span>' : btn('strongroom', state.strongroom ? 'Enlarge' : 'Build', { disabled: !!sl || state.crowns < sc.crowns || !canAfford(state, sc.items) })}</div>` : '';
   return `<div class="rows"><p class="hint">Town projects are one-time builds paid in crowns and materials. Each adds something permanent to the town.</p>
-    <div class="board-head"><span>${gi('crown')} ${fmt(state.crowns)} crowns</span></div>${projects || '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${roads}${strong}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}</div>`;
+    ${projects || '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${roads}${strong}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}</div>`;
 }
 
 const stepRow = (st: Step): string => {
@@ -1091,7 +1114,7 @@ function renderMobileTop(): string {
   const goal = !j ? nextGoal() : null;
   const btns = j ? `${(j.kind === 'gather' || j.kind === 'fight') && j.phase !== 'back' ? btn('home', 'Home') : ''}${btn('stop', 'Stop')}` : '';
   return `<div class="mtop-row"><span class="mtop-title${j ? '' : ' idle'}">${title}</span><span class="mtop-btns">${btns}</span></div>
-    <div class="mtop-sub">${goal ? `<span class="good">Next</span> ${goal}` : phase}${j?.kind === 'fight' ? ` · HP ${Math.max(0, Math.round(state.hp))}/${maxHp(state)} · ${fmt(foodIn(state.pack))} food` : j?.kind === 'gather' ? ` · pack ${fmt(packCount(state))}/${packCapacity(state)}` : ''}</div>${j ? '<span class="bar"><i data-step></i></span>' : ''}`;
+    <div class="mtop-sub">${goal ? `<span class="good">Next</span> ${goal}` : phase}${j?.kind === 'fight' ? ` · HP ${Math.max(0, Math.round(state.hp))}/${maxHp(state)} · ${fmt(foodIn(state.pack))} food` : j?.kind === 'gather' ? ` · pack ${fmt(packCount(state))}/${packCapacity(state)}` : ''}${runwayHtml(true)}</div>${j ? '<span class="bar"><i data-step></i></span>' : ''}`;
 }
 
 /** Phones: every skill you've unlocked in a 3-wide grid, each with a bar to its next level. Tap one to open it. */
@@ -1267,7 +1290,7 @@ function put(id: string, html: string): void {
 function render(): void {
   refreshNew();
   put('top-meta', renderTop());
-  put('menu', ui.menuOpen ? `<div class="menu-pop" role="menu"><button data-act="export">Export save</button><button data-act="import">Import save</button><button data-act="reset" class="danger">Reset game…</button><p class="credits">Material icons by ${ICON_CREDITS.join(', ')} from <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, recoloured.</p></div>` : '');
+  put('menu', ui.menuOpen ? `<div class="menu-pop" role="menu"><button data-act="export">Export save</button><button data-act="import">Import save</button>${pushSupported() ? `<button data-act="notify">${notifyOn() ? 'Turn off away alerts' : 'Alert me while away…'}</button>` : ''}<button data-act="reset" class="danger">Reset game…</button><p class="credits">Material icons by ${ICON_CREDITS.join(', ')} from <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, recoloured.</p></div>` : '');
   put('clock', renderClock());
   if (!banner && state.trials.includes('cobalt') && state.seenEnd !== 'cobalt') {
     banner = '<div class="banner"><div><h3>You\'ve reached the last tier, for now</h3><p>The Cobalt trial is the last tier in this version. Everything keeps running: keep levelling, fill commissions, pave roads, build up your crew and town. Mithril and beyond come in a later version.</p></div><button data-act="seenend">OK</button></div>';
@@ -1319,7 +1342,8 @@ function frame(now: number): void {
 
 // Background tabs pause requestAnimationFrame, so catch up when the tab comes back.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { saveLocal(state); return; }
+  if (document.hidden) { saveLocal(state); scheduleAway(forecast(state, Date.now())); return; }
+  scheduleAway([]); // back in the game: cancel the away notifications
   offlineCatchUp();
   last = performance.now();
 });
@@ -1415,6 +1439,14 @@ function act(a: string): void {
     case 'logf': ui.logFilter = x as typeof ui.logFilter; break;
     case 'export': ui.menuOpen = false; exportSave(); break;
     case 'import': ui.menuOpen = false; importSave(); break;
+    case 'notify':
+      ui.menuOpen = false;
+      if (notifyOn()) disableNotify().then(() => { log(state, 'Away alerts are off.', Date.now()); render(); });
+      else enableNotify().then((e) => {
+        log(state, e ?? 'Away alerts are on. When you leave the game, your phone will tell you when the Storehouse fills, someone stops working, or time away stops counting.', Date.now());
+        render();
+      });
+      break;
     case 'reset':
       ui.menuOpen = false;
       if (confirm('Start over? This deletes your save in this browser and cannot be undone.')) {
@@ -1520,6 +1552,7 @@ requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   const hadOne = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('./sw.js').catch(() => { /* offline play just isn't available */ });
+  loadPush().catch(() => { /* no alerts this visit */ });
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadOne) return; // the first install, not an update
     banner = '<div class="banner"><div><h3>A new version is ready</h3><p>Reload to start using it. Your progress is saved.</p></div><button data-act="reload" class="primary">Reload</button><button data-act="dismiss">Later</button></div>';

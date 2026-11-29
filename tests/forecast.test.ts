@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { forecast } from '../src/core/forecast';
+import { itemCap } from '../src/core/engine';
+import { newGame, serialize } from '../src/core/state';
+import { offlineLimit } from '../src/core/town';
+import { ALL_DISCOVERIES } from '../src/core/explore';
+
+describe('Away notifications', () => {
+  it('notes when a hireling fills the Storehouse and stops, and when time away stops counting', () => {
+    const s = newGame(0);
+    s.discovered = [...ALL_DISCOVERIES];
+    s.hirelings.push({ id: 1, name: 'Mara Holt', story: 'used to quarry', job: { kind: 'gather', node: 'clay', phase: 'out', t: 0 }, pack: {}, unpaid: false });
+    s.bank.clay = itemCap(s, 'clay')! - 3;
+    const before = serialize(s);
+    const now = 1_000_000;
+    const notes = forecast(s, now);
+    expect(serialize(s)).toBe(before); // the real game is untouched
+    const full = notes.find((n) => n.tag === 'full-clay');
+    const crew = notes.find((n) => n.tag === 'crew-1');
+    expect(full).toBeDefined();
+    expect(crew?.title).toBe('Mara has stopped');
+    expect(crew!.at).toBeGreaterThanOrEqual(full!.at);
+    const last = notes[notes.length - 1];
+    expect(last.tag).toBe('offline');
+    expect(last.at).toBe(now + offlineLimit(s) * 1000);
+  });
+
+  it('says nothing about things already stopped when you leave', () => {
+    const s = newGame(0);
+    s.hirelings.push({ id: 1, name: 'Bren Ash', story: 'fished the river', job: null, pack: {}, unpaid: false });
+    const notes = forecast(s, 0);
+    expect(notes.map((n) => n.tag)).toEqual(['offline']);
+  });
+});
+
+describe('Job runway', () => {
+  it('says when what you gather will be full, without changing the game', async () => {
+    const { jobRunway } = await import('../src/core/forecast');
+    const s = newGame(0);
+    s.discovered = [...ALL_DISCOVERIES];
+    s.job = { kind: 'gather', node: 'clay', phase: 'out', t: 0 };
+    const before = serialize(s);
+    const r = jobRunway(s)!;
+    expect(serialize(s)).toBe(before);
+    expect(r.kind).toBe('full');
+    expect(r.item).toBe('clay');
+    expect(r.seconds).toBeGreaterThan(0);
+    s.bank.clay = itemCap(s, 'clay')!;
+    expect(jobRunway(s)).toEqual({ seconds: 0, kind: 'full', item: 'clay' });
+    s.job = null;
+    expect(jobRunway(s)).toBeNull();
+  });
+
+  it('looks 24 hours ahead fast enough to run in the UI', async () => {
+    const { jobRunway } = await import('../src/core/forecast');
+    const s = newGame(0);
+    s.discovered = [...ALL_DISCOVERIES];
+    s.job = { kind: 'gather', node: 'clay', phase: 'out', t: 0 };
+    s.storehouse.ore = 30; // a huge pool: nothing fills, so it runs the whole horizon
+    const t0 = performance.now();
+    jobRunway(s);
+    const ms = performance.now() - t0;
+    console.log(`24 h runway: ${ms.toFixed(1)} ms`);
+    expect(ms).toBeLessThan(250);
+  });
+});

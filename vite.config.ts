@@ -1,3 +1,4 @@
+/// <reference types="vitest" />
 import { defineConfig, Plugin } from 'vite';
 import { readFileSync } from 'fs';
 
@@ -46,10 +47,27 @@ self.addEventListener('fetch', (e) => {
   // Scripts, styles and icons have hashed or fixed names: the saved copy is always right.
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
 });
+// Away alerts from the push server (push/ in the repo).
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = {}; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Stonewright', { body: d.body || '', tag: d.tag || undefined, icon: './icon-192.png' }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
+    for (const c of cs) if ('focus' in c) return c.focus();
+    return self.clients.openWindow('./');
+  }));
+});
 `;
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
     },
   };
 }
 
-export default defineConfig({ base: './', plugins: [serviceWorker()], define: { __APP_VERSION__: JSON.stringify(VERSION) } });
+export default defineConfig({
+  base: './', plugins: [serviceWorker()], define: { __APP_VERSION__: JSON.stringify(VERSION) },
+  // push/ is the Cloudflare Worker, with its own test (node push/test/webpush.test.ts).
+  test: { exclude: ['**/node_modules/**', 'push/**'] },
+});

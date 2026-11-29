@@ -1,0 +1,16 @@
+name = "stonewright-push"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[vars]
+VAPID_PUBLIC_KEY = "BEtwyRxGzSOwVWrig9U5rtHl5peLpdnF-xwdPWOTGEaDRtdOILcVlnvhwbxb9YfJOHKc8hOv96USRRlky9PLwbY"
+VAPID_SUBJECT = "https://konirion.github.io/stonewright/"
+
+[[durable_objects.bindings]]
+name = "SCHEDULE"
+class_name = "Schedule"
+
+# SQLite-backed Durable Objects are on the free plan.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Schedule"]
