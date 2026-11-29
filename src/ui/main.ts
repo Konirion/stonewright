@@ -20,7 +20,7 @@ import { buildRoad, roadLock,
   upgradeInn,
 } from '../core/town';
 import {
-  ACHIEVEMENTS, SLOTS, assign, dailyWage, wageTier, mealFor, hire, hireLock, hirelingJobs, jobId, payNow, slotGates, turnAway,
+  ACHIEVEMENTS, SLOTS, assign, dailyWage, wageTier, mealFor, hire, hireLock, hirelingJobs, jobId, queuedJob, payNow, slotGates, turnAway,
 } from '../core/hirelings';
 import { GameState, clearLocal, deserialize, loadLocal, newGame, saveLocal, serialize } from '../core/state';
 import {
@@ -834,6 +834,12 @@ function innCostView(): string {
 function crewStatus(h: GameState['hirelings'][number]): { text: string; tone: string } {
   if (h.unpaid) return { text: "Unpaid, refuses to work", tone: 'lock' };
   if (!h.job) return { text: 'Idle', tone: 'meta' };
+  // A new job waits until they're home: say so, or the pick looks ignored.
+  const next = queuedJob(h.job);
+  if (next !== h.job) {
+    const label = next ? (hirelingJobs(state).find((o) => o.id === jobId(next))?.label ?? 'a new job').replace(/^Chain: /, '') : 'idle';
+    return { text: `Heading home, then: ${label}`, tone: 'meta' };
+  }
   if (h.job.kind === 'trade') return { text: 'Minding the market stall', tone: 'good' };
   if (h.job.kind === 'gather' && h.job.resting) return { text: `Resting: no room for more ${ITEMS[nodeById(h.job.node).item].name.toLowerCase()}`, tone: 'meta' };
   if (h.job.kind === 'chain') {
@@ -855,7 +861,7 @@ function renderHirelings(): string {
   const wage = dailyWage(state);
   const jobs = hirelingJobs(state);
   const crew = state.hirelings.map((h) => {
-    const current = jobId(h.job);
+    const current = jobId(queuedJob(h.job));
     const groups = new Map<string, string[]>();
     for (const o of jobs) {
       const g = jobGroup(o.job);
@@ -1181,8 +1187,13 @@ $('bank').innerHTML = '<h2>Storehouse</h2><input class="search" type="search" pl
 const cache: Record<string, string> = {};
 function put(id: string, html: string): void {
   if (cache[id] === html) return;
+  const el = $(id);
+  // Don't redraw a panel while one of its dropdowns is open: the redraw would replace it, and the pick would be lost
+  // (the Crew panel changes every frame while a hireling works). The change handler blurs the select, so it catches up.
+  const open = document.activeElement;
+  if (open instanceof HTMLSelectElement && el.contains(open)) return;
   cache[id] = html;
-  $(id).innerHTML = html;
+  el.innerHTML = html;
 }
 
 function render(): void {
@@ -1369,6 +1380,8 @@ document.addEventListener('pointerdown', (e) => {
   act(b.dataset.act!);
 });
 document.addEventListener('change', (e) => {
+  // Let go of the dropdown so its panel can redraw (see put).
+  if (e.target instanceof HTMLSelectElement) e.target.blur();
   const equipSel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-equip]');
   if (equipSel) {
     const err = equip(state, equipSel.dataset.equip as GearSlot, equipSel.value === '' ? null : equipSel.value as (typeof METALS)[number]['id']);

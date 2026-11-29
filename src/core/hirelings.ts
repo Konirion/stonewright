@@ -198,6 +198,10 @@ export const jobId = (job: Job | null): string =>
     : job.kind === 'cook' ? `cook:${job.dish}`
       : job.kind === 'chain' ? `chain:${job.chain}${job.metal ? `:${job.metal}` : ''}` : job.kind;
 
+/** The job a worker is heading for: a gatherer or fighter walks home first, carrying the new job in `then`. */
+export const queuedJob = (job: Job | null): Job | null =>
+  job && (job.kind === 'gather' || job.kind === 'fight') && job.then !== undefined ? job.then : job;
+
 export function assign(s: GameState, hirelingId: number, id: string): string | null {
   const h = s.hirelings.find((x) => x.id === hirelingId);
   if (!h) return 'No such hireling';
