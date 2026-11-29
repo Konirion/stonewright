@@ -47,6 +47,10 @@ self.addEventListener('fetch', (e) => {
   // Scripts, styles and icons have hashed or fixed names: the saved copy is always right.
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
 });
+// The page asks which version took over, so it can offer a reload only when it's behind.
+self.addEventListener('message', (e) => {
+  if (e.data === 'version' && e.source) e.source.postMessage({ type: 'version', version: ${JSON.stringify(VERSION)} });
+});
 // Away alerts from the push server (push/ in the repo).
 self.addEventListener('push', (e) => {
   let d = {};

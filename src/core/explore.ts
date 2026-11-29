@@ -2,7 +2,7 @@
 // Things in an area start hidden. Exploring takes time; each stretch has a chance to turn up the next thing there.
 // Finding a spot doesn't unlock it: level, tool and project requirements still apply.
 import { GameState } from './state';
-import { hint, level, log } from './engine';
+import { addToStorehouse, hint, level, log } from './engine';
 import { xpPerAction } from './formulas';
 import { NODES } from './data';
 import { canFight } from './combat';
@@ -86,9 +86,10 @@ export function exploreLock(s: GameState, area: number): string | null {
   if (area === 5 && !s.projects.includes('ferry')) return 'Needs the Ferry (Town tab)';
   if (nextDiscovery(s, area)) return null;
   if (area === 4 && !s.projects.includes('bridge')) return 'Build the River Bridge to explore further';
-  if (exploredCount(s, area)[0] < (DISCOVERIES[area] ?? []).length) return 'Nothing more you could use here yet';
-  return 'Nothing more to find here for now';
+  return null; // nothing new to find: exploring here is foraging
 }
+/** Nothing new to find here right now, so a stretch forages instead. */
+export const foraging = (s: GameState, area: number): boolean => !exploreLock(s, area) && !nextDiscovery(s, area);
 /** How many of an area's discoveries you've made, of how many. */
 export const exploredCount = (s: GameState, area: number): [number, number] => {
   const ds = DISCOVERIES[area] ?? [];
@@ -103,23 +104,47 @@ export const exploreSeconds = (area: number): number => (area <= 1 ? 60 : 120 * 
 /** Each stretch finds the next thing 1 time in 4, and the 6th stretch always does. */
 export const EXPLORE = { chance: 0.25, pity: 6, agilityActions: 10 };
 
-/** Finish one stretch of exploring. Returns true if the job should stop (nothing left to find). */
+/**
+ * Foraging (design doc: Areas and exploration, Foraging): once an area has nothing new you could find, a stretch there
+ * turns up a little of what grows or lies about. Slow on purpose: berries keep you fighting before you can cook,
+ * and the raw finds are far below gathering. A fifth of a stretch's Agility, so it doesn't replace trips.
+ */
+export const FORAGE = { berryChance: 0.5, berries: [2, 4], findChance: 1 / 3, finds: [1, 3], agilityActions: 2 } as const;
+const between = (roll: () => number, [lo, hi]: readonly [number, number]) => lo + Math.floor(roll() * (hi - lo + 1));
+
+function forage(s: GameState, area: number, roll: () => number): void {
+  if (area === 1 && roll() < FORAGE.berryChance) {
+    if (!s.bank.berries && !(s.tally.berries ?? 0)) hint(s, 'You find wild berries in Kettle Hollow. You can eat them raw on a fight.');
+    const n = between(roll, FORAGE.berries);
+    addToStorehouse(s, 'berries', n);
+    s.tally.berries = (s.tally.berries ?? 0) + n;
+  }
+  // A little of what's lying about: the items of spots you've found here.
+  const items = [...new Set(NODES.filter((n) => n.rung === area && discovered(s, n.id)).map((n) => n.item))];
+  if (items.length && roll() < FORAGE.findChance) addToStorehouse(s, items[Math.floor(roll() * items.length)], between(roll, FORAGE.finds));
+}
+
+/** Finish one stretch of exploring. Returns true if the job should stop (you've just found the last thing). */
 export function finishStretch(s: GameState, area: number, roll: () => number, addAgility: (s: GameState, xp: number) => void): boolean {
-  addAgility(s, EXPLORE.agilityActions * xpPerAction(Math.max(1, area)));
   const d = nextDiscovery(s, area);
-  if (!d) return true;
+  if (!d) {
+    addAgility(s, FORAGE.agilityActions * xpPerAction(Math.max(1, area)));
+    forage(s, area, roll);
+    return false;
+  }
+  addAgility(s, EXPLORE.agilityActions * xpPerAction(Math.max(1, area)));
   s.explorePity[area] = (s.explorePity[area] ?? 0) + 1;
   // Copper and tin always turn up on your first stretch: it's the tutorial's find.
   if (d.id === 'bronzeOre' || s.explorePity[area] >= EXPLORE.pity || roll() < EXPLORE.chance) {
     s.explorePity[area] = 0;
     s.discovered.push(d.id);
     hint(s, `Exploring ${areaPlace(area)}, you find ${d.label}.`);
-    if (d.id === 'crossing') log(s, 'There may be a way across the river. The town could build a bridge (Town tab).');
-    if (d.id === 'island') log(s, 'An island lies out past the Far Bank. With a ferry, you could reach it (Town tab).');
+    if (d.id === 'crossing') log(s, 'You find a place to cross the river. The town could build a bridge there (Town tab).');
+    if (d.id === 'island') log(s, 'You can see an island past the Far Bank. A ferry could reach it (Town tab).');
   }
   if (d.id === 'bronzeOre' && discovered(s, d.id)) log(s, 'Copper and tin: mine them for Bronze (Mining tab).');
   if (!nextDiscovery(s, area)) {
-    hint(s, `You've found all there is ${areaPlace(area)} for now.`);
+    hint(s, `You've found everything you can use ${areaPlace(area)} so far. Exploring here again forages instead.`);
     return true;
   }
   return false;

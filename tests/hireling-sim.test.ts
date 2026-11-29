@@ -11,7 +11,7 @@ import { GameState, newGame } from '../src/core/state';
 import { combatLevel, equip, fightJob, fightLock, strengthLevel } from '../src/core/combat';
 import { ENEMIES } from '../src/core/data';
 import { currentQuest } from '../src/core/journal';
-import { discovered, discoveryArea, exploreLock } from '../src/core/explore';
+import { discovered, discoveryArea, exploreLock, foraging } from '../src/core/explore';
 import { advance, buildProject, buildRoad, deliver, displayTrophy, roadLock, toggleSell, upgradeInn } from '../src/core/town';
 
 const STEP = 30;
@@ -33,7 +33,7 @@ function settle(s: GameState) { setJob(s, null); let g = 0; while (s.job && g++ 
 
 /** Explore an area until `until` is true, it runs out of things to find, or maxS passes. */
 function explore(s: GameState, area: number, until: () => boolean, maxS = 3600) {
-  if (exploreLock(s, area)) return;
+  if (exploreLock(s, area) || foraging(s, area)) return; // nothing to find: don't forage by accident
   setJob(s, { kind: 'explore', area, t: 0 });
   let t = 0;
   while (s.job && !until() && t < maxS) { advance(s, STEP); t += STEP; }

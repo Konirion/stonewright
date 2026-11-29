@@ -5,6 +5,7 @@ import { ITEMS, type ItemId } from './data';
 import { have, itemCap, nodeById, recipeById } from './engine';
 import { deserialize, serialize, type GameState } from './state';
 import { advance, offlineLimit } from './town';
+import { foraging } from './explore';
 
 export interface AwayNote { at: number; title: string; body: string; tag: string }
 
@@ -66,8 +67,9 @@ export function forecast(state: GameState, now: number): AwayNote[] {
 }
 
 /** What your own job makes: the item whose storage it fills. Null for jobs that make nothing to store. */
-function jobItem(job: GameState['job']): ItemId | null {
+function jobItem(s: GameState, job: GameState['job']): ItemId | null {
   if (!job) return null;
+  if (job.kind === 'explore') return job.area === 1 && foraging(s, 1) ? 'berries' : null;
   if (job.kind === 'gather') return nodeById(job.node).item;
   if (job.kind === 'craft') return (Object.keys(recipeById(job.recipe).outputs)[0] as ItemId) ?? null;
   if (job.kind === 'cook') return job.dish;
@@ -90,7 +92,8 @@ export interface Runway {
  */
 export function jobRunway(state: GameState, horizonS = 24 * 3600, stepS = 120): Runway | null {
   if (!state.job) return null;
-  const item = jobItem(state.job);
+  if (state.job.kind === 'explore' && !foraging(state, state.job.area)) return null; // it stops when it finds something
+  const item = jobItem(state, state.job);
   const cap = item ? itemCap(state, item) : null;
   if (item && cap !== null && have(state, item) >= cap - 1e-6) return { seconds: 0, kind: 'full', item };
   const s = deserialize(serialize(state));

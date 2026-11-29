@@ -26,7 +26,7 @@ it('the overflow altar turns items past the cap into enchantment at half the han
   expect(s.lostToCap).toBe(0);
   expect(s.enchant['tool:pickaxe']).toBeCloseTo(s.altarItems / ALTAR_ITEMS, 9); // tier 1: 1 E per 40 items (by hand: per 20)
   expect(s.xp.magic ?? 0).toBe(0);
-  expect(s.log.some((l) => l.hint && l.msg.includes('altar hums'))).toBe(true);
+  expect(s.log.some((l) => l.hint && l.msg.includes('The altar takes'))).toBe(true);
 });
 
 it('without a target, or past your Magic tier, overflow is still lost', () => {

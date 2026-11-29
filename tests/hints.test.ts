@@ -23,6 +23,6 @@ it('hints log every time their event happens (repeats collapse); wages and meals
   expect(s.log.some((l) => l.msg === 'Lio Stannard ate at the Inn and grumbles about the prices.')).toBe(true);
   s.bank.shrimpHash = 1;
   payWages(s);
-  expect(s.log.some((l) => l.hint && l.msg.includes('spring in their step'))).toBe(true);
+  expect(s.log.some((l) => l.hint && l.msg.includes('works harder after a proper meal'))).toBe(true);
   expect(s.log.some((l) => /×1\.5|points|%/.test(l.msg))).toBe(false); // no numbers spelled out
 });

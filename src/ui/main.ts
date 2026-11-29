@@ -2,6 +2,7 @@ import './style.css';
 import { ic, gi, installIconSprite, ICON_CREDITS } from './icons';
 import { pushSupported, notifyOn, enableNotify, disableNotify, loadPush, scheduleAway } from './push';
 import { forecast, jobRunway, type Runway } from '../core/forecast';
+import { howToTrain, nextUnlockLevels, timeToLevel, trainingNow } from '../core/skillinfo';
 import {
   HANDCART, CHAINS, altarCost, ENEMIES, gearItem, strapCost, roadCost, ENCHANT_TARGETS, EnchantTarget, BUFFS, BUFF_TIERS, BuffId, RINGS, RingId, WORKSHOP_MAX, WORKSHOP_TRACKS, WorkshopTrack, ringUpgradeCost, workshopCost, BUILDINGS, BuildingId, CROPS, Cost, DISHES, FISH_TOOLS, FishToolId, GEAR_PIECES, bedCost, maxBeds, INN_MAX_SLOT_LEVELS, ITEMS, PROJECTS, ProjectId, TROPHY_CROWNS, innCost, ItemId, METALS, NODES, PACKS, PoolId, RECIPES, RecipeDef, SKILLS, SkillId,
   TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
@@ -14,7 +15,7 @@ import {
   upgradeStorehouse, upgradeTool, upgradeWorkbench, workbenchLock,
 } from '../core/engine';
 import {
-  OFFLINE_LIMIT_S, burnChance, foodPerFish, healFor, levelCost, haulEfficiency, levelProgress, storageCap, toolPower, tripTime, workbenchSpeed, xpPerAction,
+  OFFLINE_LIMIT_S, burnChance, foodPerFish, healFor, levelCost, haulEfficiency, levelProgress, xpForLevel, storageCap, toolPower, tripTime, workbenchSpeed, xpPerAction,
 } from '../core/formulas';
 import { buildRoad, roadLock,
   DAY_S, Phase, TAPROOM_PER_LEVEL, advance, boardSlots, taproomIncome, toggleSell, buildProject, displayTrophy,
@@ -28,13 +29,13 @@ import { GameState, clearLocal, deserialize, loadLocal, newGame, saveLocal, seri
 import {
   DIARIES, EVENTS, QUESTS, RESEARCH, SECRETS, SEASON_TEXT, Step, currentQuest, diaryDone, doResearch, eventOn, questDone, researchLock, researched, season, stepDone,
 } from '../core/journal';
-import { AREAS, DISCOVERIES, areaName, canFind, areaPlace, areaTo, discovered, exploreLock, exploredCount, knownAreas } from '../core/explore';
+import { AREAS, DISCOVERIES, areaName, canFind, areaPlace, areaTo, discovered, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
 import {
   HEIRLOOMS, buildStrongroom, buyHeirloom, hasHeirloom, keepBook, keepBookCost, legacyBonus, retire, retireLock, retirePoints, strongroomCap, strongroomCost,
   strongroomLock,
 } from '../core/legacy';
 import {
-  GearSlot, STYLES, Style, canFight, combatLevel, foeOf, dishHeal, enemyByArea, equip, equipLock, fightJob, fightLock, foodIn, hitChance, maxHit, maxHp,
+  GearSlot, STYLES, Style, canFight, combatLevel, foeOf, foods, dishHeal, enemyByArea, equip, equipLock, fightJob, fightLock, foodIn, hitChance, maxHit, maxHp,
   strengthLevel, theirHitChance,
 } from '../core/combat';
 
@@ -57,6 +58,8 @@ const ui = {
   logFilter: 'all' as 'all' | 'events' | 'hints',
   /** The hireling job picker (a sheet from the bottom): whose job, and which skill tab is showing. */
   picker: null as { hireling: number; group: string } | null,
+  /** The skill sheet: which skill, and its training options (worked out once when it opens). */
+  skillSheet: null as { skill: SkillId; how: { label: string; perHour: number }[] } | null,
 };
 
 // ---------- Layout helpers ----------
@@ -258,14 +261,14 @@ function renderSkills(): string {
     const lv = level(state, s.id);
     const on = ui.actionsTab === 'work' && !ui.explorePage && ui.skill === s.id;
     return `<button class="skill skill-nav${on ? ' on' : ''}" data-act="skill:${s.id}" title="${fmt(state.xp[s.id])} XP">
-      <span>${s.name}${ndot(hasNew((v) => v === skillView(s.id)))}</span><span class="lv">${lv}</span>
+      <span>${s.name}${ndot(hasNew((v) => v === skillView(s.id)))}${levelChip(s.id)}</span><span class="lv"><small class="pct">${pct(s.id)}</small> ${lv}</span>
       <div class="bar"><i data-xp="${s.id}"></i></div></button>`;
   }).join('');
-  const lead = `<div class="skill attr" title="${fmt(state.leadership)} XP"><span>Leadership</span><span class="lv">${leadershipLevel(state)}</span>
+  const lead = `<div class="skill attr" title="${fmt(state.leadership)} XP"><span>Leadership</span><span class="lv"><small class="pct">${pct('leadership')}</small> ${leadershipLevel(state)}</span>
     <div class="bar"><i data-lead></i></div></div>`;
-  const agi = `<button class="skill skill-nav${ui.explorePage && ui.actionsTab === 'work' ? ' on' : ''}" data-act="explorepage" title="${fmt(state.agility)} XP · ${(shortcutChance(state) * 100).toFixed(1)}% shortcut chance per trip leg"><span>Agility${ndot(hasNew((v) => v === 'explore'))}</span><span class="lv">${agilityLevel(state)}</span>
+  const agi = `<button class="skill skill-nav${ui.explorePage && ui.actionsTab === 'work' ? ' on' : ''}" data-act="explorepage" title="${fmt(state.agility)} XP · ${(shortcutChance(state) * 100).toFixed(1)}% shortcut chance per trip leg"><span>Agility${ndot(hasNew((v) => v === 'explore'))}</span><span class="lv"><small class="pct">${pct('agility')}</small> ${agilityLevel(state)}</span>
     <div class="bar"><i data-agi></i></div></button>`;
-  const str = `<div class="skill attr" title="${fmt(state.strength)} XP · sets your max hit and adds to your carry"><span>Strength</span><span class="lv">${strengthLevel(state)}</span>
+  const str = `<div class="skill attr" title="${fmt(state.strength)} XP · sets your max hit and adds to your carry"><span>Strength</span><span class="lv"><small class="pct">${pct('strength')}</small> ${strengthLevel(state)}</span>
     <div class="bar"><i data-str></i></div></div>`;
   return `<h2>Skills</h2><div class="list">${rows}${str}${agi}${lead}</div>`;
 }
@@ -278,8 +281,8 @@ function jobTitle(): { title: string; phase: string } {
     const verb = n.skill === 'mining' ? 'Mining' : n.skill === 'fishing' ? 'Fishing' : 'Chopping';
     const then = j.phase === 'back' && j.then !== undefined
       ? j.then === null ? ', then stopping' : ', then switching jobs' : '';
-    const sc = j.short ? ' · shortcut!' : '';
-    const phase = j.phase === 'out' ? `Walking out to ${areaTo(n.rung)}${sc}` : j.phase === 'gather' ? `Gathering into your pack${j.frenzy ? ' · frenzy!' : ''}` : `Walking back to the storehouse${then}${sc}`;
+    const sc = j.short ? ' · shortcut' : '';
+    const phase = j.phase === 'out' ? `Walking out to ${areaTo(n.rung)}${sc}` : j.phase === 'gather' ? `Gathering into your pack${j.frenzy ? ' · frenzy' : ''}` : `Walking back to the storehouse${then}${sc}`;
     return { title: `${verb}: ${n.name}`, phase };
   }
   if (j.kind === 'trade') return { title: 'Trading', phase: 'At the market stall' };
@@ -293,6 +296,7 @@ function jobTitle(): { title: string; phase: string } {
   if (j.kind === 'enchant') return { title: `Enchanting: ${ENCHANT_TARGETS.find((t) => t.id === j.target)!.name}`, phase: `At the Sanctum · tier ${j.tier} ${POOL_NAMES[j.pool].toLowerCase()}` };
   if (j.kind === 'explore') {
     const [f, t] = exploredCount(state, j.area);
+    if (foraging(state, j.area)) return { title: `Foraging ${areaPlace(j.area)}`, phase: j.area === 1 ? 'Berries and odds and ends' : 'Odds and ends' };
     return { title: `Exploring ${areaTo(j.area)}`, phase: `${f} of ${t} found here` };
   }
   if (j.kind === 'fight') {
@@ -317,6 +321,66 @@ function currentRunway(): Runway | null {
   return runway.r;
 }
 const hrs = (sec: number): string => (sec < 3600 ? `${Math.max(1, Math.round(sec / 60))} min` : `${(sec / 3600).toFixed(1)} h`);
+// What your current job trains and how fast, worked out like the runway: every 15 s or when the job changes.
+let training: { key: string; at: number; r: ReturnType<typeof trainingNow> } = { key: '', at: 0, r: null };
+function currentTraining(): ReturnType<typeof trainingNow> {
+  const key = state.job ? JSON.stringify({ ...state.job, t: 0, phase: 0, resting: 0, short: 0, biting: 0, frenzy: 0, then: 0, foe: 0, wait: 0, eating: 0 }) : '';
+  const now = performance.now();
+  if (key !== training.key || now - training.at > 15_000) training = { key, at: now, r: key ? trainingNow(state) : null };
+  return training.r;
+}
+/** Seconds to this skill's next level if your current job trains it, else null. */
+function trainingFor(sk: SkillId): number | null {
+  const t = currentTraining();
+  if (!t || t.skill !== sk) return null;
+  const sec = timeToLevel(state, sk, t.perHour);
+  return Number.isFinite(sec) ? sec : null;
+}
+const pct = (sk: SkillId | string): string => {
+  const attr: Record<string, number> = { strength: state.strength, agility: state.agility, leadership: state.leadership };
+  const xp = attr[sk] ?? (state.xp as Record<string, number>)[sk];
+  return xp === undefined ? '' : `${Math.floor(levelProgress(xp) * 100)}%`;
+};
+const levelChip = (sk: SkillId): string => { const t = trainingFor(sk); return t ? ` <small class="lvl-chip">+1 in ${hrs(t)}</small>` : ''; };
+
+/** The skill sheet: how close the next level is, and how to get there. Unlocks show only their level. */
+function renderSkillSheet(): string {
+  const sh = ui.skillSheet;
+  if (!sh) return '';
+  const sk = sh.skill;
+  const name = SKILLS.find((x) => x.id === sk)!.name;
+  const lv = level(state, sk);
+  const xp = state.xp[sk], lo = xpForLevel(lv), hi = xpForLevel(lv + 1);
+  const t = currentTraining();
+  const rate = t && t.skill === sk ? t.perHour : null;
+  const now = rate ? jobTitle().title : null;
+  const tiles = rate ? `<div class="sk-tiles"><div><small>Next level</small><b>${hrs(timeToLevel(state, sk, rate))}</b></div><div><small>XP an hour</small><b>${fmt(rate)}</b></div></div>` : '';
+  const unlocks = nextUnlockLevels(state, sk).map((l) => {
+    const away = rate ? ` · about ${hrs(((xpForLevel(l) - xp) / rate) * 3600)} at this rate` : '';
+    return `<div class="sk-row">${gi('unknown')}<span><b>Something new at ${name} ${l}</b><small>${l - lv} level${l - lv === 1 ? '' : 's'} away${away}</small></span></div>`;
+  }).join('');
+  const how = !rate ? `<h4>How to train</h4>${sh.how.length ? sh.how.map((o, i) => `<div class="sk-row"><span class="sk-n">${i + 1}</span><span><b>${o.label}</b><small>about ${fmt(o.perHour)} XP an hour</small></span></div>`).join('') : '<p class="empty">Nothing you can do right now trains this. Check what it needs on its page.</p>'}` : '';
+  return `<button class="sheet-back" data-act="pickclose" aria-label="Close" tabindex="-1"></button>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="${name} details">
+      <div class="sheet-head"><span class="grip" aria-hidden="true"></span><h3>${name} ${lv}</h3><button class="x" data-act="pickclose" aria-label="Close">✕</button></div>
+      <div class="sheet-list sk-body">
+        <div class="meta">${now ? `Training now: ${now}` : 'Not training this right now'}</div>
+        <div class="bar big"><i style="width:${Math.min(100, levelProgress(xp) * 100)}%"></i></div>
+        <div class="sk-xp"><span>${fmt(xp - lo)} / ${fmt(hi - lo)} XP · ${pct(sk)}</span><span>${fmt(hi - xp)} to go</span></div>
+        ${tiles}
+        ${unlocks ? `<h4>Next unlocks</h4>${unlocks}` : ''}
+        ${how}
+      </div>
+    </div>`;
+}
+
+function openSkillSheet(sk: SkillId): void {
+  ui.picker = null;
+  ui.skillSheet = { skill: sk, how: currentTraining()?.skill === sk ? [] : howToTrain(state, sk) };
+  history.pushState({ picker: true }, '');
+  document.body.classList.add('sheet-open');
+}
+
 function runwayHtml(inline = false): string {
   const r = currentRunway();
   if (!r) return '';
@@ -469,7 +533,7 @@ function renderCooking(): string {
       <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : short ? `<div class="lock">${short}</div>` : ''}</div>
       ${active ? '<span class="meta">Working</span>' : btn(`cook:${d.id}`, 'Cook', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">A dish is a fish and a crop, cooked over a log. Not every attempt goes well. Your crew will happily eat what you make.</p>${learnLastHtml(rows)}</div>`;
+  return `<div class="rows"><p class="hint">A dish is one fish and one crop, cooked over a log. Some attempts burn. Your crew eats what you cook.</p>${learnLastHtml(rows)}</div>`;
 }
 
 const amounts = (c: Cost) => ordered(c)
@@ -702,7 +766,7 @@ function renderCrafting(): string {
     ? `<div class="section-label">Pack straps</div><div class="row"><div><div class="name">${gi('straps')} Leather straps${state.straps ? ` ×${state.straps}` : ''}</div>
       <div class="meta">Each one helps your pack carry a little more.</div>${sl === 'Maxed' ? '' : `<div class="cost">${costHtml(strapCost(state.straps))}</div>`}${sl && sl !== 'Maxed' ? `<div class="lock">${sl}</div>` : ''}</div>
       ${sl === 'Maxed' ? '<span class="good">Done</span>' : btn('strap', 'Stitch', { disabled: !!sl || !canAfford(state, strapCost(state.straps)) })}</div>` : '';
-  return `<div class="rows"><p class="hint">Wear one ring at a time; each remembers its own upgrades.</p>${learnLast(recipes)}
+  return `<div class="rows"><p class="hint">You can wear one ring at a time. Each ring keeps its own upgrades.</p>${learnLast(recipes)}
     <div class="section-label">Rings</div>${learnLastHtml(rings)}${straps}</div>`;
 }
 
@@ -726,7 +790,7 @@ function renderMagic(): string {
     const pct = (enchantBonus(state, t.id) * 100).toFixed(1);
     return `<div class="row"><div><div class="name">${gi('sparkle')} ${t.name}</div><div class="meta">Enchantment ${E.toFixed(1)} · +${pct}% ${t.effect} (up to +${t.cap * 100}%)</div></div></div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">Spend raw materials to enchant a target. Deeper Magic lets you draw on rarer ones. Hirelings can't enchant.</p>
+  return `<div class="rows"><p class="hint">Spend raw materials to enchant a target. Higher Magic levels let you use rarer ones. Hirelings can't enchant.</p>
     <div class="row"><div>
       <label class="assign">Target <select data-ench="target" aria-label="Enchant target">${targets}</select></label>
       <label class="assign">Spend <select data-ench="pool" aria-label="Pool to spend">${pools}</select> <select data-ench="tier" aria-label="Tier to spend">${tiers}</select></label>
@@ -762,7 +826,7 @@ function renderCombat(): string {
     }).join('');
     return `<label class="assign">${slot} <select data-equip="${slot}" aria-label="${slot}"><option value="">Nothing</option>${opts}</select></label>`;
   }).join('');
-  const food = DISHES.filter((d) => have(state, d.id) >= 1).map((d) => `${fmt(have(state, d.id))} ${ITEMS[d.id].name} (heals ${dishHeal(d.id).toFixed(1)})`).join(', ');
+  const food = foods().filter((f) => have(state, f) >= 1).map((f) => `${fmt(have(state, f))} ${ITEMS[f].name} (heals ${dishHeal(f).toFixed(1)})`).join(', ');
   const armed = !!state.equip.Weapon;
   const areas = nextLockedOnly(ENEMIES, (e) => !!fightLock(state, e.area) && fightLock(state, e.area) !== 'Wield a weapon first').map((e) => {
     const raw = fightLock(state, e.area);
@@ -773,11 +837,11 @@ function renderCombat(): string {
     return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${gi('combat')} ${e.name}</div><div class="meta">Lv ${e.level} · ${areaName(e.area)} · hits up to ${e.maxHit}${state.bosses[e.area] ? ` · beat ${e.boss}${state.bosses[e.area] > 1 ? ` ×${state.bosses[e.area]}` : ''}` : ''}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? '<span class="meta">Fighting</span>' : btn(`fight:${e.area}`, 'Fight', { disabled: !!lock || !armed, primary: !lock && armed })}</div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">Walk out with food, fight until it runs out or your pack is full of spoils, then come home. Better food goes further in a pack.</p>
+  return `<div class="rows"><p class="hint">Walk out with food, fight until it runs out or your pack is full of spoils, then come home. Better food heals more for each pack slot.</p>
     <div class="board-head"><span>${gi('combat')} Combat level ${combatLevel(state)} · HP ${Math.round(state.hp)}/${hpMax}${armed ? ` · max hit ${maxHit(state)}` : ''}</span></div>
     ${armed ? '' : '<div class="lock">Wield a weapon to fight.</div>'}
     <div class="row"><div><div class="equip-grid"><label class="assign">Style <select data-style aria-label="Combat style">${styles}</select></label>${gear}</div>
-      <div class="meta">${food ? `Food in the Storehouse: ${food}. You take up to half your pack.` : 'No food in the Storehouse. Cook something, or you\'ll head home whenever you\'re hurt.'}</div></div></div>
+      <div class="meta">${food ? `Food in the Storehouse: ${food}. You take up to half your pack.` : `No food in the Storehouse. Cook something${state.discovered.includes('enemy:1') ? ', or forage Kettle Hollow for wild berries (Agility, then Explore)' : ''}, or you'll head home whenever you're hurt.`}</div></div></div>
     <div class="section-label">Areas</div>${areas}</div>`;
 }
 
@@ -917,7 +981,7 @@ function renderHirelings(): string {
     const list = [...gates, fee].map((g) => `<li class="${g.met ? 'met' : ''}">${g.met ? '✓' : '○'} ${g.label}</li>`).join('');
     return `<div class="row"><div><div class="name">Slot ${i + 1}</div><ul class="gates">${list}</ul></div></div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">Hirelings take one job each, use your tools and expect pay each Morning. Treat them well.</p>
+  return `<div class="rows"><p class="hint">Hirelings take one job each, use your tools, and are paid each Morning.</p>
     ${applicant}${crew ? `<div class="section-label">Your hirelings</div>${crew}` : ''}${slots ? `<div class="section-label">Next hireling</div>${slots}` : ''}</div>`;
 }
 
@@ -953,7 +1017,7 @@ function renderTown(): string {
     ? `<div class="section-label">Strongroom</div><div class="row"><div><div class="name">${gi('strongroom')} Strongroom${state.strongroom ? ` (level ${state.strongroom}, holds ${fmt(strongroomCap(state.strongroom))})` : ''}</div>
       <div class="meta">When you retire, it keeps bars and parts first, then raw items, most valuable first. No gear, tools or crowns.</div>${sl === 'As big as it gets' ? '' : `<div class="cost">${gi('crown')} ${fmt(sc.crowns)} · ${costHtml(sc.items)}</div>`}${sl && sl !== 'As big as it gets' ? `<div class="lock">${sl}</div>` : ''}</div>
       ${sl === 'As big as it gets' ? '<span class="good">Done</span>' : btn('strongroom', state.strongroom ? 'Enlarge' : 'Build', { disabled: !!sl || state.crowns < sc.crowns || !canAfford(state, sc.items) })}</div>` : '';
-  return `<div class="rows"><p class="hint">Town projects are one-time builds paid in crowns and materials. Each adds something permanent to the town.</p>
+  return `<div class="rows"><p class="hint">Town projects are one-time builds paid in crowns and materials.</p>
     ${projects || '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${roads}${strong}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}</div>`;
 }
 
@@ -1048,15 +1112,28 @@ function renderExplore(): string {
   const rows = knownAreas(state).map((a) => {
     const [f, t] = exploredCount(state, a);
     const lock = exploreLock(state, a);
+    const forage = foraging(state, a);
     const found = DISCOVERIES[a].filter((d) => discovered(state, d.id)).map((d) => d.label).join(', ');
     return `<div class="row${active === a ? ' active' : ''}${nc(`area:${a}`)}"><div><div class="name">${gi('compass')} ${areaName(a)}${nt(`area:${a}`)} <span class="meta">· ${f} of ${t} found</span></div>
-      ${found ? `<div class="meta">Found ${found}.</div>` : ''}${lock && lock !== 'Nothing more to find here for now' ? `<div class="lock">${lock}</div>` : ''}</div>
-      ${active === a ? '<span class="meta">Exploring</span>' : lock ? (f === t ? '<span class="good">Done</span>' : '') : btn(`explore:${a}`, 'Explore', { primary: true })}</div>`;
+      ${found ? `<div class="meta">Found ${found}.</div>` : ''}${forage ? `<div class="meta">Nothing new to find here yet. Foraging turns up ${a === 1 ? 'wild berries (food you can eat raw) and ' : ''}a little of what's lying about.</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+      ${active === a ? `<span class="meta">${forage ? 'Foraging' : 'Exploring'}</span>` : lock ? '' : btn(`explore:${a}`, forage ? 'Forage' : 'Explore', { primary: !forage })}</div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">Exploring takes time, and now and then turns up something new. The further out, the longer it takes. It's how you train Agility.</p>${rows}</div>`;
+  return `<div class="rows"><p class="hint">Exploring takes time, and now and then turns up something new. Areas further out take longer. Exploring trains Agility. Once an area has nothing new, exploring there forages instead.</p>${rows}</div>`;
+}
+
+/** Top of a skill's page: level, how close the next one is, and the details sheet. */
+function skillHead(sk: SkillId): string {
+  const t = trainingFor(sk);
+  return `<div class="skill-head"><span><b>${SKILLS.find((x) => x.id === sk)!.name} ${level(state, sk)}</b> <span class="meta">· ${pct(sk)} to ${level(state, sk) + 1}${t ? ` · next level in ${hrs(t)}` : ''}</span></span>
+    <button class="ghost-btn" data-act="skillinfo:${sk}" aria-haspopup="dialog">Details</button></div>`;
 }
 
 function renderWork(): string {
+  const body = renderWorkBody();
+  return ui.explorePage || !skillOpen(ui.skill) ? body : skillHead(ui.skill) + body;
+}
+
+function renderWorkBody(): string {
   if (ui.explorePage) return renderExplore();
   const sk = ui.skill;
   if (!skillOpen(sk)) {
@@ -1120,11 +1197,11 @@ function renderMobileTop(): string {
 /** Phones: every skill you've unlocked in a 3-wide grid, each with a bar to its next level. Tap one to open it. */
 function renderSkillGrid(): string {
   const cell = (id: SkillId, name: string, lv: number, data: string) =>
-    `<button class="sg-cell" data-act="skill:${id}"><span class="sg-name">${name}${ndot(hasNew((v) => v === skillView(id)))}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span></button>`;
+    `<button class="sg-cell" data-act="skill:${id}"><span class="sg-name">${name}${ndot(hasNew((v) => v === skillView(id)))}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span>${pct(id) ? `<span class="sg-pct">${pct(id)}${trainingFor(id as SkillId) ? ` · ${hrs(trainingFor(id as SkillId)!)}` : ''}</span>` : ''}</button>`;
   const skills = SKILLS.filter((s) => skillOpen(s.id)).map((s) => cell(s.id, s.name, level(state, s.id), `data-xp="${s.id}"`)).join('');
   const attr = (name: string, lv: number, data: string) =>
-    `<div class="sg-cell"><span class="sg-name">${name}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span></div>`;
-  return `<div class="skill-grid">${skills}${attr('Strength', strengthLevel(state), 'data-str')}<button class="sg-cell" data-act="explorepage"><span class="sg-name">Agility</span><span class="sg-lv">${agilityLevel(state)}</span><span class="bar"><i data-agi></i></span></button>${attr('Leadership', leadershipLevel(state), 'data-lead')}</div>`;
+    `<div class="sg-cell"><span class="sg-name">${name}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span><span class="sg-pct">${pct(name.toLowerCase())}</span></div>`;
+  return `<div class="skill-grid">${skills}${attr('Strength', strengthLevel(state), 'data-str')}<button class="sg-cell" data-act="explorepage"><span class="sg-name">Agility</span><span class="sg-lv">${agilityLevel(state)}</span><span class="bar"><i data-agi></i></span><span class="sg-pct">${pct('agility')}</span></button>${attr('Leadership', leadershipLevel(state), 'data-lead')}</div>`;
 }
 
 /** Phones only: the skills you've discovered as a swipeable row of chips at the top of Work. */
@@ -1232,7 +1309,7 @@ function renderPicker(): string {
     `<button class="${g === group ? 'on' : ''}" data-act="pickgroup:${g}" aria-pressed="${g === group}">${g}${groups.get(g)!.some((o) => o.id === current) ? '<i class="dot" title="Current job"></i>' : ''}</button>`).join('');
   const rows = (groups.get(group) ?? []).map((o) =>
     `<button class="pick-row${o.id === current ? ' on' : ''}" data-act="pickjob:${h.id}:${o.id}"><span class="pic">${jobIcon(o.job)}</span><span class="txt"><b>${o.label.replace(/^Chain: /, '')}</b><small>${jobNote(o.job)}</small></span>${o.id === current ? '<span class="now">Current</span>' : ''}</button>`).join('');
-  return `<div class="sheet-back" data-act="pickclose"></div>
+  return `<button class="sheet-back" data-act="pickclose" aria-label="Close" tabindex="-1"></button>
     <div class="sheet" role="dialog" aria-modal="true" aria-label="Job for ${h.name}">
       <div class="sheet-head"><span class="grip" aria-hidden="true"></span><h3>Job for ${h.name}</h3><button class="x" data-act="pickclose" aria-label="Close">✕</button></div>
       <div class="sheet-tabs">${tabs}</div>
@@ -1245,20 +1322,22 @@ function openPicker(id: number): void {
   const h = state.hirelings.find((x) => x.id === id);
   if (!h) return;
   const cur = hirelingJobs(state).find((o) => o.id === jobId(queuedJob(h.job)));
+  ui.skillSheet = null;
   ui.picker = { hireling: id, group: cur ? jobGroup(cur.job) : '' };
   history.pushState({ picker: true }, ''); // so Android's Back closes the sheet, not the game
   document.body.classList.add('sheet-open');
 }
 
 function closePicker(fromBack = false): void {
-  if (!ui.picker) return;
+  if (!ui.picker && !ui.skillSheet) return;
   ui.picker = null;
+  ui.skillSheet = null;
   document.body.classList.remove('sheet-open');
   if (!fromBack && history.state?.picker) history.back();
 }
 
-window.addEventListener('popstate', () => { if (ui.picker) { closePicker(true); render(); } });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.picker) { closePicker(); render(); } });
+window.addEventListener('popstate', () => { if (ui.picker || ui.skillSheet) { closePicker(true); render(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (ui.picker || ui.skillSheet)) { closePicker(); render(); } });
 
 // 3. Log filter: everything, just events, or just the in-world hints.
 const LOG_FILTERS = [['all', 'All'], ['events', 'Events'], ['hints', 'Hints']] as const;
@@ -1293,7 +1372,7 @@ function render(): void {
   put('menu', ui.menuOpen ? `<div class="menu-pop" role="menu"><button data-act="export">Export save</button><button data-act="import">Import save</button>${pushSupported() ? `<button data-act="notify">${notifyOn() ? 'Turn off away alerts' : 'Alert me while away…'}</button>` : ''}<button data-act="reset" class="danger">Reset game…</button><p class="credits">Material icons by ${ICON_CREDITS.join(', ')} from <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, recoloured.</p></div>` : '');
   put('clock', renderClock());
   if (!banner && state.trials.includes('cobalt') && state.seenEnd !== 'cobalt') {
-    banner = '<div class="banner"><div><h3>You\'ve reached the last tier, for now</h3><p>The Cobalt trial is the last tier in this version. Everything keeps running: keep levelling, fill commissions, pave roads, build up your crew and town. Mithril and beyond come in a later version.</p></div><button data-act="seenend">OK</button></div>';
+    banner = '<div class="banner"><div><h3>You\'ve reached the last tier in this version</h3><p>The Cobalt trial is the last tier in this version. Everything keeps running: keep levelling, fill commissions, pave roads, build up your crew and town. Mithril and beyond come in a later version.</p></div><button data-act="seenend">OK</button></div>';
   }
   put('banner', banner);
   put('skills', renderSkills());
@@ -1303,7 +1382,7 @@ function render(): void {
   put('log', renderLog());
   put('mnav', renderMobileNav());
   put('mtop', renderMobileTop());
-  put('picker', renderPicker());
+  put('picker', renderPicker() || renderSkillSheet());
   document.body.dataset.mtab = ui.mobileStore ? 'store' : ui.actionsTab === 'journal' ? 'more' : ui.actionsTab;
   // Continuous bars are set directly so the panels above only rebuild on real changes.
   document.querySelectorAll<HTMLElement>('[data-str]').forEach((el) => { el.style.width = `${levelProgress(state.strength) * 100}%`; });
@@ -1392,6 +1471,7 @@ function act(a: string): void {
     case 'cartme': err = assignCart(state, 'you', x === 'give'); break;
     case 'cartfor': err = assignCart(state, Number(x), y === 'give'); break;
     case 'pick': openPicker(Number(x)); break;
+    case 'skillinfo': openSkillSheet(x as SkillId); break;
     case 'pickgroup':
       if (ui.picker) { ui.picker.group = a.slice('pickgroup:'.length); document.querySelector('.sheet-list')?.scrollTo({ top: 0 }); }
       break;
@@ -1550,12 +1630,24 @@ requestAnimationFrame(frame);
 // Installable web app: the service worker (built by vite.config.ts) keeps a copy for playing offline.
 // When a new version arrives it takes over at once; the banner offers a reload to start using it.
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  const hadOne = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('./sw.js').catch(() => { /* offline play just isn't available */ });
+  const sw = navigator.serviceWorker;
+  const hadOne = !!sw.controller;
+  const reg = sw.register('./sw.js').catch(() => null); // without it there's no offline play, nothing worse
   loadPush().catch(() => { /* no alerts this visit */ });
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadOne) return; // the first install, not an update
+  // The browser only looks for a new version on a page load, and a phone app comes back from the background
+  // without one. So look again whenever the game comes back, and every half hour while it's open.
+  const check = () => { reg.then((r) => r?.update()).catch(() => { /* offline */ }); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  setInterval(check, 30 * 60 * 1000);
+  // A new version took over. Offer a reload only if this page is older than it: after a manual refresh the
+  // page is already new, and the banner would just ask for a second reload.
+  sw.addEventListener('message', (e) => {
+    if (e.data?.type !== 'version' || e.data.version === __APP_VERSION__) return;
     banner = '<div class="banner"><div><h3>A new version is ready</h3><p>Reload to start using it. Your progress is saved.</p></div><button data-act="reload" class="primary">Reload</button><button data-act="dismiss">Later</button></div>';
     render();
+  });
+  sw.addEventListener('controllerchange', () => {
+    if (!hadOne) return; // the first install, not an update
+    sw.controller?.postMessage('version');
   });
 }

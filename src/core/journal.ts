@@ -26,8 +26,8 @@ const made = (label: string, keys: string[], goal: number): Step => ({ label, pr
 
 export const QUESTS: QuestDef[] = [
   { metal: 'bronze', name: 'First Forge', crowns: 30,
-    intro: 'The old smith by the quarry says anyone can bang metal. Making something worth keeping is another matter.',
-    outro: 'The smith turns your bronze helm over in his hands, grunts, and points you at the iron in the hills.',
+    intro: 'The old smith by the quarry wants to see a full set of bronze gear before he takes you seriously.',
+    outro: 'The smith checks every piece and nods. He tells you there is iron in the Greyback Hills.',
     steps: [
       { label: 'Explore Kettle Hollow for copper and tin', progress: (s) => [s.discovered.includes('bronzeOre') ? 1 : 0, 1] },
       { label: 'Build a Furnace and an Anvil', progress: (s) => [(s.buildings.furnace ? 1 : 0) + (s.buildings.anvil ? 1 : 0), 2] },
@@ -35,20 +35,20 @@ export const QUESTS: QuestDef[] = [
       set('bronze'),
     ] },
   { metal: 'iron', name: 'Down the Vein', crowns: 80,
-    intro: 'Iron runs deeper than copper, and it asks for more fire. The hill folk will want nails for their fences, too.',
-    outro: 'Word spreads that someone in the valley can work iron. The coal pits will want to meet you.',
+    intro: 'The hill farmers want nails for their fences. Iron takes twice the charcoal bronze does, so chop plenty of logs.',
+    outro: 'Word gets round that you can work iron. A miner from the Cinder Pits comes to ask about steel.',
     steps: [made('Mine 40 iron ore', ['ironOre'], 40), made('Forge 30 iron nails', ['nails'], 30), set('iron')] },
   { metal: 'steel', name: 'Coal and Fire', crowns: 200,
-    intro: 'Steel is iron that has been through something. So, by the end of this, will you be.',
-    outro: 'Across the river, the far bank glints. The ferryman says a bridge would be a fine thing.',
+    intro: 'Steel is iron smelted with coal. The miner says the Cinder Pits have plenty.',
+    outro: 'There is titanium on the Far Bank, across the river. The town will need a bridge to reach it.',
     steps: [made('Mine 100 coal', ['coal'], 100), made('Smelt 10 steel bars', ['steelBar'], 10), set('steel')] },
   { metal: 'titanium', name: 'Across the River', crowns: 500,
-    intro: 'The far bank holds a pale, stubborn metal. First, the town needs a way across.',
-    outro: 'Sailors on the Far Bank talk of an island out past the reef, where the rocks run blue.',
+    intro: 'Titanium is on the Far Bank. Help the town build the River Bridge, then go and mine it.',
+    outro: 'Sailors on the Far Bank talk about an island past the reef with blue rock in its cliffs.',
     steps: [{ label: 'Build the River Bridge', progress: (s) => [s.projects.includes('bridge') ? 1 : 0, 1] }, { label: 'Forge a Titanium pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 4 ? 1 : 0, 1] }, set('titanium')] },
   { metal: 'cobalt', name: 'Into the Deep', crowns: 1200,
-    intro: 'Cobalt is cold to the touch and hard to set. Every piece wants a gem to hold its shape.',
-    outro: 'Beyond Bluewater Isle there is only open sea, for now. That is a story for another day.',
+    intro: 'The blue rock is cobalt. Every piece of cobalt gear needs a cut gem set into it.',
+    outro: 'Past Bluewater Isle there is only open sea. That is as far as anyone in the valley has been.',
     steps: [made('Forge 40 cobalt bearings', ['bearings'], 40), { label: 'Forge a Cobalt pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 5 ? 1 : 0, 1] }, set('cobalt')] },
 ];
 
@@ -106,18 +106,18 @@ export type ResearchEffect =
 export interface ResearchDef { id: string; name: string; desc: string; crowns: number; items: Partial<Record<ItemId, number>>; gate: Step; effect: ResearchEffect }
 const lv = (skill: SkillId, n: number, name: string): Step => ({ label: `${name} ${n}`, progress: (s) => [level(s, skill), n] });
 export const RESEARCH: ResearchDef[] = [
-  { id: 'almanac', name: "The Farmer's Almanac", desc: 'A battered book of sowing days and weather signs. The seasons start to make sense.', crowns: 150, items: { planks: 20 }, gate: lv('farming', 5, 'Farming'), effect: { kind: 'seasons' } },
-  { id: 'whetstones', name: 'Whetstones', desc: 'A keen edge bites deeper. Mining and woodcutting go 3% faster.', crowns: 300, items: { stone: 80 }, gate: lv('mining', 12, 'Mining'), effect: { kind: 'speed', skills: ['mining', 'woodcutting'], amount: 0.03 } },
-  { id: 'bellows', name: 'Better Bellows', desc: 'More air, hotter fire. Smithing goes 3% faster.', crowns: 400, items: { bricks: 20, planks: 20 }, gate: lv('smithing', 15, 'Smithing'), effect: { kind: 'speed', skills: ['smithing'], amount: 0.03 } },
-  { id: 'ledgers', name: 'Ledgers', desc: 'Knowing who pays well, and when. Commissions pay 3% more.', crowns: 600, items: { planks: 40 }, gate: { label: 'Deliver 25 commissions', progress: (s) => [s.stats.commissions, 25] }, effect: { kind: 'commissions', amount: 0.03 } },
-  { id: 'tideTables', name: 'Tide Tables', desc: 'When the water moves, the fish move. Fishing goes 3% faster.', crowns: 600, items: { cord: 20 }, gate: lv('fishing', 15, 'Fishing'), effect: { kind: 'speed', skills: ['fishing'], amount: 0.03 } },
-  { id: 'kitchenNotes', name: 'Kitchen Notes', desc: 'Scribbled warnings in the margins. Dishes burn a little less often.', crowns: 800, items: { bricks: 30 }, gate: lv('cooking', 15, 'Cooking'), effect: { kind: 'burn', amount: 0.02 } },
-  { id: 'herbal', name: 'An Herbal', desc: 'Which leaf, which root, how long to steep. Each brew makes 5% more doses.', crowns: 1000, items: { glimmerleaf: 20 }, gate: lv('herblore', 15, 'Herblore'), effect: { kind: 'doses', amount: 0.05 } },
-  { id: 'surveying', name: "Surveyor's Chain", desc: 'Straighter paths between the places you go. Every trip is 2% shorter.', crowns: 1500, items: { hinges: 20 }, gate: lv('construction', 20, 'Construction'), effect: { kind: 'trips', amount: 0.02 } },
-  { id: 'drills', name: 'Weapon Drills', desc: 'Footwork, guard, strike. Your accuracy in a fight is 3% better.', crowns: 1500, items: { steelBar: 10 }, gate: lv('attack', 15, 'Attack'), effect: { kind: 'accuracy', amount: 0.03 } },
-  { id: 'foreman', name: "Foreman's Notes", desc: 'How to keep a crew working. Hirelings gain 1 point of work rate.', crowns: 2500, items: { hinges: 20, planks: 60 }, gate: { label: 'Leadership 25', progress: (s) => [leadershipLevel(s), 25] }, effect: { kind: 'hireRate', amount: 0.01 } },
-  { id: 'shelving', name: 'Storehouse Shelving', desc: 'Stack it higher, stack it smarter. The Storehouse holds 5% more of each raw item.', crowns: 3000, items: { planks: 80, nails: 60 }, gate: lv('construction', 25, 'Construction'), effect: { kind: 'storage', amount: 0.05 } },
-  { id: 'deepCharts', name: 'Deep-Mine Charts', desc: 'Where the old miners found their gems. Gems turn up 20% more often.', crowns: 4000, items: { gears: 20 }, gate: lv('mining', 35, 'Mining'), effect: { kind: 'gems', amount: 0.2 } },
+  { id: 'almanac', name: "The Farmer's Almanac", desc: 'An old farmer\'s almanac. You get a note when each season starts, saying what it changes.', crowns: 150, items: { planks: 20 }, gate: lv('farming', 5, 'Farming'), effect: { kind: 'seasons' } },
+  { id: 'whetstones', name: 'Whetstones', desc: 'Notes on keeping an edge. Mining and woodcutting are 3% faster.', crowns: 300, items: { stone: 80 }, gate: lv('mining', 12, 'Mining'), effect: { kind: 'speed', skills: ['mining', 'woodcutting'], amount: 0.03 } },
+  { id: 'bellows', name: 'Better Bellows', desc: 'Plans for a bigger bellows. Smithing is 3% faster.', crowns: 400, items: { bricks: 20, planks: 20 }, gate: lv('smithing', 15, 'Smithing'), effect: { kind: 'speed', skills: ['smithing'], amount: 0.03 } },
+  { id: 'ledgers', name: 'Ledgers', desc: 'A merchant\'s old account books. Commissions pay 3% more.', crowns: 600, items: { planks: 40 }, gate: { label: 'Deliver 25 commissions', progress: (s) => [s.stats.commissions, 25] }, effect: { kind: 'commissions', amount: 0.03 } },
+  { id: 'tideTables', name: 'Tide Tables', desc: 'A fisher\'s tide tables. Fishing is 3% faster.', crowns: 600, items: { cord: 20 }, gate: lv('fishing', 15, 'Fishing'), effect: { kind: 'speed', skills: ['fishing'], amount: 0.03 } },
+  { id: 'kitchenNotes', name: 'Kitchen Notes', desc: 'A cook\'s notebook. Dishes burn a little less often.', crowns: 800, items: { bricks: 30 }, gate: lv('cooking', 15, 'Cooking'), effect: { kind: 'burn', amount: 0.02 } },
+  { id: 'herbal', name: 'An Herbal', desc: 'A book of herbs and how to brew them. Each brew makes 5% more doses.', crowns: 1000, items: { glimmerleaf: 20 }, gate: lv('herblore', 15, 'Herblore'), effect: { kind: 'doses', amount: 0.05 } },
+  { id: 'surveying', name: "Surveyor's Chain", desc: 'A survey of the valley\'s paths. Every trip is 2% shorter.', crowns: 1500, items: { hinges: 20 }, gate: lv('construction', 20, 'Construction'), effect: { kind: 'trips', amount: 0.02 } },
+  { id: 'drills', name: 'Weapon Drills', desc: 'A drill book from the town guard. You hit 3% more often.', crowns: 1500, items: { steelBar: 10 }, gate: lv('attack', 15, 'Attack'), effect: { kind: 'accuracy', amount: 0.03 } },
+  { id: 'foreman', name: "Foreman's Notes", desc: 'A foreman\'s handbook. Hirelings gain 1 point of work rate.', crowns: 2500, items: { hinges: 20, planks: 60 }, gate: { label: 'Leadership 25', progress: (s) => [leadershipLevel(s), 25] }, effect: { kind: 'hireRate', amount: 0.01 } },
+  { id: 'shelving', name: 'Storehouse Shelving', desc: 'Plans for better shelving. The Storehouse holds 5% more of each raw item.', crowns: 3000, items: { planks: 80, nails: 60 }, gate: lv('construction', 25, 'Construction'), effect: { kind: 'storage', amount: 0.05 } },
+  { id: 'deepCharts', name: 'Deep-Mine Charts', desc: 'An old miner\'s charts of the gem seams. Gems turn up 20% more often.', crowns: 4000, items: { gears: 20 }, gate: lv('mining', 35, 'Mining'), effect: { kind: 'gems', amount: 0.2 } },
 ];
 
 export const researched = (s: GameState, id: string): boolean => s.research.includes(id);
@@ -156,9 +156,9 @@ export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'] as const;
 export type Season = (typeof SEASONS)[number];
 export const SEASON_TEXT: Record<Season, string> = {
   Spring: 'Beds planted in spring grow 10% faster and give one more.',
-  Summer: 'Fish bite more freely: fishing is 10% faster.',
-  Autumn: 'Dry, seasoned wood: woodcutting is 10% faster.',
-  Winter: 'Frozen ground cracks clean: mining is 10% faster. Folk crowd the Inn (the taproom pays half again), and warm kitchens burn less.',
+  Summer: 'Fishing is 10% faster.',
+  Autumn: 'Woodcutting is 10% faster.',
+  Winter: 'Mining is 10% faster, the taproom pays half as much again, and dishes burn less.',
 };
 export const season = (s: GameState): Season => SEASONS[Math.floor(((Math.floor(s.time / DAY_S) % 365) / 365) * 4)];
 export const seasonSpeed = (s: GameState, skill: SkillId): number =>
@@ -170,7 +170,7 @@ export interface EventDef { id: string; weight: number; msg: string; label: stri
 export const EVENTS: EventDef[] = [
   { id: 'caravan', weight: 3, label: 'A caravan at the Inn', msg: 'A merchant caravan stops at the Inn. The taproom is busy today.' },
   { id: 'fair', weight: 3, label: 'Fair day', msg: 'The town holds a fair. People are in a buying mood today.' },
-  { id: 'tinker', weight: 2, label: 'A tinker in town', msg: 'A travelling tinker sharpens your tools for a song.' },
+  { id: 'tinker', weight: 2, label: 'A tinker in town', msg: 'A travelling tinker is in town, sharpening tools.' },
   { id: 'storm', weight: 2, label: 'Stormy', msg: 'A storm rolls in off the hills. The fish go deep.' },
   { id: 'warmRain', weight: 2, label: 'Warm rain', msg: 'Warm rain overnight. The beds look heavy this morning.' },
   { id: 'ghostLight', weight: 0, label: 'The ghost light', msg: '' }, // a secret's return, never rolled
@@ -187,7 +187,7 @@ export function rollMorning(s: GameState, r: () => number): void {
   if (s.buildings.anvil && r() < secretChance(s, 'ghostLight', 1 / 400, 1 / 30)) {
     const first = !s.secrets.includes('ghostLight');
     secretFound(s, 'ghostLight');
-    if (first) hint(s, 'A ghost light drifts over the river before dawn and settles on your anvil. The iron feels lighter in your hands.');
+    if (first) hint(s, 'Before dawn, a ghost light drifts in off the river and settles on your anvil. You work faster with it there.');
     else if (!s.event) { s.event = { id: 'ghostLight', until: s.time + DAY_S }; hint(s, 'The ghost light is back on your anvil this morning.'); }
   }
   if (s.event || r() >= EVENT_CHANCE) return;
@@ -208,9 +208,9 @@ export const eventSpeed = (s: GameState, skill: SkillId): number =>
 // ---------- Secrets: rare things, found by chance ----------
 
 export const SECRETS: Record<string, { name: string; text: string }> = {
-  ghostLight: { name: 'The ghost light', text: 'Smithing has felt a little easier ever since, and on the mornings it returns, much easier.' },
-  moonpearl: { name: 'Moonpearls', text: 'Pulled from night frenzies. They glow faintly in the Storehouse.' },
-  goblinMail: { name: 'Goblin mail', text: "Letters from the far-bank goblins, badly spelled and worse at keeping secrets. Each leads to a stash." },
+  ghostLight: { name: 'The ghost light', text: 'Smithing has been a little faster since, and much faster on the mornings it comes back.' },
+  moonpearl: { name: 'Moonpearls', text: 'Caught in night frenzies. They glow in the Storehouse.' },
+  goblinMail: { name: 'Goblin mail', text: "Letters carried by Far Bank goblins. Each one says where a stash is hidden." },
 };
 
 export function secretFound(s: GameState, id: string): void {

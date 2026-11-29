@@ -35,7 +35,7 @@ export function checkMastery(s: GameState, skill: SkillId): void {
   if (s.legacy.masteries.includes(skill) || levelFromXp(s.xp[skill]) < 99) return;
   s.legacy.masteries.push(skill);
   const name = SKILLS.find((k) => k.id === skill)!.name;
-  hint(s, `Mastery: ${name}. Something about it is simply part of you now.`);
+  hint(s, `Mastery: ${name}. You keep it through every retirement.`);
 }
 
 // ---------- Heirlooms ----------
@@ -103,7 +103,7 @@ export function buildStrongroom(s: GameState): string | null {
   s.crowns -= c.crowns;
   pay(s, c.items);
   s.strongroom += 1;
-  log(s, s.strongroom === 1 ? 'The Strongroom is built: thick walls, one heavy door.' : `The Strongroom is bigger (level ${s.strongroom}).`);
+  log(s, s.strongroom === 1 ? 'The Strongroom is built.' : `The Strongroom is bigger (level ${s.strongroom}).`);
   return null;
 }
 

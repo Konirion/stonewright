@@ -75,7 +75,7 @@ Gathering the ore for a 10-bar piece takes about 0.4 hours at Titanium, 3.8 at M
 
 The Storehouse holds everything you own: one tab per skill, item icons with counts, a search box, and raw items shown as x/y against their cap. Only items you own appear, and the game keeps the number of resource types low, with a metal, log, fish or herb per tier shown as its own named item. The currency is crowns, earned only from commissions (see Town), so gold stays a metal.
 
-- **Raw (about 14 types):** Stone, Clay, Coal, Ore (one per metal), Silver, Gold, three Gems, Logs, Fish, Crops, Herbs. Stone is mined from level 1. Coal comes at Mining 20 (area 3) as the Steel age's fuel and the main volume sink from then on; before that, fuel is charcoal from logs.
+- **Raw (about 15 types):** Stone, Clay, Coal, Ore (one per metal), Silver, Gold, three Gems, Logs, Fish, Crops, Herbs, and wild berries (foraged, added 2026-11-29). Stone is mined from level 1. Coal comes at Mining 20 (area 3) as the Steel age's fuel and the main volume sink from then on; before that, fuel is charcoal from logs.
 - **Refined:** Bars, Planks, Parts, Bricks, Food, Potions, Jewelry, Gear.
 - Copper and tin are one Bronze ore. Parts are variants such as blade, plate, haft, nails and hinges.
 
@@ -306,6 +306,7 @@ Reserved for later ages: Mistmere, the Ashen Steps, Hollowcrown, Emberfall and t
 - **You only find what you could use (added 2026-11-28):** a spot once you have its level and building (the shrimp shallows after the Dock, iron at Mining 15), hunting grounds once you can fight there (the Yard from the Cinder Pits on), the crossing after the Steel trial and the island after Titanium. A further area opens once you've found something of your own in the one before. "Something more…" rows with an Explore button show only when there's something you could find; otherwise the row just says the level it needs.
 - **Finding a spot doesn't unlock it.** Level, tool and project requirements still apply ("Coal seam · Needs Mining 20"), so exploring ahead lets you plan.
 - **The Ferry:** 2,500 crowns, 80 hardwood planks, 40 hinges, 30 titanium gears and 100 stone, at Construction 20. It uses no cobalt or teak, since those are on the island.
+- **Foraging (added 2026-11-29):** once an area has nothing new you could find, Explore there becomes Forage, and the job keeps going instead of stopping. Each stretch gives a fifth of a discovery stretch's Agility (2 actions' worth instead of 10, so it doesn't replace trips). In Kettle Hollow, 1 stretch in 2 turns up 2 to 4 wild berries, about 90 an hour. In every area, 1 stretch in 3 turns up 1 to 3 of an item from a spot you've found there, about 40 an hour, far below gathering. Finds go straight to the Storehouse and count against its caps.
 - **Hirelings don't explore.**
 - **Old saves** count every spot already reachable by level, every item held, and the crossings (after Steel and Titanium) as found.
 
@@ -850,12 +851,13 @@ Nothing new to gather or sell is added.
 
 At about 15 signature drops an hour, an hour of fighting goblins keeps Fury running for about an hour, and the 75 leather for all five straps takes about 5 hours of boars.
 
-**Discovering drops.** A drop's uses stay hidden until you find it the first time: Grind bonemeal and the bonemeal switch, Tan leather and the straps, the fortified brews, and the Fury buff. The first find logs an in-world hint ("Herbalists swear by these.").
+**Discovering drops.** A drop's uses stay hidden until you find it the first time: Grind bonemeal and the bonemeal switch, Tan leather and the straps, the fortified brews, and the Fury buff. The first find logs an in-world hint ("Herbalists use these in brews.").
 
 **Bosses.** Each area has a named boss, the same beast made big: Old Gnawtooth (quarry rat), Ironbristle (hill boar), Greymaw (pit wolf) and Chief Skabble (goblin). On each trip out there's a 4% chance the boss is waiting when you arrive, so you meet one every 25 trips or so (about every 4 to 8 hours of fighting). A boss has 5x the HP, 1.5x the max hit and accuracy, and +10 defence. If you run out of food it gets away. Beating one gives 3 of the area's signature drop, 10x the area in crowns, and a sapphire from area 3, and the Combat screen remembers who you've beaten.
 
 **Early combat (2026-11-28).** Combat opens with your first weapon, so the Bronze gear you forge early has a use. Attack and Defence appear, and the quarry and the hills (areas 1 and 2) are open.
 - **Resting:** between trips you rest at home at 1 HP every 6 seconds until you're whole, so fighting without food is slow but possible. HP also heals at that rate on any other job, so switching jobs doesn't skip the rest. Food is what lets you stay out longer.
+- **Early food (added 2026-11-29):** wild berries, foraged in Kettle Hollow (see Areas and exploration), are a raw food that needs no cooking. Each heals 2 HP, a third of a Shrimp Hash, and they're eaten after any dish. They're slow and fiddly on purpose: an hour of foraging (about 90 berries, 180 HP) feeds about half an hour of fighting quarry rats, while an hour of cooking feeds several hours. They let you fight before you have the Dock, the Plot and the Kitchen, and they share the farm pool's cap. Hirelings don't eat them.
 - **The Training Yard** is now the step up rather than the gate. It opens area 3 and beyond, and its cots halve resting time.
 
 **Training Yard.** The Training Yard (Titanium age: 6 titanium bars, 20 firebricks, 30 hardwood planks, Cooking 5 and a weapon to train with, after the Kitchen) opens the deeper areas. By then most players have fought in areas 1 and 2, and Strength is already in the 20s or 30s from gathering. Saves from before Strength existed start it at 1.

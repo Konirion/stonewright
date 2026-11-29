@@ -23,6 +23,7 @@ export const SKILLS: { id: SkillId; name: string; enabled: boolean }[] = [
 
 export type PoolId = 'ore' | 'timber' | 'fish' | 'farm';
 export type ItemId =
+  | 'berries'
   | 'bones' | 'boarHide' | 'wolfFang' | 'goblinEar' | 'bonemeal' | 'leather'
   | 'cobaltOre' | 'cobaltBar' | 'bearings' | 'cobaltWeapon' | 'cobaltBody' | 'cobaltShield' | 'cobaltHelm'
   | 'exotic' | 'exoticPlanks' | 'tuna' | 'hemp' | 'rope' | 'ruby' | 'cutRuby' | 'lurkerScale'
@@ -85,6 +86,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   flax: { id: 'flax', name: 'Flax', pool: 'farm', tab: 'farming', icon: '🌾' },
   wheat: { id: 'wheat', name: 'Wheat', pool: 'farm', tab: 'farming', icon: '🌾' },
   tomato: { id: 'tomato', name: 'Tomatoes', pool: 'farm', tab: 'farming', icon: '🍅' },
+  // Early food (design doc: Combat, Early food): foraged in Kettle Hollow, eaten raw. Capped with the farm pool.
+  berries: { id: 'berries', name: 'Wild berries', pool: 'farm', tab: 'cooking', icon: '🫐' },
   cord: { id: 'cord', name: 'Flax cord', tab: 'farming', icon: '🧵' },
   shrimp: { id: 'shrimp', name: 'Shrimp', pool: 'fish', tab: 'fishing', icon: '🦐' },
   salmon: { id: 'salmon', name: 'Salmon', pool: 'fish', tab: 'fishing', icon: '🐟' },

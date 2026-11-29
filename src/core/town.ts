@@ -276,7 +276,7 @@ export function buildRoad(s: GameState): string | null {
   pay(s, c.items);
   s.roads += 1;
   addXp(s, 'construction', (5 + s.roads) * xpPerAction(5));
-  log(s, s.roads === 1 ? 'The first stretch of road is laid. Carts rattle a little faster.' : `Road level ${s.roads}.`);
+  log(s, s.roads === 1 ? 'The first stretch of road is laid. Trips are a little shorter.' : `Road level ${s.roads}.`);
   return null;
 }
 

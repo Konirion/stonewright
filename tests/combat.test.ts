@@ -136,7 +136,7 @@ describe('Signature drops', () => {
     const s = fighter(6);
     setJob(s, fightJob(1));
     let hinted = false;
-    for (let t = 0; t < 3600; t += 60) { tick(s, 60); hinted ||= s.log.some((l) => l.hint && l.msg.includes('pile of bones')); }
+    for (let t = 0; t < 3600; t += 60) { tick(s, 60); hinted ||= s.log.some((l) => l.hint && l.msg.includes('The rat leaves some bones')); }
     const kills = s.stats.kills ?? 0;
     const bones = have(s, 'bones');
     expect(bones).toBeGreaterThan(kills / 14);

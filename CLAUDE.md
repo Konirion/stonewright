@@ -42,6 +42,7 @@ Run sims with `python3 -I`.
 
 - Bump the patch version before every push: `npm version patch --no-git-tag-version`. package.json is the only place it lives; the game shows it in the header.
 
+- All player-facing text follows `docs/WRITING_STYLE.md` (plain, concrete, no personified objects or sayings).
 - Keep formulas in one place and reference the doc's section names in comments.
 - Do not add resource types beyond the doc's list.
 - Prefer small, verified steps. Report numbers that differ from the doc.

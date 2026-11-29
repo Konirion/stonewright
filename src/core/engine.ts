@@ -282,7 +282,7 @@ export function upgradeAltar(s: GameState): string | null {
   if (!canAfford(s, cost)) return 'Not enough materials';
   pay(s, cost);
   s.altarLevel += 1;
-  log(s, 'The altar glows a little brighter.');
+  log(s, 'The altar grows stronger.');
   return null;
 }
 
@@ -321,9 +321,9 @@ export function deposit(s: GameState, w: Worker, rules: WorkerRules): void {
   if (rules.player) s.stats.trips += 1;
   if (lost >= 1) {
     s.lostToCap += lost;
-    log(s, 'The Storehouse is full, so some of what you carried home is left on the ground.');
+    log(s, 'The Storehouse is full. You leave the rest on the ground.');
   } else if (drawn >= 1) {
-    hint(s, "The altar hums, drawing in what the Storehouse can't hold.");
+    hint(s, "The altar takes what the Storehouse can't hold.");
   }
 }
 
@@ -540,7 +540,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
           if (rules.player && b && !j.biting) hint(s, `The ${fish} are biting.`);
           j.biting = b;
           if (rules.player && j.frenzy && dayPhase(s) === 'Night' && rollUnder(s, secretChance(s, 'moonpearl', 1 / 400, 1 / 40))) {
-            if (!s.secrets.includes('moonpearl')) hint(s, 'Something pale glints in your net and will not stop glowing.');
+            if (!s.secrets.includes('moonpearl')) hint(s, 'There is a glowing pearl in your net.');
             else hint(s, 'Another moonpearl.');
             secretFound(s, 'moonpearl');
             s.bank.moonpearl = have(s, 'moonpearl') + 1;
@@ -554,7 +554,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
             j.frenzy = FRENZY.catches;
             tally(s, `frenzy:${n.id}`);
             s.stats.frenzies = (s.stats.frenzies ?? 0) + 1;
-            if (rules.player) hint(s, `The water boils with ${fish}!`);
+            if (rules.player) hint(s, `The ${fish} are rising in a frenzy.`);
           }
         }
         if (n.skill === 'mining' && n.rung >= SAPPHIRE.minRung && level(s, 'mining') >= SAPPHIRE.mining) {
@@ -732,7 +732,7 @@ function runChain(s: GameState, h: GameState['hirelings'][number], dt: number): 
     if (!h.step || reached) {
       const next = chooseChainStep(s, job, h.chainTarget);
       if (!next) { // nothing short: wait
-        if (h.step) hint(s, `${h.name} reports the stockpile is full and waits for orders.`);
+        if (h.step) hint(s, `${h.name} has filled the stockpile and is waiting.`);
         h.step = null; h.stepGoal = null; return;
       }
       h.step = next.job;
@@ -756,7 +756,7 @@ export const bedReadyAt = (b: { crop: ItemId; plantedAt: number | null }): numbe
   b.plantedAt === null ? null : b.plantedAt + growthSeconds(b.crop);
 
 /** Put items straight into the Storehouse (no trip): the farm is at home. Overflow feeds the altar or is lost. */
-function addToStorehouse(s: GameState, item: ItemId, n: number): void {
+export function addToStorehouse(s: GameState, item: ItemId, n: number): void {
   const cap = itemCap(s, item) ?? Infinity;
   const next = have(s, item) + n;
   if (next > cap) s.lostToCap += overflow(s, item, next - cap);
@@ -877,7 +877,7 @@ export function addLeadership(s: GameState, xp: number): void {
   const after = leadershipLevel(s);
   if (after > before) log(s, `Leadership level ${after}!`);
   if (before < 10 && after >= 10 && s.hirelings.length) {
-    hint(s, `${s.hirelings[0].name} asks whether they could look after a whole job on their own, start to finish.`);
+    hint(s, `${s.hirelings[0].name} asks to run a whole job on their own, start to finish.`);
   }
 }
 
@@ -1146,7 +1146,7 @@ export function addStrap(s: GameState): string | null {
   pay(s, cost);
   s.straps += 1;
   addXp(s, 'crafting', 10 * xpPerAction(2));
-  log(s, 'Your pack sits a little easier with another strap.');
+  log(s, 'You add another strap to your pack.');
   return null;
 }
 

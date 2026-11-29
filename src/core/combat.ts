@@ -43,11 +43,11 @@ export const COMBAT_GEM = { minArea: 3, chance: 1 / 200, pity: 400 };
 
 /** In-world hints the first time each signature drop turns up: where it might be useful, not how. */
 const FIRST_FIND: Partial<Record<ItemId, string>> = {
-  bones: 'A rat leaves behind a pile of bones. Ground up, they might feed a garden.',
-  boarHide: 'You skin a tough boar hide. A crafter could do something with that.',
-  wolfFang: 'You prise a fang from the wolf. Herbalists swear by these.',
-  goblinEar: "A goblin ear. Nasty, but a brewer might know a use for it.",
-  lurkerScale: 'A pale, cold scale. It hums faintly near anything enchanted.',
+  bones: 'The rat leaves some bones. Farmers grind these into bonemeal.',
+  boarHide: 'You skin the boar. Crafters tan hides into leather.',
+  wolfFang: 'You pull a fang from the wolf. Herbalists use these in brews.',
+  goblinEar: "You take the goblin's ear. Brewers have a use for these.",
+  lurkerScale: 'You take a pale scale from the lurker. Enchanters pay attention to these.',
 };
 
 /** HP back per second while you're not fighting: 1 every 6 s, twice as fast with the Training Yard's cots. */
@@ -135,11 +135,16 @@ export function equip(s: GameState, slot: GearSlot, m: MetalDef['id'] | null): s
 
 const fishRung = (fish: ItemId) => NODES.find((n) => n.item === fish)!.rung;
 const cropRung = (crop: ItemId) => CROPS.find((c) => c.id === crop)!.rung;
+/** Wild berries: foraged, eaten raw, a third of a Shrimp Hash (design doc: Combat, Early food). */
+export const BERRY_HEAL = 2;
+/** HP one piece of food restores: a dish by its fish and crop, or berries. */
 export const dishHeal = (dish: ItemId): number => {
+  if (dish === 'berries') return BERRY_HEAL;
   const d = DISHES.find((x) => x.id === dish)!;
   return healFor(fishRung(d.fish), cropRung(d.crop));
 };
-const foods = (): ItemId[] => DISHES.map((d) => d.id).sort((a, b) => dishHeal(b) - dishHeal(a));
+/** Everything you can eat on a fight, best first: dishes, then berries. */
+export const foods = (): ItemId[] => [...DISHES.map((d) => d.id), 'berries' as ItemId].sort((a, b) => dishHeal(b) - dishHeal(a));
 export const foodIn = (bag: Partial<Record<ItemId, number>>): number => foods().reduce((a, f) => a + Math.floor(bag[f] ?? 0), 0);
 
 /** Before each trip: bring up to half your pack in your best dishes. */
@@ -231,7 +236,7 @@ function killBoss(s: GameState, j: FightJob, e: EnemyDef): void {
   }
   s.crowns += BOSS.crowns * j.area;
   if (j.area >= COMBAT_GEM.minArea) { const g = j.area >= 5 ? 'ruby' : 'sapphire'; s.bank[g] = have(s, g) + 1; }
-  log(s, `You beat ${e.name}! ${s.bosses[j.area] === 1 ? 'Word of it will be all over town by evening.' : 'It never gets easier.'}`);
+  log(s, s.bosses[j.area] === 1 ? `You beat ${e.name}!` : `You beat ${e.name} again.`);
   j.boss = undefined;
   j.foe = undefined;
   j.wait = RESPAWN;
@@ -313,7 +318,7 @@ export function runFight(s: GameState, dt: number): number {
       if (rand01(s) < BOSS.chance) {
         j.boss = true;
         s.stats.bossesMet = (s.stats.bossesMet ?? 0) + 1;
-        hint(s, `${bossOf(j.area).name} blocks the way. This one is bigger than the rest.`);
+        hint(s, `${bossOf(j.area).name} is waiting for you, twice the size of the others.`);
       }
       continue;
     }

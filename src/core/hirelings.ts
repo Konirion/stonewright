@@ -97,10 +97,10 @@ const STORIES = [
   'grew up hauling nets and has a strong back',
   'apprenticed at a forge until it burned down',
   'is saving for a plot of land',
-  'walked in from the coast with one boot and a good attitude',
-  'used to keep the inn’s woodpile and is bored of it',
-  'is the youngest of nine and good at sharing',
-  'claims to have met a dragon (has not)',
+  'walked in from the coast looking for work',
+  'used to chop wood for the Inn',
+  'is the youngest of nine and used to hard work',
+  'worked a mine in the mountains for ten years',
 ];
 
 function rand(s: GameState, salt: number): number {
@@ -268,8 +268,8 @@ export function payWages(s: GameState): void {
       const wasFed = !!h.fedBonus;
       h.fedBonus = meal ? fedBonusFor(DISHES.find((d) => d.id === meal)!) + (varied ? VARIETY_BONUS : 0) : 0;
       h.fedDays = meal ? MEAL_DAYS - 1 : 0;
-      if (meal && !wasFed) hint(s, `${h.name} works with a spring in their step after a proper meal.`);
-      if (varied) hint(s, `${h.name} brightens at something new on the plate.`);
+      if (meal && !wasFed) hint(s, `${h.name} works harder after a proper meal.`);
+      if (varied) hint(s, `${h.name} is excited to eat ${ITEMS[meal!].name} for a change.`);
       if (meal && h.lastMeal === meal) hint(s, `${h.name} sighs at the same dish again.`);
       if (meal) h.lastMeal = meal;
       if (!meal && s.buildings.kitchen) hint(s, `${h.name} ate at the Inn and grumbles about the prices.`);
