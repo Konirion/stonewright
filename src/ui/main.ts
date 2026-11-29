@@ -53,6 +53,8 @@ const ui = {
   /** Phones: the Storehouse is its own section of the bottom bar. */
   mobileStore: false,
   logFilter: 'all' as 'all' | 'events' | 'hints',
+  /** The hireling job picker (a sheet from the bottom): whose job, and which skill tab is showing. */
+  picker: null as { hireling: number; group: string } | null,
 };
 
 // ---------- Layout helpers ----------
@@ -862,14 +864,8 @@ function renderHirelings(): string {
   const jobs = hirelingJobs(state);
   const crew = state.hirelings.map((h) => {
     const current = jobId(queuedJob(h.job));
-    const groups = new Map<string, string[]>();
-    for (const o of jobs) {
-      const g = jobGroup(o.job);
-      if (!groups.has(g)) groups.set(g, []);
-      groups.get(g)!.push(`<option value="${o.id}"${o.id === current ? ' selected' : ''}>${o.label}</option>`);
-    }
-    const opts = [`<option value="">Idle</option>`, ...[...groups].map(([g, os]) => `<optgroup label="${g}">${os.join('')}</optgroup>`)];
-    if (current && !jobs.some((o) => o.id === current)) opts.push(`<option value="${current}" selected>${current}</option>`);
+    const cur = jobs.find((o) => o.id === current);
+    const pick = `<button class="job-pick" data-act="pick:${h.id}" aria-haspopup="dialog" aria-label="Change job for ${h.name}">${cur ? `${jobIcon(cur.job)} ${cur.label}` : current || 'Idle'}<span class="caret" aria-hidden="true">▾</span></button>`;
     const st = crewStatus(h);
     const status = `<span class="${st.tone}">${st.text}</span>`;
     const cart = hirelingHasCart(state, state.hirelings.indexOf(h));
@@ -878,7 +874,7 @@ function renderHirelings(): string {
     return `<div class="row"><div><div class="name">${gi('hireling')} ${h.name} <span class="meta">· ${hirelingTitle(h)}, level ${hirelingLevel(h)}</span></div><div class="crew-status">${status}</div>
       <div class="bar"><i style="width:${Math.round(hirelingLevelProgress(h) * 100)}%"></i></div>
       <div class="meta">${details}</div><div class="meta">${h.name.split(' ')[0]} ${h.story}.</div>
-      <label class="assign">Job <select data-hire-job="${h.id}" aria-label="Job for ${h.name}">${opts.join('')}</select></label>
+      <div class="assign">Job ${pick}</div>
       ${h.job?.kind === 'chain' && h.job.chain !== 'kitchen' ? `<label class="assign">Stop at <select data-chain-target="${h.id}" aria-label="Stock target for ${h.name}">${[25, 50, 100, 200, 400, 800].map((n) => `<option value="${n}"${(h.chainTarget ?? (h.job?.kind === 'chain' && h.job.chain === 'sawyer' ? 200 : 100)) === n ? ' selected' : ''}>${n} ${h.job?.kind === 'chain' && h.job.chain === 'sawyer' ? 'planks' : 'bars'}</option>`).join('')}</select></label>` : ''}</div>
       <div class="job-btns">${state.carts > 0 ? hirelingHasCart(state, state.hirelings.indexOf(h)) ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : ''}
       ${h.unpaid ? btn(`paynow:${h.id}`, `Pay ${dailyWage(state, !!mealFor(state), wageTier(h))}`, { disabled: state.crowns < dailyWage(state, !!mealFor(state), wageTier(h)), primary: state.crowns >= dailyWage(state, !!mealFor(state), wageTier(h)) }) : ''}</div></div>`;
@@ -1169,6 +1165,78 @@ function jobGroup(j: NonNullable<GameState['job']>): string {
   return 'Other';
 }
 
+/** The icon for a hireling job: what it makes. */
+function jobIcon(j: NonNullable<GameState['job']>): string {
+  if (j.kind === 'gather') return ic(nodeById(j.node).item);
+  if (j.kind === 'craft') return ic(Object.keys(recipeById(j.recipe).outputs)[0] as ItemId);
+  if (j.kind === 'cook') return ic(j.dish);
+  if (j.kind === 'farm') return ic('potato');
+  if (j.kind === 'chain') {
+    if (j.chain === 'sawyer') return ic('planks');
+    if (j.chain === 'kitchen') return ic('shrimpHash');
+    return ic((METALS.find((m) => m.id === j.metal)?.bar ?? 'bronzeBar') as ItemId);
+  }
+  if (j.kind === 'trade') return gi('crown');
+  return gi('hireling');
+}
+
+/** A short second line for a job in the picker. */
+function jobNote(j: NonNullable<GameState['job']>): string {
+  if (j.kind === 'gather') { const n = nodeById(j.node); return `${ITEMS[n.item].name} · tier ${n.rung}`; }
+  if (j.kind === 'craft') { const r = recipeById(j.recipe); return `${SKILLS.find((x) => x.id === r.skill)!.name} ${r.level} · tier ${r.rung}`; }
+  if (j.kind === 'cook') return 'Feeds the crew';
+  if (j.kind === 'farm') return 'Plants and harvests your beds';
+  if (j.kind === 'chain') return CHAINS.find((c) => c.id === j.chain)!.desc;
+  if (j.kind === 'trade') return 'Works a market stall each Morning';
+  return '';
+}
+
+/** The job picker: a sheet with a tab per skill and a big row per job. It sits outside the panels, so a tick can't redraw it mid-tap. */
+function renderPicker(): string {
+  const p = ui.picker;
+  const h = p && state.hirelings.find((x) => x.id === p.hireling);
+  if (!p || !h) return '';
+  const jobs = hirelingJobs(state);
+  const current = jobId(queuedJob(h.job));
+  const groups = new Map<string, typeof jobs>();
+  for (const o of jobs) {
+    const g = jobGroup(o.job);
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g)!.push(o);
+  }
+  const group = groups.has(p.group) ? p.group : [...groups.keys()][0] ?? '';
+  const tabs = [...groups.keys()].map((g) =>
+    `<button class="${g === group ? 'on' : ''}" data-act="pickgroup:${g}" aria-pressed="${g === group}">${g}${groups.get(g)!.some((o) => o.id === current) ? '<i class="dot" title="Current job"></i>' : ''}</button>`).join('');
+  const rows = (groups.get(group) ?? []).map((o) =>
+    `<button class="pick-row${o.id === current ? ' on' : ''}" data-act="pickjob:${h.id}:${o.id}"><span class="pic">${jobIcon(o.job)}</span><span class="txt"><b>${o.label.replace(/^Chain: /, '')}</b><small>${jobNote(o.job)}</small></span>${o.id === current ? '<span class="now">Current</span>' : ''}</button>`).join('');
+  return `<div class="sheet-back" data-act="pickclose"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Job for ${h.name}">
+      <div class="sheet-head"><span class="grip" aria-hidden="true"></span><h3>Job for ${h.name}</h3><button class="x" data-act="pickclose" aria-label="Close">✕</button></div>
+      <div class="sheet-tabs">${tabs}</div>
+      <div class="sheet-list">${rows || '<p class="empty">No jobs here yet.</p>'}</div>
+      <div class="sheet-foot"><button data-act="pickjob:${h.id}:"${current === '' ? ' class="on"' : ''}>Set idle</button></div>
+    </div>`;
+}
+
+function openPicker(id: number): void {
+  const h = state.hirelings.find((x) => x.id === id);
+  if (!h) return;
+  const cur = hirelingJobs(state).find((o) => o.id === jobId(queuedJob(h.job)));
+  ui.picker = { hireling: id, group: cur ? jobGroup(cur.job) : '' };
+  history.pushState({ picker: true }, ''); // so Android's Back closes the sheet, not the game
+  document.body.classList.add('sheet-open');
+}
+
+function closePicker(fromBack = false): void {
+  if (!ui.picker) return;
+  ui.picker = null;
+  document.body.classList.remove('sheet-open');
+  if (!fromBack && history.state?.picker) history.back();
+}
+
+window.addEventListener('popstate', () => { if (ui.picker) { closePicker(true); render(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.picker) { closePicker(); render(); } });
+
 // 3. Log filter: everything, just events, or just the in-world hints.
 const LOG_FILTERS = [['all', 'All'], ['events', 'Events'], ['hints', 'Hints']] as const;
 function renderLog(): string {
@@ -1212,6 +1280,7 @@ function render(): void {
   put('log', renderLog());
   put('mnav', renderMobileNav());
   put('mtop', renderMobileTop());
+  put('picker', renderPicker());
   document.body.dataset.mtab = ui.mobileStore ? 'store' : ui.actionsTab === 'journal' ? 'more' : ui.actionsTab;
   // Continuous bars are set directly so the panels above only rebuild on real changes.
   document.querySelectorAll<HTMLElement>('[data-str]').forEach((el) => { el.style.width = `${levelProgress(state.strength) * 100}%`; });
@@ -1298,6 +1367,18 @@ function act(a: string): void {
     case 'cart': err = buildCart(state); break;
     case 'cartme': err = assignCart(state, 'you', x === 'give'); break;
     case 'cartfor': err = assignCart(state, Number(x), y === 'give'); break;
+    case 'pick': openPicker(Number(x)); break;
+    case 'pickgroup':
+      if (ui.picker) { ui.picker.group = a.slice('pickgroup:'.length); document.querySelector('.sheet-list')?.scrollTo({ top: 0 }); }
+      break;
+    case 'pickclose': closePicker(); break;
+    case 'pickjob': { // pickjob:<hireling>:<job id>, and job ids have colons of their own
+      const rest = a.slice('pickjob:'.length);
+      const cut = rest.indexOf(':');
+      err = assign(state, Number(rest.slice(0, cut)), rest.slice(cut + 1));
+      closePicker();
+      break;
+    }
     case 'enchant': setJob(state, { kind: 'enchant', target: ui.enchTarget, pool: ui.enchPool, tier: ui.enchTier, t: 0, scale: ui.enchScale && found(state, 'lurkerScale') }); break;
     case 'deliver': err = deliver(state, Number(x)); break;
     case 'inn': err = upgradeInn(state); break;
@@ -1422,12 +1503,6 @@ document.addEventListener('change', (e) => {
   }
   const add = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-selladd]');
   if (add) { if (add.value) toggleSell(state, add.value as ItemId); saveLocal(state); render(); return; }
-  const sel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-hire-job]');
-  if (!sel) return;
-  const err = assign(state, Number(sel.dataset.hireJob), sel.value);
-  if (err) log(state, err, Date.now());
-  saveLocal(state);
-  render();
 });
 document.addEventListener('click', (e) => {
   if (performance.now() - pointerAt < 800) return;
