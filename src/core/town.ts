@@ -173,7 +173,7 @@ export function deliver(s: GameState, id: number): string | null {
   const lock = deliverLock(s, c);
   if (lock) return lock;
   settle(s, c, 1);
-  log(s, `Delivered ${c.qty} ${ITEMS[c.item].name} for ${c.reward} crowns.`);
+  log(s, `Delivered ${c.qty} ${ITEMS[c.item].name.toLowerCase()} for ${c.reward} crowns.`);
   checkAchievements(s);
   return null;
 }
@@ -220,7 +220,7 @@ export function runTraders(s: GameState): void {
     if (crowns > 0) {
       s.crowns += crowns;
       s.stats.traderCrowns = (s.stats.traderCrowns ?? 0) + crowns;
-      const what = (Object.entries(sold) as [ItemId, number][]).map(([k, n]) => `${n} ${ITEMS[k].name}`).join(', ');
+      const what = (Object.entries(sold) as [ItemId, number][]).map(([k, n]) => `${n} ${ITEMS[k].name.toLowerCase()}`).join(', ');
       log(s, `${h.name} sold ${what} at the stall for ${Math.round(crowns)} crowns.`);
     }
   }

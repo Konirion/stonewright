@@ -16,7 +16,7 @@ Applies to everything a player reads: log lines, hints, quest text, descriptions
 8. **Mechanics stay a little hidden.** Log lines and hints don't quote numbers. Research, diaries, heirlooms and season notes state their effect once, plainly, with the number: "Fishing is 3% faster."
 9. **Help text is an instruction.** Verb first, name the place in brackets: "Build the Dock (Camp tab) to start Fishing."
 10. **Exclamation marks** only for level-ups, boss kills and rare drops.
-11. **British spelling** (Defence, travelling, colour). Sentence case for everything except names of places, people, buildings and items.
+11. **British spelling** (Defence, travelling, colour). Sentence case everywhere. Places, people and buildings keep their capitals (Kettle Hollow, Mara, the Furnace). Item names are lowercase inside a sentence ("Mara is excited to eat crispy shrimp hash for a change", "Delivered 20 iron nails") and capitalised only where they stand alone as a label, title or list entry.
 
 ## Shapes
 

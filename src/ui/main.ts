@@ -200,7 +200,7 @@ function offlineCatchUp(now = Date.now()): void {
   const gains = (Object.keys(ITEMS) as ItemId[])
     .map((k) => [k, have(state, k) - (before.bank[k] ?? 0)] as const)
     .filter(([, d]) => Math.abs(d) >= 1)
-    .map(([k, d]) => `${d > 0 ? '+' : ''}${fmt(d)} ${ITEMS[k].name}`);
+    .map(([k, d]) => `${d > 0 ? '+' : ''}${fmt(d)} ${ITEMS[k].name.toLowerCase()}`);
   const lvls = SKILLS.filter((s) => level(state, s.id) > before.lv[s.id]).map((s) => `${s.name} ${level(state, s.id)}`);
   const capped = awayS > offlineLimit(state) ? ` (away ${dur(awayS)}, the offline limit is ${dur(offlineLimit(state))})` : '';
   const lost = state.lostToCap - before.lost;
@@ -826,7 +826,7 @@ function renderCombat(): string {
     }).join('');
     return `<label class="assign">${slot} <select data-equip="${slot}" aria-label="${slot}"><option value="">Nothing</option>${opts}</select></label>`;
   }).join('');
-  const food = foods().filter((f) => have(state, f) >= 1).map((f) => `${fmt(have(state, f))} ${ITEMS[f].name} (heals ${dishHeal(f).toFixed(1)})`).join(', ');
+  const food = foods().filter((f) => have(state, f) >= 1).map((f) => `${fmt(have(state, f))} ${ITEMS[f].name.toLowerCase()} (heals ${dishHeal(f).toFixed(1)})`).join(', ');
   const armed = !!state.equip.Weapon;
   const areas = nextLockedOnly(ENEMIES, (e) => !!fightLock(state, e.area) && fightLock(state, e.area) !== 'Wield a weapon first').map((e) => {
     const raw = fightLock(state, e.area);
@@ -941,7 +941,7 @@ function crewStatus(h: GameState['hirelings'][number]): { text: string; tone: st
 function stepLabel(j: NonNullable<GameState['job']>): string {
   if (j.kind === 'gather') return `gathering ${ITEMS[nodeById(j.node).item].name.toLowerCase()}`;
   if (j.kind === 'craft') return recipeById(j.recipe).name.toLowerCase();
-  if (j.kind === 'cook') return `cooking ${ITEMS[j.dish].name}`;
+  if (j.kind === 'cook') return `cooking ${ITEMS[j.dish].name.toLowerCase()}`;
   if (j.kind === 'farm') return 'tending the farm';
   return j.kind;
 }
@@ -956,7 +956,7 @@ function renderHirelings(): string {
     const st = crewStatus(h);
     const status = `<span class="${st.tone}">${st.text}</span>`;
     const cart = hirelingHasCart(state, state.hirelings.indexOf(h));
-    const fed = h.fedBonus && h.lastMeal ? `ate your ${ITEMS[h.lastMeal].name}` : state.buildings.kitchen ? 'ate at the Inn' : '';
+    const fed = h.fedBonus && h.lastMeal ? `ate your ${ITEMS[h.lastMeal].name.toLowerCase()}` : state.buildings.kitchen ? 'ate at the Inn' : '';
     const details = [`${Math.round(hirelingRateFor(state, h) * 1000) / 10}% of your speed`, fed, cart ? `Handcart (carries ${HANDCART.carry})` : `carries ${HIRELING_CARRY}`, `today's wage ${dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h))}`].filter(Boolean).join(' · ');
     return `<div class="row"><div><div class="name">${gi('hireling')} ${h.name} <span class="meta">· ${hirelingTitle(h)}, level ${hirelingLevel(h)}</span></div><div class="crew-status">${status}</div>
       <div class="bar"><i style="width:${Math.round(hirelingLevelProgress(h) * 100)}%"></i></div>

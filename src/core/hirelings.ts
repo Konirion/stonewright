@@ -269,7 +269,7 @@ export function payWages(s: GameState): void {
       h.fedBonus = meal ? fedBonusFor(DISHES.find((d) => d.id === meal)!) + (varied ? VARIETY_BONUS : 0) : 0;
       h.fedDays = meal ? MEAL_DAYS - 1 : 0;
       if (meal && !wasFed) hint(s, `${h.name} works harder after a proper meal.`);
-      if (varied) hint(s, `${h.name} is excited to eat ${ITEMS[meal!].name} for a change.`);
+      if (varied) hint(s, `${h.name} is excited to eat ${ITEMS[meal!].name.toLowerCase()} for a change.`);
       if (meal && h.lastMeal === meal) hint(s, `${h.name} sighs at the same dish again.`);
       if (meal) h.lastMeal = meal;
       if (!meal && s.buildings.kitchen) hint(s, `${h.name} ate at the Inn and grumbles about the prices.`);
