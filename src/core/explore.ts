@@ -3,17 +3,17 @@
 // Finding a spot doesn't unlock it: level, tool and project requirements still apply.
 import { GameState } from './state';
 import { addToStorehouse, hint, level, log } from './engine';
-import { xpPerAction } from './formulas';
-import { NODES } from './data';
-import { canFight } from './combat';
+import { VALLEY_AREAS, xpPerAction } from './formulas';
+import { ItemId, NODES } from './data';
+import { canFight, foods } from './combat';
 
 export interface AreaDef { rung: number; name: string; short: string; place: string }
-/** The valley, from the village outwards. `place` reads in a sentence: "in Kettle Hollow", "on the Far Bank". */
+/** The valley, from the village outwards. `place` reads in a sentence: "in Kettle Hollow", "on the Saltreach". */
 export const AREAS: AreaDef[] = [
   { rung: 1, name: 'Kettle Hollow', short: 'Kettle Hollow', place: 'in Kettle Hollow' },
   { rung: 2, name: 'The Greyback Hills', short: 'Greyback Hills', place: 'in the Greyback Hills' },
-  { rung: 3, name: 'The Cinder Pits', short: 'Cinder Pits', place: 'in the Cinder Pits' },
-  { rung: 4, name: 'The Far Bank', short: 'Far Bank', place: 'on the Far Bank' },
+  { rung: 3, name: 'The Valley Head', short: 'Valley Head', place: 'at the valley head' },
+  { rung: 4, name: 'The Saltreach', short: 'Saltreach', place: 'on the Saltreach' },
   { rung: 5, name: 'Bluewater Isle', short: 'Bluewater Isle', place: 'on Bluewater Isle' },
   // Later ages (names reserved): Mistmere, the Ashen Steps, Hollowcrown, Emberfall, the Last Seam.
 ];
@@ -54,14 +54,14 @@ export const discoveryArea = (id: string): number => Number(Object.entries(DISCO
 
 /**
  * You only find what you could use: a spot once you have the level (and building) for it, hunting grounds once you
- * can fight there, the river crossing after the Steel trial and the island after Titanium. On the Far Bank,
+ * can fight there, the river crossing after the Steel trial and the island after Titanium. On the Saltreach,
  * everything past the crossing needs the River Bridge; Bluewater Isle needs the Ferry.
  */
 function reachable(s: GameState, area: number, d: Discovery): boolean {
   if (area === 4 && d.id !== 'crossing' && !s.projects.includes('bridge')) return false;
   if (area === 5 && !s.projects.includes('ferry')) return false;
-  if (d.id === 'crossing') return s.trials.includes('steel');
-  if (d.id === 'island') return s.trials.includes('titanium');
+  if (d.id === 'crossing') return s.trials.includes('iron'); // the Steel age: the bridge is its project
+  if (d.id === 'island') return s.trials.includes('steel'); // the Titanium age: the ferry is its project
   if (d.id.startsWith('enemy:')) return canFight(s) && (area <= 2 || !!s.buildings.yard);
   const n = NODES.find((x) => x.id === d.id);
   if (!n) return true;
@@ -84,9 +84,24 @@ export function nextDiscovery(s: GameState, area: number): Discovery | null {
 export function exploreLock(s: GameState, area: number): string | null {
   if (area > 1 && !openedFrom(s, area)) return 'Explore closer to home first';
   if (area === 5 && !s.projects.includes('ferry')) return 'Needs the Ferry (Town tab)';
-  if (nextDiscovery(s, area)) return null;
-  if (area === 4 && !s.projects.includes('bridge')) return 'Build the River Bridge to explore further';
-  return null; // nothing new to find: exploring here is foraging
+  if (!nextDiscovery(s, area) && area === 4 && !s.projects.includes('bridge')) return 'Build the River Bridge to explore further';
+  if (expedition(s, area) && !rationFor(s)) return 'Bring food: outside the valley, each stretch takes one';
+  return null; // with nothing new to find, exploring here is foraging
+}
+
+/**
+ * Expeditions (design doc: Areas and exploration, Expeditions): outside the valley, each stretch of exploring
+ * eats one piece of food from the Storehouse, the plainest first, so your best dishes stay for fighting.
+ */
+/** Looking for the crossing happens from the valley side, so the Saltreach is an expedition only once you're over the bridge. */
+export const expedition = (s: GameState, area: number): boolean => area > VALLEY_AREAS && (area !== 4 || s.projects.includes('bridge'));
+export const rationFor = (s: GameState): ItemId | null => [...foods()].reverse().find((f) => (s.bank[f] ?? 0) >= 1) ?? null;
+/** Eat the ration for one stretch. False if there's nothing to eat. */
+export function eatRation(s: GameState): boolean {
+  const f = rationFor(s);
+  if (!f) return false;
+  s.bank[f] = (s.bank[f] ?? 0) - 1;
+  return true;
 }
 /** Nothing new to find here right now, so a stretch forages instead. */
 export const foraging = (s: GameState, area: number): boolean => !exploreLock(s, area) && !nextDiscovery(s, area);
@@ -99,8 +114,8 @@ export const exploredCount = (s: GameState, area: number): [number, number] => {
 export const knownAreas = (s: GameState): number[] => AREAS.map((a) => a.rung)
   .filter((r) => r === 1 || (openedFrom(s, r) && (exploredCount(s, r)[0] > 0 || !!nextDiscovery(s, r))));
 
-/** A stretch of exploring: 1 minute in Kettle Hollow, 2 in the Greyback Hills, 1.4x longer for each area further out. */
-export const exploreSeconds = (area: number): number => (area <= 1 ? 60 : 120 * 1.4 ** (area - 2));
+/** A stretch of exploring: 1, 1.5 and 2 minutes in the valley; outside it, 5 minutes on the Saltreach and 1.8x each area on. */
+export const exploreSeconds = (area: number): number => (area <= VALLEY_AREAS ? [60, 90, 120][Math.max(0, area - 1)] : 300 * 1.8 ** (area - VALLEY_AREAS - 1));
 /** Each stretch finds the next thing 1 time in 4, and the 6th stretch always does. */
 export const EXPLORE = { chance: 0.25, pity: 6, agilityActions: 10 };
 
@@ -140,7 +155,7 @@ export function finishStretch(s: GameState, area: number, roll: () => number, ad
     s.discovered.push(d.id);
     hint(s, `Exploring ${areaPlace(area)}, you find ${d.label}.`);
     if (d.id === 'crossing') log(s, 'You find a place to cross the river. The town could build a bridge there (Town tab).');
-    if (d.id === 'island') log(s, 'You can see an island past the Far Bank. A ferry could reach it (Town tab).');
+    if (d.id === 'island') log(s, 'You can see an island out past the reef. A ferry could reach it (Town tab).');
   }
   if (d.id === 'bronzeOre' && discovered(s, d.id)) log(s, 'Copper and tin: mine them for Bronze (Mining tab).');
   if (!nextDiscovery(s, area)) {

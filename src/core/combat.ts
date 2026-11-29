@@ -1,9 +1,9 @@
 // Combat (design doc: Combat). Melee only, fought as a job: walk out with food, fight until the food runs out or the
 // pack is full of loot, walk home and deposit. Numbers are tuned in sim/sim8_combat.py. No DOM.
 import { BOSS, ENEMIES, EnemyDef, SIGNATURE_DROP, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem } from './data';
-import { healFor, levelFromXp, tripTime } from './formulas';
+import { healFor, levelFromXp } from './formulas';
 import { GameState, Job } from './state';
-import { addXp, buffEffect, deposit, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility } from './engine';
+import { addXp, buffEffect, deposit, tripFor, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility } from './engine';
 import { AGILITY_ACTIONS_PER_TRIP } from './data';
 import { areaTripMult, eventOn, researchAmount, secretChance, secretFound, tally } from './journal';
 import { areaTo } from './explore';
@@ -114,6 +114,22 @@ export function equipLock(s: GameState, slot: GearSlot, m: MetalDef['id']): stri
   return null;
 }
 
+/**
+ * Gear goes on by itself (design doc: Combat, Gear needs levels): in each slot you wear the best metal you own and
+ * have the level for. Forge iron armour before Defence 10 and it waits in the Storehouse, then goes on at Defence 10.
+ */
+export function autoEquip(s: GameState): void {
+  for (const { slot } of GEAR_PIECES) {
+    const skill = slot === 'Weapon' ? 'attack' : 'defence';
+    const best = [...METALS].reverse().find((m) => (s.equip[slot] === m.id || have(s, gearItem(m.id, slot)) >= 1) && level(s, skill) >= m.level);
+    if (!best || best.id === s.equip[slot]) continue;
+    if (equip(s, slot, best.id) === null) {
+      const name = ITEMS[gearItem(best.id, slot)].name.toLowerCase();
+      log(s, slot === 'Weapon' ? `You take up your ${name}.` : `You put on your ${name}.`);
+    }
+  }
+}
+
 /** Wear a piece (it leaves the Storehouse) or take it off (null). */
 export function equip(s: GameState, slot: GearSlot, m: MetalDef['id'] | null): string | null {
   if (m && s.equip[slot] === m) return null;
@@ -185,7 +201,7 @@ type FightJob = Extract<Job, { kind: 'fight' }>;
 function legTime(s: GameState, j: FightJob): number {
   // The same trips as gathering, with the Handcart, the Wayfarer's Ring and Haste.
   const cart = s.cartHolders.includes('you') ? 0.85 : 1;
-  return (tripTime(j.area) / 2) * cart * (1 - ringEffect(s, 'trip time')) * (1 - 0.01 * s.roads) * areaTripMult(s, j.area);
+  return (tripFor(s, j.area) / 2) * cart * (1 - ringEffect(s, 'trip time')) * (1 - 0.01 * s.roads) * areaTripMult(s, j.area);
 }
 
 /** Seconds the current fight step takes (for progress bars). */
@@ -247,7 +263,7 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
   s.stats.kills = (s.stats.kills ?? 0) + 1;
   tally(s, `kill:${j.area}`);
   if (eventOn(s, 'storm')) tally(s, `storm:${j.area}`); // diaries: a fight won in a storm
-  // A secret: one far-bank goblin in 3,000 is carrying goblin mail (1 in 300 once you know to check their pockets).
+  // A secret: one dune goblin in 3,000 is carrying goblin mail (1 in 300 once you know to check their pockets).
   // The letter points at a stash worth 2% of the crowns you've earned this run: a decent chunk, never silly.
   if (j.area === 4 && rand01(s) < secretChance(s, 'goblinMail', 1 / 3000, 1 / 300)) {
     const first = !s.secrets.includes('goblinMail');

@@ -146,7 +146,7 @@ export type FishToolId = 'net' | 'rod' | 'driftNet';
 export interface NodeDef {
   id: string; name: string; skill: 'mining' | 'woodcutting' | 'fishing'; item: ItemId;
   level: number; rung: number; tool: ToolSlot | FishToolId;
-  /** A town project that must be built to reach this node (the River Bridge for the far bank). */
+  /** A town project that must be built to reach this node (the River Bridge for the Saltreach). */
   project?: ProjectId;
   /** A building that must exist (the Dock for fishing). */
   building?: BuildingId;
@@ -168,13 +168,13 @@ export const NODES: NodeDef[] = [
   { id: 'bronzeOre', name: 'Copper and tin', skill: 'mining', item: 'bronzeOre', level: 1, rung: 1, tool: 'pickaxe' },
   { id: 'ironOre', name: 'Iron vein', skill: 'mining', item: 'ironOre', level: 10, rung: 2, tool: 'pickaxe' },
   // Fuel by era: charcoal (from logs) for Bronze and Iron; coal is the Steel age's new resource, mined from level 20.
-  { id: 'coal', name: 'Coal seam', skill: 'mining', item: 'coal', level: 20, rung: 3, tool: 'pickaxe' },
+  { id: 'coal', name: 'Cinder Pits coal seam', skill: 'mining', item: 'coal', level: 20, rung: 3, tool: 'pickaxe' },
   // The same iron ore from a deeper, farther vein: slower per item, but tier-3 XP for Mining 20 to 30.
   { id: 'deepIron', name: 'Deep iron vein', skill: 'mining', item: 'ironOre', level: 20, rung: 3, tool: 'pickaxe' },
-  // Silver (Mining 14) and Gold (Mining 38, far bank) for jewelry. Sapphires drop while mining tier-3+ nodes from Mining 26.
+  // Silver (Mining 14) and Gold (Mining 38, the Saltreach) for jewelry. Sapphires drop while mining tier-3+ nodes from Mining 26.
   { id: 'silverOre', name: 'Silver seam', skill: 'mining', item: 'silverOre', level: 14, rung: 2, tool: 'pickaxe' },
-  { id: 'goldOre', name: 'Far-bank gold vein', skill: 'mining', item: 'goldOre', level: 38, rung: 4, tool: 'pickaxe', project: 'bridge' },
-  { id: 'titaniumOre', name: 'Far-bank titanium lode', skill: 'mining', item: 'titaniumOre', level: 30, rung: 4, tool: 'pickaxe', project: 'bridge' },
+  { id: 'goldOre', name: 'Gold sands', skill: 'mining', item: 'goldOre', level: 38, rung: 4, tool: 'pickaxe', project: 'bridge' },
+  { id: 'titaniumOre', name: 'Cliff titanium lode', skill: 'mining', item: 'titaniumOre', level: 30, rung: 4, tool: 'pickaxe', project: 'bridge' },
   { id: 'softwood', name: 'Pine stand', skill: 'woodcutting', item: 'softwood', level: 1, rung: 1, tool: 'axe' },
   { id: 'hardwood', name: 'Oak grove', skill: 'woodcutting', item: 'hardwood', level: 20, rung: 3, tool: 'axe' },
   // The Cobalt age: Bluewater Isle (area 5), reached by the Ferry. Rubies drop while mining tier-5 nodes from Mining 47.
@@ -294,7 +294,7 @@ export const BUILDINGS: BuildingDef[] = [
 /**
  * Gear (Smithing recipes, Gear): weapon 10 bars, body 8, shield 4, helm 2 at every tier, plus 25% of the previous
  * tier's bars for the same piece. Forging takes one Smithing action per bar and gives one action's XP per bar, so
- * gear is a bar sink that trains Smithing at the usual pace. Owning one of each piece completes that metal's trial.
+ * gear is a bar sink that trains Smithing at the usual pace. Ages open with age projects, not gear sets (Tiers, Age projects).
  */
 export const GEAR_PIECES = [
   { slot: 'Weapon', bars: 10 }, { slot: 'Body', bars: 8 }, { slot: 'Shield', bars: 4 }, { slot: 'Helm', bars: 2 },
@@ -344,7 +344,7 @@ function gearRecipes(): RecipeDef[] {
 export interface RecipeDef {
   id: string; name: string; skill: 'smithing' | 'construction' | 'farming' | 'crafting' | 'herblore'; station: BuildingId;
   level: number; rung: number; base: number; inputs: Cost; outputs: Cost; xpMult?: number; note?: string;
-  /** A metal's set trial that must be complete first (Tiers: the previous tier's full set unlocks each tier). */
+  /** A metal's age that must be open first: its age project built (Tiers, Age projects). Still called a trial in saves. */
   trial?: MetalDef['id'];
   group?: 'gear';
   /** Herblore: brewing makes potion doses by formula instead of a fixed output (herb tier). */
@@ -409,16 +409,17 @@ export const RECIPES: RecipeDef[] = [
  * stopping when one job's inputs run out. They work 10% slower (walking between stations, swapping tools) and
  * only work toward a stock target, so a hand-managed specialist is still best when you're watching.
  */
-export type ChainId = 'kitchen' | 'smelter' | 'sawyer';
-export interface ChainDef { id: ChainId; name: string; desc: string; leadership: number; station: BuildingId }
+export type ChainId = 'kitchen' | 'make';
+export interface ChainDef { id: ChainId; name: string; desc: string; station?: BuildingId }
 export const CHAINS: ChainDef[] = [
-  { id: 'kitchen', name: 'Kitchen hand', desc: 'Tends the farm, fishes and cooks to keep about a day of meals for the crew.', leadership: 10, station: 'kitchen' },
-  { id: 'smelter', name: 'Smelter', desc: 'Gathers ore and fuel and smelts bars of one metal, up to 100 in stock.', leadership: 10, station: 'furnace' },
-  { id: 'sawyer', name: 'Sawyer', desc: 'Chops softwood and saws planks, up to 200 in stock.', leadership: 10, station: 'sawpit' },
+  { id: 'kitchen', name: 'Kitchen hand', desc: 'Tends the farm, fishes and cooks to keep about a day of meals for the crew.', station: 'kitchen' },
+  { id: 'make', name: 'Making', desc: 'Gathers and makes everything the product needs, up to the stock you set.' },
 ];
-export const CHAIN_OVERHEAD = 0.9;
+/** Where a make job stops by default: bars and parts 100, planks 200, gear 5, dishes 50 (you can change it). */
 export const SMELTER_BAR_TARGET = 100;
 export const SAWYER_PLANK_TARGET = 200;
+export const GEAR_TARGET = 5;
+export const DISH_TARGET = 50;
 
 /** Finished goods the commission board can ask for. Raw items and bars are not sold. */
 export const SELLABLE: ItemId[] = [
@@ -432,18 +433,29 @@ export const SELLABLE: ItemId[] = [
 ];
 
 /** Town projects: one-time builds paid in crowns and materials (Town: town projects). */
-export type ProjectId = 'trophyHall' | 'marketHall' | 'bridge' | 'bunkhouse' | 'bunkhouse2' | 'ferry';
-export interface ProjectDef { id: ProjectId; name: string; desc: string; crowns: number; items: Cost; construction: number; /** Another project that must come first. */ requires?: ProjectId; /** A tier trial that must be done first. */ trial?: MetalDef['id']; /** Something you must find by exploring first. */ discovery?: string }
+export type ProjectId = 'foreman' | 'trophyHall' | 'marketHall' | 'smithy' | 'blastFurnace' | 'bridge' | 'bunkhouse' | 'bunkhouse2' | 'ferry' | 'highPass';
+export interface ProjectDef { id: ProjectId; name: string; desc: string; crowns: number; items: Cost; construction: number; /** Another project that must come first. */ requires?: ProjectId; /** A tier trial that must be done first. */ trial?: MetalDef['id']; /** Something you must find by exploring first. */ discovery?: string; /** Leadership needed. */ leadership?: number; /** An age gate: building it finishes that metal's quest and opens the next age (design doc: Tiers, Age projects). */ gate?: MetalDef['id']; /** Smithing needed. */ smithing?: number }
 export const PROJECTS: ProjectDef[] = [
+  // Hirelings: with a foreman, a hireling told to make something gathers and makes everything it needs.
+  { id: 'foreman', name: "The Foreman's Office", desc: 'A foreman plans the work. A hireling told to make something now gathers and makes everything it needs, up to the stock you set.', crowns: 600, items: { planks: 60, bricks: 40, rivets: 40 }, construction: 5, leadership: 10 },
   { id: 'trophyHall', name: 'Trophy Hall', desc: 'Display each full gear set you forge.', crowns: 1000, items: { planks: 40, stone: 80, bricks: 20 }, construction: 5 },
   { id: 'marketHall', name: 'Market Hall', desc: 'Every Morning one commission is a rush order: 1.5× reward, gone at Evening.', crowns: 1500, items: { planks: 60, stone: 100, nails: 30, bricks: 40 }, construction: 10 },
-  { id: 'bridge', name: 'River Bridge', desc: 'Opens the Far Bank, where Titanium ore is.', crowns: 2000, items: { hardPlanks: 60, hinges: 30, nails: 60, stone: 150 }, construction: 15, discovery: 'crossing' },
+  // Age projects: each age opens with a big build from the current metal's bars and part (design doc: Tiers, Age projects).
+  { id: 'smithy', name: 'The Smithy', desc: 'A proper forge with a chimney, hot enough for iron. Opens the Iron age.', crowns: 0, items: { bronzeBar: 30, rivets: 40, planks: 60, bricks: 40, stone: 100 }, construction: 1, smithing: 8, gate: 'bronze' },
+  { id: 'blastFurnace', name: 'The Blast Furnace', desc: 'A tall coal-fired furnace for steel. Opens the Steel age.', crowns: 400, items: { ironBar: 40, nails: 80, planks: 60, bricks: 60 }, construction: 10, smithing: 18, gate: 'iron' },
+  { id: 'bridge', name: 'River Bridge', desc: 'Crosses the river and leaves the valley for the Saltreach, where titanium is. Opens the Titanium age.', crowns: 2000, items: { steelBar: 40, hinges: 60, hardPlanks: 80, stone: 200 }, construction: 15, smithing: 28, discovery: 'crossing', gate: 'steel' },
   // Bluewater Isle: built from what the mainland has (no cobalt or teak, which are on the island).
-  { id: 'ferry', name: 'The Ferry', desc: 'A boat and a jetty on the Far Bank. Opens Bluewater Isle, where Cobalt is.', crowns: 2500, items: { hardPlanks: 80, hinges: 40, gears: 30, stone: 100 }, construction: 20, discovery: 'island' },
+  { id: 'ferry', name: 'The Island Ferry', desc: 'A boat and a jetty on the Saltreach, out to Bluewater Isle, where cobalt is. Opens the Cobalt age.', crowns: 3000, items: { titaniumBar: 40, gears: 60, hardPlanks: 100, firebricks: 40 }, construction: 20, smithing: 38, discovery: 'island', gate: 'titanium' },
   { id: 'bunkhouse', name: 'Bunkhouse', desc: 'Lodges hirelings 3 to 5. Opens hireling slot 3.', crowns: 3000, items: { hardPlanks: 40, hinges: 24, firebricks: 30, stone: 100 }, construction: 20 },
   // Cobalt age: the Bunkhouse extension (teak planks and bearings) opens hireling slot 4.
+  // Cobalt age: the last age project in this version. Mistmere and the Mithril age come later.
+  { id: 'highPass', name: 'Stabilise the High Pass', desc: 'Shore up the old track over the mountains above the valley head, the way to Mistmere.', crowns: 8000, items: { cobaltBar: 40, bearings: 60, hardPlanks: 120, firebricks: 60 }, construction: 30, smithing: 45, gate: 'cobalt' },
   { id: 'bunkhouse2', name: 'Bunkhouse extension', desc: 'More bunks, built from teak. Opens hireling slot 4.', crowns: 6000, items: { exoticPlanks: 30, bearings: 30, firebricks: 40, hardPlanks: 60 }, construction: 25, requires: 'bunkhouse', trial: 'titanium' },
 ];
+/** The age project that opens the age after `metal` (its "trial"), for lock text: "Needs the Blast Furnace". */
+export const ageProjectName = (metal: string): string => { const p = PROJECTS.find((x) => x.gate === metal); return p ? projectRef(p) : `the ${metal} age project`; };
+/** A project's name inside a sentence: "the Smithy", "the River Bridge", "the High Pass stabilised". */
+export const projectRef = (p: ProjectDef): string => (p.id === 'highPass' ? 'the High Pass stabilised' : p.name.startsWith('The ') ? `the ${p.name.slice(4)}` : `the ${p.name}`);
 /** Displaying a set in the Trophy Hall costs this many crowns, plus one of each piece. */
 export const TROPHY_CROWNS = 1000;
 
@@ -596,7 +608,7 @@ export const ENEMIES: EnemyDef[] = [
   { area: 1, name: 'Quarry rat', level: 6, hp: 8, maxHit: 2, accuracy: 5, defence: 6, drop: 'bones', boss: 'Old Gnawtooth' },
   { area: 2, name: 'Hill boar', level: 15, hp: 15, maxHit: 3, accuracy: 5, defence: 15, drop: 'boarHide', boss: 'Ironbristle' },
   { area: 3, name: 'Pit wolf', level: 25, hp: 26, maxHit: 5, accuracy: 5, defence: 25, drop: 'wolfFang', boss: 'Greymaw' },
-  { area: 4, name: 'Far-bank goblin', level: 35, hp: 45, maxHit: 6, accuracy: 5, defence: 35, project: 'bridge', drop: 'goblinEar', boss: 'Chief Skabble' },
+  { area: 4, name: 'Dune goblin', level: 35, hp: 45, maxHit: 6, accuracy: 5, defence: 35, project: 'bridge', drop: 'goblinEar', boss: 'Chief Skabble' },
   { area: 5, name: 'Reef lurker', level: 45, hp: 70, maxHit: 7, accuracy: 5, defence: 45, project: 'ferry', drop: 'lurkerScale', boss: 'The Pale Lurker' },
 ];
 export const SIGNATURE_DROP = { chance: 1 / 8, pity: 16 };

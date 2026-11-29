@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { chainLock, have } from '../src/core/engine';
 import { assign, hirelingJobs } from '../src/core/hirelings';
-import { GameState, Job, newGame as freshGame } from '../src/core/state';
-import { DAY_S, advance } from '../src/core/town';
+import { GameState, Job, deserialize, newGame as freshGame, serialize } from '../src/core/state';
+import { DAY_S, advance, buildProject } from '../src/core/town';
 import { ALL_DISCOVERIES } from '../src/core/explore';
 /** These tests aren't about exploring: start with every spot already found. */
 const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 const HOUR = 3600;
 
-/** A base with a hireling, plenty of crowns for wages, and Leadership past 10. */
-function base(): GameState {
+/** A base with a hireling, plenty of crowns for wages, Leadership past 10 and the Foreman's Office built. */
+function base(office = true): GameState {
   const s = newGame(0);
   s.seed = 4;
   s.buildings = { furnace: true, anvil: true, sawpit: true };
@@ -18,26 +18,34 @@ function base(): GameState {
   s.leadership = 2500; // Leadership 12
   s.storehouse = { ore: 10, timber: 10, fish: 10, farm: 10 };
   s.hirelings.push({ id: 1, name: 'Ada Fenwick', story: '', job: null, pack: {}, unpaid: false });
+  if (office) s.projects.push('foreman');
   return s;
 }
 
-describe('Hireling chains', () => {
-  it('unlock at Leadership 10 and need their station', () => {
-    const s = base();
+describe("The Foreman's Office", () => {
+  it('is a Leadership 10 project; before it, hirelings work one step at a time', () => {
+    const s = base(false);
     s.leadership = 0;
-    expect(chainLock(s, 'sawyer')).toMatch(/Leadership 10/);
-    expect(hirelingJobs(s).some((o) => o.id.startsWith('chain:'))).toBe(false);
+    s.bank = { planks: 60, bricks: 40, rivets: 40 };
+    s.xp.construction = 1e6;
+    expect(buildProject(s, 'foreman')).toMatch(/Leadership 10/);
+    expect(chainLock(s, 'make')).toMatch(/Foreman/);
+    expect(hirelingJobs(s).map((o) => o.id)).toContain('craft:smelt-bronze');
     s.leadership = 2500;
-    expect(chainLock(s, 'kitchen')).toMatch(/Kitchen/);
+    expect(buildProject(s, 'foreman')).toBeNull();
     const ids = hirelingJobs(s).map((o) => o.id);
-    expect(ids).toContain('chain:sawyer');
-    expect(ids).toContain('chain:smelter:bronze');
-    expect(ids).not.toContain('chain:smelter:iron'); // Iron needs the Bronze trial
+    expect(ids).toContain('chain:make:bronzeBar'); // smelting now means making bars from scratch
+    expect(ids).not.toContain('craft:smelt-bronze');
+    expect(ids).toContain('chain:make:planks');
+    expect(ids).not.toContain('chain:make:ironBar'); // Iron needs the Smithy
+    expect(chainLock(s, 'kitchen')).toMatch(/Kitchen/);
   });
+});
 
-  it('Sawyer: chops, saws, and stops at 200 planks', () => {
+describe('Make jobs', () => {
+  it('planks: chops, saws, and stops at 200', () => {
     const s = base();
-    expect(assign(s, 1, 'chain:sawyer')).toBeNull();
+    expect(assign(s, 1, 'chain:make:planks')).toBeNull();
     advance(s, 24 * HOUR);
     expect(have(s, 'planks')).toBeGreaterThanOrEqual(200);
     expect(have(s, 'planks')).toBeLessThan(202);
@@ -47,12 +55,31 @@ describe('Hireling chains', () => {
     expect(s.hirelings[0].step).not.toBeNull(); // back to work by itself
   });
 
-  it('Smelter: from nothing, gathers ore and logs, burns charcoal and smelts, and never stops while short', () => {
+  it('bars: from nothing, gathers ore and logs, burns charcoal and smelts', () => {
     const s = base();
-    expect(assign(s, 1, 'chain:smelter:bronze')).toBeNull();
+    expect(assign(s, 1, 'chain:make:bronzeBar')).toBeNull();
     advance(s, 6 * HOUR);
     expect(have(s, 'bronzeBar')).toBeGreaterThan(10);
     expect(s.hirelings[0].job?.kind).toBe('chain');
+  });
+
+  it('a finished product: ore to bars to a sword, stopping at 5', () => {
+    const s = base();
+    expect(assign(s, 1, 'chain:make:bronzeWeapon')).toBeNull();
+    advance(s, 24 * HOUR);
+    expect(have(s, 'bronzeWeapon')).toBe(5);
+    expect(s.hirelings[0].step).toBeNull();
+  });
+
+  it('waits instead of stalling on something it can only find, not make', () => {
+    const s = base();
+    s.trials = ['bronze', 'iron', 'steel', 'titanium'];
+    s.xp.smithing = 1e7;
+    s.bank = { cobaltBar: 100, titaniumBar: 100 }; // bars, but no sapphires: they only drop
+    expect(assign(s, 1, 'chain:make:cobaltWeapon')).toBeNull();
+    advance(s, HOUR);
+    expect(have(s, 'cobaltWeapon')).toBe(0);
+    expect(s.hirelings[0].step).toBeNull();
   });
 
   it('Kitchen hand: keeps the farm, fish and dishes going toward a day of meals', () => {
@@ -69,7 +96,7 @@ describe('Hireling chains', () => {
     expect(s.stats.fish).toBeGreaterThan(0);
   });
 
-  it('works 10% slower than a specialist when inputs are plentiful', () => {
+  it('works at a specialist’s pace when inputs are plentiful (no penalty any more)', () => {
     const make = (job: Job) => {
       const s = base();
       s.bank = { bronzeOre: 1e4, charcoal: 1e4 };
@@ -78,8 +105,17 @@ describe('Hireling chains', () => {
       return have(s, 'bronzeBar');
     };
     const special = make({ kind: 'craft', recipe: 'smelt-bronze', t: 0 });
-    const chain = make({ kind: 'chain', chain: 'smelter', metal: 'bronze', t: 0 });
-    expect(chain / special).toBeCloseTo(0.9, 1);
+    const chain = make({ kind: 'chain', chain: 'make', item: 'bronzeBar', t: 0 });
+    expect(chain / special).toBeCloseTo(1, 1);
+  });
+
+  it('old Smelter and Sawyer jobs load as make jobs, and keep the office', () => {
+    const s = base(false);
+    const raw = JSON.parse(serialize(s));
+    raw.hirelings[0].job = { kind: 'chain', chain: 'smelter', metal: 'bronze', t: 0 };
+    const back = deserialize(JSON.stringify(raw))!;
+    expect(back.hirelings[0].job).toEqual({ kind: 'chain', chain: 'make', item: 'bronzeBar', t: 0 });
+    expect(back.projects).toContain('foreman');
   });
 });
 
@@ -87,7 +123,7 @@ describe('Chains vs reassigning by hand', () => {
   /**
    * 24 hours of a hireling making Bronze bars from scratch while you check in every 2 hours. At each check-in you
    * take the bars and (manual) pick the job that's most short: ore, logs, charcoal or smelting. That job then runs
-   * until the next check-in or until its inputs run out. The chain picks its own steps.
+   * until the next check-in or until its inputs run out. The make job picks its own steps.
    */
   function run(chain: boolean): number {
     const s = base();
@@ -97,7 +133,7 @@ describe('Chains vs reassigning by hand', () => {
       bars += have(s, 'bronzeBar');
       s.bank.bronzeBar = 0;
       let job: Job;
-      if (chain) job = { kind: 'chain', chain: 'smelter', metal: 'bronze', t: 0 };
+      if (chain) job = { kind: 'chain', chain: 'make', item: 'bronzeBar', t: 0 };
       else if (have(s, 'bronzeOre') < 20) job = { kind: 'gather', node: 'bronzeOre', phase: 'out', t: 0 };
       else if (have(s, 'charcoal') < 20) job = have(s, 'softwood') >= 5 ? { kind: 'craft', recipe: 'charcoal', t: 0 } : { kind: 'gather', node: 'softwood', phase: 'out', t: 0 };
       else job = { kind: 'craft', recipe: 'smelt-bronze', t: 0 };
@@ -107,12 +143,12 @@ describe('Chains vs reassigning by hand', () => {
     return bars + have(s, 'bronzeBar');
   }
 
-  it('a chain makes more for a player who checks in every 2 hours, but not wildly more', () => {
+  it('a make job makes more for a player who checks in every 2 hours, but not wildly more', () => {
     const manual = run(false);
     const chained = run(true);
-    console.log(`Bronze bars in 24 h with check-ins every 2 h: reassigned by hand ${manual.toFixed(1)}, chain ${chained.toFixed(1)} (${(chained / manual).toFixed(2)}x)`);
+    console.log(`Bronze bars in 24 h with check-ins every 2 h: reassigned by hand ${manual.toFixed(1)}, make job ${chained.toFixed(1)} (${(chained / manual).toFixed(2)}x)`);
     expect(chained).toBeGreaterThan(manual);
-    expect(chained / manual).toBeLessThan(2);
+    expect(chained / manual).toBeLessThan(2.2);
     expect(DAY_S).toBe(1200);
   });
 });

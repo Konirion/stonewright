@@ -17,9 +17,11 @@ describe('Exploration', () => {
     expect(nodeLock(s, nodeById('ironOre'))).toMatch(/Not found yet: explore the Greyback Hills/);
   });
 
-  it('each stretch takes longer further out, finds the next spot 1 time in 4, and always by the 6th', () => {
-    expect(exploreSeconds(2)).toBe(120);
-    expect(exploreSeconds(3)).toBeCloseTo(168, 6);
+  it('stretches are short in the valley and long outside it, finds the next spot 1 time in 4, and always by the 6th', () => {
+    expect(exploreSeconds(2)).toBe(90);
+    expect(exploreSeconds(3)).toBe(120);
+    expect(exploreSeconds(4)).toBe(300); // leaving the valley
+    expect(exploreSeconds(5)).toBeCloseTo(540, 6);
     const s = newGame(0);
     s.seed = 3;
     s.discovered.push('bronzeOre'); // copper and tin open the Greyback Hills
@@ -34,8 +36,10 @@ describe('Exploration', () => {
     const s = newGame(0);
     s.xp.construction = xpForLevel(30);
     s.discovered.push('coal');
-    expect(nextDiscovery(s, 4)).toBeNull(); // the crossing turns up after the Steel trial
-    s.trials = ['bronze', 'iron', 'steel'];
+    expect(nextDiscovery(s, 4)).toBeNull(); // the crossing turns up in the Steel age
+    s.trials = ['bronze', 'iron'];
+    s.tally.coal = 100; s.tally.steelBar = 10; // the Coal and Fire quest's other steps
+    s.xp.smithing = xpForLevel(30);
     s.xp.mining = xpForLevel(30);
     expect(projectLock(s, 'bridge')).toMatch(/Not found yet/);
     expect(nextDiscovery(s, 4)?.id).toBe('crossing');
@@ -43,6 +47,7 @@ describe('Exploration', () => {
     expect(projectLock(s, 'bridge')).toBeNull();
     expect(exploreLock(s, 4)).toMatch(/River Bridge/);
     s.projects.push('bridge');
+    s.trials.push('steel');
     expect(nextDiscovery(s, 4)?.id).toBe('titaniumOre');
     expect(exploreLock(s, 5)).toMatch(/Ferry/);
     expect(DISCOVERIES[5].map((d) => d.id)).toContain('cobaltOre');

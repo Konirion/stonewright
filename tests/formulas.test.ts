@@ -51,8 +51,11 @@ describe('Tiers table', () => {
 describe('Hauling and storage', () => {
   it('efficiency table', () => {
     expect(Math.round(haulEfficiency(20, 1) * 100)).toBe(86);
-    expect(Math.round(haulEfficiency(20, 10) * 100)).toBe(37);
-    expect(Math.round(haulEfficiency(150, 10) * 100)).toBe(82);
+    expect(Math.round(haulEfficiency(20, 3) * 100)).toBe(84); // the valley stays quick
+    expect(Math.round(haulEfficiency(40, 4) * 100)).toBe(82); // leaving it needs a backpack
+    expect(Math.round(haulEfficiency(150, 6) * 100)).toBe(89); // Mistmere: a Handcart
+    expect(Math.round(haulEfficiency(20, 10) * 100)).toBe(17);
+    expect(Math.round(haulEfficiency(1500, 10) * 100)).toBe(94);
     expect(Math.round(haulEfficiency(10, 1) * 100)).toBe(75); // Pockets (review #2)
   });
   it('storage cap', () => {

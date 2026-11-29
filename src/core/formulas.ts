@@ -55,7 +55,10 @@ export const earlyXpBoost = (level: number): number => (level >= EARLY_BOOST_UNT
 export const yieldBonus = (level: number): number => 0.0025 * level;
 
 /** Gathering, hauling and travel: round-trip time in seconds. */
-export const tripTime = (rung: number): number => 20 * 1.55 ** (rung - 1);
+/** The valley (areas 1 to 3) is on foot and close; from the river crossing on, trips jump and then grow fast. */
+export const VALLEY_AREAS = 3;
+export const tripTime = (rung: number): number =>
+  rung <= VALLEY_AREAS ? 20 * 1.3 ** (rung - 1) : 88 * 1.8 ** (rung - VALLEY_AREAS - 1);
 
 /** Steady-state hauling efficiency for a pack at an area. */
 export function haulEfficiency(capacity: number, rung: number, secondsPerItem = actionTime(BASE_ACTION.gather, rung)): number {

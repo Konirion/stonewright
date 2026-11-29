@@ -9,15 +9,19 @@ import { ALL_DISCOVERIES } from '../src/core/explore';
 const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 describe('Journal', () => {
-  it('each tier trial is a quest: every step must be done, and finishing it unlocks the next metal', () => {
+  it('each age is a quest that ends with its age project, which opens the next metal', async () => {
+    const { buildProject, projectLock } = await import('../src/core/town');
     const s = newGame(0);
     expect(currentQuest(s)?.name).toBe('First Forge');
     s.buildings = { furnace: true, anvil: true };
-    s.made = ['bronzeWeapon', 'bronzeBody', 'bronzeShield', 'bronzeHelm'];
-    checkQuests(s);
-    expect(s.trials).not.toContain('bronze'); // still needs a Bronze pickaxe
+    s.tally.bronzeWeapon = 1;
+    s.xp.smithing = xpForLevel(8);
+    s.bank = { bronzeBar: 30, rivets: 40, planks: 60, bricks: 40, stone: 100 };
+    expect(projectLock(s, 'smithy')).toMatch(/Finish First Forge first \(1 step left\)/); // still needs a Bronze pickaxe
     s.tools.pickaxe = { tier: 1, plus: 0 };
     checkQuests(s);
+    expect(s.trials).not.toContain('bronze'); // the other steps alone don't open the age
+    expect(buildProject(s, 'smithy')).toBeNull();
     expect(s.trials).toContain('bronze');
     expect(s.crowns).toBe(QUESTS[0].crowns);
     expect(currentQuest(s)?.name).toBe('Down the Vein');

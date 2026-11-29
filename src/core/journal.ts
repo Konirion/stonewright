@@ -1,8 +1,8 @@
 // The Journal (design doc: Journal): tier quests, area diaries, research, seasons, town events and secrets. No DOM.
 // Every bonus here is small and additive, and most stay hidden until you've earned the knowledge to see them.
-import { GEAR_PIECES, ItemId, METALS, MetalDef, NodeDef, SkillId } from './data';
+import { ItemId, METALS, MetalDef, NodeDef, ProjectId, SkillId } from './data';
 import { GameState } from './state';
-import { addXp, canAfford, hint, leadershipLevel, level, log, pay, trialProgress } from './engine';
+import { addXp, canAfford, hint, leadershipLevel, level, log, pay } from './engine';
 import { xpPerAction } from './formulas';
 
 const DAY_S = 1200;
@@ -16,40 +16,42 @@ export function tally(s: GameState, key: string, n = 1): void {
 export const tallied = (s: GameState, ...keys: string[]): number => keys.reduce((a, k) => a + (s.tally[k] ?? 0), 0);
 
 type Progress = (s: GameState) => [number, number];
-export interface Step { label: string; progress: Progress }
+export interface Step { label: string; progress: Progress; /** The age project: built last, it finishes the quest. */ gate?: boolean }
 
 // ---------- Quests: each tier's trial is a short story ----------
 
 export interface QuestDef { metal: MetalDef['id']; name: string; intro: string; outro: string; steps: Step[]; crowns: number }
-const set = (m: MetalDef['id']): Step => ({ label: `Forge one of each ${METALS.find((x) => x.id === m)!.name} piece`, progress: (s) => [trialProgress(s, m), GEAR_PIECES.length] });
+/** The quest's last step: build its age project (design doc: Tiers, Age projects). */
+const gate = (id: ProjectId, name: string): Step => ({ label: `Build ${name} (Town tab)`, progress: (s) => [s.projects.includes(id) ? 1 : 0, 1], gate: true });
 const made = (label: string, keys: string[], goal: number): Step => ({ label, progress: (s) => [tallied(s, ...keys), goal] });
 
 export const QUESTS: QuestDef[] = [
   { metal: 'bronze', name: 'First Forge', crowns: 30,
-    intro: 'The old smith by the quarry wants to see a full set of bronze gear before he takes you seriously.',
-    outro: 'The smith checks every piece and nods. He tells you there is iron in the Greyback Hills.',
+    intro: 'The old smith by the quarry says iron needs a hotter fire than your furnace. Build a proper smithy and he will show you how.',
+    outro: 'The smith lights the new forge and nods. He tells you there is iron in the Greyback Hills.',
     steps: [
       { label: 'Explore Kettle Hollow for copper and tin', progress: (s) => [s.discovered.includes('bronzeOre') ? 1 : 0, 1] },
       { label: 'Build a Furnace and an Anvil', progress: (s) => [(s.buildings.furnace ? 1 : 0) + (s.buildings.anvil ? 1 : 0), 2] },
       { label: 'Forge a Bronze pickaxe', progress: (s) => [Math.min(1, s.tools.pickaxe.tier), 1] },
-      set('bronze'),
+      made('Forge a Bronze weapon', ['bronzeWeapon'], 1),
+      gate('smithy', 'the Smithy'),
     ] },
   { metal: 'iron', name: 'Down the Vein', crowns: 80,
     intro: 'The hill farmers want nails for their fences. Iron takes twice the charcoal bronze does, so chop plenty of logs.',
-    outro: 'Word gets round that you can work iron. A miner from the Cinder Pits comes to ask about steel.',
-    steps: [made('Mine 40 iron ore', ['ironOre'], 40), made('Forge 30 iron nails', ['nails'], 30), set('iron')] },
+    outro: 'The blast furnace roars into life. A miner from the valley head comes to sell you coal for steel.',
+    steps: [made('Mine 40 iron ore', ['ironOre'], 40), made('Forge 30 iron nails', ['nails'], 30), gate('blastFurnace', 'the Blast Furnace')] },
   { metal: 'steel', name: 'Coal and Fire', crowns: 200,
-    intro: 'Steel is iron smelted with coal. The miner says the Cinder Pits have plenty.',
-    outro: 'There is titanium on the Far Bank, across the river. The town will need a bridge to reach it.',
-    steps: [made('Mine 100 coal', ['coal'], 100), made('Smelt 10 steel bars', ['steelBar'], 10), set('steel')] },
-  { metal: 'titanium', name: 'Across the River', crowns: 500,
-    intro: 'Titanium is on the Far Bank. Help the town build the River Bridge, then go and mine it.',
-    outro: 'Sailors on the Far Bank talk about an island past the reef with blue rock in its cliffs.',
-    steps: [{ label: 'Build the River Bridge', progress: (s) => [s.projects.includes('bridge') ? 1 : 0, 1] }, { label: 'Forge a Titanium pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 4 ? 1 : 0, 1] }, set('titanium')] },
+    intro: 'Steel is iron smelted with coal. The miner says the Cinder Pits at the valley head have plenty.',
+    outro: 'The bridge is open. Past it, the river runs out of the valley to the Saltreach, where titanium shows in the sea cliffs.',
+    steps: [made('Mine 100 coal', ['coal'], 100), made('Smelt 10 steel bars', ['steelBar'], 10), gate('bridge', 'the River Bridge')] },
+  { metal: 'titanium', name: 'Out to Sea', crowns: 500,
+    intro: 'Titanium is in the sea cliffs on the Saltreach. Sailors there talk about an island past the reef with blue rock in its cliffs.',
+    outro: 'The ferry makes its first crossing to Bluewater Isle. The blue rock in the cliffs is cobalt.',
+    steps: [made('Mine 100 titanium ore', ['titaniumOre'], 100), { label: 'Forge a Titanium pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 4 ? 1 : 0, 1] }, gate('ferry', 'the Island Ferry')] },
   { metal: 'cobalt', name: 'Into the Deep', crowns: 1200,
-    intro: 'The blue rock is cobalt. Every piece of cobalt gear needs a cut gem set into it.',
-    outro: 'Past Bluewater Isle there is only open sea. That is as far as anyone in the valley has been.',
-    steps: [made('Forge 40 cobalt bearings', ['bearings'], 40), { label: 'Forge a Cobalt pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 5 ? 1 : 0, 1] }, set('cobalt')] },
+    intro: 'Every piece of cobalt gear needs a cut gem set into it. Traders on the isle talk about an old track over the mountains above the valley head.',
+    outro: 'The high pass is safe for carts again. It leads up to a lake called Mistmere, but no one from the valley has been yet.',
+    steps: [made('Forge 40 cobalt bearings', ['bearings'], 40), { label: 'Forge a Cobalt pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 5 ? 1 : 0, 1] }, gate('highPass', 'Stabilise the High Pass')] },
 ];
 
 export const questDone = (s: GameState, q: QuestDef): boolean => s.trials.includes(q.metal);
@@ -57,7 +59,7 @@ export const stepDone = (s: GameState, st: Step): boolean => { const [c, g] = st
 /** The quest you're on: the first one not finished (quests open one after another). */
 export const currentQuest = (s: GameState): QuestDef | null => QUESTS.find((q) => !questDone(s, q)) ?? null;
 
-/** Finish the current quest once every step is done: that's the tier's trial. */
+/** Finish the current quest once every step is done (the last is its age project): that opens the next age. */
 export function checkQuests(s: GameState): void {
   const q = currentQuest(s);
   if (!q || !q.steps.every((st) => stepDone(s, st))) return;
@@ -79,10 +81,10 @@ export const DIARIES: DiaryDef[] = [
     tasks: [made('Mine 500 stone, clay or copper and tin', ['stone', 'clay', 'bronzeOre'], 500), made('Chop 300 softwood logs', ['softwood'], 300), beat(1, 'Old Gnawtooth'), rare('Catch shrimp in a frenzy', 'frenzy:shrimp')] },
   { area: 2, name: 'The Greyback Hills', reward: 'Everything you gather comes in 1% heavier.',
     tasks: [made('Mine 300 iron ore', ['ironOre'], 300), made('Harvest 100 wheat', ['wheat'], 100), beat(2, 'Ironbristle'), rare('Mine in the Greyback Hills while a tinker is in town', 'tinker:hills')] },
-  { area: 3, name: 'The Cinder Pits', reward: 'You learn 1% faster in every skill.',
-    tasks: [made('Mine 300 coal', ['coal'], 300), made('Catch 100 salmon', ['salmon'], 100), beat(3, 'Greymaw'), rare('Find a sapphire in the Cinder Pits', 'gem:sapphire:3')] },
-  { area: 4, name: 'The Far Bank', reward: 'Every hireling gains 1 point of work rate.',
-    tasks: [made('Mine 200 titanium ore', ['titaniumOre'], 200), made('Harvest 100 tomatoes', ['tomato'], 100), beat(4, 'Chief Skabble'), rare('Win a fight on the Far Bank during a storm', 'storm:4')] },
+  { area: 3, name: 'The Valley Head', reward: 'You learn 1% faster in every skill.',
+    tasks: [made('Mine 300 coal', ['coal'], 300), made('Catch 100 salmon', ['salmon'], 100), beat(3, 'Greymaw'), rare('Find a sapphire at the valley head', 'gem:sapphire:3')] },
+  { area: 4, name: 'The Saltreach', reward: 'Every hireling gains 1 point of work rate.',
+    tasks: [made('Mine 200 titanium ore', ['titaniumOre'], 200), made('Harvest 100 tomatoes', ['tomato'], 100), beat(4, 'Chief Skabble'), rare('Win a fight on the Saltreach during a storm', 'storm:4')] },
   { area: 5, name: 'Bluewater Isle', reward: 'Gems turn up 10% more often, everywhere.',
     tasks: [made('Mine 200 cobalt ore', ['cobaltOre'], 200), made('Catch 100 tuna', ['tuna'], 100), beat(5, 'The Pale Lurker'), rare('Find a ruby on Bluewater Isle', 'gem:ruby:5')] },
 ];
@@ -210,7 +212,7 @@ export const eventSpeed = (s: GameState, skill: SkillId): number =>
 export const SECRETS: Record<string, { name: string; text: string }> = {
   ghostLight: { name: 'The ghost light', text: 'Smithing has been a little faster since, and much faster on the mornings it comes back.' },
   moonpearl: { name: 'Moonpearls', text: 'Caught in night frenzies. They glow in the Storehouse.' },
-  goblinMail: { name: 'Goblin mail', text: "Letters carried by Far Bank goblins. Each one says where a stash is hidden." },
+  goblinMail: { name: 'Goblin mail', text: "Letters carried by dune goblins. Each one says where a stash is hidden." },
 };
 
 export function secretFound(s: GameState, id: string): void {

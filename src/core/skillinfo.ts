@@ -102,11 +102,14 @@ export function hirelingOutput(state: GameState, id: number, sampleS = 3600): { 
   // Room for everything and wages paid: this is their working speed. A full pool or missed pay shows on the card instead.
   s.crowns = Math.max(s.crowns, 1e6);
   for (const k of Object.keys(s.storehouse) as (keyof GameState['storehouse'])[]) s.storehouse[k] = 40;
+  const product = h.job.kind === 'chain' && h.job.chain === 'make' ? h.job.item : undefined;
+  if (product) sampleS = Math.max(sampleS, 4 * 3600); // a finished product can take a while: sample longer
   const before = { ...s.bank };
   advance(s, sampleS);
   return (Object.keys(s.bank) as ItemId[])
+    .filter((k) => !product || k === product) // a make job counts what it makes, not the materials on the way
     .map((k) => ({ item: k, perHour: (((s.bank[k] ?? 0) - (before[k] ?? 0)) / sampleS) * 3600 }))
-    .filter((x) => x.perHour >= 0.5)
+    .filter((x) => x.perHour >= (product ? 0.01 : 0.5))
     .sort((a, b) => b.perHour - a.perHour)
     .slice(0, 2);
 }

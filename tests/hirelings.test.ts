@@ -57,10 +57,10 @@ describe('Hireling slot 1', () => {
     expect(s.achievements).toContain('employer');
   });
 
-  it('slot 2 waits for the Iron trial, Leadership 15 and Inn 3', () => {
+  it('slot 2 waits for the Steel age, Leadership 12 and Inn 3', () => {
     const s = readyForSlot1();
     const labels = slotGates(s, 1).filter((g) => !g.met).map((g) => g.label);
-    expect(labels).toEqual(['Iron trial', 'Leadership 12', 'Inn level 3']);
+    expect(labels).toEqual(['Steel age', 'Leadership 12', 'Inn level 3']);
   });
 });
 
@@ -131,16 +131,16 @@ it('wages rise 1.2x per tier, billed at the best job a hireling did that day', a
   expect(s.hirelings[0].dayTier).toBeUndefined();
 });
 
-it('slot 4 needs the Cobalt trial, Leadership 50 and the Bunkhouse extension (it used to need a Bunkhouse level that did not exist)', async () => {
+it('slot 4 needs the Mithril age (the High Pass), Leadership 50 and the Bunkhouse extension', async () => {
   const { newGame } = await import('../src/core/state');
   const { slotGates } = await import('../src/core/hirelings');
   const { projectLock } = await import('../src/core/town');
   const s = newGame(0);
   const labels = slotGates(s, 3).map((g) => g.label);
-  expect(labels).toEqual(expect.arrayContaining(['Cobalt trial', 'Leadership 50', 'Bunkhouse extension (Town tab)']));
+  expect(labels).toEqual(expect.arrayContaining(['Mithril age', 'Leadership 50', 'Bunkhouse extension (Town tab)']));
   expect(projectLock(s, 'bunkhouse2')).toMatch(/Bunkhouse/);
   s.projects = ['bunkhouse'];
-  expect(projectLock(s, 'bunkhouse2')).toMatch(/Titanium trial/);
+  expect(projectLock(s, 'bunkhouse2')).toMatch(/Island Ferry/);
 });
 
 it('a gathering hireling rests instead of mining into a full Storehouse, and goes back out when there is room', async () => {

@@ -5,6 +5,7 @@ import {
 } from '../src/core/engine';
 import { ItemId, storehouseCost, workbenchCost } from '../src/core/data';
 import { GameState, newGame as freshGame } from '../src/core/state';
+import { buildProject } from '../src/core/town';
 import { ALL_DISCOVERIES } from '../src/core/explore';
 /** These tests aren't about exploring: start with every spot already found. */
 const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
@@ -76,18 +77,27 @@ it('a scripted player reaches Iron tools without stalling', () => {
         craftAll(s, 'forge-rivets', 13);
         if (craftPack(s, 'sack') === null) mark('Sack');
       }
-      if (s.tools.pickaxe.tier >= 1 && have(s, 'bronzeBar') > 30) craftAll(s, 'forge-rivets', 12 * 10);
-      while (s.tools.pickaxe.tier >= 1 && upgradeTool(s, 'pickaxe') === null) { /* spend rivets */ }
-      // Spend the rest of the bars on gear: the trial set first, then weapons.
-      for (const piece of ['weapon', 'body', 'shield', 'helm']) {
+      const saving = !s.trials.includes('bronze') && level(s, 'smithing') >= 6; // save bars for the Smithy
+      if (!saving && s.tools.pickaxe.tier >= 1 && have(s, 'bronzeBar') > 30) craftAll(s, 'forge-rivets', 12 * 10);
+      while (!saving && s.tools.pickaxe.tier >= 1 && upgradeTool(s, 'pickaxe') === null) { /* spend rivets */ }
+      // Spend spare bars on gear once the Smithy is up: a set first, then weapons.
+      if (!saving) for (const piece of ['weapon', 'body', 'shield', 'helm']) {
         if (have(s, `bronze${piece[0].toUpperCase()}${piece.slice(1)}` as ItemId) < 1) craftAll(s, `gear-bronze-${piece}`, 12 * 10);
       }
-      while (have(s, 'bronzeBar') >= 20) craftAll(s, 'gear-bronze-weapon', 12 * 10);
-      if (s.trials.includes('bronze')) mark('Bronze trial');
+      if (have(s, 'bronzeWeapon') < 1 && have(s, 'bronzeBar') >= 4) craftAll(s, 'gear-bronze-weapon', 12 * 4); // the quest's sword
+      // The Smithy opens the Iron age: 30 bronze bars, 40 rivets, 60 planks, 40 bricks and 100 stone, at Smithing 8.
+      if (!s.trials.includes('bronze') && level(s, 'smithing') >= 8 && s.tools.pickaxe.tier >= 1) {
+        if (have(s, 'rivets') < 40 && have(s, 'bronzeBar') >= 34) craftAll(s, 'forge-rivets', 12 * 4);
+        if (have(s, 'bricks') < 40) { gatherTo(s, 'clay', 80); gatherTo(s, 'softwood', 60); craftAll(s, 'charcoal', 600); craftAll(s, 'bake-bricks', 12 * 40); }
+        gatherTo(s, 'stone', 110);
+        if (have(s, 'planks') < 60) { gatherTo(s, 'softwood', 140); craftAll(s, 'saw-softwood', 12 * 130); }
+        if (buildProject(s, 'smithy') === null) mark('Smithy');
+      }
+      if (!s.trials.includes('bronze') || have(s, 'bronzeBar') >= 50) while (have(s, 'bronzeBar') >= 50) craftAll(s, 'gear-bronze-weapon', 12 * 10);
     }
     if (level(s, 'smithing') >= 10) mark('Smithing 10');
     if (level(s, 'mining') >= 10) mark('Mining 10');
-    if (level(s, 'smithing') >= 10 && level(s, 'mining') >= 10) break;
+    if (level(s, 'smithing') >= 10 && level(s, 'mining') >= 10 && s.trials.includes('bronze')) break;
   }
   // Iron: mine at x4 with the Bronze pickaxe, smelt, forge the Iron pickaxe.
   gatherTo(s, 'ironOre', 8); gatherTo(s, 'softwood', 20); craftAll(s, 'charcoal', 60);

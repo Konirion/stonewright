@@ -5,13 +5,13 @@ import {
   agilityLevel, build, buyBed, canAfford, chainLock, craftPack, craftRing, wearRing, cookLock, cookShort, craftFishTool, craftTool, dishById, have, itemCap, leadershipLevel, level,
   nodeById, recipeById, recipeLock, recipeShort, setBedCrop, setJob, upgradeStorehouse,
 } from '../src/core/engine';
-import { DISHES, ItemId, PROJECTS, RECIPES, bedCost, innCost, maxBeds, roadCost, storehouseCost } from '../src/core/data';
+import { DISHES, ItemId, PROJECTS, ProjectId, RECIPES, bedCost, innCost, maxBeds, roadCost, storehouseCost } from '../src/core/data';
 import { SLOTS, assign, hire, slotGates } from '../src/core/hirelings';
 import { GameState, newGame } from '../src/core/state';
 import { combatLevel, equip, fightJob, fightLock, strengthLevel } from '../src/core/combat';
 import { ENEMIES } from '../src/core/data';
 import { currentQuest } from '../src/core/journal';
-import { discovered, discoveryArea, exploreLock, foraging } from '../src/core/explore';
+import { discovered, discoveryArea, expedition, exploreLock, foraging, rationFor } from '../src/core/explore';
 import { advance, buildProject, buildRoad, deliver, displayTrophy, roadLock, toggleSell, upgradeInn } from '../src/core/town';
 
 const STEP = 30;
@@ -33,10 +33,23 @@ function settle(s: GameState) { setJob(s, null); let g = 0; while (s.job && g++ 
 
 /** Explore an area until `until` is true, it runs out of things to find, or maxS passes. */
 function explore(s: GameState, area: number, until: () => boolean, maxS = 3600) {
+  // Expeditions outside the valley take food: forage berries in Kettle Hollow first if the Storehouse has none.
+  if (expedition(s, area) && !rationFor(s)) forageBerries(s, 40);
   if (exploreLock(s, area) || foraging(s, area)) return; // nothing to find: don't forage by accident
   setJob(s, { kind: 'explore', area, t: 0 });
   let t = 0;
   while (s.job && !until() && t < maxS) { advance(s, STEP); t += STEP; }
+  settle(s);
+}
+/** Forage Kettle Hollow until there are `n` wild berries (expedition rations for a player who doesn't cook). */
+function forageBerries(s: GameState, n: number) {
+  if (exploreLock(s, 1)) return;
+  setJob(s, { kind: 'explore', area: 1, t: 0 }); // finishes any finds first, then forages
+  let t = 0;
+  while (have(s, 'berries') < n && t < 3 * 3600) {
+    if (!s.job) setJob(s, { kind: 'explore', area: 1, t: 0 }); // stops once after the last find
+    advance(s, STEP); t += STEP;
+  }
   settle(s);
 }
 /** Find a spot before using it (a node, a hunting ground, or a crossing). */
@@ -72,6 +85,47 @@ function workTheBoard(s: GameState) {
     else if (have(s, c.item) < c.qty && DISHES.some((d) => d.id === c.item)) cook(s, c.item, () => have(s, c.item) >= c.qty, 2400);
     if (have(s, c.item) >= c.qty) deliver(s, c.id);
   }
+}
+
+/** Top up an item to `n` by making it (parts from bars, bricks, planks, firebricks). Bars come from each age's smelting. */
+function stockUp(s: GameState, item: ItemId, n: number) {
+  if (have(s, item) >= n) return;
+  const make: Partial<Record<ItemId, () => void>> = {
+    rivets: () => craft(s, 'forge-rivets', () => have(s, 'rivets') >= n || have(s, 'bronzeBar') < 1, 900),
+    nails: () => craft(s, 'forge-nails', () => have(s, 'nails') >= n || have(s, 'ironBar') < 1, 900),
+    hinges: () => craft(s, 'forge-hinges', () => have(s, 'hinges') >= n || have(s, 'steelBar') < 1, 900),
+    gears: () => craft(s, 'forge-gears', () => have(s, 'gears') >= n || have(s, 'titaniumBar') < 1, 900),
+    bearings: () => craft(s, 'forge-bearings', () => have(s, 'bearings') >= n || have(s, 'cobaltBar') < 1, 900),
+    planks: () => { gatherTo(s, 'softwood', 1e9, 1200); craft(s, 'saw-softwood', () => have(s, 'planks') >= n || have(s, 'softwood') < 1, 2400); },
+    hardPlanks: () => { gatherTo(s, 'hardwood', 1e9, 1800); craft(s, 'saw-hardwood', () => have(s, 'hardPlanks') >= n || have(s, 'hardwood') < 1, 2400); },
+    exoticPlanks: () => { gatherTo(s, 'exotic', 1e9, 1800); craft(s, 'saw-exotic', () => have(s, 'exoticPlanks') >= n || have(s, 'exotic') < 1, 2400); },
+    bricks: () => {
+      gatherTo(s, 'clay', 150);
+      if (have(s, 'charcoal') < 40) { gatherTo(s, 'softwood', 1e9, 900); craft(s, 'charcoal', () => have(s, 'charcoal') >= 40 || have(s, 'softwood') < 5, 900); }
+      craft(s, 'bake-bricks', () => have(s, 'bricks') >= n, 1800);
+    },
+    firebricks: () => {
+      gatherTo(s, 'clay', 150); gatherTo(s, 'titaniumOre', 40); gatherTo(s, 'coal', 60);
+      craft(s, 'mix-fireclay', () => have(s, 'fireClay') >= 2 * (n - have(s, 'firebricks')) || have(s, 'clay') < 4, 1800);
+      craft(s, 'fire-firebricks', () => have(s, 'firebricks') >= n || have(s, 'fireClay') < 2, 1800);
+    },
+    stone: () => gatherTo(s, 'stone', n),
+  };
+  make[item]?.();
+}
+
+/** The age project that opens the age after `metal`, once its bars are in hand: stock the rest, then build it. */
+const AGE: Record<string, ProjectId> = { bronze: 'smithy', iron: 'blastFurnace', steel: 'bridge', titanium: 'ferry', cobalt: 'highPass' };
+function buildAge(s: GameState, metal: keyof typeof AGE) {
+  if (s.trials.includes(metal)) return;
+  const id = AGE[metal];
+  const p = PROJECTS.find((x) => x.id === id)!;
+  const bar = `${metal}Bar` as ItemId;
+  if (have(s, bar) < (p.items[bar] ?? 0)) return; // smelt more first
+  if (id === 'bridge') ensureFound(s, 'crossing');
+  if (id === 'ferry') ensureFound(s, 'island');
+  for (const [k, v] of Object.entries(p.items) as [ItemId, number][]) if (k !== bar) stockUp(s, k, v);
+  buildProject(s, id);
 }
 
 function forgeSet(s: GameState, metal: 'bronze' | 'iron' | 'steel' | 'titanium' | 'cobalt') {
@@ -221,7 +275,9 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
     if (s.buildings.anvil) {
       if (s.tools.pickaxe.tier < 1) craftTool(s, 'pickaxe', 1);
       if (s.tools.axe.tier < 1) craftTool(s, 'axe', 1);
-      forgeSet(s, 'bronze');
+      if (have(s, 'bronzeWeapon') < 1 && !s.trials.includes('bronze')) craft(s, 'gear-bronze-weapon', () => have(s, 'bronzeWeapon') >= 1, 600); // the quest's sword
+      if (level(s, 'smithing') >= 8) buildAge(s, 'bronze');
+      if (s.trials.includes('bronze')) forgeSet(s, 'bronze');
     }
 
     workTheBoard(s); // a real player glances at the board between jobs; the loop gets long once more ages open
@@ -233,7 +289,8 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       craft(s, 'smelt-iron', () => false, 2400);
       if (s.tools.pickaxe.tier < 2) craftTool(s, 'pickaxe', 2);
       if (have(s, 'nails') < 30) craft(s, 'forge-nails', () => have(s, 'nails') >= 30, 600);
-      forgeSet(s, 'iron');
+      if (level(s, 'smithing') >= 18) buildAge(s, 'iron');
+      if (s.trials.includes('iron')) forgeSet(s, 'iron');
     }
 
     workTheBoard(s);
@@ -245,20 +302,21 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       gatherTo(s, 'coal', 1e9, 2400);
       craft(s, 'smelt-steel', () => false, 3600);
       if (s.tools.pickaxe.tier < 3) craftTool(s, 'pickaxe', 3);
-      if (s.tools.pickaxe.tier >= 3) forgeSet(s, 'steel');
+      if (level(s, 'smithing') >= 28 && level(s, 'construction') >= 15) buildAge(s, 'steel');
+      if (s.tools.pickaxe.tier >= 3 && s.trials.includes('steel')) forgeSet(s, 'steel');
       // Keep Steel going: spare bars become swords for the board and Smithing XP, which keeps coal and iron in demand.
-      while (have(s, 'steelBar') >= 20 && s.trials.includes('steel')) craft(s, 'gear-steel-weapon', () => false, 12 * 1.44 * 10);
+      while (have(s, 'steelBar') >= 60 && s.trials.includes('steel')) craft(s, 'gear-steel-weapon', () => false, 12 * 1.44 * 10);
     }
 
     // Woodcutting and Construction for the projects: better axes, Woodcutting 20 for hardwood, Construction 15/20.
-    if (s.trials.includes('steel')) {
+    if (s.trials.includes('iron')) {
       if (s.tools.axe.tier < 2) craftTool(s, 'axe', 2);
       if (s.tools.axe.tier < 3) craftTool(s, 'axe', 3);
       if (level(s, 'woodcutting') < 20) {
         gatherTo(s, 'softwood', 1e9, 2400);
         craft(s, 'saw-softwood', () => have(s, 'softwood') < 30, 3600); // spare logs become planks and Construction XP
       } else gatherTo(s, 'hardwood', 1e9, 1800);
-      const wantC = s.projects.includes('bridge') ? 20 : 15;
+      const wantC = s.trials.includes('titanium') ? 30 : s.projects.includes('bridge') ? 20 : 15; // 30 for the High Pass
       if (level(s, 'construction') < wantC) {
         gatherTo(s, 'softwood', 1e9, 1800); // logs for the saw, not the kiln
         craft(s, 'saw-softwood', () => level(s, 'construction') >= wantC || have(s, 'softwood') < 1, 3600);
@@ -276,14 +334,16 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
     // Titanium once the bridge is up: ore (x4 with Steel), bars, pickaxe, gears, set, then fire clay and firebricks.
     if (s.trials.includes('steel') && s.projects.includes('bridge') && level(s, 'mining') >= 30 && level(s, 'smithing') >= 30) {
       gatherTo(s, 'titaniumOre', 1e9, 2400);
-      if (s.trials.includes('titanium') && have(s, 'firebricks') < 30 && !s.projects.includes('bunkhouse')) {
+      if (have(s, 'firebricks') < 30 && !s.projects.includes('bunkhouse')) {
         gatherTo(s, 'clay', 150); // fire clay needs titanium ore, so make it before smelting
+        gatherTo(s, 'coal', 40); // each firebrick burns a coal; without this the bricks can stall a few short
         craft(s, 'mix-fireclay', () => have(s, 'fireClay') >= 60, 1800);
         craft(s, 'fire-firebricks', () => have(s, 'firebricks') >= 30, 1800);
       }
       craft(s, 'smelt-titanium', () => false, 3600);
       if (s.tools.pickaxe.tier < 4) craftTool(s, 'pickaxe', 4);
-      if (s.tools.pickaxe.tier >= 4) forgeSet(s, 'titanium');
+      if (s.tools.pickaxe.tier >= 4 && level(s, 'smithing') >= 38 && level(s, 'construction') >= 20) buildAge(s, 'titanium');
+      if (s.tools.pickaxe.tier >= 4 && s.trials.includes('titanium')) forgeSet(s, 'titanium');
     }
 
     // Cobalt once it's open: ore and coal in the deep caves, bars, a Cobalt pickaxe, bearings, then the set
@@ -295,8 +355,12 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       if (s.tools.pickaxe.tier < 5) craftTool(s, 'pickaxe', 5);
       if (have(s, 'bearings') < 40 && have(s, 'cobaltBar') >= 2) craft(s, 'forge-bearings', () => have(s, 'bearings') >= 40, 600);
       if (s.tools.pickaxe.tier >= 5) {
-        if (!ROUGH_ONLY && have(s, 'cutSapphire') < 4) craft(s, 'cut-sapphire', () => have(s, 'cutSapphire') >= 4 || have(s, 'sapphire') < 1, 900);
-        forgeSet(s, 'cobalt');
+        if (s.tools.axe.tier < 5) craftTool(s, 'axe', 5);
+        if (level(s, 'smithing') >= 45 && level(s, 'construction') >= 30) buildAge(s, 'cobalt');
+        if (s.trials.includes('cobalt')) { // the set once the pass is done: bars go to the High Pass first
+          if (!ROUGH_ONLY && have(s, 'cutSapphire') < 4) craft(s, 'cut-sapphire', () => have(s, 'cutSapphire') >= 4 || have(s, 'sapphire') < 1, 900);
+          forgeSet(s, 'cobalt');
+        }
       }
     } else if (s.trials.includes('titanium')) {
       // Until Mining and Smithing reach 40: keep working titanium (tier-4 XP).
@@ -316,7 +380,8 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       buildProject(s, 'bunkhouse2');
     }
     // Roads: spend spare crowns on paving (keep a reserve for wages).
-    for (let g = 0; g < 25 && !roadLock(s) && s.crowns > roadCost(s.roads).crowns + 1500; g++) {
+    const reserve = s.trials.includes('cobalt') ? 1500 : 9500; // save for the High Pass before paving
+    for (let g = 0; g < 25 && !roadLock(s) && s.crowns > roadCost(s.roads).crowns + reserve; g++) {
       if (have(s, 'bearings') < roadCost(s.roads).items.bearings!) {
         if (have(s, 'cobaltBar') >= 1) craft(s, 'forge-bearings', () => have(s, 'bearings') >= 40, 300); else break;
       }
@@ -403,22 +468,15 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       }
     }
 
+    // The Foreman's Office at Leadership 10: make jobs and the Kitchen hand.
+    if (leadershipLevel(s) >= 10 && !s.projects.includes('foreman') && s.crowns >= 1200) {
+      for (const [k, v] of [['planks', 60], ['bricks', 40], ['rivets', 40]] as [ItemId, number][]) stockUp(s, k, v);
+      buildProject(s, 'foreman');
+    }
     // Town projects, in the order they matter.
     if (s.hirelings.length >= 2) {
-      if (s.trials.includes('steel')) { ensureFound(s, 'crossing'); buildProject(s, 'bridge'); } // the gate to Titanium comes first
-      if (s.trials.includes('titanium') && s.projects.includes('bridge') && s.projects.includes('bunkhouse') && !s.projects.includes('ferry')) { // Bluewater Isle, for Cobalt (after the Bunkhouse)
-        ensureFound(s, 'island');
-        if (have(s, 'gears') < 30 && have(s, 'titaniumBar') < 3) {
-          gatherTo(s, 'titaniumOre', 1e9, 1800);
-          craft(s, 'smelt-titanium', () => have(s, 'titaniumBar') >= 3, 1800);
-        }
-        if (have(s, 'gears') < 30) craft(s, 'forge-gears', () => have(s, 'gears') >= 30, 900);
-        if (have(s, 'hinges') < 40) craft(s, 'forge-hinges', () => have(s, 'hinges') >= 40, 600);
-        if (have(s, 'hardPlanks') < 80) craft(s, 'saw-hardwood', () => have(s, 'hardPlanks') >= 80, 900);
-        buildProject(s, 'ferry');
-      }
-      if (s.trials.includes('titanium')) buildProject(s, 'bunkhouse'); // then lodging for hireling 3
-      if (s.projects.includes('bunkhouse') || (s.projects.includes('bridge') && !s.trials.includes('titanium'))) buildProject(s, 'marketHall');
+      if (s.trials.includes('steel')) buildProject(s, 'bunkhouse'); // lodging for hireling 3, in the Titanium age
+      if (s.projects.includes('bunkhouse') || s.projects.includes('bridge')) buildProject(s, 'marketHall');
       if (s.projects.includes('bunkhouse') && s.hirelings.length >= 3) {
         buildProject(s, 'trophyHall');
         for (const m of ['bronze', 'iron', 'steel', 'titanium', 'cobalt']) displayTrophy(s, m);
@@ -481,12 +539,12 @@ it('hireling slots unlock at a sensible pace, with crowns binding first', () => 
     expect(r.times['Hired #1']).toBeGreaterThan(r.times['Slot 1 gates (no fee)']);
     expect(r.times['Hired #1']).toBeLessThan(16);
     // Slot 2: lands after the Iron trial and Inn 3, within the first two days of play.
-    expect(r.times['Hired #2']).toBeGreaterThan(r.times['Iron trial']);
+    expect(r.times['Hired #2']).toBeGreaterThanOrEqual(r.times['Iron trial']); // can land in the same loop
     expect(r.times['Hired #2']).toBeLessThan(60); // Iron-age Crafting (Bench, packs) costs a few hours here; review #38
   }
   expect(SLOTS.map((x) => x.fee).slice(0, 2)).toEqual([400, 1000]);
-  // Steel: the trial lands within the first two days of play.
-  for (const r of results) expect(r.times['Steel trial']).toBeLessThan(45);
+  // Steel: the River Bridge (the Steel age's project) lands within about two and a half days of play.
+  for (const r of results) expect(r.times['Steel trial']).toBeLessThan(65);
   // Titanium: bridge, trial and the third hireling all arrive within about eight days of play.
   // (Trader runs are slower here by design: that hireling sells instead of mining.)
   for (const r of results.filter((x) => !x.trader && !x.food)) {

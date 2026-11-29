@@ -15,18 +15,23 @@ const rich = (): GameState => {
   s.seed = 3;
   s.xp.construction = 1e7;
   s.crowns = 50_000;
-  s.bank = { planks: 999, stone: 999, nails: 999, bricks: 999, hardPlanks: 999, hinges: 999, firebricks: 999 };
+  s.bank = { planks: 999, stone: 999, nails: 999, bricks: 999, hardPlanks: 999, hinges: 999, firebricks: 999, steelBar: 999 };
+  // In the Steel age with Coal and Fire's other steps done, so the River Bridge (its age project) can be built.
+  s.trials = ['bronze', 'iron'];
+  s.tally.coal = 100; s.tally.steelBar = 10;
+  s.xp.smithing = 1e7;
   return s;
 };
 
 describe('Town projects', () => {
   it('need Construction, crowns and materials, and are built once', () => {
     const s = newGame(0);
-    expect(buildProject(s, 'bridge')).toMatch(/Construction 15/);
+    expect(buildProject(s, 'bridge')).toMatch(/Blast Furnace/); // an age project waits for its age
     const r = rich();
     expect(buildProject(r, 'bridge')).toBeNull();
-    expect(r.crowns).toBe(48_000);
-    expect(r.bank.hinges).toBe(969);
+    expect(r.crowns).toBe(48_000 + 200); // the bridge finishes Coal and Fire, which pays 200
+    expect(r.bank.hinges).toBe(939);
+    expect(r.trials).toContain('steel'); // the bridge opens the Titanium age
     expect(buildProject(r, 'bridge')).toBe('Built');
     r.crowns = 10;
     expect(buildProject(r, 'marketHall')).toMatch(/Not enough/);
@@ -93,13 +98,13 @@ describe('Town projects', () => {
 });
 
 describe('Titanium tier', () => {
-  it('is gated by the Steel trial and matches the Tiers table', () => {
+  it('is gated by the River Bridge and matches the Tiers table', () => {
     const s = newGame(0);
     s.buildings = { furnace: true, anvil: true, sawpit: true };
     s.xp.smithing = 1e7;
     s.trials = ['bronze', 'iron'];
-    expect(recipeLock(s, recipeById('smelt-titanium'))).toMatch(/Steel trial/);
-    expect(toolCraftLock(s, 'pickaxe', 4)).toMatch(/Steel trial/);
+    expect(recipeLock(s, recipeById('smelt-titanium'))).toMatch(/River Bridge/);
+    expect(toolCraftLock(s, 'pickaxe', 4)).toMatch(/River Bridge/);
     s.trials.push('steel');
     expect(recipeLock(s, recipeById('smelt-titanium'))).toBeNull();
     const r = recipeById('smelt-titanium');

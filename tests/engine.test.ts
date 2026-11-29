@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { UNDER_TIER_PENALTY, upgradeWorkbench, recipeById, recipeLock, toolCraftLock, build, craftTool, gatherTime, have, level, nodeById, nodeLock, setJob, tick, upgradeStorehouse } from '../src/core/engine';
 import { newGame as freshGame } from '../src/core/state';
-import { catchUp } from '../src/core/town';
+import { buildProject, catchUp } from '../src/core/town';
 import { ALL_DISCOVERIES } from '../src/core/explore';
 /** These tests aren't about exploring: start with every spot already found. */
 const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
@@ -14,14 +14,14 @@ const runGather = (s: ReturnType<typeof newGame>, node: string, seconds: number)
 };
 
 describe('Bronze age bootstrap', () => {
-  it('the Bronze set trial unlocks Iron, and gear gives one action of XP per bar', () => {
+  it('the Smithy opens the Iron age (a gear set does not), and gear gives one action of XP per bar', () => {
     const s = newGame(0);
     s.buildings = { furnace: true, anvil: true, sawpit: true };
     s.tools.pickaxe = { tier: 1, plus: 0 }; // the First Forge quest also asks for a Bronze pickaxe
     s.xp.smithing = 1e6; // Smithing well past 10
     s.bank = { bronzeBar: 24 };
-    expect(recipeLock(s, recipeById('smelt-iron'))).toMatch(/Bronze trial/);
-    expect(toolCraftLock(s, 'pickaxe', 2)).toMatch(/Bronze trial/);
+    expect(recipeLock(s, recipeById('smelt-iron'))).toMatch(/Smithy/);
+    expect(toolCraftLock(s, 'pickaxe', 2)).toMatch(/Smithy/);
     const xp0 = s.xp.smithing;
     for (const piece of ['weapon', 'body', 'shield', 'helm']) {
       setJob(s, { kind: 'craft', recipe: `gear-bronze-${piece}`, t: 0 });
@@ -30,6 +30,10 @@ describe('Bronze age bootstrap', () => {
     }
     expect(have(s, 'bronzeBar')).toBe(0);
     expect(s.xp.smithing - xp0).toBeCloseTo(24 * 150 / 80, 6);
+    expect(s.trials).not.toContain('bronze'); // a set is just gear now
+    s.discovered.push('bronzeOre');
+    s.bank = { bronzeBar: 30, rivets: 40, planks: 60, bricks: 40, stone: 100 };
+    expect(buildProject(s, 'smithy')).toBeNull();
     expect(s.trials).toContain('bronze');
     expect(recipeLock(s, recipeById('smelt-iron'))).toBeNull();
     expect(recipeById('gear-iron-weapon').inputs).toEqual({ ironBar: 10, bronzeBar: 2.5 });

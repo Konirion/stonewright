@@ -124,13 +124,14 @@ describe('Herblore', () => {
 });
 
 describe('Chain targets', () => {
-  it('a Sawyer stops at the target you set', () => {
+  it('a make job stops at the target you set', () => {
     const s = crafter();
     s.bank = {};
     s.crowns = 1e6;
     s.leadership = 2500;
     s.storehouse.timber = 10;
-    s.hirelings.push({ id: 1, name: 'Ada Fenwick', story: '', job: { kind: 'chain', chain: 'sawyer', t: 0 }, pack: {}, unpaid: false, chainTarget: 25 });
+    s.projects.push('foreman');
+    s.hirelings.push({ id: 1, name: 'Ada Fenwick', story: '', job: { kind: 'chain', chain: 'make', item: 'planks', t: 0 }, pack: {}, unpaid: false, chainTarget: 25 });
     for (let i = 0; i < 60 * 6; i++) tick(s, 60);
     expect(have(s, 'planks')).toBeGreaterThanOrEqual(25);
     expect(have(s, 'planks')).toBeLessThan(27);

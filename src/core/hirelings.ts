@@ -1,6 +1,6 @@
 // Hirelings, Leadership and achievements. Design doc: "Hirelings, Leadership and achievements". No DOM.
-import { CHAINS, DISHES, ITEMS, ItemId, METALS, NODES, RECIPES, SKILLS } from './data';
-import { addLeadership, chainLock, hint, cookLock, fedBonusFor, recipeById, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob } from './engine';
+import { DISHES, ITEMS, ItemId, METALS, NODES, RECIPES, SKILLS } from './data';
+import { addLeadership, chainLock, hint, cookLock, fedBonusFor, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob } from './engine';
 import { GameState, Hireling, Job } from './state';
 import { hasHeirloom } from './legacy';
 
@@ -21,7 +21,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'regularSupplier', name: 'Regular Supplier', desc: 'Deliver 25 commissions', xp: 300, progress: (s) => [s.stats.commissions, 25] },
   { id: 'trustedName', name: 'Trusted Name', desc: 'Deliver 250 commissions', xp: 3000, progress: (s) => [s.stats.commissions, 250] },
   ...METALS.map((m) => ({
-    id: `trial-${m.id}`, name: `${m.name} trial`, desc: `Forge the full ${m.name} gear set`, xp: 100 * 2 ** (m.rung - 1),
+    id: `trial-${m.id}`, name: `${METALS[m.rung]?.name ?? 'Mithril'} age`, desc: `Open the ${METALS[m.rung]?.name ?? 'Mithril'} age`, xp: 100 * 2 ** (m.rung - 1),
     progress: (s: GameState): [number, number] => [s.trials.includes(m.id) ? 1 : 0, 1],
   })),
   { id: 'builder', name: 'Builder', desc: 'Build the Inn', xp: 50, progress: (s) => [Math.min(1, s.inn), 1] },
@@ -60,11 +60,11 @@ export interface SlotDef { achievement: string; achievementName: string; leaders
 /** Every slot needs an achievement, a Leadership level and a fee: crowns bind first, Leadership in the middle, achievements last. */
 export const SLOTS: SlotDef[] = [
   { achievement: 'firstDeal', achievementName: 'First Deal', leadership: 2, fee: 400, inn: 1 },
-  { achievement: 'trial-iron', achievementName: 'Iron trial', leadership: 12, fee: 1000, inn: 3 },
-  { achievement: 'trial-titanium', achievementName: 'Titanium trial', leadership: 30, fee: 3000, bunkhouse: 1 },
+  { achievement: 'trial-iron', achievementName: 'Steel age', leadership: 12, fee: 1000, inn: 3 },
+  { achievement: 'trial-titanium', achievementName: 'Cobalt age', leadership: 30, fee: 3000, bunkhouse: 1 },
   // Slot 4 (balance review 2026-11-28): the Cobalt trial and the Bunkhouse extension, instead of Journeyman and a Bunkhouse level that didn't exist.
-  { achievement: 'trial-cobalt', achievementName: 'Cobalt trial', leadership: 50, fee: 12000, bunkhouse: 2 },
-  { achievement: 'trial-mithril', achievementName: 'Mithril trial', leadership: 70, fee: 25000, bunkhouse: 3 },
+  { achievement: 'trial-cobalt', achievementName: 'Mithril age', leadership: 50, fee: 12000, bunkhouse: 2 },
+  { achievement: 'trial-mithril', achievementName: 'Adamantine age', leadership: 70, fee: 25000, bunkhouse: 3 },
 ];
 
 export interface Gate { label: string; met: boolean }
@@ -168,25 +168,25 @@ export function hirelingJobs(s: GameState): { id: string; label: string; job: Jo
     out.push({ id: `gather:${n.id}`, label: `${verb} ${n.name.toLowerCase()}`, job: { kind: 'gather', node: n.id, phase: 'out', t: 0 } });
   }
   if (s.buildings.plot) out.push({ id: 'farm', label: 'Tend the farm', job: { kind: 'farm', t: 0 } });
+  // With the Foreman's Office, cooking and crafting jobs make the product from scratch: the hireling gathers and
+  // makes whatever it needs. Before it, they work the one step you pick and stop when its inputs run out.
+  const make = !chainLock(s, 'make');
+  const mk = (item: ItemId, label: string): { id: string; label: string; job: Job } =>
+    ({ id: `chain:make:${item}`, label, job: { kind: 'chain', chain: 'make', item, t: 0 } });
   for (const d of DISHES) {
     if (cookLock(s, d)) continue;
-    out.push({ id: `cook:${d.id}`, label: `Cook ${ITEMS[d.id].name}`, job: { kind: 'cook', dish: d.id, t: 0 } });
+    out.push(make ? mk(d.id, `Cook ${ITEMS[d.id].name}`) : { id: `cook:${d.id}`, label: `Cook ${ITEMS[d.id].name}`, job: { kind: 'cook', dish: d.id, t: 0 } });
   }
+  const made = new Set<ItemId>();
   for (const r of RECIPES) {
     if (recipeLock(s, r)) continue;
-    out.push({ id: `craft:${r.id}`, label: r.name, job: { kind: 'craft', recipe: r.id, t: 0 } });
+    const item = Object.keys(r.outputs)[0] as ItemId;
+    if (!make) { out.push({ id: `craft:${r.id}`, label: r.name, job: { kind: 'craft', recipe: r.id, t: 0 } }); continue; }
+    if (made.has(item)) continue; // one make job per product (the rough-gem recipe is a fallback, not a job)
+    made.add(item);
+    out.push(mk(item, r.name.replace(/ \(rough [a-z]+\)$/, '')));
   }
-  for (const c of CHAINS) {
-    if (chainLock(s, c.id)) continue;
-    if (c.id === 'smelter') {
-      for (const m of METALS) {
-        if (recipeLock(s, recipeById(`smelt-${m.id}`))) continue;
-        out.unshift({ id: `chain:smelter:${m.id}`, label: `Chain: Smelter (${m.name} bars)`, job: { kind: 'chain', chain: 'smelter', metal: m.id, t: 0 } });
-      }
-    } else {
-      out.unshift({ id: `chain:${c.id}`, label: `Chain: ${c.name}`, job: { kind: 'chain', chain: c.id, t: 0 } });
-    }
-  }
+  if (!chainLock(s, 'kitchen')) out.unshift({ id: 'chain:kitchen', label: 'Kitchen hand', job: { kind: 'chain', chain: 'kitchen', t: 0 } });
   if (s.achievements.includes('regularSupplier')) {
     out.unshift({ id: 'trade', label: 'Trader: sell goods from your sell list at a market stall', job: { kind: 'trade', t: 0 } });
   }
@@ -196,7 +196,7 @@ export function hirelingJobs(s: GameState): { id: string; label: string; job: Jo
 export const jobId = (job: Job | null): string =>
   !job ? '' : job.kind === 'gather' ? `gather:${job.node}` : job.kind === 'craft' ? `craft:${job.recipe}`
     : job.kind === 'cook' ? `cook:${job.dish}`
-      : job.kind === 'chain' ? `chain:${job.chain}${job.metal ? `:${job.metal}` : ''}` : job.kind;
+      : job.kind === 'chain' ? `chain:${job.chain}${job.item ? `:${job.item}` : ''}` : job.kind;
 
 /** The job a worker is heading for: a gatherer or fighter walks home first, carrying the new job in `then`. */
 export const queuedJob = (job: Job | null): Job | null =>
@@ -205,10 +205,11 @@ export const queuedJob = (job: Job | null): Job | null =>
 export function assign(s: GameState, hirelingId: number, id: string): string | null {
   const h = s.hirelings.find((x) => x.id === hirelingId);
   if (!h) return 'No such hireling';
-  if (!id) { setWorkerJob(h, null); return null; }
+  if (!id) { setWorkerJob(h, null, s); return null; }
   const opt = hirelingJobs(s).find((o) => o.id === id);
   if (!opt) return 'That job is locked';
-  setWorkerJob(h, opt.job);
+  if (jobId(opt.job) !== jobId(h.job)) h.chainTarget = undefined; // a new product starts at its own default
+  setWorkerJob(h, opt.job, s);
   return null;
 }
 

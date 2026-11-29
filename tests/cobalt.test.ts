@@ -18,11 +18,11 @@ function smith(): GameState {
 }
 
 describe('Cobalt age', () => {
-  it('a Cobalt bar is 16 slices: 31.25 ore and 48 coal, after the Titanium trial', () => {
+  it('a Cobalt bar is 16 slices: 31.25 ore and 48 coal, once the Island Ferry opens the Cobalt age', () => {
     const s = smith();
     s.bank = { cobaltOre: 100, coal: 100 };
     s.trials = ['bronze', 'iron', 'steel'];
-    expect(recipeLock(s, recipeById('smelt-cobalt'))).toMatch(/Titanium trial/);
+    expect(recipeLock(s, recipeById('smelt-cobalt'))).toMatch(/Island Ferry/);
     s.trials.push('titanium');
     setJob(s, { kind: 'craft', recipe: 'smelt-cobalt', t: 0 });
     tick(s, 16 * 12 * 1.2 ** 4 + 1);
@@ -31,7 +31,7 @@ describe('Cobalt age', () => {
     expect(100 - have(s, 'coal')).toBeCloseTo(48, 6);
   });
 
-  it('Cobalt gear takes a cut sapphire per piece, and the full set completes the Cobalt trial', () => {
+  it('Cobalt gear takes a cut sapphire per piece, and a full set no longer opens an age', () => {
     const s = smith();
     s.bank = { cobaltBar: 200, titaniumBar: 100, cutSapphire: 12 };
     s.tally.bearings = 40; // the Into the Deep quest's other steps
@@ -44,7 +44,7 @@ describe('Cobalt age', () => {
       setJob(s, null);
     }
     expect(trialProgress(s, 'cobalt')).toBe(4);
-    expect(s.trials).toContain('cobalt');
+    expect(s.trials).not.toContain('cobalt'); // the High Pass does that now
     expect(have(s, 'cutSapphire')).toBe(12 - 4);
   });
 
@@ -65,7 +65,7 @@ describe('Cobalt age', () => {
       for (let t = 0; t < 600 && have(s, item) < 1; t += 1) tick(s, 1);
       setJob(s, null);
     }
-    expect(s.trials).toContain('cobalt');
+    expect(trialProgress(s, 'cobalt')).toBe(4);
     expect(have(s, 'sapphire')).toBe(0);
   });
 

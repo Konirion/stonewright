@@ -15,8 +15,8 @@ export type Job =
   | { kind: 'enchant'; target: EnchantTarget; pool: PoolId; tier: number; t: number; /** Set a lurker scale into each enchant (+50%). */ scale?: boolean }
   /** Cook one dish over and over at the Kitchen. */
   | { kind: 'cook'; dish: ItemId; t: number }
-  /** Hirelings only: keep a production chain going (Kitchen hand, Smelter, Sawyer). */
-  | { kind: 'chain'; chain: ChainId; metal?: string; t: number }
+  /** Hirelings only: keep a production chain going (the Kitchen hand, or making an item from scratch). */
+  | { kind: 'chain'; chain: ChainId; item?: ItemId; t: number }
   /** Exploring an area: each stretch may turn up the next thing there (explore.ts). */
   | { kind: 'explore'; area: number; t: number }
   /** Combat: walk out with food, fight until it runs out or the pack is full, walk home and deposit. */
@@ -107,7 +107,7 @@ export interface GameState {
   cookRolls: number;
   storehouse: Record<PoolId, number>;
   workbench: Record<WorkbenchSkill, number>;
-  /** Metals whose full gear set you've forged (the tier trial). */
+  /** Metals whose age project you've built, opening the next age (kept as "trials" so saves load). */
   trials: string[];
   /** In-game seconds played, including offline catch-up. Drives the calendar. */
   time: number;
@@ -169,6 +169,8 @@ export interface GameState {
   roads: number;
   /** Journal: how much of each thing you've gathered, made, cooked or beaten (quests and diaries read it). */
   tally: Record<string, number>;
+  /** Outposts by area: stock waiting for the crew to carry home, and whether today's wage went unpaid. */
+  outposts: Record<number, { stock: Partial<Record<ItemId, number>>; unpaid?: boolean }>;
   /** Journal: research done, area diaries finished, secrets found. */
   research: string[];
   diaries: number[];
@@ -261,6 +263,7 @@ export function newGame(now = Date.now()): GameState {
     rubyPity: 0,
     roads: 0,
     tally: {},
+    outposts: {},
     research: [],
     diaries: [],
     secrets: [],
@@ -285,6 +288,9 @@ function migrateJob(job: any): Job | null {
   if (job.kind === 'craft' && !RECIPES.some((r) => r.id === job.recipe)) return null;
   if (job.kind === 'smelt') return { kind: 'craft', recipe: `smelt-${job.metal}`, t: 0 };
   if (job.kind === 'forge') return { kind: 'craft', recipe: job.part === 'nails' ? 'forge-nails' : 'forge-rivets', t: 0 };
+  // The Smelter and Sawyer chains became general make jobs (2026-11-29).
+  if (job.kind === 'chain' && job.chain === 'smelter') return { kind: 'chain', chain: 'make', item: `${job.metal}Bar` as ItemId, t: 0 };
+  if (job.kind === 'chain' && job.chain === 'sawyer') return { kind: 'chain', chain: 'make', item: 'planks', t: 0 };
   return job as Job;
 }
 
@@ -334,6 +340,8 @@ export function deserialize(raw: string): GameState | null {
       // Saves from before the Journal: start the tally from what's in the Storehouse, so quests don't start from zero.
       tally: data.tally ?? Object.fromEntries(Object.entries(migrateBank(data.bank ?? {})).map(([k, v]) => [k, Math.floor(v as number)])),
     };
+    // Saves with a chain running from before the Foreman's Office: they keep it, so the office counts as built.
+    if ((data.hirelings ?? []).some((h: any) => h.job?.kind === 'chain') && !out.projects.includes('foreman')) out.projects = [...out.projects, 'foreman'];
     // Saves from before exploration: count everything already reached as found.
     if (!data.discovered) out.discovered = migrateDiscoveries(out, (k) => levelFromXp(out.xp[k as SkillId] ?? 0), NODES);
     return out;

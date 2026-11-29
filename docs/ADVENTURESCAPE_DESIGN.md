@@ -67,7 +67,23 @@ Rungs 8 and 10 (levels 70 and 90) have no new metal; treat them as rows that reu
 - **Steel has no ore of its own.** A Steel bar is iron ore and coal (5 iron ore and 8 coal, as in the table), so iron ore stays in demand through the Steel age, the way copper and tin share one Bronze ore.
 - Each piece also costs 25% of the previous tier's bars for the same piece (not every lower tier), which keeps old metals in demand.
 - From Cobalt up, one gem per piece (Sapphire, Ruby, then Diamond at the top), with a pity counter.
-- A trial craft of the previous tier's full set unlocks each tier.
+- An **age project** unlocks each tier (below). It used to be forging the previous tier's full gear set.
+
+**Age projects (2026-11-29).** Each age opens with a big town project built from the current metal's bars and part, planks, bricks and crowns. Where the next age is somewhere new, the project is the way there. A gear set no longer opens anything: you forge gear to fight (it goes on by itself, see Combat) and to display in the Trophy Hall.
+
+| Opens | Project | Cost | Needs |
+|---|---|---|---|
+| Iron | The Smithy | 30 bronze bars, 40 rivets, 60 planks, 40 bricks, 100 stone | Smithing 8 |
+| Steel | The Blast Furnace | 400 crowns, 40 iron bars, 80 nails, 60 planks, 60 bricks | Smithing 18, Construction 10 |
+| Titanium | The River Bridge | 2,000 crowns, 40 steel bars, 60 hinges, 80 hardwood planks, 200 stone | Smithing 28, Construction 15, the crossing found |
+| Cobalt | The Island Ferry | 3,000 crowns, 40 titanium bars, 60 gears, 100 hardwood planks, 40 firebricks | Smithing 38, Construction 20, the island found |
+| Mithril | Stabilise the High Pass | 8,000 crowns, 40 cobalt bars, 60 bearings, 120 hardwood planks, 60 firebricks | Smithing 45, Construction 30 |
+
+- Each age's quest ends with its project. The project shows on the Town tab once its quest is current, and can be built once the quest's other steps are done. Building it finishes the quest (its crowns and story) and opens the next age.
+- Everything that checks an age (recipes, tools, hireling slots, roads, the Bunkhouse extension, retiring) checks the project. Saves call it a "trial" still, and older notes in this doc use "trial" for opening an age.
+- Old saves keep every age they've opened. If one opened an age the old way without building its project, the project can still be built, without the quest checks.
+- The High Pass is as far as this version goes. Mistmere and the Mithril age come next.
+- **Sim check (200 hours):** the Iron age opens around hour 9 (3.6 before), the Steel age at 22 to 33 (about 8), the bridge at 48 to 58 (41 to 48), the ferry at 86 to 104 (68 to 99), and the High Pass at about hour 198 to 206 in three of nine runs, later in the rest (the Cobalt set used to land at 149 to 206). The projects cost about twice what the sets did, which is the point. The High Pass uses hardwood rather than teak planks, because teak needs Woodcutting 45, which the scripted player only reaches after hour 200.
 
 Gathering the ore for a 10-bar piece takes about 0.4 hours at Titanium, 3.8 at Mithril and 103 at Orichalcum (one job, no bonuses, 85% efficiency).
 
@@ -247,7 +263,7 @@ Hireling rates of 25/28/30% correspond to roughly Leadership 30 to 50 plus Mento
 
 Crafting makes packs, cut gems and jewelry at the Bench. Its actions take 15 s × 1.2^(rung − 1).
 
-**The Bench comes in the Iron age** (4 iron bars, 30 planks, Construction 5), moved from Steel because the simulation showed packs arriving too late to pay back before Titanium. Crafting trains on silver jewelry from level 1 (1 silver bar each, at 4 actions' XP), so it isn't limited by how fast flax grows; cord can be spun at the Bench or the Plot. Silver (Mining 14, 2 ore + 1 charcoal a bar) and Gold (Mining 38, on the far bank, 2 ore + 2 coal a bar) are smelted at the Furnace. Sapphires drop on 1 in 40 actions at tier-3+ mining nodes from Mining 26, guaranteed by the 80th (pity counter), and are cut at Crafting 30. In v0.0.1 the Hauler's, Wayfarer's and Prospector's rings exist; Ruby and Diamond rings come with their gems.
+**The Bench comes in the Iron age** (4 iron bars, 30 planks, Construction 5), moved from Steel because the simulation showed packs arriving too late to pay back before Titanium. Crafting trains on silver jewelry from level 1 (1 silver bar each, at 4 actions' XP), so it isn't limited by how fast flax grows; cord can be spun at the Bench or the Plot. Silver (Mining 14, 2 ore + 1 charcoal a bar) and Gold (Mining 38, on the Saltreach, 2 ore + 2 coal a bar) are smelted at the Furnace. Sapphires drop on 1 in 40 actions at tier-3+ mining nodes from Mining 26, guaranteed by the 80th (pity counter), and are cut at Crafting 30. In v0.0.1 the Hauler's, Wayfarer's and Prospector's rings exist; Ruby and Diamond rings come with their gems.
 
 **Packs.**
 
@@ -295,18 +311,21 @@ The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds t
 |---|---|---|
 | 1 | Kettle Hollow | The quarry, clay bank, copper and tin, pine stand, shrimp shallows, quarry rats |
 | 2 | The Greyback Hills | Iron and silver, hill boars |
-| 3 | The Cinder Pits | Coal, the deep iron vein, the oak grove, the salmon run, pit wolves |
-| 4 | The Far Bank | Across the River Bridge: titanium, gold, goblins |
+| 3 | The Valley Head | The Cinder Pits coal seam, the deep iron vein, the oak grove, the salmon run, pit wolves |
+| 4 | The Saltreach | The river mouth, across the River Bridge and out of the valley: titanium in the sea cliffs, gold sands, dune goblins |
 | 5 | Bluewater Isle | By the Ferry: the black-rock cobalt seam, the teak forest, the tuna grounds, reef lurkers |
 
 Reserved for later ages: Mistmere, the Ashen Steps, Hollowcrown, Emberfall and the Last Seam.
 
-**Exploration.** At the start you know only the quarry, the clay bank and the pine stand in Kettle Hollow. Copper and tin are the first find (the First Forge quest's first step), and they always turn up on your first stretch. Explore is a job, opened from Agility in the skills list (or a gathering tab's "Something more…" row). Each stretch takes 1 minute in Kettle Hollow, 2 minutes in the Greyback Hills and 1.4× longer for each area further out. Each stretch finds the next thing in that area 1 time in 4, and the 6th stretch always does. It gives 10 trips' worth of Agility XP, so exploring is how Agility is mainly trained.
-- **Discoveries come in order:** each area's spots, its hunting ground, and two crossings. The Far Bank's first find is "a place to cross the river", which makes the River Bridge project appear. Its last is "an island on the horizon", which makes the Ferry appear.
-- **You only find what you could use (added 2026-11-28):** a spot once you have its level and building (the shrimp shallows after the Dock, iron at Mining 15), hunting grounds once you can fight there (the Yard from the Cinder Pits on), the crossing after the Steel trial and the island after Titanium. A further area opens once you've found something of your own in the one before. "Something more…" rows with an Explore button show only when there's something you could find; otherwise the row just says the level it needs.
+**Three bands (2026-11-29).** Areas 1 to 3 are **the valley**: home, on foot, short trips. Areas 4 and 5 are **the way out**, downriver to the sea: across the River Bridge to the Saltreach, then the Ferry to Bluewater Isle. Areas 6 and on are **the high country**, back up past the valley head into the mountains, starting with Mistmere. The Cinder Pits became the Valley Head (its coal seam keeps the name) and the Far Bank became the Saltreach, the river mouth, so an island past the reef makes sense.
+
+**Exploration.** At the start you know only the quarry, the clay bank and the pine stand in Kettle Hollow. Copper and tin are the first find (the First Forge quest's first step), and they always turn up on your first stretch. Explore is a job, opened from Agility in the skills list (or a gathering tab's "Something more…" row). Each stretch takes 1 minute in Kettle Hollow, 1.5 in the Greyback Hills and 2 at the valley head. Outside the valley it's 5 minutes on the Saltreach and 1.8× longer each area after (9 minutes on the Isle, 16 at Mistmere). Each stretch finds the next thing in that area 1 time in 4, and the 6th stretch always does. It gives 10 trips' worth of Agility XP, so exploring is how Agility is mainly trained.
+- **Discoveries come in order:** each area's spots, its hunting ground, and two crossings. The Saltreach's first find is "a place to cross the river", which makes the River Bridge project appear. Its last is "an island on the horizon", which makes the Ferry appear.
+- **You only find what you could use (added 2026-11-28):** a spot once you have its level and building (the shrimp shallows after the Dock, iron at Mining 15), hunting grounds once you can fight there (the Yard from the valley head on), the crossing after the Steel trial and the island after Titanium. A further area opens once you've found something of your own in the one before. "Something more…" rows with an Explore button show only when there's something you could find; otherwise the row just says the level it needs.
 - **Finding a spot doesn't unlock it.** Level, tool and project requirements still apply ("Coal seam · Needs Mining 20"), so exploring ahead lets you plan.
 - **The Ferry:** 2,500 crowns, 80 hardwood planks, 40 hinges, 30 titanium gears and 100 stone, at Construction 20. It uses no cobalt or teak, since those are on the island.
 - **Foraging (added 2026-11-29):** once an area has nothing new you could find, Explore there becomes Forage, and the job keeps going instead of stopping. Each stretch gives a fifth of a discovery stretch's Agility (2 actions' worth instead of 10, so it doesn't replace trips). In Kettle Hollow, 1 stretch in 2 turns up 2 to 4 wild berries, about 90 an hour. In every area, 1 stretch in 3 turns up 1 to 3 of an item from a spot you've found there, about 40 an hour, far below gathering. Finds go straight to the Storehouse and count against its caps.
+- **Expeditions (added 2026-11-29):** outside the valley, each stretch eats one piece of food from the Storehouse, the plainest first (wild berries, then dishes), so your best food stays for fighting. With no food, you can't explore there. Looking for the river crossing happens from the valley side and is free; the Saltreach becomes an expedition once the bridge is built.
 - **Hirelings don't explore.**
 - **Old saves** count every spot already reachable by level, every item held, and the crossings (after Steel and Titanium) as found.
 
@@ -419,20 +438,24 @@ The ten non-combat skills to 100 take about 885 active hours (Attack and Defence
 You gather into a pack, and when it is full you walk to the storehouse and back. Every raw item weighs 1 unit regardless of tier, so a pack is just an item count. Higher tiers come from areas further from home, so trips get longer while gathering gets slower.
 
 ```latex
-efficiency = \frac{fillTime}{fillTime + tripTime} \qquad fillTime = capacity \times 6 \times 1.2^{t-1} \qquad tripTime = 20 \times 1.55^{t-1}\ \text{seconds}
+efficiency = \frac{fillTime}{fillTime + tripTime} \qquad fillTime = capacity \times 6 \times 1.2^{t-1} \qquad tripTime = \begin{cases} 20 \times 1.3^{t-1} & t \le 3 \\ 88 \times 1.8^{t-4} & t \ge 4 \end{cases}\ \text{seconds}
 ```
 
-Simulation showed the first draft's trip growth (×1.4 per area) left even the starter satchel at 60% efficiency in the last area, so vehicles would never feel necessary. At ×1.55 each pack step is needed in turn.
+Trips are short in the valley (×1.3 an area) and jump when you leave it: the Saltreach is 2.6× the valley head, then ×1.8 an area (changed 2026-11-29 from ×1.55 everywhere). The valley is up to 30% quicker than before, and each age outside it needs the next vehicle.
 
-| Area (tier) | Satchel 20 | Backpack 40 | Pack frame 80 | Handcart 150 | Ox cart 500 | Wagon 1,500 |
-|---|---|---|---|---|---|---|
-| 1 | 86% | 92% | 96% | 98% | 99% | 100% |
-| 3 | 78% | 88% | 94% | 96% | 99% | 100% |
-| 5 | 68% | 81% | 90% | 94% | 98% | 99% |
-| 7 | 56% | 72% | 84% | 91% | 97% | 99% |
-| 10 | 37% | 55% | 71% | 82% | 94% | 98% |
+| Area (tier) | Trip | Satchel 20 | Backpack 40 | Pack frame 80 | Handcart 150 | Ox cart 500 | Wagon 1,500 |
+|---|---|---|---|---|---|---|---|
+| 1 | 20 s | 86% | 92% | 96% | 98% | 99% | 100% |
+| 3 | 34 s | 84% | 91% | 95% | 97% | 99% | 100% |
+| 4 | 88 s | 70% | 82% | 90% | 95% | 98% | 99% |
+| 5 | 2.7 min | 61% | 76% | 86% | 92% | 98% | 99% |
+| 6 | 4.8 min | 51% | 68% | 81% | 89% | 96% | 99% |
+| 8 | 15 min | 32% | 48% | 65% | 78% | 92% | 97% |
+| 10 | 50 min | 17% | 29% | 45% | 61% | 84% | 94% |
 
-- Pack needed to stay above 80%: Satchel for tiers 1–2, Backpack for 3–5, Pack frame for 6–8, Handcart for 9–10.
+- A satchel or backpack covers the valley. The Saltreach needs a backpack, Bluewater Isle a pack frame, Mistmere a Handcart, and the high country an Ox cart or an Outpost.
+- **Outposts (added 2026-11-29):** an expensive camp in an area outside the valley. Once built, trips there end at the Outpost (the valley head's 34 s walk) for you, your hirelings and your fights, and packs are left there. A paid crew carries the stock home, about 300 items an hour, as the Storehouse has room. The crew is paid each Morning, about a skilled hireling's wage (15 crowns a game day at the Saltreach, 30 on the Isle), and stops carrying if you can't pay. The Saltreach outpost costs 6,000 crowns, 80 hardwood planks, 40 hinges, 20 titanium bars and 30 firebricks at Construction 30; the Bluewater outpost costs 12,000 crowns, 60 teak planks, 40 bearings, 40 gears and 40 firebricks at Construction 40. Not built yet: outpost levels, and fell bear pelts to line them (Mithril age).
+- **Sim check (200 hours, with the new trips, expeditions and berry foraging):** the Titanium trial lands at hours 68 to 99, the Ferry at 94 to 138 and the Cobalt trial at 149 to 206, about where they were (150 to 208). The quicker valley pays for the longer trips outside it. The scripted player doesn't build Outposts yet.
 - Ox carts, wagons and caravans (4,000) are for hirelings and streaming income, where 94%+ efficiency is the goal.
 - Roads cut round-trip time by 1% per level, capped at −25% per area. Waystations are rare, expensive local stashes that shorten trips.
 - Offline, trips are simulated as whole fill-plus-trip cycles.
@@ -561,7 +584,7 @@ Each level is paid in items of tier T(n) and of every lower tier, with the lower
 |---|---|---|---|
 | Trophy Hall | 1,000 crowns, 40 planks, 80 stone, 20 bricks | 5 | Display each metal's full gear set (1,000 crowns and the four pieces per set). Cosmetic: a record of what you've earned. |
 | Market Hall | 1,500 crowns, 60 planks, 100 stone, 30 nails, 40 bricks | 10 | Every Morning one commission is a rush order: 1.5× reward, gone at Evening. |
-| River Bridge | 2,000 crowns, 60 hardwood planks, 30 hinges, 60 nails, 150 stone | 15 | Opens the far bank (area 4 and beyond), where Titanium ore is. Mining 30 is still needed. |
+| River Bridge | 2,000 crowns, 60 hardwood planks, 30 hinges, 60 nails, 150 stone | 15 | Opens the Saltreach (area 4 and beyond), where Titanium ore is. Mining 30 is still needed. |
 | Bunkhouse | 3,000 crowns, 40 hardwood planks, 24 hinges, 30 firebricks, 100 stone | 20 | Lodges hirelings 3 to 5 (level 1 opens slot 3; levels 2 and 3 come later). |
 
 - **Rerolling a commission** costs 10% of its reward and replaces it with a new one.
@@ -587,8 +610,8 @@ Hirelings are the game's parallel income: you still do one job at a time, and ea
 | Slot | Achievement | Leadership | Hiring fee | Lodging | Expected around |
 |---|---|---|---|---|---|
 | 1 | First Deal (deliver a commission) | 2 | 400 crowns | Inn level 1 | Late Bronze age (about hour 8 to 12) |
-| 2 | Iron trial | 12 | 1,000 crowns | Inn level 3 | Iron age (about hour 28 to 38) |
-| 3 | Titanium trial | 30 | 3,000 crowns | Bunkhouse | Titanium age (about hour 111 to 193) |
+| 2 | Steel age (the Blast Furnace) | 12 | 1,000 crowns | Inn level 3 | Steel age (about hour 29 to 36) |
+| 3 | Cobalt age (the Island Ferry) | 30 | 3,000 crowns | Bunkhouse | Cobalt age (about hour 103 to 128) |
 | 4 | Journeyman (five skills at 50) | 50 | 12,000 crowns | Bunkhouse level 2 | Mithril |
 | 5 | Mithril trial | 70 | 25,000 crowns | Bunkhouse level 3 | Adamantine |
 
@@ -618,16 +641,20 @@ Hirelings are the game's parallel income: you still do one job at a time, and ea
 - **No levels:** they never get the yield bonus from skill levels, and they train none of your skills. Their work trains Leadership instead.
 - **Offline:** they work while you're away, up to the same offline limit as you.
 
-**Chains.** From Leadership 10, a hireling can run a whole production chain instead of one job. They do whichever step is short, nearest the finished good first, and keep going when one input runs out, which is what single jobs can't do while you're away.
+**Make jobs and the Foreman's Office (changed 2026-11-29).** Before the office, a hireling works the one step you pick (smelt bronze bars, burn charcoal) and stops when its inputs run out. **The Foreman's Office** is a small town project at Leadership 10 (600 crowns, 60 planks, 40 bricks, 40 rivets, Construction 5). Once it's built, every cooking and crafting job in the job picker is a **make job**: the hireling works back from the product and does whichever step is short, ore to bars, logs to charcoal and planks, bars to parts and gear, until the stock you set.
 
-| Chain | Steps | Stops at |
-|---|---|---|
-| Kitchen hand | tend the farm, fish, cook the lowest dish (needs the Kitchen) | about a day of meals for the crew (20 + 10 per hireling) |
-| Smelter (pick a metal) | gather ore, make fuel (chop and burn charcoal, or mine coal from Steel), smelt | 100 bars |
-| Sawyer | chop softwood, saw planks | 200 planks |
+| Job | Stops at (default; change it on the crew card) |
+|---|---|
+| Bars and parts | 100 |
+| Planks | 200 |
+| Gear | 5 |
+| Dishes | 50 |
+| Kitchen hand (needs the Kitchen) | about a day of meals for the crew (20 + 10 per hireling) |
 
-- Chained hirelings work 10% slower (walking between stations, swapping tools), so a specialist you reassign by hand is still best while you're watching; a chain is best when you check in every few hours.
-- Tested (`tests/chains.test.ts`): with plentiful inputs a Smelter makes 0.9× a specialist's bars. Starting from nothing over 24 hours with check-ins every 2 hours, a Smelter makes 1.53× the bars of a hireling you reassign by hand each check-in.
+- There's no slowdown any more: a make job is just how hirelings work once there's a foreman. (Chains used to work 10% slower.)
+- A make job waits, rather than stalls, when something it needs can only be found, not made: a gem that only drops, or a locked recipe.
+- The old Smelter and Sawyer chains load as make jobs (bars and planks), and a save that had any chain running counts the office as built.
+- Tested (`tests/chains.test.ts`): with plentiful inputs a make job matches a specialist's pace. From nothing, a hireling makes five bronze swords (ore, logs, charcoal, bars, swords) and stops. Over 24 hours with check-ins every 2 hours, a make job beats reassigning by hand.
 - With a Kitchen hand feeding the crew, the 8-seed food comparison matches doing it yourself (Titanium trial 110.9 hours, third hireling 171.3, against 106.8 and 172.7) without spending your own time, at the cost of that hireling's mining.
 
 **Wages and upkeep**
@@ -658,7 +685,7 @@ Each level adds +0.1 points to every hireling's rate (+9.8 at 99), and Leadershi
 | First Deal | Deliver a commission | 50 |
 | Regular Supplier | Deliver 25 commissions | 300 |
 | Trusted Name | Deliver 250 commissions | 3,000 |
-| Bronze trial, Iron trial, … | Forge each metal's full gear set | 100 × 2^(rung − 1) |
+| Iron age, Steel age, … | Build each age's project | 100 × 2^(rung − 1) |
 | Builder | Build the Inn | 50 |
 | Sawyer | Saw 1,000 planks | 200 |
 | Long Haul | Walk 1,000 trips | 300 |
@@ -801,7 +828,7 @@ hitChance = \frac{accuracy}{accuracy + theirDefence} \qquad maxHit = \lfloor 1 +
 
 A hit does 1 to max hit damage, evenly spread. `power(t) = 1.15^(t−1)` is the metal power from Tiers. Armour is the sum of each piece's power times its share: body 50%, shield 30%, helm 20%, so a full set of one metal scores that metal's power.
 
-**Gear needs levels.** Wielding a weapon needs Attack at its metal's unlock level, and wearing armour needs Defence at that level (Bronze 1, Iron 10, Steel 20 and so on). The gear sets you already forge become the combat gear, and the Gear enchantment (+25% weapon and armour power) and the Warrior's Ring (+4% melee damage) start to matter.
+**Gear needs levels.** Wielding a weapon needs Attack at its metal's unlock level, and wearing armour needs Defence at that level (Bronze 1, Iron 10, Steel 20 and so on). **Gear goes on by itself (2026-11-29):** in each slot you wear the best metal you own and have the level for, with a log line ("You put on your iron body."). A piece you make before you have the level waits in the Storehouse and goes on when you reach it; the one it replaces goes back to the Storehouse. The gear sets you already forge become the combat gear, and the Gear enchantment (+25% weapon and armour power) and the Warrior's Ring (+4% melee damage) start to matter.
 
 **XP.** Every point of damage gives `0.46 × 1.25^(area−1)` XP. Trained on its own, one combat skill reaches level 100 in about 80 hours. That's between gathering (57 h) and Cooking (96 h). Attack and Defence add about 160 hours to a full run, and Strength, which gathering already takes to the mid 80s, finishes in a few more.
 
@@ -828,7 +855,7 @@ A hit does 1 to max hit damage, evenly spread. `power(t) = 1.15^(t−1)` is the 
 | 9 | 85 | 321 | 13 | 33 s | 59 | 9 |
 | 10 | 95 | 380 | 14 | 36 s | 48 | 8 |
 
-Kills and food an hour include walking and eating, at 85% efficiency, with a 50-slot pack and the best dish your Cooking allows. Enemy names and looks are still to be written; they should fit each area (the quarry, the river, the far bank and so on).
+Kills and food an hour include walking and eating, at 85% efficiency, with a 50-slot pack and the best dish your Cooking allows. Enemy names and looks are still to be written; they should fit each area (the quarry, the river, the Saltreach and so on).
 
 **Fighting up or down.** One area above your level gives about 10% to 15% more XP an hour for 40% to 80% more food. One area below costs XP and saves food. Two areas up early is how you get knocked out. Gear one metal behind costs about 15% damage, matching the metal power curve.
 
@@ -851,7 +878,7 @@ Nothing new to gather or sell is added.
 | 1 | Quarry rat | Bones | Grind into bonemeal at the Plot (Farming). A bed planted with bonemeal yields 13 instead of 12. On by default; toggle in Farming. |
 | 2 | Hill boar | Boar hide | Tan into leather at the Bench (Crafting 10). Leather straps on your pack give +2% carry each, up to 5 (+10%). Strap n + 1 costs 5(n + 1) leather and 4 cord and needs Crafting 15 + 5n, so 75 leather in all. |
 | 3 | Pit wolf | Wolf fang | A fortified brew (Herblore) uses a fifth of a fang and makes 25% more doses. |
-| 4 | Far-bank goblin | Goblin ear | The Fury potion buff: +1% to +5% accuracy and max hit by tier. It drains doses like the other buffs plus one goblin ear every 5 minutes. |
+| 4 | dune goblin | Goblin ear | The Fury potion buff: +1% to +5% accuracy and max hit by tier. It drains doses like the other buffs plus one goblin ear every 5 minutes. |
 
 At about 15 signature drops an hour, an hour of fighting goblins keeps Fury running for about an hour, and the 75 leather for all five straps takes about 5 hours of boars.
 
@@ -873,7 +900,7 @@ At about 15 signature drops an hour, an hour of fighting goblins keeps Fury runn
 - **Result:** the Training Yard lands around hour 115, Attack 10 around hour 170, and combat level 20 by hour 200 with about 7 hours of fighting and 6 of cooking. Strength from gathering alone is 28 to 31 by hour 200, so a new fighter hits harder than their Attack suggests. That's intended. The other runs' milestones (hirelings, trials, projects) are unchanged.
 - **Still open:** hirelings eat 450 to 500 meals by hour 200 and compete with combat for dishes. The farm pool loses more to its cap now (about 22,000 to 28,000 items over 200 hours), which the overflow altar and Storehouse levels absorb.
 
-**In v0.0.1** areas 1 to 4 are open: the Quarry rat, Hill boar, Pit wolf and Far-bank goblin (across the River Bridge). You bring up to half your pack in your best dishes. The engine's kill rates land close to the sim (136 kills an hour in area 2 against 133, before the food retune). Strength's +0.5% carry per level is live too.
+**In v0.0.1** areas 1 to 4 are open: the Quarry rat, Hill boar, Pit wolf and dune goblin (across the River Bridge). You bring up to half your pack in your best dishes. The engine's kill rates land close to the sim (136 kills an hour in area 2 against 133, before the food retune). Strength's +0.5% carry per level is live too.
 
 **Later.** Hooks only for now:
 
@@ -905,7 +932,7 @@ Steps stay on the main line (soft gates). In the sim the quests cost a little ti
 | 1 | Quarry and Pines | Catch shrimp in a frenzy | Every trip 2% shorter |
 | 2 | The Hills | Mine in the hills while a tinker is in town | Gathering 1% heavier |
 | 3 | The Coal Pits | Find a sapphire in the coal pits | 1% more XP in every skill |
-| 4 | The Far Bank | Win a fight there during a storm | Hirelings +1 point of rate |
+| 4 | The Saltreach | Win a fight there during a storm | Hirelings +1 point of rate |
 | 5 | The Deep Caves | Find a ruby in the deep caves | Gems 10% more often |
 
 **Research.** Named upgrades bought with crowns and materials, in the Kittens style. Each shows up once its gate is met (a skill level, Leadership or commissions delivered), and the next locked one is hinted at. All are small and additive:
@@ -946,7 +973,7 @@ Steps stay on the main line (soft gates). In the sim the quests cost a little ti
 | Moonpearls | 1 catch in 400 during a night frenzy | 1 in 40; each is a Moonpearl in the Storehouse |
 
 Each goblin-mail stash is worth 2% of the crowns you've earned from commissions this run (at least 25), so it stays a decent chunk at any stage without being silly.
-| Goblin mail | 1 far-bank goblin kill in 3,000: a badly spelled letter to a stash | 1 in 300: another letter |
+| Goblin mail | 1 dune goblin kill in 3,000: a badly spelled letter to a stash | 1 in 300: another letter |
 
 **Training trade-off: drop as you go.** Each gathering tab has a Haul / Drop toggle. Dropping means you never fill your pack and never walk home, so all your time goes into gathering. You get more XP an hour, especially in far areas where trips are long, but nothing to keep. Your gathering still counts for quests and diaries, and gems still drop. This is the RuneScape "power-mining" choice. Other trade-offs already in the game:
 - The deep iron vein (tier-3 XP, slower ore) against the iron vein.

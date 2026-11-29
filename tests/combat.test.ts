@@ -263,3 +263,28 @@ describe('Early combat', () => {
     expect(restRate(s)).toBeCloseTo(2 * REST_HP_PER_S, 9);
   });
 });
+
+describe('Gear goes on by itself', () => {
+  it('a new piece is worn at once if you have the level, and waits in the Storehouse until you do', async () => {
+    const { setJob, tick, addXp } = await import('../src/core/engine');
+    const { xpForLevel } = await import('../src/core/formulas');
+    const s = newGame(0);
+    s.buildings = { furnace: true, anvil: true };
+    s.trials = ['bronze']; // the Iron age is open
+    s.xp.smithing = 1e7;
+    s.bank = { bronzeBar: 20, ironBar: 20 };
+    setJob(s, { kind: 'craft', recipe: 'gear-bronze-body', t: 0 });
+    for (let t = 0; t < 600 && !s.equip.Body; t++) tick(s, 1);
+    setJob(s, null);
+    expect(s.equip.Body).toBe('bronze');
+    expect(s.log.some((l) => l.msg === 'You put on your bronze body.' || /You put on your bronze/.test(l.msg))).toBe(true);
+    setJob(s, { kind: 'craft', recipe: 'gear-iron-body', t: 0 });
+    for (let t = 0; t < 600 && (s.bank.ironBody ?? 0) < 1; t++) tick(s, 1);
+    setJob(s, null);
+    expect(s.equip.Body).toBe('bronze'); // Defence 1: the iron one waits
+    expect(s.bank.ironBody).toBe(1);
+    addXp(s, 'defence', xpForLevel(10) - s.xp.defence + 1);
+    expect(s.equip.Body).toBe('iron'); // on at Defence 10
+    expect(s.bank.bronzeBody).toBe(1); // the old one goes back to the Storehouse
+  });
+});

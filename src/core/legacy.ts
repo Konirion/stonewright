@@ -91,7 +91,7 @@ export const strongroomCost = (n: number): { crowns: number; items: Partial<Reco
 });
 export function strongroomLock(s: GameState): string | null {
   if (!hasHeirloom(s, 'strongroom')) return 'Needs the Strongroom deed (Legacy)';
-  if (!s.trials.includes('titanium')) return 'Needs the Titanium trial';
+  if (!s.trials.includes('titanium')) return 'Needs the Island Ferry';
   if (s.strongroom >= STRONGROOM_MAX) return 'As big as it gets';
   return null;
 }

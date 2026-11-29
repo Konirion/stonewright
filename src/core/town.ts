@@ -1,9 +1,10 @@
 // Calendar, item values, the commission board and the Inn. No DOM.
 // Design doc: "Town: calendar, commissions and crowns".
-import { ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, INN_MAX_SLOT_LEVELS, PLANT_SECONDS, ITEMS, ItemId, METALS, NODES, PROJECTS, ProjectId, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
-import { addLeadership, addXp, canAfford, have, hirelingRate, hirelingRateFor, level, log, pay, tick } from './engine';
+import { ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, INN_MAX_SLOT_LEVELS, PLANT_SECONDS, ITEMS, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
+import { addLeadership, addXp, canAfford, have, hirelingRate, hirelingRateFor, leadershipLevel, level, log, pay, tick } from './engine';
+import { haulOutposts, payOutposts } from './outposts';
 import { checkAchievements, checkApplicant, payWages } from './hirelings';
-import { checkDiaries, checkQuests, eventOn, researchAmount, rollMorning, season } from './journal';
+import { QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmount, rollMorning, season, stepDone } from './journal';
 import { legacyOffline } from './legacy';
 import { BASE_ACTION, OFFLINE_LIMIT_S, actionTime, foodPerFish, rungForLevel, xpPerAction } from './formulas';
 import { Commission, GameState } from './state';
@@ -238,11 +239,23 @@ export function projectLock(s: GameState, id: ProjectId): string | null {
   const p = projectById(id);
   if (s.projects.includes(id)) return 'Built';
   if (p.discovery && !s.discovered.includes(p.discovery)) return 'Not found yet: keep exploring';
-  if (p.requires && !s.projects.includes(p.requires)) return `Needs the ${projectById(p.requires).name}`;
-  if (p.trial && !s.trials.includes(p.trial)) return `Needs the ${p.trial[0].toUpperCase()}${p.trial.slice(1)} trial`;
+  if (p.requires && !s.projects.includes(p.requires)) return `Needs ${projectRef(projectById(p.requires))}`;
+  if (p.trial && !s.trials.includes(p.trial)) return `Needs ${projectRef(ageProject(p.trial))}`;
+  if (p.gate && !s.trials.includes(p.gate)) { // (an old save may have opened the age the old way, by forging a set)
+    // An age project comes when its age does: after the one before, and once its quest's other steps are done.
+    const q = QUESTS.find((x) => x.metal === p.gate)!;
+    if (currentQuest(s) !== q) return `Needs ${projectRef(ageProject(QUESTS[QUESTS.indexOf(q) - 1].metal))}`;
+    const left = q.steps.filter((st) => !st.gate && !stepDone(s, st)).length;
+    if (left) return `Finish ${q.name} first (${left} step${left === 1 ? '' : 's'} left)`;
+  }
+  if (p.smithing && level(s, 'smithing') < p.smithing) return `Needs Smithing ${p.smithing}`;
+  if (p.leadership && leadershipLevel(s) < p.leadership) return `Needs Leadership ${p.leadership}`;
   if (level(s, 'construction') < p.construction) return `Needs Construction ${p.construction}`;
   return null;
 }
+
+/** The project that opens the age after `metal`. */
+export const ageProject = (metal: string): ProjectDef => PROJECTS.find((p) => p.gate === metal)!;
 
 export function buildProject(s: GameState, id: ProjectId): string | null {
   const lock = projectLock(s, id);
@@ -254,7 +267,8 @@ export function buildProject(s: GameState, id: ProjectId): string | null {
   s.projects.push(id);
   // Town projects are the biggest builds: 50 actions' Construction XP at the project's level.
   addXp(s, 'construction', 50 * xpPerAction(rungForLevel(p.construction)));
-  log(s, `The town finished the ${p.name}. ${p.desc}`);
+  log(s, `The town finished ${projectRef(p)}. ${p.desc}`);
+  if (p.gate) checkQuests(s); // finishes the quest and opens the next age
   checkAchievements(s);
   return null;
 }
@@ -262,7 +276,7 @@ export function buildProject(s: GameState, id: ProjectId): string | null {
 /** Roads: a levelled town build (Cobalt age), -1% trip time per level for you and your hirelings. */
 export function roadLock(s: GameState): string | null {
   if (s.roads >= ROADS_MAX) return 'Every road is paved';
-  if (!s.trials.includes('titanium')) return 'Needs the Titanium trial (roads need Cobalt bearings)';
+  if (!s.trials.includes('titanium')) return 'Needs the Island Ferry (roads need cobalt bearings)';
   if (level(s, 'construction') < ROADS_CONSTRUCTION) return `Needs Construction ${ROADS_CONSTRUCTION}`;
   return null;
 }
@@ -284,7 +298,6 @@ export function buildRoad(s: GameState): string | null {
 export function trophyLock(s: GameState, metal: string): string | null {
   if (!s.projects.includes('trophyHall')) return 'Needs the Trophy Hall';
   if (s.trophies.includes(metal)) return 'On display';
-  if (!s.trials.includes(metal)) return `Needs the ${METALS.find((m) => m.id === metal)!.name} trial`;
   const missing = GEAR_PIECES.filter((p) => have(s, gearItem(metal as 'bronze', p.slot)) < 1);
   if (missing.length) return `Needs one of each piece (missing ${missing.map((p) => p.slot.toLowerCase()).join(', ')})`;
   if (s.crowns < TROPHY_CROWNS) return `Needs ${TROPHY_CROWNS.toLocaleString()} crowns`;
@@ -344,6 +357,7 @@ export function advance(s: GameState, dt: number): void {
   while (dt > 1e-9 && guard++ < 100_000) {
     const step = Math.min(dt, REFRESH_S - (s.time % REFRESH_S));
     tick(s, step);
+    haulOutposts(s, step);
     s.time += step;
     s.farmTime += step;
     dt -= step;
@@ -357,6 +371,7 @@ export function advance(s: GameState, dt: number): void {
         s.crowns += taproomIncome(s) * (eventOn(s, 'caravan') ? 2 : 1) * (season(s) === 'Winter' ? 1.5 : 1);
         rollMorning(s, rng(s.seed ^ Math.imul(d + 1, 40503)));
         payWages(s);
+        payOutposts(s);
       }
       s.wageDay = day;
     }
