@@ -1,0 +1,97 @@
+// The Journal tab: quests, diaries, research, secrets, Legacy and achievements.
+import { gi } from './icons';
+import { METALS, NODES, SKILLS } from '../core/data';
+import { canAfford, nodeLock } from '../core/engine';
+import { ACHIEVEMENTS } from '../core/hirelings';
+import { DIARIES, QUESTS, RESEARCH, SECRETS, Step, currentQuest, diaryDone, questDone, researchLock, researched, stepDone } from '../core/journal';
+import { HEIRLOOMS, hasHeirloom, keepBookCost, legacyBonus, retireLock, retirePoints } from '../core/legacy';
+import { btn, costHtml, fmt, section } from './helpers';
+import { achievementShown, nc, nt } from './reveals';
+
+import { state } from './store';
+export const stepRow = (st: Step): string => {
+  const [cur, goal] = st.progress(state);
+  const done = cur >= goal;
+  return `<div class="step${done ? ' done' : ''}">${done ? '✓' : '·'} ${st.label}${done || goal <= 1 ? '' : ` <span class="meta">${fmt(Math.min(cur, goal))} / ${fmt(goal)}</span>`}</div>`;
+};
+
+/** The Journal: the quest you're on, area diaries, research, secrets and achievements. */
+export function renderJournal(): string {
+  const q = currentQuest(state);
+  const quest = q
+    ? `<div class="row active"><div><div class="name">${gi('quest')} ${q.name}</div><div class="meta">${q.intro}</div>${q.steps.map(stepRow).join('')}
+        <div class="meta">${METALS[METALS.findIndex((m) => m.id === q.metal) + 1] ? `Finishing it unlocks ${METALS[METALS.findIndex((m) => m.id === q.metal) + 1].name}.` : 'This is the last quest in this version.'}</div></div></div>`
+    : '<p class="hint">Every quest in this version is done.</p>';
+  const finished = QUESTS.filter((x) => questDone(state, x));
+  const done = finished.length ? section('quests-done', `Completed quests (${finished.length})`, finished.map((x) => `<div class="row done"><div><div class="name">${gi('quest')} ${x.name}</div><div class="meta">${x.outro}</div></div><span class="good">Done</span></div>`).join(''), false) : '';
+  // Diaries: only for areas you've reached (you can gather there).
+  const reached = Math.max(1, ...NODES.filter((n) => !nodeLock(state, n)).map((n) => n.rung));
+  const diaries = DIARIES.filter((d) => d.area <= reached).map((d) => {
+    const fin = diaryDone(state, d.area);
+    return `<div class="row${fin ? ' done' : ''}"><div><div class="name">${gi('map')} ${d.name}</div>
+      ${fin ? `<div class="meta good">${d.reward}</div>` : `${d.tasks.map(stepRow).join('')}<div class="meta">Finishing it gives a small bonus everywhere.${retirementKnown() ? ' You keep it when you retire.' : ''}</div>`}</div>${fin ? '<span class="good">Done</span>' : ''}</div>`;
+  }).join('');
+  // Research: what you can study now, plus a hint that there's more.
+  const open = RESEARCH.filter((r) => !researched(state, r.id) && stepDone(state, r.gate));
+  const locked = RESEARCH.filter((r) => !researched(state, r.id) && !stepDone(state, r.gate));
+  const studied = RESEARCH.filter((r) => researched(state, r.id));
+  const research = open.map((r) => {
+    const ok = !researchLock(state, r) && state.crowns >= r.crowns && canAfford(state, r.items);
+    return `<div class="row${nc(`study:${r.id}`)}"><div><div class="name">${gi('book')} ${r.name}${nt(`study:${r.id}`)}</div><div class="meta">${r.desc}</div>
+      <div class="cost"><span class="${state.crowns < r.crowns ? 'short' : ''}">${fmt(r.crowns)} crowns</span>, ${costHtml(r.items)}</div></div>${btn(`study:${r.id}`, 'Study', { disabled: !ok, primary: ok })}</div>`;
+  }).join('') + (locked.length ? `<div class="row unknown"><div><div class="name">${gi('unknown')} More to learn</div><div class="lock">Next: ${locked[0].gate.label}</div></div></div>` : '')
+    + (studied.length ? section('studied', `Studied (${studied.length})`, studied.map((r) => `<div class="row done"><div><div class="name">${gi('book')} ${r.name}</div><div class="meta">${r.desc}</div></div></div>`).join(''), false) : '');
+  const secrets = state.secrets.length
+    ? `<div class="section-label">Secrets (${state.secrets.length} found)</div>${state.secrets.map((id) => `<div class="row done"><div><div class="name">${gi('sparkle')} ${SECRETS[id].name}${(state.tally[`secret:${id}`] ?? 1) > 1 ? ` ×${state.tally[`secret:${id}`]}` : ''}</div><div class="meta">${SECRETS[id].text}</div></div></div>`).join('')}`
+    : '';
+  return `<div class="rows"><div class="section-label">Quest</div>${quest}${done}
+    <div class="section-label">Area diaries</div>${diaries}
+    ${open.length || studied.length ? `<div class="section-label">Research</div>${research}` : ''}${secrets}
+    ${renderLegacy()}
+    ${ACHIEVEMENTS.some(achievementShown) ? section('achievements', `Achievements (${state.achievements.length} done)`, renderAchievements(), false) : ''}</div>`;
+}
+
+/** Retiring is mentioned only once you could retire (after Down the Vein) or already have. */
+export const retirementKnown = (): boolean => !retireLock(state) || state.legacy.retirements > 0;
+
+/** Legacy: points held (the bonus), heirlooms and kept books to spend them on, masteries, and Retirement. */
+export function renderLegacy(): string {
+  const L = state.legacy;
+  const pts = retirePoints(state);
+  const lock = retireLock(state);
+  if (!retirementKnown()) return '';
+  const pct = (b: number) => `+${Math.round(b * 100)}%`;
+  const after = 0.04 * Math.sqrt(L.held + pts.total);
+  const heir = HEIRLOOMS.map((h) => {
+    const own = hasHeirloom(state, h.id);
+    return `<div class="row${own ? ' done' : ''}"><div><div class="name">${gi('heirloom')} ${h.name}</div><div class="meta">${h.desc}</div></div>
+      ${own ? '<span class="good">Yours</span>' : btn(`heir:${h.id}`, `${h.cost} Legacy`, { disabled: L.held < h.cost })}</div>`;
+  }).join('');
+  const books = RESEARCH.filter((r) => researched(state, r.id) && !L.keptResearch.includes(r.id)).map((r) =>
+    `<div class="row"><div><div class="name">${gi('books')} Keep ${r.name} for good</div><div class="meta">Known at the start of every future run.</div></div>${btn(`keepbook:${r.id}`, `${keepBookCost(r.id)} Legacy`, { disabled: L.held < keepBookCost(r.id) })}</div>`).join('');
+  const kept = L.keptResearch.length ? `<div class="meta">In the family library: ${L.keptResearch.map((id) => RESEARCH.find((r) => r.id === id)!.name).join(', ')}.</div>` : '';
+  const mast = L.masteries.length ? `<div class="meta good">Mastered: ${L.masteries.map((k) => SKILLS.find((x) => x.id === k)!.name).join(', ')}.</div>` : '';
+  const retireRow = `<div class="row"><div><div class="name">${gi('candle')} Retire</div>
+      <div class="meta">Hand the forge to an apprentice and start again. Skills, items, buildings, hirelings and town reset; diaries, secrets, achievements, masteries and Legacy stay.</div>
+      <div class="meta">Retiring now earns <strong>${pts.total} Legacy</strong> (${pts.xp} for XP, ${pts.ages} for ages, ${pts.diaries} for diaries, ${pts.achievements} for achievements). Your bonus would go to ${pct(after)}.</div>
+      ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn('retire', 'Retire…', { disabled: !!lock })}</div>`;
+  return `<div class="section-label">Legacy</div>
+    <div class="board-head"><span>${gi('candle')} ${L.held} Legacy held · ${pct(legacyBonus(state))} to XP and speed</span><span class="meta">${L.retirements} retirement${L.retirements === 1 ? '' : 's'}</span></div>
+    <p class="hint">Points you hold make every run faster. Spending them buys a better start, but lowers the bonus.</p>${mast}${kept}
+    ${retireRow}${section('heirlooms', 'Heirlooms', heir + books, false)}`;
+}
+
+export function renderAchievements(): string {
+  const shown = ACHIEVEMENTS.filter(achievementShown);
+  const rows = shown.map((a) => {
+    const done = state.achievements.includes(a.id);
+    const [cur, goal] = a.progress(state);
+    const pct = Math.min(100, (cur / goal) * 100);
+    return `<div class="row${done ? ' done' : ''}${nc(`ach:${a.id}`)}"><div><div class="name">${done ? gi('trophy') : '·'} ${a.name}${nt(`ach:${a.id}`)}</div>
+      <div class="meta">${a.desc}</div>
+      ${done ? '' : `<div class="bar ach"><i style="width:${pct}%"></i></div><div class="meta">${fmt(Math.min(cur, goal))} / ${fmt(goal)}</div>`}</div>
+      ${done ? '<span class="good">Done</span>' : ''}</div>`;
+  }).join('');
+  const hidden = ACHIEVEMENTS.length - shown.length;
+  return `<div class="rows">${rows}${hidden ? '<p class="hint">More appear as you make a start on them.</p>' : ''}</div>`;
+}

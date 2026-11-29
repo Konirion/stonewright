@@ -1,0 +1,232 @@
+// The current job: its panel, the phone top bar, the clock and the header line, and the away summary.
+import { playerJobs } from '../core/skillinfo';
+import { gi, ic } from './icons';
+import type { GameState } from '../core/state';
+import { jobRunway, type Runway } from '../core/forecast';
+import { outpostAt } from '../core/outposts';
+import { HANDCART, ENCHANT_TARGETS, BUFFS, BuffId, RINGS, BUILDINGS, Cost, ITEMS, itemName, ItemId, PACKS, SKILLS } from '../core/data';
+import { youHaveCart, gatherTime, gatherYield, have, tripFor, level, nodeById, packCapacity, packCount, recipeById } from '../core/engine';
+import { calendar, catchUp, offlineLimit } from '../core/town';
+import { EVENTS, SEASON_TEXT, eventOn, researched, season } from '../core/journal';
+import { areaPlace, areaTo, discovered, exploredCount, foraging } from '../core/explore';
+import { canFight, foeOf, enemyByArea, foodIn, maxHp } from '../core/combat';
+import { PHASE_ICON, btn, dur, fmt, hrs, ordered } from './helpers';
+
+import { POOL_NAMES, setBanner, state, ui } from './store';
+import { crewStatus } from './tab-crew';
+/** A short pointer at what to do next; vague on purpose. */
+export function nextGoal(): string | null {
+  const b = state.buildings;
+  const need = (c: Cost) => ordered(c)
+    .map(([k, v]) => `${ITEMS[k].name.toLowerCase()} ${fmt(Math.min(have(state, k), v))}/${fmt(v)}`).join(', ');
+  if (!b.furnace) return `Build a Furnace: ${need(BUILDINGS.find((x) => x.id === 'furnace')!.cost)}.`;
+  if (!b.sawpit) return 'Build a Sawpit so you can saw planks.';
+  if (!discovered(state, 'bronzeOre')) return 'Explore Kettle Hollow (tap Agility) to find copper and tin.';
+  if (!b.anvil) return 'Burn some logs into charcoal, smelt a few Bronze bars, and build an Anvil.';
+  if (state.tools.pickaxe.tier < 1) return 'Forge a Bronze pickaxe.';
+  // Something new you could use, waiting to be found close to home.
+  if (b.dock && !discovered(state, 'shrimp')) return 'Explore Kettle Hollow for somewhere to fish.';
+  if (canFight(state) && !discovered(state, 'enemy:1')) return 'Explore Kettle Hollow for something to fight.';
+  if (!state.trials.includes('bronze')) return 'Build the Smithy (Town tab) to open the Iron age.';
+  if (state.stats.commissions === 0) return 'Someone in town wants your work. Deliver a commission.';
+  if (state.inn < 1) return 'Build the Inn.';
+  if (!state.hirelings.length) return 'Save some crowns. Someone may come asking for work.';
+  if (!state.trials.includes('iron')) return 'Build the Blast Furnace (Town tab) to open the Steel age.';
+  if (!b.plot) return 'Build the Farm (Camp tab) and grow some crops.';
+  if (!state.trials.includes('steel')) return 'Build the River Bridge (Town tab) to leave the valley.';
+  if (!state.projects.includes('bridge')) return 'The Saltreach is across the river. The town needs a bridge.';
+  if (!state.trials.includes('titanium')) return 'Build the Island Ferry (Town tab) to open the Cobalt age.';
+  if (!state.trials.includes('cobalt')) return discovered(state, 'island') ? 'Mine cobalt on Bluewater Isle and stabilise the High Pass (Town tab).' : 'Explore the Saltreach: sailors say there is an island out past the reef.';
+  return null;
+}
+export function offlineCatchUp(now = Date.now()): void {
+  const before = { crowns: state.crowns, lost: state.lostToCap, altar: state.altarItems, bank: { ...state.bank }, lv: Object.fromEntries(SKILLS.map((s) => [s.id, level(state, s.id)])) };
+  const awayS = (now - state.lastTick) / 1000;
+  const sim = catchUp(state, now);
+  if (sim < 60) return;
+  const gains = (Object.keys(ITEMS) as ItemId[])
+    .map((k) => [k, have(state, k) - (before.bank[k] ?? 0)] as const)
+    .filter(([, d]) => Math.abs(d) >= 1)
+    .map(([k, d]) => `${d > 0 ? '+' : ''}${fmt(d)} ${itemName(k, Math.abs(Math.floor(d))).toLowerCase()}`);
+  const lvls = SKILLS.filter((s) => level(state, s.id) > before.lv[s.id]).map((s) => `${s.name} ${level(state, s.id)}`);
+  const capped = awayS > offlineLimit(state) ? ` (away ${dur(awayS)}, the offline limit is ${dur(offlineLimit(state))})` : '';
+  const lost = state.lostToCap - before.lost;
+  const body = [
+    ...lvls.map((l) => `Reached ${l}.`),
+    gains.length ? gains.join(', ') + '.' : 'Nothing changed.',
+    lost >= 1 ? `${fmt(lost)} items didn't fit in the storehouse.` : '',
+    state.altarItems - before.altar >= 1 ? `The altar drew in ${fmt(state.altarItems - before.altar)} more.` : '',
+    Math.abs(state.crowns - before.crowns) >= 1
+      ? `Crowns ${state.crowns >= before.crowns ? '+' : ''}${fmt(state.crowns - before.crowns)} (taproom, traders and wages).` : '',
+    state.board.unlocked ? 'The commission board has new orders.' : '',
+  ].join(' ');
+  setBanner(`<div class="banner"><div><h3>While you were away: ${dur(sim)}${capped}</h3><p>${body}</p></div><button data-act="dismiss">OK</button></div>`);
+}
+// ---------- Panels ----------
+
+export function renderTop(): string {
+  const total = SKILLS.reduce((a, s) => a + level(state, s.id), 0);
+  const crowns = state.board.unlocked ? ` · <span class="crowns">${gi('crown')} ${fmt(state.crowns)} crowns</span>` : '';
+  const ring = state.ringOn ? ` · ${gi('ring')} ${RINGS.find((r) => r.id === state.ringOn)!.name}${state.rings[state.ringOn]?.plus ? ` +${state.rings[state.ringOn]!.plus}` : ''}` : '';
+  const on = (Object.keys(state.buffs) as BuffId[]);
+  const buffs = on.length ? ` · ${gi('potion')} ${on.map((b) => `${BUFFS.find((x) => x.id === b)!.name} ${'I II III IV V'.split(' ')[state.buffs[b]!]}`).join(', ')} (${fmt(have(state, 'doses'))} doses)` : '';
+  const carrier = youHaveCart(state) ? HANDCART.name : PACKS.find((p) => p.id === state.packId)!.name;
+  const ev = state.event && eventOn(state, state.event.id) ? ` · ${EVENTS.find((e) => e.id === state.event!.id)?.label ?? ''}` : '';
+  return `Total level ${total} · Carry ${packCapacity(state)} (${carrier})${crowns}${ring}${buffs}${ev}`;
+}
+
+export function jobTitle(): { title: string; phase: string } {
+  const j = state.job;
+  if (!j) return { title: 'Idle', phase: 'Pick a skill, then something to do.' };
+  if (j.kind === 'gather') {
+    const n = nodeById(j.node);
+    const verb = n.skill === 'mining' ? 'Mining' : n.skill === 'fishing' ? 'Fishing' : 'Chopping';
+    const then = j.phase === 'back' && j.then !== undefined
+      ? j.then === null ? ', then stopping' : ', then switching jobs' : '';
+    const sc = j.short ? ' · shortcut' : '';
+    const phase = j.phase === 'out' ? `Walking out to ${areaTo(n.rung)}${sc}` : j.phase === 'gather' ? `Gathering into your pack${j.frenzy ? ' · frenzy' : ''}` : `Walking back to the storehouse${then}${sc}`;
+    return { title: `${verb}: ${n.name}`, phase };
+  }
+  if (j.kind === 'trade') return { title: 'Trading', phase: 'At the market stall' };
+  if (j.kind === 'farm') {
+    const what = j.task === 'harvest' && j.bed !== undefined ? `Harvesting ${ITEMS[state.beds[j.bed].crop].name.toLowerCase()} (plot ${j.bed + 1})`
+      : j.task === 'plant' && j.bed !== undefined ? `Planting ${ITEMS[state.beds[j.bed].crop].name.toLowerCase()} (plot ${j.bed + 1})` : 'Looking over the plots';
+    return { title: 'Tending the farm', phase: what };
+  }
+  if (j.kind === 'cook') return { title: `Cooking ${ITEMS[j.dish].name}`, phase: 'At the kitchen' };
+  if (j.kind === 'chain') return { title: 'Chain', phase: '' };
+  if (j.kind === 'enchant') return { title: `Enchanting: ${ENCHANT_TARGETS.find((t) => t.id === j.target)!.name}`, phase: `At the sanctum · tier ${j.tier} ${POOL_NAMES[j.pool].toLowerCase()}` };
+  if (j.kind === 'explore') {
+    const [f, t] = exploredCount(state, j.area);
+    if (foraging(state, j.area)) return { title: `Foraging ${areaPlace(j.area)}`, phase: j.area === 1 ? 'Berries and odds and ends' : 'Odds and ends' };
+    return { title: `Exploring ${areaTo(j.area)}`, phase: `${f} of ${t} found here` };
+  }
+  if (j.kind === 'fight') {
+    const e = enemyByArea(j.area);
+    const foeName = j.boss ? enemyByArea(j.area).boss : null;
+    const then = j.phase === 'back' && j.then !== undefined ? (j.then === null ? ', then stopping' : ', then switching jobs') : '';
+    const phase = j.phase === 'out' ? `Walking out to ${areaTo(j.area)}` : j.phase === 'fight' ? (j.wait ? 'Waiting for the next one' : foeName ? `Fighting ${foeName}!` : `Fighting a ${e.name.toLowerCase()}`)
+      : j.phase === 'rest' ? 'Resting at home' : j.ko ? 'Being carried home' : `Walking home with the spoils${then}`;
+    return { title: `Fighting: ${e.name}s`, phase };
+  }
+  const r = recipeById(j.recipe);
+  return { title: r.name, phase: `At the ${BUILDINGS.find((b) => b.id === r.station)!.name.toLowerCase()}` };
+}
+
+// How long the current job runs with what's in the Storehouse now. A 24-hour look ahead is too slow for every
+// frame, so it's worked out again every 15 seconds, or at once when the job changes.
+export let runway: { key: string; at: number; r: Runway | null } = { key: '', at: 0, r: null };
+export function currentRunway(): Runway | null {
+  const key = state.job ? JSON.stringify({ ...state.job, t: 0, phase: 0, resting: 0, short: 0, biting: 0, frenzy: 0, then: 0 }) : '';
+  const now = performance.now();
+  if (key !== runway.key || now - runway.at > 15_000) runway = { key, at: now, r: key ? jobRunway(state) : null };
+  return runway.r;
+}
+export function runwayHtml(inline = false): string {
+  const r = currentRunway();
+  if (!r) return '';
+  const name = r.item ? ITEMS[r.item].name : '';
+  const [text, tone] = r.seconds === 0 ? [`${name} is full: no room for more`, 'short']
+    : r.kind === 'full' ? [`${name} full in ${hrs(r.seconds!)}`, '']
+      : r.kind === 'out' ? [`Runs out of materials in ${hrs(r.seconds!)}`, '']
+        : ['Runs for 24 h or more', ''];
+  return inline ? ` · <span class="${tone}">${text}</span>` : `<div class="runway ${tone}">${gi('storage')} ${text}</div>`;
+}
+
+export function renderJob(): string {
+  const j = state.job;
+  const { title, phase } = jobTitle();
+  let body = '';
+  if (j) {
+    body += `<div class="job-rows"><div><div class="job-row-label"><span>Current step</span><span data-step-label></span></div>
+      <div class="bar big"><i data-step></i></div></div>`;
+    if (j.kind === 'gather') {
+      const n = nodeById(j.node);
+      const cap = packCapacity(state);
+      const fill = cap * (gatherTime(state, n) / gatherYield(state, n));
+      const trip = tripFor(state, n.rung);
+      const eff = fill / (fill + trip);
+      body += `<div><div class="job-row-label"><span>Pack</span><span>${fmt(packCount(state))} / ${cap}</span></div>
+        <div class="bar big pack"><i style="width:${Math.min(100, (packCount(state) / cap) * 100)}%"></i></div></div>
+        <div class="job-row-label"><span>Hauling efficiency here</span><span>${Math.round(eff * 100)}% · trip ${dur(trip)}${outpostAt(state, n.rung) ? ' to the outpost' : ''}</span></div>`;
+    }
+    if (j.kind === 'fight') {
+      const cap = packCapacity(state);
+      const hpMax = maxHp(state);
+      const foe = j.phase === 'fight' && j.foe !== undefined ? ` · their HP ${j.foe}/${foeOf(j).hp}` : '';
+      body += `<div><div class="job-row-label"><span>Hitpoints</span><span>${Math.max(0, Math.round(state.hp))} / ${hpMax}${foe}</span></div>
+        <div class="bar big hp"><i style="width:${Math.max(0, Math.min(100, (state.hp / hpMax) * 100))}%"></i></div></div>
+        <div><div class="job-row-label"><span>Pack</span><span>${fmt(foodIn(state.pack))} food · ${fmt(packCount(state) - foodIn(state.pack))} spoils · ${cap} slots</span></div>
+        <div class="bar big pack"><i style="width:${Math.min(100, (packCount(state) / cap) * 100)}%"></i></div></div>`;
+    }
+    body += '</div><div class="job-btns">';
+    if (j.kind === 'gather' && j.phase !== 'back') body += btn('home', 'Head home and deposit');
+    if (j.kind === 'fight' && j.phase !== 'back') body += btn('home', 'Head home');
+    body += btn('mypick', 'Change job', { }) + btn('stop', 'Stop') + '</div>';
+  } else body += `<div class="job-btns">${btn('mypick', 'Pick a job', { primary: true })}</div>`;
+  const goal = nextGoal();
+  const strip = state.hirelings.length
+    ? `<div class="crew-strip">${state.hirelings.map((h) => {
+      const st = crewStatus(h);
+      return `<button class="crew-chip ${st.tone}" data-act="atab:crew" title="${st.text}">${gi('hireling')} ${h.name.split(' ')[0]} · ${st.text.replace(/^Working: /, '')}</button>`;
+    }).join('')}</div>` : '';
+  return `<h2>Current job</h2><div class="job-head"><span class="job-title${j ? '' : ' idle'}">${title}</span><span class="job-phase">${phase}</span></div>${runwayHtml()}${body}
+    ${goal ? `<div class="next-goal"><span>Next</span> ${goal}</div>` : ''}${strip}`;
+}
+
+export function renderClock(): string {
+  const c = calendar(state.time);
+  return `<span class="clock-icon" aria-hidden="true">${PHASE_ICON[c.phase]}</span>
+    <span class="clock-text" title="${researched(state, 'almanac') ? `${season(state)}: ${SEASON_TEXT[season(state)]}` : ''}"><strong>${c.phase}</strong><small>Day ${c.day}${researched(state, 'almanac') ? ` · ${season(state)}` : ''} · Year ${c.year}</small></span>
+    <span class="clock-dial" aria-hidden="true"><i data-dayhand></i></span>`;
+}
+
+/** Phones only: the current job pinned at the top, with its progress and the buttons to stop or head home. */
+export function renderMobileTop(): string {
+  const j = state.job;
+  const { title, phase } = jobTitle();
+  const goal = !j ? nextGoal() : null;
+  const btns = j ? `${btn('mypick', 'Change')}${(j.kind === 'gather' || j.kind === 'fight') && j.phase !== 'back' ? btn('home', 'Home') : ''}${btn('stop', 'Stop')}` : btn('mypick', 'Pick a job', { primary: true });
+  return `<div class="mtop-row"><span class="mtop-title${j ? '' : ' idle'}">${title}</span><span class="mtop-btns">${btns}</span></div>
+    <div class="mtop-sub">${goal ? `<span class="good">Next</span> ${goal}` : phase}${j?.kind === 'fight' ? ` · HP ${Math.max(0, Math.round(state.hp))}/${maxHp(state)} · ${fmt(foodIn(state.pack))} food` : j?.kind === 'gather' ? ` · pack ${fmt(packCount(state))}/${packCapacity(state)}` : ''}${runwayHtml(true)}</div>${j ? '<span class="bar"><i data-step></i></span>' : ''}`;
+}
+
+// ---------- Your own job picker ----------
+
+/** Your job picker: the same sheet as the hirelings', with a tab per skill and each job's XP an hour. */
+export function renderMyPicker(): string {
+  const p = ui.myPicker;
+  if (!p) return '';
+  const groups = [...new Set(p.rows.map((r) => r.group))];
+  const group = groups.includes(p.group) ? p.group : groups[0] ?? '';
+  const cur = state.job ? jobKey(state.job) : '';
+  const tabs = groups.map((g) => `<button class="${g === group ? 'on' : ''}" data-act="mypickgroup:${g}" aria-pressed="${g === group}">${g}${p.rows.some((r) => r.group === g && r.id === cur) ? '<i class="dot" title="Current job"></i>' : ''}</button>`).join('');
+  const rows = p.rows.map((r, i) => ({ r, i })).filter(({ r }) => r.group === group).map(({ r, i }) =>
+    `<button class="pick-row${r.id === cur ? ' on' : ''}" data-act="myjob:${i}"><span class="pic">${r.icon ? ic(r.icon) : gi(r.job.kind === 'fight' ? 'combat' : 'compass')}</span><span class="txt"><b>${r.label}</b><small>${r.note}${r.perHour >= 1 ? ` · about ${fmt(r.perHour)} XP an hour` : ''}</small></span>${r.id === cur ? '<span class="now">Current</span>' : ''}</button>`).join('');
+  return `<button class="sheet-back" data-act="pickclose" aria-label="Close" tabindex="-1"></button>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Pick a job">
+      <div class="sheet-head"><span class="grip" aria-hidden="true"></span><h3>Pick a job</h3><button class="x" data-act="pickclose" aria-label="Close">✕</button></div>
+      <div class="sheet-tabs">${tabs}</div>
+      <div class="sheet-list">${rows || '<p class="empty">Nothing here yet.</p>'}</div>
+    </div>`;
+}
+
+/** Which picker row is the job you're on: gathering a node, a recipe, a dish, fighting or exploring an area. */
+function jobKey(j: NonNullable<GameState['job']>): string {
+  if (j.kind === 'gather') return `gather:${j.node}`;
+  if (j.kind === 'craft') return `craft:${j.recipe}`;
+  if (j.kind === 'cook') return `cook:${j.dish}`;
+  if (j.kind === 'fight') return `fight:${j.area}`;
+  if (j.kind === 'explore') return `explore:${j.area}`;
+  return j.kind;
+}
+
+export function openMyPicker(): void {
+  ui.picker = null;
+  ui.skillSheet = null;
+  const rows = playerJobs(state);
+  const cur = state.job ? jobKey(state.job) : '';
+  ui.myPicker = { group: rows.find((r) => r.id === cur)?.group ?? (SKILLS.find((x) => x.id === ui.skill)?.name ?? ''), rows };
+  history.pushState({ picker: true }, '');
+  document.body.classList.add('sheet-open');
+}

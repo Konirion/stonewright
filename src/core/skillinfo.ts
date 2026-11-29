@@ -1,8 +1,9 @@
 // Skill details (the skill sheet): how fast a skill is levelling, how to train it, and the next levels that bring
 // something new. Rates come from running a copy of the game, so walking, hauling and every bonus are counted
 // without being listed. Unlocks are only levels, never what they are (design preferences: keep it obscured).
-import { CROPS, DISHES, ENEMIES, METALS, NODES, RECIPES, SKILLS, type ItemId, type SkillId } from './data';
-import { level, setJob } from './engine';
+import { CROPS, DISHES, ENEMIES, ITEMS, METALS, NODES, RECIPES, SKILLS, type ItemId, type SkillId } from './data';
+import { cookLock, level, nodeLock, recipeLock, setJob } from './engine';
+import { areaPlace, areaTo, exploreLock, foraging, knownAreas } from './explore';
 import { xpForLevel } from './formulas';
 import { hirelingJobs } from './hirelings';
 import { fightJob, fightLock } from './combat';
@@ -13,19 +14,19 @@ import { advance } from './town';
 const SAMPLE_S = 1800;
 
 /** XP an hour for every skill, from running `job` (or your current job) for a while on a copy of the game. */
-export function xpRates(state: GameState, job?: Job | null, setup?: (s: GameState) => void): Partial<Record<SkillId | AttrId, number>> {
+export function xpRates(state: GameState, job?: Job | null, setup?: (s: GameState) => void, sampleS = SAMPLE_S): Partial<Record<SkillId | AttrId, number>> {
   const s = deserialize(serialize(state));
   if (!s) return {};
   if (job !== undefined) setJob(s, job);
   setup?.(s);
   if (!s.job && !s.hirelings.some((h) => h.job)) return {};
   const before = { ...s.xp, ...attrXp(s) };
-  advance(s, SAMPLE_S);
+  advance(s, sampleS);
   const after = { ...s.xp, ...attrXp(s) };
   const out: Partial<Record<SkillId | AttrId, number>> = {};
   for (const k of Object.keys(after) as (SkillId | AttrId)[]) {
     const d = after[k] - before[k];
-    if (d > 1e-6) out[k] = (d / SAMPLE_S) * 3600;
+    if (d > 1e-6) out[k] = (d / sampleS) * 3600;
   }
   return out;
 }
@@ -112,4 +113,48 @@ export function hirelingOutput(state: GameState, id: number, sampleS = 3600): { 
     .filter((x) => x.perHour >= (product ? 0.01 : 0.5))
     .sort((a, b) => b.perHour - a.perHour)
     .slice(0, 2);
+}
+
+// ---------- Your own job picker ----------
+
+export interface PlayerJob { id: string; label: string; group: string; job: Job; icon: ItemId | null; note: string; perHour: number }
+
+/** A shorter sample for the picker, which rates every job at once when it opens. */
+const PICKER_SAMPLE_S = 900;
+
+/**
+ * Everything you could do right now, grouped by skill, each with about how much XP an hour it gives (the skill it
+ * trains most, from a short run on a copy of the game). Gathering, crafting, cooking, farming, fighting and exploring.
+ */
+export function playerJobs(s: GameState): PlayerJob[] {
+  const skillName = (id: string) => SKILLS.find((x) => x.id === id)?.name ?? id;
+  const out: Omit<PlayerJob, 'perHour'>[] = [];
+  for (const n of NODES) {
+    if (nodeLock(s, n)) continue;
+    const verb = n.skill === 'mining' ? 'Mine' : n.skill === 'fishing' ? 'Fish' : 'Chop';
+    out.push({ id: `gather:${n.id}`, label: `${verb} ${n.name.toLowerCase()}`, group: skillName(n.skill), job: { kind: 'gather', node: n.id, phase: 'out', t: 0 }, icon: n.item, note: `tier ${n.rung}` });
+  }
+  for (const r of RECIPES) {
+    if (recipeLock(s, r)) continue;
+    out.push({ id: `craft:${r.id}`, label: r.name, group: skillName(r.skill), job: { kind: 'craft', recipe: r.id, t: 0 }, icon: Object.keys(r.outputs)[0] as ItemId, note: `${skillName(r.skill)} ${r.level}` });
+  }
+  if (s.buildings.plot) out.push({ id: 'farm', label: 'Tend the farm', group: 'Farming', job: { kind: 'farm', t: 0 }, icon: 'potato', note: 'Plants and harvests your plots' });
+  for (const d of DISHES) {
+    if (cookLock(s, d)) continue;
+    out.push({ id: `cook:${d.id}`, label: `Cook ${ITEMS[d.id].name}`, group: 'Cooking', job: { kind: 'cook', dish: d.id, t: 0 }, icon: d.id, note: `Cooking ${d.level}` });
+  }
+  for (const e of ENEMIES) {
+    if (fightLock(s, e.area)) continue;
+    out.push({ id: `fight:${e.area}`, label: `Fight ${e.name.toLowerCase()}s`, group: 'Combat', job: fightJob(e.area), icon: null, note: `Area ${e.area}` });
+  }
+  for (const a of knownAreas(s)) {
+    if (exploreLock(s, a)) continue;
+    const f = foraging(s, a);
+    out.push({ id: `explore:${a}`, label: f ? `Forage ${areaPlace(a)}` : `Explore ${areaTo(a)}`, group: 'Explore', job: { kind: 'explore', area: a, t: 0 }, icon: a === 1 && f ? 'berries' : null, note: f ? 'Odds and ends' : 'Something new' });
+  }
+  return out.map((o) => {
+    const r = xpRates(s, o.job, undefined, PICKER_SAMPLE_S);
+    const best = Math.max(0, ...Object.entries(r).filter(([k]) => SKILLS.some((x) => x.id === k) || k === 'agility').map(([, v]) => v ?? 0));
+    return { ...o, perHour: best };
+  });
 }

@@ -1,0 +1,33 @@
+// Shared UI state: the game, the UI settings, and the banner. Set the game or the banner through setState and setBanner.
+import { type AttrId, type PlayerJob } from '../core/skillinfo';
+import { EnchantTarget, PoolId, SkillId } from '../core/data';
+import { GameState, loadLocal, newGame } from '../core/state';
+// ---------- State and boot ----------
+
+export let state: GameState = loadLocal() ?? newGame();
+/** Replace the whole game (a new run, an imported save). */
+export function setState(s: GameState): void { state = s; }
+/** The banner across the top (away summary, new version, end of version). */
+export let banner = '';
+export function setBanner(b: string): void { banner = b; }
+export const POOL_NAMES: Record<PoolId, string> = { ore: 'Ore and stone', timber: 'Timber', fish: 'Fish', farm: 'Crops and herbs' };
+export const ui = {
+  enchScale: false,
+  enchTarget: 'tool:pickaxe' as EnchantTarget, enchPool: 'ore' as PoolId, enchTier: 1,
+  /** Top tab: work (the selected skill), build, town, crew or achievements. */
+  actionsTab: 'work', skill: 'mining' as SkillId, bankTab: 'mining' as SkillId, search: '',
+  /** Collapsible sections the player has toggled (id → open). */
+  open: {} as Record<string, boolean>,
+  menuOpen: false,
+  /** The Work tab shows exploring instead of a skill (opened from Agility). */
+  explorePage: false,
+  /** Phones: the Storehouse is its own section of the bottom bar. */
+  mobileStore: false,
+  logFilter: 'all' as 'all' | 'events' | 'hints',
+  /** The hireling job picker (a sheet from the bottom): whose job, and which skill tab is showing. */
+  picker: null as { hireling: number; group: string } | null,
+  /** The skill sheet: which skill, and its training options (worked out once when it opens). */
+  skillSheet: null as { skill: SkillId | AttrId; how: { label: string; perHour: number }[] } | null,
+  /** Your own job picker: the jobs you can do now with their XP rates (worked out when it opens), and the tab showing. */
+  myPicker: null as { group: string; rows: PlayerJob[] } | null,
+};

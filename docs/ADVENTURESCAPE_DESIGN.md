@@ -642,6 +642,8 @@ Hirelings are the game's parallel income: you still do one job at a time, and ea
 - **No levels:** they never get the yield bonus from skill levels, and they train none of your skills. Their work trains Leadership instead.
 - **Offline:** they work while you're away, up to the same offline limit as you.
 
+**Your own job picker (2026-11-29).** The current-job panel and the phone top bar have a Change button (Pick a job when idle) that opens the same sheet as the hireling picker: a tab per skill, and a row for each job you can do now with about how much XP an hour it gives (from a short run on a copy of the game). The skill pages stay for the detail. A hireling's card shows Plots only when their job grows something, or they have plots to hand back.
+
 **Make jobs and the Foreman's Office (changed 2026-11-29).** Before the office, a hireling works the one step you pick (smelt bronze bars, burn charcoal) and stops when its inputs run out. **The Foreman's Office** is a small town project at Leadership 10 (600 crowns, 60 planks, 40 bricks, 40 rivets, Construction 5). Once it's built, every cooking and crafting job in the job picker is a **make job**: the hireling works back from the product and does whichever step is short, ore to bars, logs to charcoal and planks, bars to parts and gear, until the stock you set.
 
 | Job | Stops at (default; change it on the crew card) |

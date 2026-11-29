@@ -42,6 +42,7 @@ Run sims with `python3 -I`.
 
 - Bump the patch version before every push: `npm version patch --no-git-tag-version`. package.json is the only place it lives; the game shows it in the header.
 
+- The UI lives in `src/ui/`: `main.ts` (boot, render loop, input), `store.ts` (the game and UI state; change the game with `setState`, the banner with `setBanner`), `helpers.ts`, `reveals.ts`, `skills.ts`, `job.ts`, and one file per tab (`tab-work.ts`, `tab-camp.ts`, `tab-town.ts`, `tab-crew.ts`, `tab-journal.ts`, `tab-store.ts`).
 - All player-facing text follows `docs/WRITING_STYLE.md` (plain, concrete, no personified objects or sayings).
 - Keep formulas in one place and reference the doc's section names in comments.
 - Do not add resource types beyond the doc's list.

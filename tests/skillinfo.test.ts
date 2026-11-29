@@ -48,3 +48,16 @@ describe('Hireling output', () => {
     expect(hirelingOutput(s, 2)).toEqual([]);
   });
 });
+
+describe('Your job picker', () => {
+  it('lists what you can do now by skill, with XP rates, without changing the game', async () => {
+    const { playerJobs } = await import('../src/core/skillinfo');
+    const s = newGame(0);
+    const before = serialize(s);
+    const jobs = playerJobs(s);
+    expect(serialize(s)).toBe(before);
+    expect(jobs.some((j) => j.id === 'gather:stone' && j.group === 'Mining' && j.perHour > 0)).toBe(true);
+    expect(jobs.some((j) => j.group === 'Explore')).toBe(true);
+    expect(jobs.some((j) => j.id.startsWith('craft:'))).toBe(false); // no Furnace yet
+  });
+});

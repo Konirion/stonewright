@@ -1,0 +1,132 @@
+// Small pieces every panel uses: number formats, buttons, sections, costs and recipe rows.
+import { ic, gi } from './icons';
+import { BuildingId, Cost, ITEMS, itemName, ItemId, PoolId, RECIPES, RecipeDef, SKILLS, SkillId } from '../core/data';
+import { have, level, recipeLock, recipeShort, recipeTime } from '../core/engine';
+import { xpPerAction } from '../core/formulas';
+import { Phase } from '../core/town';
+import { GearSlot } from '../core/combat';
+import { nc, nt } from './reveals';
+import { state, ui } from './store';
+// ---------- Layout helpers ----------
+
+/** Every unlocked entry, plus only the first locked one: the next thing to reach for, not the whole map. */
+/** "Needs the River Bridge" → "needs the River Bridge": lower-case the first letter only, so names keep their capitals. */
+export const lcFirst = (t: string): string => t[0].toLowerCase() + t.slice(1);
+
+export function nextLockedOnly<T>(items: T[], locked: (x: T) => boolean): T[] {
+  let shown = false;
+  return items.filter((x) => {
+    if (!locked(x)) return true;
+    if (shown) return false;
+    shown = true;
+    return true;
+  });
+}
+
+/** Storehouse capacity: each pool's own kind of storage. */
+export const POOL_ROWS: [PoolId, string][] = [['ore', 'Ore crates'], ['timber', 'Lumber racks'], ['fish', 'Fish barrels'], ['farm', 'Crop bins']];
+/** A section with a heading that folds it away. `open` is the default until the player toggles it. */
+export function section(id: string, label: string, body: string, open = true): string {
+  const isOpen = ui.open[id] ?? open;
+  return `<button class="section-toggle${isOpen ? ' open' : ''}" data-act="sect:${id}:${isOpen ? 1 : 0}" aria-expanded="${isOpen}">${label}</button>${isOpen ? body : ''}`;
+}
+
+/** The building that opens each skill. Mining, Woodcutting and Construction are open from the start. */
+export const SKILL_BUILDING: Partial<Record<SkillId, BuildingId>> = {
+  smithing: 'furnace', farming: 'plot', fishing: 'dock', cooking: 'kitchen', crafting: 'bench', herblore: 'still', magic: 'sanctum',
+};
+// ---------- Formatting ----------
+
+export function fmt(n: number, dp = 0): string {
+  const v = dp ? Math.floor(n * 10 ** dp) / 10 ** dp : Math.floor(n + 1e-9);
+  return v.toLocaleString(undefined, { maximumFractionDigits: dp });
+}
+export function dur(s: number): string {
+  if (s < 60) return `${s.toFixed(s < 10 ? 1 : 0)} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ${Math.floor(s % 60)} s`;
+  return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
+}
+export const isBar = (k: ItemId) => k.endsWith('Bar') || k === 'hardPlanks'; // items that come in fractions
+export const fmtItem = (k: ItemId, n: number) => (isBar(k) ? fmt(n, 2) : fmt(n));
+
+/** A cost's items in one fixed order everywhere (the item list's order: raw first, then bars, then parts). */
+export const ITEM_ORDER = new Map(Object.keys(ITEMS).map((k, i) => [k, i]));
+export const ordered = (c: Cost) => (Object.entries(c) as [ItemId, number][]).sort(([a], [b]) => (ITEM_ORDER.get(a) ?? 0) - (ITEM_ORDER.get(b) ?? 0));
+export function costHtml(c: Cost): string {
+  return ordered(c)
+    .map(([k, v]) => `<span class="${have(state, k) + 1e-9 < v ? 'short' : ''}">${fmt(v, isBar(k) ? 2 : 0)} ${itemName(k, v)}</span>`)
+    .join(', ');
+}
+export const btn = (act: string, label: string, opts: { disabled?: boolean; primary?: boolean } = {}) =>
+  `<button data-act="${act}"${opts.disabled ? ' disabled' : ''}${opts.primary ? ' class="primary"' : ''}>${label}</button>`;
+
+export const hrs = (sec: number): string => (sec < 3600 ? `${Math.max(1, Math.round(sec / 60))} min` : `${(sec / 3600).toFixed(1)} h`);
+export function isActive(kind: string, id: string): boolean {
+  const j = state.job;
+  if (!j) return false;
+  if (j.kind === 'gather' && kind === 'gather') return j.node === id && j.then === undefined;
+  if (j.kind === 'craft' && kind === 'craft') return j.recipe === id;
+  if (j.kind === 'cook' && kind === 'cook') return j.dish === id;
+  if (j.kind === 'farm' && kind === 'farm') return true;
+  if (j.kind === 'fight' && kind === 'fight') return String(j.area) === id && j.then === undefined;
+  return false;
+}
+
+export const amounts = (c: Cost) => ordered(c)
+  .map(([k, v]) => `${v < 1 && Number.isInteger(1 / v) ? `1/${1 / v}` : Number.isInteger(v) ? fmt(v) : String(+v.toFixed(2))} ${ITEMS[k].name}`).join(' + ');
+
+/** What a recipe is short of, by name ("coal, titanium ore"), or the full-storehouse reason. */
+export function shortOf(r: RecipeDef): string | null {
+  const why = recipeShort(state, r);
+  if (!why) return null;
+  const missing = (Object.entries(r.inputs) as [ItemId, number][]).filter(([k, v]) => have(state, k) < v - 1e-9).map(([k]) => ITEMS[k].name.toLowerCase());
+  return missing.length ? `short of ${missing.join(', ')}` : why;
+}
+
+/** The recipe to run for a gear piece: the cut-gem one if you can, else the rough-gem fallback (soft gates). */
+export const roughOf = (r: RecipeDef): RecipeDef | undefined => RECIPES.find((x) => x.id === `${r.id}-rough`);
+export function pickRecipe(r: RecipeDef): RecipeDef {
+  const alt = roughOf(r);
+  return alt && recipeShort(state, r) && !recipeShort(state, alt) ? alt : r;
+}
+
+/** A thing you haven't the level for yet: say what level, not what it is. Null if every level is met. */
+export function moreToLearn(reqs: [SkillId, number | undefined][]): string | null {
+  const miss = reqs.find(([k, v]) => v !== undefined && level(state, k) < v);
+  if (!miss) return null;
+  const name = SKILLS.find((x) => x.id === miss[0])!.name;
+  return `<div class="row unknown learn"><div><div class="name">${gi('unknown')} More to learn</div><div class="meta">Next unlock at ${name} ${miss[1]}.</div></div></div>`;
+}
+export const isLearn = (h: string) => h.startsWith('<div class="row unknown learn"');
+/** A list's rows with its "More to learn" teaser last, and only the nearest one. */
+export const learnLast = (rows: string[], after = ''): string => rows.filter((h) => !isLearn(h)).join('') + after + (rows.find(isLearn) ?? '');
+/** The same for a list that's already joined: lift the teasers out and put the first back at the end. */
+export const LEARN_RE = /<div class="row unknown learn">.*?<\/div><\/div><\/div>/gs;
+export const learnLastHtml = (html: string): string => {
+  const found = html.match(LEARN_RE);
+  return found ? html.replace(LEARN_RE, '') + found[0] : html;
+};
+
+export function recipeRow(r: RecipeDef): string {
+  const alt = roughOf(r);
+  const use = pickRecipe(r);
+  const lock = recipeLock(state, use);
+  // Not yet learned: don't show what it is, just how to get there.
+  const gate = lock ? moreToLearn([[r.skill, r.level]]) : null;
+  if (gate) return gate;
+  const short = lock ? null : shortOf(use);
+  const active = isActive('craft', r.id) || (!!alt && isActive('craft', alt.id));
+  const xp = xpPerAction(r.rung) * (r.xpMult ?? 1);
+  const altLine = alt ? `<div class="meta">or ${amounts(alt.inputs)}${use === alt ? ' <span class="good">(using rough)</span>' : ''}</div>` : '';
+  return `<div class="row${active ? ' active' : ''}${nc(`recipe:${r.id}`)}" title="Lv ${r.level} · ${xp.toFixed(1)} XP each"><div><div class="name">${ic(Object.keys(r.outputs)[0] as ItemId)} ${r.name}${nt(`recipe:${r.id}`)}</div>
+    <div class="meta">${amounts(r.inputs)} → ${amounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s</div>${altLine}
+    ${short ? `<div class="meta short">${short[0].toUpperCase()}${short.slice(1)}</div>` : ''}
+    ${r.note ? `<div class="meta">${r.note}</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    ${active ? '<span class="meta">Working</span>' : btn(`craft:${use.id}`, 'Start', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
+}
+
+export const GEAR_SLOTS: GearSlot[] = ['Weapon', 'Body', 'Shield', 'Helm'];
+
+export const PHASE_ICON: Record<Phase, string> = { Morning: gi('morning'), Day: gi('day'), Evening: gi('evening'), Night: gi('night') };
+
+export const BANK_TABS: SkillId[] = ['mining', 'woodcutting', 'fishing', 'farming', 'smithing', 'cooking', 'crafting', 'herblore', 'construction', 'attack'];

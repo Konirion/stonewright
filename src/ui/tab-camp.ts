@@ -1,0 +1,127 @@
+// The Camp tab: buildings, tools and packs, vehicles and the Workshop.
+import { gi } from './icons';
+import { HANDCART, WORKSHOP_MAX, WORKSHOP_TRACKS, workshopCost, BUILDINGS, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, storehouseCost, workbenchCost } from '../core/data';
+import { cartLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, buildingLock, canAfford, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, workbenchLock } from '../core/engine';
+import { storageCap, toolPower, workbenchSpeed } from '../core/formulas';
+import { AREAS, areaPlace } from '../core/explore';
+import { btn, costHtml, fmt, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, section } from './helpers';
+import { campBenches, campBuildings, campCart, campPools, heldAll, nc, nt } from './reveals';
+import { state } from './store';
+export function renderTools(): string {
+  const slots: ToolSlot[] = ['pickaxe', 'axe'];
+  const forge: [number, string][] = []; // [tier, row]: forged next, sorted by tier under the tools you have
+  const owned = slots.map((slot) => {
+    const t = state.tools[slot];
+    const name = `${TOOL_TIERS[t.tier]} ${TOOL_NAMES[slot].toLowerCase()}${t.plus ? ` +${t.plus}` : ''}`;
+    const up = toolUpgradeInfo(state, slot);
+    const h = `<div class="row"><div><div class="name">${gi(slot === 'pickaxe' ? 'pickaxe' : 'axe')} ${name}</div>
+      <div class="meta">Power ×${toolPower(t.tier, t.plus).toFixed(3)}${up.lock ? '' : `, next ×${toolPower(t.tier, t.plus + 1).toFixed(3)}`}</div>
+      ${up.lock ? '' : `<div class="meta"><span class="cost">${costHtml(up.cost)}</span></div>`}
+      ${up.lock && t.tier > 0 ? `<div class="lock">${up.lock}</div>` : ''}</div>
+      ${t.tier > 0 ? btn(`upg:${slot}`, `Upgrade to +${t.plus + 1}`, { disabled: !!up.lock || !canAfford(state, up.cost) }) : ''}</div>`;
+    const next = t.tier + 1;
+    const toolGate = next <= METALS.length && state.buildings.anvil ? moreToLearn([['smithing', METALS[next - 1].level]]) : null;
+    if (toolGate) forge.push([next, toolGate]);
+    else if (next <= METALS.length) {
+      const lock = toolCraftLock(state, slot, next);
+      const cost = toolCraftCost(next);
+      forge.push([next, `<div class="row"><div><div class="name">Forge a ${TOOL_TIERS[next]} ${TOOL_NAMES[slot].toLowerCase()}</div>
+        <div class="meta">Power ×${toolPower(next, 0).toFixed(3)}${slot === 'pickaxe' && next <= AREAS.length ? ` · full speed ${areaPlace(next)}` : ''}</div>
+        <div class="meta"><span class="cost">${costHtml(cost)}</span></div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+        ${btn(`tool:${slot}:${next}`, 'Forge', { disabled: !!lock || !canAfford(state, cost), primary: !lock && canAfford(state, cost) })}</div>`]);
+    }
+    return h;
+  }).join('');
+  const rows = owned + learnLast(forge.sort((a, b) => a[0] - b[0]).map(([, h]) => h));
+  const packs = nextLockedOnly(PACKS.filter((p) => p.cost && packLock(state, p.id) !== 'Owned'), (p) => !!packLock(state, p.id)).slice(0, 2).map((p) => {
+    const lock = packLock(state, p.id);
+    const gate = lock ? moreToLearn([['smithing', p.smithing], ['crafting', p.crafting], ['construction', p.construction]]) : null;
+    if (gate) return gate;
+    return `<div class="row"><div><div class="name">${gi('pack')} ${p.name} (carry ${p.carry})</div>
+      <div class="meta"><span class="cost">${costHtml(p.cost!)}</span></div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+      ${btn(`pack:${p.id}`, 'Make', { disabled: !!lock || !canAfford(state, p.cost!), primary: !lock && canAfford(state, p.cost!) })}</div>`;
+  }).join('');
+  let fishGated = false;
+  const fishTools = FISH_TOOLS.map((t) => {
+    const lock = fishToolLock(state, t.id);
+    if (lock === 'Owned') return `<div class="row done"><div><div class="name">${gi('rod')} ${t.name}</div><div class="meta">On your tool belt.</div></div></div>`;
+    const gate = lock ? moreToLearn([['smithing', t.smithing]]) : null;
+    if (gate) { if (fishGated) return ''; fishGated = true; return gate; } // only the nearest one
+    const ok = !lock && canAfford(state, t.cost);
+    return `<div class="row"><div><div class="name">${gi('rod')} ${t.name}</div><div class="cost">${costHtml(t.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+      ${btn(`fishtool:${t.id}`, 'Make', { disabled: !ok, primary: ok })}</div>`;
+  }).join('');
+  return `<div class="rows">${section('tools', 'Tools', rows)}${state.buildings.dock ? section('fishtools', 'Fishing tool belt', learnLastHtml(fishTools)) : ''}${packs ? section('packs', 'Packs', learnLastHtml(packs)) : ''}</div>`;
+}
+
+export function renderConstruction(): string {
+  const unbuilt = campBuildings();
+  const built = BUILDINGS.filter((x) => state.buildings[x.id])
+    .map((x) => `<div class="row done"><div><div class="name">${x.name}</div><div class="meta">${x.desc}</div></div><span class="meta">Built</span></div>`).join('');
+  const b = unbuilt.map((x) => {
+    const lock = buildingLock(state, x.id);
+    const ok = !lock && canAfford(state, x.cost);
+    return `<div class="row${nc(`bld:${x.id}`)}"><div><div class="name">${x.name}${nt(`bld:${x.id}`)}</div><div class="meta">${x.desc}</div>
+      <div class="cost">${costHtml(x.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+      ${btn(`build:${x.id}`, 'Build', { disabled: !ok, primary: ok })}</div>`;
+  }).join('');
+  const benchRows = campBenches().map((k) => {
+    const n = state.workbench[k];
+    const cost = workbenchCost(n);
+    const lock = workbenchLock(state, k);
+    const name = SKILLS.find((x) => x.id === k)!.name;
+    return `<div class="row${nc(`bench:${k}`)}"><div><div class="name">${WORKBENCH_NAMES[k]} · level ${n}${nt(`bench:${k}`)}</div>
+      <div class="meta">${name} speed +${((workbenchSpeed(n) - 1) * 100).toFixed(1)}% → +${((workbenchSpeed(n + 1) - 1) * 100).toFixed(1)}%</div>
+      <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+      ${btn(`bench:${k}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
+  }).join('');
+  const storehouse = campPools().map(([p, name]) => {
+    const n = state.storehouse[p];
+    const cost = storehouseCost(p, n);
+    return `<div class="row${nc(`store:${p}`)}"><div><div class="name">${name} · level ${n}${nt(`store:${p}`)}</div>
+      <div class="meta">Holds ${fmt(storageCap(n))} of each → ${fmt(storageCap(n + 1))}</div><div class="cost">${costHtml(cost)}</div></div>
+      ${btn(`store:${p}`, 'Upgrade', { disabled: !canAfford(state, cost) })}</div>`;
+  }).join('');
+  const nBench = campBenches().length;
+  const vehicles = campCart() ? renderVehicles() : '';
+  // The next building whose materials you haven't held yet: a nudge, not a plan.
+  const nextHidden = BUILDINGS.find((x) => !state.buildings[x.id] && !state.revealed.includes(`bld:${x.id}`) && (!x.requires || state.buildings[x.requires]));
+  const missing = nextHidden ? (Object.keys(nextHidden.cost) as ItemId[]).filter((k) => !heldAll({ [k]: 1 })).map((k) => ITEMS[k].name.toLowerCase()) : [];
+  const teaser = !b && missing.length
+    ? `<div class="row unknown"><div><div class="name">${gi('unknown')} Something to build</div><div class="meta">Gather ${missing.join(', ')} and plans will come to you.</div></div></div>` : '';
+  return `<div class="rows">${b ? section('build', 'Buildings', b) : teaser}
+    ${storehouse ? section('storehouse', 'Storehouse capacity', storehouse) : ''}${nBench ? section('benches', `Skill camps (${nBench})`, benchRows, false) : ''}${vehicles}${renderWorkshop()}
+    ${renderTools()}
+    ${built ? section('built', `Completed (${BUILDINGS.filter((x) => state.buildings[x.id]).length})`, built, false) : ''}</div>`;
+}
+
+export function renderVehicles(): string {
+  const lock = cartLock(state);
+  const ok = !lock && canAfford(state, HANDCART.cost);
+  const names = state.cartHolders.map((x) => (x === 'you' ? 'you' : state.hirelings.find((h) => h.id === x)?.name ?? '?'));
+  const who = names.length ? names.join(', ') : 'no one';
+  const nh = nextCartHolder(state);
+  const next = nh === null ? 'the shed' : nh === 'you' ? 'you' : state.hirelings.find((h) => h.id === nh)!.name;
+  const free = freeCarts(state);
+  const mine = state.carts > 0
+    ? youHaveCart(state) ? btn('cartme:take', 'Give yours up') : btn('cartme:give', 'Use one yourself', { disabled: free <= 0 })
+    : '';
+  return `<div class="section-label">Vehicles</div><div class="row${nc('cart')}"><div><div class="name">${gi('cart')} Handcart × ${state.carts}${nt('cart')}</div>
+    <div class="meta">Carry ${HANDCART.carry}, trips −${Math.round((1 - HANDCART.tripMult) * 100)}%. In use by ${who}${free > 0 ? ` · ${free} free in the shed` : ''}. A new one goes to ${next}. Give or take carts on hireling cards.</div>
+    <div class="cost">${costHtml(HANDCART.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    <div class="job-btns">${mine}${btn('cart', 'Build', { disabled: !ok, primary: ok })}</div></div>`;
+}
+
+export function renderWorkshop(): string {
+  if (!state.buildings.workshop) return '';
+  const rows = WORKSHOP_TRACKS.map((t) => {
+    const n = state.workshop[t.id];
+    const lock = workshopLock(state, t.id);
+    const cost = workshopCost(n);
+    const now = t.id === 'mentors' ? `+${(n * 0.25).toFixed(2)} points` : `+${(n * 0.25).toFixed(2)}%`;
+    return `<div class="row"><div><div class="name">${t.name} · level ${n} of ${WORKSHOP_MAX}</div>
+      <div class="meta">${t.effect}: ${now}, +0.25 per level</div>${lock === 'Maxed' ? '' : `<div class="cost">${costHtml(cost)}</div>`}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+      ${btn(`workshop:${t.id}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
+  }).join('');
+  return `<div class="section-label">Workshop (every hireling)</div>${rows}`;
+}
