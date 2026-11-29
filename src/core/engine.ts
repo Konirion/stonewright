@@ -7,7 +7,7 @@ import {
 } from './data';
 import {
   BASE_ACTION, earlyXpBoost, TOOL_MAX_PLUS, actionTime, burnChance, foodPerFish, growthHours, levelCost, levelFromXp, rungForLevel, storageCap, toolPower, toolUpgradeCost,
-  tripTime, VALLEY_AREAS, FIREPIT_BURN, FIREPIT_XP, workbenchSpeed, xpPerAction, yieldBonus,
+  tripTime, VALLEY_AREAS, FIREPIT_BURN, FIREPIT_BURN_CAP, workbenchSpeed, xpPerAction, yieldBonus,
 } from './formulas';
 import { GameState, Job } from './state';
 import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel } from './combat';
@@ -519,7 +519,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       pay(s, cookInputs(s, d));
       const burnAdj = researchAmount(s, 'burn') + (season(s) === 'Winter' ? 0.03 : 0);
       const pit = d.station === 'firepit' ? FIREPIT_BURN : 0; // an open fire burns more
-      const burnt = rollUnder(s, Math.min(0.65, Math.max(0.01, burnChance(level(s, 'cooking'), d.level) + pit - burnAdj)));
+      const burnt = rollUnder(s, Math.min(pit ? FIREPIT_BURN_CAP : 1, Math.max(0.01, burnChance(level(s, 'cooking'), d.level) + pit - burnAdj)));
       if (!burnt) {
         s.bank[d.id] = have(s, d.id) + 1;
         tally(s, d.id);
@@ -527,7 +527,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         if (!s.made.includes(d.id)) s.made.push(d.id);
       }
       // XP per attempt is levelCost(dish level) / 80; a burnt dish gives 10%.
-      if (rules.player) addXp(s, 'cooking', (levelCost(d.level) / 80) * (burnt ? 0.1 : 1) * (d.station === 'firepit' ? FIREPIT_XP : 1));
+      if (rules.player) addXp(s, 'cooking', (levelCost(d.level) / 80) * (burnt ? 0.1 : 1));
       continue;
     }
     if (j.kind === 'gather') {

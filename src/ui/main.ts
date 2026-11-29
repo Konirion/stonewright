@@ -37,13 +37,18 @@ const cache: Record<string, string> = {};
 function put(id: string, html: string): void {
   if (cache[id] === html) return;
   const el = $(id);
-  // Don't redraw a panel while one of its dropdowns is open: the redraw would replace it, and the pick would be lost
-  // (the Crew panel changes every frame while a hireling works). The change handler blurs the select, so it catches up.
-  const open = document.activeElement;
-  if (open instanceof HTMLSelectElement && el.contains(open)) return;
+  // A redraw replaces the scrolling strips and lists too (a sheet changes when an action finishes), so keep where
+  // each was scrolled to. They are matched by class and order, which a redraw keeps.
+  const kept = [...el.querySelectorAll<HTMLElement>(SCROLLERS)].map((x) => [x.className, x.scrollLeft, x.scrollTop] as const);
   cache[id] = html;
   el.innerHTML = html;
+  if (!kept.length) return;
+  el.querySelectorAll<HTMLElement>(SCROLLERS).forEach((x, i) => {
+    const k = kept[i];
+    if (k && k[0] === x.className) { x.scrollLeft = k[1]; x.scrollTop = k[2]; }
+  });
 }
+const SCROLLERS = '.sheet-list, .sheet-tabs, .skill-chips, .tabs, .log';
 
 function render(): void {
   refreshNew();

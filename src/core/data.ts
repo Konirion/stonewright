@@ -249,7 +249,7 @@ export function bedCost(n: number): Cost {
 }
 
 /** Cooking: a dish is one fish serving plus one crop; dish level is the higher of the two. Firepit dishes are fish alone. */
-export interface DishDef { id: ItemId; fish: ItemId; crop?: ItemId; level: number; /** Grilled over the Firepit: no crop, burns more, heals less, half the XP. */ station?: 'firepit' }
+export interface DishDef { id: ItemId; fish: ItemId; crop?: ItemId; level: number; /** Grilled over the Firepit: no crop, burns more, heals less. */ station?: 'firepit' }
 export const DISHES: DishDef[] = [
   { id: 'grilledShrimp', fish: 'shrimp', level: 1, station: 'firepit' },
   { id: 'grilledSalmon', fish: 'salmon', level: 20, station: 'firepit' },

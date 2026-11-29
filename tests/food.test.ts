@@ -266,7 +266,7 @@ it('silver lures (Crafting 20) make frenzies likelier, one lure per frenzy', asy
 });
 
 describe('The Firepit', () => {
-  it('grills fish before the Kitchen: no crop, heals less, burns more, half the XP; hirelings will not eat it', async () => {
+  it('grills fish before the Kitchen: no crop, heals less, burns more, full XP; hirelings will not eat it', async () => {
     const { cookLock, cookInputs, dishById, setJob, tick, have } = await import('../src/core/engine');
     const { dishHeal } = await import('../src/core/combat');
     const { burnChance, FIREPIT_BURN } = await import('../src/core/formulas');
@@ -288,8 +288,10 @@ describe('The Firepit', () => {
     const made = have(s, 'grilledShrimp');
     const tries = 200 - have(s, 'shrimp');
     expect(made).toBeGreaterThan(0);
-    // burns about as often as a kitchen's chance plus the Firepit's 15 points (0.5 + 0.15 at level 1, capped at 0.65)
+    // burns about as often as a kitchen's chance plus the Firepit's 15 points (0.5 + 0.15 at level 1, capped at 0.6)
     expect(1 - made / tries).toBeGreaterThan(burnChance(1, 1) + FIREPIT_BURN - 0.15);
+    expect(1 - made / tries).toBeLessThan(0.7);
+    expect(s.xp.cooking).toBeGreaterThan(tries * 1.875 * 0.4); // at least 40% of attempts' full XP
     s.buildings.kitchen = true;
     expect(mealFor(s)).toBeNull(); // grilled fish is not a meal
   });

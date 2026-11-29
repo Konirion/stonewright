@@ -3,7 +3,7 @@ import { choice } from './choice';
 import { ic, gi } from './icons';
 import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RingId, ringUpgradeCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId } from '../core/data';
 import { UNDER_TIER_PENALTY, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeById, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log } from '../core/engine';
-import { burnChance, foodPerFish, FIREPIT_BURN, FIREPIT_XP, levelCost, xpPerAction } from '../core/formulas';
+import { burnChance, foodPerFish, FIREPIT_BURN, FIREPIT_BURN_CAP, levelCost, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, areaPlace, areaTo, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
 import { STYLES, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, Style } from '../core/combat';
@@ -103,10 +103,10 @@ export function renderCooking(): string {
     const active = isActive('cook', d.id);
     const fish = NODES.find((n) => n.item === d.fish)!;
     const pit = d.station === 'firepit';
-    const burn = burnChance(cl, d.level) + (pit ? FIREPIT_BURN : 0);
+    const burn = pit ? Math.min(FIREPIT_BURN_CAP, burnChance(cl, d.level) + FIREPIT_BURN) : burnChance(cl, d.level);
     const serving = 1 / foodPerFish(fish.rung);
     const meta = `${+serving.toFixed(2)} ${ITEMS[d.fish].name.toLowerCase()}${d.crop ? ` + ${ITEMS[d.crop].name.toLowerCase()}` : ''} + a log · ${cookTime(state, d).toFixed(1)} s · ${burn > 0.3 ? 'burns often' : burn > 0.1 ? 'sometimes burns' : 'rarely burns'} · heals ${dishHeal(d.id).toFixed(1)}`;
-    const tip = `Lv ${d.level} · ${((levelCost(d.level) / 80) * (pit ? FIREPIT_XP : 1)).toFixed(1)} XP${pit ? ' · on the Firepit' : ''}`;
+    const tip = `Lv ${d.level} · ${(levelCost(d.level) / 80).toFixed(1)} XP${pit ? ' · on the Firepit' : ''}`;
     return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ic(d.id)} ${ITEMS[d.id].name} <small class="meta">(you have ${fmt(have(state, d.id))})</small></div>
       <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : short ? `<div class="lock">${short}</div>` : ''}</div>
       ${active ? '<span class="meta">Working</span>' : btn(`cook:${d.id}`, d.station === 'firepit' ? 'Grill' : 'Cook', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
