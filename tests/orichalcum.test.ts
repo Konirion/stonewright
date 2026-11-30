@@ -166,3 +166,38 @@ describe('Hireling slot 5 and retirement', () => {
     expect(retirePoints(s).ages).toBe(38);
   });
 });
+
+describe('Trophy research and the Legacy of the Old Smiths', () => {
+  it('each drop has one permanent research, gated on having found it', async () => {
+    const { RESEARCH, researchLock, doResearch, researchAmount } = await import('../src/core/journal');
+    const drops = ['bones', 'boarHide', 'wolfFang', 'goblinEar', 'lurkerScale', 'bearPelt', 'magmaCrystal', 'trollFat', 'guardianCore'];
+    const trophies = RESEARCH.filter((r) => /^Find /.test(r.gate.label));
+    expect(trophies).toHaveLength(drops.length);
+    const s = atEmberfall();
+    expect(researchLock(s, trophies.find((r) => r.id === 'seasonedRange')!)).toMatch(/troll fat/);
+    s.found.push('trollFat', 'bones');
+    s.crowns = 1e6; s.bank.trollFat = 40; s.bank.bonemeal = 40;
+    expect(doResearch(s, 'seasonedRange')).toBeNull();
+    expect(researchAmount(s, 'burn')).toBeCloseTo(0.02, 9);
+    expect(doResearch(s, 'boneBeds')).toBeNull();
+    const t0 = s.farmTime;
+    const { advance } = await import('../src/core/town');
+    advance(s, 1000);
+    expect(s.farmTime - t0).toBeCloseTo(1050, 6); // crops grow 5% faster
+  });
+
+  it('finishing the last quest gives the Legacy of the Old Smiths, kept through retirement', async () => {
+    const { retire } = await import('../src/core/legacy');
+    const { recipeTime } = await import('../src/core/engine');
+    const s = atEmberfall();
+    const r = recipeById('smelt-orichalcum');
+    const before = recipeTime(s, r);
+    s.discovered.push('orichalcumOre'); s.tally.orichalcumOre = 500; s.tools.pickaxe = { tier: 8, plus: 0 }; s.crowns = 1e7;
+    for (const [k, v] of Object.entries({ orichalcumBar: 8, sigils: 40, guardianCore: 20, ironwoodPlanks: 400, firebricks: 400, plates: 200 })) s.bank[k as ItemId] = v;
+    expect(buildOutpost(s, 9)).toBeNull();
+    expect(buildProject(s, 'oldForge')).toBeNull();
+    expect(s.legacy.oldSmiths).toBe(true);
+    expect(recipeTime(s, r)).toBeCloseTo(before / 1.05, 6);
+    expect(retire(s, 0).legacy.oldSmiths).toBe(true);
+  });
+});

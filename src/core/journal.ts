@@ -103,6 +103,10 @@ export function checkQuests(s: GameState): void {
   if (!q || !q.steps.every((st) => stepDone(s, st))) return;
   s.trials.push(q.metal);
   s.crowns += q.crowns;
+  if (q.metal === 'orichalcum' && !s.legacy.oldSmiths) {
+    s.legacy.oldSmiths = true;
+    log(s, 'Legacy of the Old Smiths: smelting is 5% faster and Smithing XP 5% higher, in this run and every one after.');
+  }
   const next = METALS[METALS.findIndex((m) => m.id === q.metal) + 1];
   log(s, `Quest complete: ${q.name}. ${q.outro}${next ? ` ${next.name} is unlocked.` : ''}`);
 }
@@ -150,9 +154,12 @@ export type ResearchEffect =
   | { kind: 'speed'; skills: SkillId[]; amount: number }
   | { kind: 'trips'; amount: number } | { kind: 'burn'; amount: number } | { kind: 'commissions'; amount: number }
   | { kind: 'doses'; amount: number } | { kind: 'hireRate'; amount: number } | { kind: 'accuracy'; amount: number }
-  | { kind: 'gems'; amount: number } | { kind: 'storage'; amount: number } | { kind: 'seasons' };
+  | { kind: 'gems'; amount: number } | { kind: 'storage'; amount: number } | { kind: 'seasons' }
+  | { kind: 'growth'; amount: number } | { kind: 'carry'; amount: number };
 export interface ResearchDef { id: string; name: string; desc: string; crowns: number; items: Partial<Record<ItemId, number>>; gate: Step; effect: ResearchEffect }
 const lv = (skill: SkillId, n: number, name: string): Step => ({ label: `${name} ${n}`, progress: (s) => [level(s, skill), n] });
+/** A trophy research's gate: you've had the drop at least once. */
+const found = (item: ItemId, label: string): Step => ({ label, progress: (s) => [s.found.includes(item) ? 1 : 0, 1] });
 export const RESEARCH: ResearchDef[] = [
   { id: 'almanac', name: "The Farmer's Almanac", desc: 'An old farmer\'s almanac. You get a note when each season starts, saying what it changes.', crowns: 150, items: { planks: 20 }, gate: lv('farming', 5, 'Farming'), effect: { kind: 'seasons' } },
   { id: 'whetstones', name: 'Whetstones', desc: 'Notes on keeping an edge. Mining and woodcutting are 3% faster.', crowns: 300, items: { stone: 80 }, gate: lv('mining', 12, 'Mining'), effect: { kind: 'speed', skills: ['mining', 'woodcutting'], amount: 0.03 } },
@@ -166,6 +173,16 @@ export const RESEARCH: ResearchDef[] = [
   { id: 'foreman', name: "Foreman's Notes", desc: 'A foreman\'s handbook. Hirelings gain 1 point of work rate.', crowns: 2500, items: { hinges: 20, planks: 60 }, gate: { label: 'Leadership 25', progress: (s) => [leadershipLevel(s), 25] }, effect: { kind: 'hireRate', amount: 0.01 } },
   { id: 'shelving', name: 'Storehouse Shelving', desc: 'Plans for better shelving. The Storehouse holds 5% more of each raw item.', crowns: 3000, items: { planks: 80, nails: 60 }, gate: lv('construction', 25, 'Construction'), effect: { kind: 'storage', amount: 0.05 } },
   { id: 'deepCharts', name: 'Deep-Mine Charts', desc: 'An old miner\'s charts of the gem seams. Gems turn up 20% more often.', crowns: 4000, items: { gears: 20 }, gate: lv('mining', 35, 'Mining'), effect: { kind: 'gems', amount: 0.2 } },
+  // Trophy research (2026-11-29): each hunting ground's drop, worked into a small permanent upgrade. One each, like any research.
+  { id: 'boneBeds', name: 'Bonemeal Beds', desc: 'You dig bonemeal deep into every plot. Crops grow 5% faster.', crowns: 800, items: { bonemeal: 40 }, gate: found('bones', 'Find bones'), effect: { kind: 'growth', amount: 0.05 } },
+  { id: 'aprons', name: 'Leather Aprons', desc: 'Heavy leather aprons for the bench. Crafting is 3% faster.', crowns: 1000, items: { leather: 30 }, gate: found('boarHide', 'Find a boar hide'), effect: { kind: 'speed', skills: ['crafting'], amount: 0.03 } },
+  { id: 'fangTinctures', name: 'Fang Tinctures', desc: 'Ground wolf fang, steeped and kept. Each brew makes 5% more doses.', crowns: 1500, items: { wolfFang: 30 }, gate: found('wolfFang', 'Find a wolf fang'), effect: { kind: 'doses', amount: 0.05 } },
+  { id: 'warPaint', name: 'Goblin War Paint', desc: 'A goblin recipe, made from their own ears. You hit 2% more often.', crowns: 2500, items: { goblinEar: 40 }, gate: found('goblinEar', 'Find a goblin ear'), effect: { kind: 'accuracy', amount: 0.02 } },
+  { id: 'scaleNets', name: 'Scale-Lined Nets', desc: 'Lurker scales sewn into every net and line. Fishing is 3% faster.', crowns: 4000, items: { lurkerScale: 30 }, gate: found('lurkerScale', 'Find a lurker scale'), effect: { kind: 'speed', skills: ['fishing'], amount: 0.03 } },
+  { id: 'peltPacks', name: 'Pelt-Lined Packs', desc: 'Fell bear pelt padding for every strap. You carry 3% more.', crowns: 6000, items: { bearPelt: 30 }, gate: found('bearPelt', 'Find a fell bear pelt'), effect: { kind: 'carry', amount: 0.03 } },
+  { id: 'crystalFurnace', name: 'Crystal-Lined Furnace', desc: 'Magma crystals set into the furnace walls for good. Smithing is 3% faster.', crowns: 9000, items: { magmaCrystal: 40 }, gate: found('magmaCrystal', 'Find a magma crystal'), effect: { kind: 'speed', skills: ['smithing'], amount: 0.03 } },
+  { id: 'seasonedRange', name: 'Seasoned Range', desc: 'The kitchen range, rubbed with troll fat and fired until it is black and smooth. Dishes burn a little less.', crowns: 12000, items: { trollFat: 40 }, gate: found('trollFat', 'Find troll fat'), effect: { kind: 'burn', amount: 0.02 } },
+  { id: 'guardianCogs', name: 'Guardian Cogs', desc: 'The old smiths built their guardians to work without rest. Fitted to your crew\'s tools, every hireling gains 1 point of work rate.', crowns: 20000, items: { guardianCore: 30 }, gate: found('guardianCore', 'Find a guardian core'), effect: { kind: 'hireRate', amount: 0.01 } },
 ];
 
 export const researched = (s: GameState, id: string): boolean => s.research.includes(id);

@@ -1,6 +1,7 @@
 // Away notifications: run a copy of the game forward over the offline limit and note when things stop
 // (a storehouse item fills, your job ends, a hireling stops) and when time away stops counting.
 // The UI sends these times to the push server when the game goes into the background.
+import { researchAmount } from './journal';
 import { ITEMS, type ItemId } from './data';
 import { bedReadyAt, have, itemCap, nodeById, recipeById } from './engine';
 import { deserialize, serialize, type GameState } from './state';
@@ -50,7 +51,7 @@ export function farmNote(s: GameState, now: number): AwayNote | null {
   const crops = [...new Set(group.map((b) => ITEMS[b.crop].name.toLowerCase()))];
   const what = crops.length === 1 ? crops[0] : `${crops.slice(0, -1).join(', ')} and ${crops[crops.length - 1]}`;
   return {
-    at: now + (last - s.farmTime) * 1000,
+    at: now + ((last - s.farmTime) * 1000) / (1 + researchAmount(s, 'growth')), // Bonemeal Beds speed the farm's clock
     title: group.length === 1 ? 'A plot is ready' : `${group.length} plots are ready`,
     body: `Your ${what} ${crops.length > 1 || what.endsWith('s') ? 'are' : 'is'} ready to harvest.`,
     tag: 'farm',

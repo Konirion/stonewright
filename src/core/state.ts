@@ -197,7 +197,9 @@ export interface GameState {
   legacy: {
     held: number; earned: number; retirements: number; heirlooms: string[]; keptResearch: string[]; masteries: SkillId[];
     /** Diaries and achievements already paid out, so a retirement only pays for new ones. */
-    diariesCounted: number; achievementsCounted: number;
+    diariesCounted: number;
+    /** The Legacy of the Old Smiths: the last quest finished once. Kept through retirement. */
+    oldSmiths?: boolean; achievementsCounted: number;
   };
   /** This run's Strongroom level (needs the deed). */
   strongroom: number;

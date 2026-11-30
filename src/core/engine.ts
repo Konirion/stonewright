@@ -13,7 +13,7 @@ import {
 } from './formulas';
 import { GameState, Job } from './state';
 import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel } from './combat';
-import { checkMastery, hasHeirloom, legacyBonus, masteryXpMult } from './legacy';
+import { checkMastery, hasHeirloom, legacyBonus, masteryXpMult, oldSmithsMult } from './legacy';
 import { areaTo, eatRation, expedition, exploreLock, exploreSeconds, finishStretch } from './explore';
 import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
 import { areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
@@ -64,7 +64,7 @@ export const itemCap = (s: GameState, item: ItemId): number | null => {
 };
 
 export const packCapacity = (s: GameState): number =>
-  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0, hasOxcart(s, 'you') ? OXCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (strengthLevel(s) - 1) + STRAP_CARRY * s.straps));
+  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0, hasOxcart(s, 'you') ? OXCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (strengthLevel(s) - 1) + STRAP_CARRY * s.straps + researchAmount(s, 'carry')));
 
 /** Strength: +0.5% pack capacity per level (Attributes). */
 export const STRENGTH_CARRY = 0.005;
@@ -188,7 +188,7 @@ const gatherRaw = (s: GameState, n: NodeDef, j: { frenzy?: number }): number => 
 export const isSmelt = (r: RecipeDef): boolean => r.id.startsWith('smelt-');
 export function recipeTime(s: GameState, r: RecipeDef): number {
   // Smelting: a magma crystal in the furnace (1.5x), and the Ashen Steps diary's boon.
-  const smelt = isSmelt(r) ? (s.crystalHeat > 0 ? MAGMA.speed : 1) * diarySmeltMult(s) : 1;
+  const smelt = isSmelt(r) ? (s.crystalHeat > 0 ? MAGMA.speed : 1) * diarySmeltMult(s) * oldSmithsMult(s) : 1;
   return actionTime(r.base, r.rung) / speedFor(s, r.skill) / smelt;
 }
 
@@ -684,7 +684,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         s.board.refreshIdx = -1; // the clock posts the first commissions on its next step
         log(s, `A trader in town admires your ${ITEMS[Object.keys(r.outputs)[0] as ItemId].name.toLowerCase()}. The commission board is open.`);
       }
-      if (rules.player) addXp(s, r.skill, xpPerAction(r.rung) * (r.xpMult ?? 1) * batch * (r.skill === 'smithing' ? diarySmithXp(s) : 1));
+      if (rules.player) addXp(s, r.skill, xpPerAction(r.rung) * (r.xpMult ?? 1) * batch * (r.skill === 'smithing' ? diarySmithXp(s) * oldSmithsMult(s) : 1));
       if (isSmelt(r) && s.crystalHeat > 0) s.crystalHeat = Math.max(0, s.crystalHeat - batch);
       if (r.group === 'gear') { checkQuests(s); if (rules.player) autoEquip(s); }
     }

@@ -988,6 +988,22 @@ Steps stay on the main line (soft gates). In the sim the quests cost a little ti
 | Storehouse Shelving | Construction 25 | Raw items hold 5% more |
 | Deep-Mine Charts | Mining 35 | Gems 20% more often |
 
+**Trophy research (added 2026-11-29).** Each hunting ground's signature drop works into one small permanent upgrade, gated on having found the drop once. Like other research, it's one-time, and the book can be kept through retirement.
+
+| Research | Costs | Effect |
+|---|---|---|
+| Bonemeal Beds | 800 crowns, 40 bonemeal | Crops grow 5% faster (the farm's clock runs 5% faster) |
+| Leather Aprons | 1,000 crowns, 30 leather | Crafting 3% faster |
+| Fang Tinctures | 1,500 crowns, 30 wolf fangs | Each brew makes 5% more doses |
+| Goblin War Paint | 2,500 crowns, 40 goblin ears | You hit 2% more often |
+| Scale-Lined Nets | 4,000 crowns, 30 lurker scales | Fishing 3% faster |
+| Pelt-Lined Packs | 6,000 crowns, 30 fell bear pelts | You carry 3% more |
+| Crystal-Lined Furnace | 9,000 crowns, 40 magma crystals | Smithing 3% faster |
+| Seasoned Range | 12,000 crowns, 40 troll fat | Dishes burn 2 points less |
+| Guardian Cogs | 20,000 crowns, 30 guardian cores | Every hireling gains 1 point of work rate |
+
+**The Legacy of the Old Smiths (added 2026-11-29).** Finishing the last quest, *The Old Smiths*, gives 10,000 crowns, the *The Old Forge* achievement, 20 Legacy points toward your next retirement, and the Legacy of the Old Smiths: smelting is 5% faster and Smithing XP 5% higher, in that run and every one after. It's kept through retirement, like a diary boon.
+
 **Seasons.** A year is 365 in-game days (about 122 real hours), so each season lasts about 30 hours. The effects always apply, but the clock shows the season, its tooltip explains the effect, and the turn of a season is logged only once you've studied the Almanac:
 - **Spring:** beds planted grow 10% faster and give one more.
 - **Summer:** fishing 10% faster.

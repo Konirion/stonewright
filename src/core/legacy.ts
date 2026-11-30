@@ -55,7 +55,10 @@ export const hasHeirloom = (s: GameState, id: string): boolean => s.legacy.heirl
 export const RESEARCH_TIER: Record<string, number> = {
   almanac: 1, whetstones: 1, bellows: 1, ledgers: 2, tideTables: 2, kitchenNotes: 2, herbal: 2,
   surveying: 3, drills: 3, foreman: 3, shelving: 4, deepCharts: 4,
+  boneBeds: 2, aprons: 2, fangTinctures: 2, warPaint: 3, scaleNets: 3, peltPacks: 4, crystalFurnace: 4, seasonedRange: 4, guardianCogs: 4,
 };
+/** The Legacy of the Old Smiths (finishing the last quest): smelting 5% faster and Smithing XP 5% higher, in every run. */
+export const oldSmithsMult = (s: GameState): number => (s.legacy.oldSmiths ? 1.05 : 1);
 export const keepBookCost = (id: string): number => 2 * 3 ** ((RESEARCH_TIER[id] ?? 2) - 1);
 
 export function buyHeirloom(s: GameState, id: string): string | null {

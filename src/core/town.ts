@@ -360,7 +360,7 @@ export function advance(s: GameState, dt: number): void {
     tick(s, step);
     haulOutposts(s, step);
     s.time += step;
-    s.farmTime += step;
+    s.farmTime += step * (1 + researchAmount(s, 'growth')); // Bonemeal Beds: the farm's clock runs a little faster
     dt -= step;
     const idx = refreshIndex(s.time + 1e-6);
     if (s.board.unlocked && idx !== s.board.refreshIdx) refreshBoard(s, idx);
