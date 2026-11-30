@@ -54,7 +54,7 @@ export interface Hireling {
   stepGoal?: { item: ItemId; qty: number } | null;
 }
 
-export interface Applicant { name: string; story: string; slot: number }
+export interface Applicant { name: string; story: string; slot: number; /** You've been told you can afford to hire them. */ told?: boolean }
 
 export interface Stats {
   commissions: number; crownsEarned: number; planks: number; trips: number; traderCrowns?: number;
@@ -120,6 +120,8 @@ export interface GameState {
   leadership: number;
   hirelings: Hireling[];
   applicant: Applicant | null;
+  /** One-time hints already given ("defence"). */
+  tips: string[];
   /** Refresh index before which no new applicant comes (after turning one away). */
   applicantWait: number;
   nextHirelingId: number;
@@ -234,6 +236,7 @@ export function newGame(now = Date.now()): GameState {
     leadership: 0,
     hirelings: [],
     applicant: null,
+    tips: [],
     applicantWait: -1,
     nextHirelingId: 1,
     achievements: [],

@@ -4,6 +4,7 @@ import {
   BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
   WorkshopTrack, ringUpgradeCost, workshopCost, Cost, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
+  itemName,
 } from './data';
 import {
   BASE_ACTION, earlyXpBoost, TOOL_MAX_PLUS, actionTime, burnChance, foodPerFish, growthHours, levelCost, levelFromXp, rungForLevel, storageCap, toolPower, toolUpgradeCost,
@@ -328,6 +329,7 @@ export function deposit(s: GameState, w: Worker, rules: WorkerRules, area?: numb
   }
   let lost = 0;
   let drawn = 0;
+  const left: ItemId[] = [];
   for (const [k, v] of Object.entries(w.pack) as [ItemId, number][]) {
     const cap = itemCap(s, k) ?? Infinity;
     const next = have(s, k) + v;
@@ -335,6 +337,7 @@ export function deposit(s: GameState, w: Worker, rules: WorkerRules, area?: numb
       const l = overflow(s, k, next - cap);
       lost += l;
       drawn += next - cap - l;
+      if (l >= 1) left.push(k);
     }
     s.bank[k] = Math.min(cap, next);
   }
@@ -342,7 +345,10 @@ export function deposit(s: GameState, w: Worker, rules: WorkerRules, area?: numb
   if (rules.player) s.stats.trips += 1;
   if (lost >= 1) {
     s.lostToCap += lost;
-    log(s, 'The Storehouse is full. You leave the rest on the ground.');
+    // Name what didn't fit, so you know which part of the Storehouse to build up. No count, so repeats stack (×N).
+    const names = left.map((k) => itemName(k, 2).toLowerCase());
+    const what = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? 'that';
+    log(s, `The Storehouse has no room for more ${what}. You leave the rest on the ground.`);
   } else if (drawn >= 1) {
     hint(s, "The altar takes what the Storehouse can't hold.");
   }

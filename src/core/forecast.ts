@@ -52,7 +52,7 @@ export function farmNote(s: GameState, now: number): AwayNote | null {
   return {
     at: now + (last - s.farmTime) * 1000,
     title: group.length === 1 ? 'A plot is ready' : `${group.length} plots are ready`,
-    body: `Your ${what} ${group.length === 1 && !what.endsWith('s') ? 'is' : 'are'} ready to harvest.`,
+    body: `Your ${what} ${crops.length > 1 || what.endsWith('s') ? 'are' : 'is'} ready to harvest.`,
     tag: 'farm',
   };
 }

@@ -121,6 +121,15 @@ export function checkApplicant(s: GameState, refreshIdx: number): void {
   const story = STORIES[Math.floor(rand(s, salt + 1) * STORIES.length)];
   s.applicant = { name, story, slot: i };
   log(s, `${name} is asking for work at the Inn.`);
+  remindApplicant(s);
+}
+
+/** Once, when you have the crowns to hire the person waiting at the Inn (on arrival or a later Morning). */
+export function remindApplicant(s: GameState): void {
+  const a = s.applicant;
+  if (!a || a.told || hireLock(s)) return;
+  a.told = true;
+  log(s, `${a.name} is still waiting at the Inn, and you have the crowns to hire them (Crew tab).`);
 }
 
 export function hireLock(s: GameState): string | null {

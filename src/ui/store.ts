@@ -21,6 +21,8 @@ export const ui = {
   menuOpen: false,
   /** The Work tab shows exploring instead of a skill (opened from Agility). */
   explorePage: false,
+  /** The Journal's own tabs: quest, diaries, research, legacy, achievements, and (on phones) the log. */
+  journalTab: 'quest',
   /** Phones: the Storehouse is its own section of the bottom bar. */
   mobileStore: false,
   logFilter: 'all' as 'all' | 'events' | 'hints',

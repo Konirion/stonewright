@@ -208,6 +208,7 @@ function act(a: string): void {
       // Phones: the bottom bar. Store shows the Storehouse; More is the Journal plus the log.
       ui.mobileStore = x === 'store';
       if (x !== 'store') ui.actionsTab = x === 'more' ? 'journal' : x;
+      if (y === 'log') ui.journalTab = 'log'; // the latest-log strip opens the Log tab
       window.scrollTo({ top: 0 });
       break;
     case 'sect': ui.open[x] = y !== '1'; break; // y is whether it was open
@@ -217,6 +218,7 @@ function act(a: string): void {
     case 'reload': saveLocal(state); location.reload(); return;
     case 'menu': ui.menuOpen = !ui.menuOpen; break;
     case 'logf': ui.logFilter = x as typeof ui.logFilter; break;
+    case 'jtab': ui.journalTab = x; break;
     case 'export': ui.menuOpen = false; exportSave(); break;
     case 'import': ui.menuOpen = false; importSave(); break;
     case 'notify':

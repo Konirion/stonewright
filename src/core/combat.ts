@@ -128,6 +128,16 @@ export function autoEquip(s: GameState): void {
       log(s, slot === 'Weapon' ? `You take up your ${name}.` : `You put on your ${name}.`);
     }
   }
+  // Armour waiting for Defence while your style doesn't train it: say once which styles do.
+  if (s.tips.includes('defence') || s.style === 'defensive' || s.style === 'controlled') return;
+  for (const { slot } of GEAR_PIECES) {
+    if (slot === 'Weapon') continue;
+    const waiting = [...METALS].reverse().find((m) => have(s, gearItem(m.id, slot)) >= 1 && level(s, 'defence') < m.level && m.level > (METALS.find((x) => x.id === s.equip[slot])?.level ?? 0));
+    if (!waiting) continue;
+    s.tips.push('defence');
+    hint(s, `Your ${ITEMS[gearItem(waiting.id, slot)].name.toLowerCase()} waits in the Storehouse until Defence ${waiting.level}. The Defensive and Controlled styles train Defence.`);
+    return;
+  }
 }
 
 /** Wear a piece (it leaves the Storehouse) or take it off (null). */

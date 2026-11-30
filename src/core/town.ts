@@ -3,7 +3,7 @@
 import { ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, INN_MAX_SLOT_LEVELS, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
 import { addLeadership, addXp, canAfford, have, hirelingRate, hirelingRateFor, leadershipLevel, level, log, pay, rand01, tick } from './engine';
 import { harbourSlots, haulOutposts, payOutposts } from './outposts';
-import { checkAchievements, checkApplicant, payWages } from './hirelings';
+import { checkAchievements, checkApplicant, payWages, remindApplicant } from './hirelings';
 import { QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmount, rollMorning, season, stepDone } from './journal';
 import { legacyOffline } from './legacy';
 import { BASE_ACTION, OFFLINE_LIMIT_S, actionTime, foodPerFish, rungForLevel, xpPerAction } from './formulas';
@@ -372,6 +372,7 @@ export function advance(s: GameState, dt: number): void {
         rollMorning(s, rng(s.seed ^ Math.imul(d + 1, 40503)));
         payWages(s);
         payOutposts(s, () => rand01(s));
+        remindApplicant(s);
       }
       s.wageDay = day;
     }

@@ -6,9 +6,10 @@ import { ACHIEVEMENTS } from '../core/hirelings';
 import { DIARIES, QUESTS, RESEARCH, SECRETS, Step, currentQuest, diaryDone, questDone, researchLock, researched, stepDone } from '../core/journal';
 import { HEIRLOOMS, hasHeirloom, keepBookCost, legacyBonus, retireLock, retirePoints } from '../core/legacy';
 import { btn, costHtml, fmt, section } from './helpers';
-import { achievementShown, nc, nt } from './reveals';
+import { achievementShown, isNew, nc, ndot, newKeys, nt } from './reveals';
+import { renderLog } from './tab-store';
 
-import { state } from './store';
+import { state, ui } from './store';
 export const stepRow = (st: Step): string => {
   const [cur, goal] = st.progress(state);
   const done = cur >= goal;
@@ -44,11 +45,23 @@ export function renderJournal(): string {
   const secrets = state.secrets.length
     ? `<div class="section-label">Secrets (${state.secrets.length} found)</div>${state.secrets.map((id) => `<div class="row done"><div><div class="name">${gi('sparkle')} ${SECRETS[id].name}${(state.tally[`secret:${id}`] ?? 1) > 1 ? ` ×${state.tally[`secret:${id}`]}` : ''}</div><div class="meta">${SECRETS[id].text}</div></div></div>`).join('')}`
     : '';
-  return `<div class="rows"><div class="section-label">Quest</div>${quest}${done}
-    <div class="section-label">Area diaries</div>${diaries}
-    ${open.length || studied.length ? `<div class="section-label">Research</div>${research}` : ''}${secrets}
-    ${renderLegacy()}
-    ${ACHIEVEMENTS.some(achievementShown) ? section('achievements', `Achievements (${state.achievements.length} done)`, renderAchievements(), false) : ''}</div>`;
+  // One section at a time, each on its own tab. On phones the log is a tab too (on wider screens it has its own panel).
+  const phone = window.matchMedia('(max-width: 640px)').matches;
+  const newOf = (prefix: string) => [...newKeys.keys()].some((k) => k.startsWith(prefix) && isNew(k));
+  const tabs: [string, string, boolean][] = [['quest', 'Quest', false], ['diaries', 'Diaries', false]];
+  if (open.length || studied.length) tabs.push(['research', 'Research', newOf('study:')]);
+  if (retirementKnown()) tabs.push(['legacy', 'Legacy', false]);
+  if (ACHIEVEMENTS.some(achievementShown) || state.secrets.length) tabs.push(['achievements', 'Achievements', newOf('ach:')]);
+  if (phone) tabs.push(['log', 'Log', false]);
+  const t = tabs.some(([id]) => id === ui.journalTab) ? ui.journalTab : 'quest';
+  const strip = `<div class="tabs journal-tabs">${tabs.map(([id, label, dot]) => `<button class="${t === id ? 'on' : ''}" data-act="jtab:${id}" aria-pressed="${t === id}">${label}${t === id ? '' : ndot(dot)}</button>`).join('')}</div>`;
+  const body = t === 'diaries' ? diaries
+    : t === 'research' ? research
+    : t === 'legacy' ? renderLegacy()
+    : t === 'achievements' ? `${ACHIEVEMENTS.some(achievementShown) ? `<div class="section-label">Achievements (${state.achievements.length} done)</div>${renderAchievements()}` : ''}${secrets}`
+    : t === 'log' ? `<div class="journal-log">${renderLog().replace('<h2>Log</h2>', '')}</div>`
+    : `${quest}${done}`;
+  return `${strip}<div class="rows">${body}</div>`;
 }
 
 /** Retiring is mentioned only once you could retire (after Down the Vein) or already have. */
@@ -75,8 +88,7 @@ export function renderLegacy(): string {
       <div class="meta">Hand the forge to an apprentice and start again. Skills, items, buildings, hirelings and town reset; diaries, secrets, achievements, masteries and Legacy stay.</div>
       <div class="meta">Retiring now earns <strong>${pts.total} Legacy</strong> (${pts.xp} for XP, ${pts.ages} for ages, ${pts.diaries} for diaries, ${pts.achievements} for achievements). Your bonus would go to ${pct(after)}.</div>
       ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn('retire', 'Retire…', { disabled: !!lock })}</div>`;
-  return `<div class="section-label">Legacy</div>
-    <div class="board-head"><span>${gi('candle')} ${L.held} Legacy held · ${pct(legacyBonus(state))} to XP and speed</span><span class="meta">${L.retirements} retirement${L.retirements === 1 ? '' : 's'}</span></div>
+  return `<div class="board-head"><span>${gi('candle')} ${L.held} Legacy held · ${pct(legacyBonus(state))} to XP and speed</span><span class="meta">${L.retirements} retirement${L.retirements === 1 ? '' : 's'}</span></div>
     <p class="hint">Points you hold make every run faster. Spending them buys a better start, but lowers the bonus.</p>${mast}${kept}
     ${retireRow}${section('heirlooms', 'Heirlooms', heir + books, false)}`;
 }
