@@ -107,7 +107,7 @@ describe('Emberfall and orichalcum', () => {
     s.tools.pickaxe = { tier: 8, plus: 0 };
     s.crowns = 1e7;
     for (const [k, v] of Object.entries({ orichalcumBar: 8, sigils: 40, guardianCore: 20, ironwoodPlanks: 400, firebricks: 400, plates: 200 })) s.bank[k as ItemId] = v;
-    expect(projectLock(s, 'oldForge')).toBe('Needs the Emberfall outpost (Town tab)');
+    expect(projectLock(s, 'oldForge')).toBe('Needs the Emberfall outpost');
     expect(buildOutpost(s, 9)).toBeNull();
     expect(buildProject(s, 'oldForge')).toBeNull();
     expect(s.trials).toContain('orichalcum');

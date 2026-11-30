@@ -169,7 +169,7 @@ describe('The Ashen Steps quest, outpost and the Gorge Bridge', () => {
     s.crowns = 1e7;
     s.xp.construction = xpForLevel(70); s.xp.smithing = xpForLevel(70);
     for (const [k, v] of Object.entries({ adamantineBar: 80, plates: 300, yewPlanks: 160, firebricks: 400, ironwoodPlanks: 300, springs: 100 })) s.bank[k as ItemId] = v;
-    expect(projectLock(s, 'gorgeBridge')).toBe('Needs the Ashen Steps outpost (Town tab)');
+    expect(projectLock(s, 'gorgeBridge')).toBe('Needs the Ashen Steps outpost');
     const o = outpostDef(7)!;
     for (const [k, v] of Object.entries(o.items)) s.bank[k as ItemId] = (s.bank[k as ItemId] ?? 0) + v!;
     expect(buildOutpost(s, 7)).toBeNull();
@@ -177,7 +177,7 @@ describe('The Ashen Steps quest, outpost and the Gorge Bridge', () => {
     expect(s.trials).not.toContain('adamantine'); // the bridge is a step, not the age's project
     expect(exploreLock(s, 8)).not.toMatch(/gorge bridge/);
     s.tally.ironwood = 200;
-    expect(projectLock(s, 'oldWay')).toBe('Needs the Hollowcrown outpost (Town tab)');
+    expect(projectLock(s, 'oldWay')).toBe('Needs the Hollowcrown outpost');
     expect(buildOutpost(s, 8)).toBeNull();
     expect(buildProject(s, 'oldWay')).toBeNull();
     expect(s.trials).toContain('adamantine');

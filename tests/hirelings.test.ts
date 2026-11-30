@@ -137,7 +137,7 @@ it('slot 4 needs the Mithril age (the High Pass), Leadership 50 and the Bunkhous
   const { projectLock } = await import('../src/core/town');
   const s = newGame(0);
   const labels = slotGates(s, 3).map((g) => g.label);
-  expect(labels).toEqual(expect.arrayContaining(['Mithril age', 'Leadership 50', 'Bunkhouse extension (Town tab)']));
+  expect(labels).toEqual(expect.arrayContaining(['Mithril age', 'Leadership 50', 'Bunkhouse extension']));
   expect(projectLock(s, 'bunkhouse2')).toMatch(/bunkhouse/);
   s.projects = ['bunkhouse'];
   expect(projectLock(s, 'bunkhouse2')).toMatch(/island ferry/);

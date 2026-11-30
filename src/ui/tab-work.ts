@@ -15,7 +15,7 @@ import { jobTitleFor } from './tab-crew';
 export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
   if (skill === 'fishing' && !state.buildings.dock) {
     const lock = buildingLock(state, 'dock');
-    return `<div class="rows"><p class="hint">Build a Dock (Camp tab) to start Fishing${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
+    return `<div class="rows"><p class="hint">Build a Dock to start Fishing${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   const group = () =>
     nextLockedOnly(NODES.filter((n) => n.skill === skill).sort((a, b) => a.level - b.level), (n) => !!nodeLock(state, n)).map((n) => {
@@ -56,7 +56,7 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
 export function renderFarming(): string {
   if (!state.buildings.plot) {
     const lock = buildingLock(state, 'plot');
-    return `<div class="rows"><p class="hint">Build the Farm (Camp tab) to start Farming${lock ? `: ${lcFirst(lock)}` : ''}. It comes with 3 plots.</p></div>`;
+    return `<div class="rows"><p class="hint">Build the Farm to start Farming${lock ? `: ${lcFirst(lock)}` : ''}. It comes with 3 plots.</p></div>`;
   }
   const fl = level(state, 'farming');
   const beds = state.beds.map((b, i) => {
@@ -71,7 +71,7 @@ export function renderFarming(): string {
       const want = plotCrop(state, owner.id);
       const job = owner.job ? jobTitleFor(owner.job) : 'no job';
       return `<div class="row"><div><div class="name">${ic(crop.id)} Plot ${i + 1} <span class="meta">· ${owner.name.split(' ')[0]}</span></div><div>${status}</div>
-        <div class="meta">${want ? `${itemName(want, 2)} for ${job}` : `Nothing to grow for ${job}`}. Change it on ${owner.name.split(' ')[0]}'s card (Crew tab).</div></div></div>`;
+        <div class="meta">${want ? `${itemName(want, 2)} for ${job}` : `Nothing to grow for ${job}`}. Change it on ${owner.name.split(' ')[0]}'s card.</div></div></div>`;
     }
     const next = b.next && b.plantedAt !== null ? `<div class="meta">Then ${lcFirst(itemName(b.next, 2))}</div>` : '';
     return `<div class="row"><div><div class="name">${ic(crop.id)} Plot ${i + 1} <span class="meta">· ${crop.name}</span></div><div>${status}</div>${next}</div>
@@ -92,7 +92,7 @@ export function renderFarming(): string {
 export function renderCooking(): string {
   if (!state.buildings.firepit && !state.buildings.kitchen) {
     const lock = buildingLock(state, 'firepit');
-    return `<div class="rows"><p class="hint">Build a Firepit (Camp tab) to start Cooking${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
+    return `<div class="rows"><p class="hint">Build a Firepit to start Cooking${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   const cl = level(state, 'cooking');
   const kitchen = !!state.buildings.kitchen;
@@ -114,7 +114,7 @@ export function renderCooking(): string {
   }).join('');
   const hint = kitchen
     ? 'A dish is one fish and one crop, cooked over a log. Some attempts burn. Your crew eats what you cook.'
-    : 'Grill fish over the Firepit: plain food for fighting, and it burns more than a kitchen would. A Kitchen (Camp tab) makes proper dishes your crew will eat.';
+    : 'Grill fish over the Firepit: plain food for fighting, and it burns more than a kitchen would. A Kitchen makes proper dishes your crew will eat.';
   // Troll fat (Hollowcrown): a greased pan can't burn a dish.
   const fat = found(state, 'trollFat')
     ? `<div class="row"><div><div class="name">${ic('trollFat')} Grease the pan with troll fat</div><div class="meta">${fmt(have(state, 'trollFat'))} left · one keeps the next ${TROLL_FAT.cooks} cooks from burning${state.fatLeft > 0 ? ` · ${state.fatLeft} cooks left on this one` : ''}</div></div>${btn('fat', state.useFat ? 'On' : 'Off', { primary: state.useFat })}</div>`
@@ -125,7 +125,7 @@ export function renderCooking(): string {
 export function renderSmithing(): string {
   if (!state.buildings.furnace) {
     const lock = buildingLock(state, 'furnace');
-    return `<div class="rows"><p class="hint">Build a Furnace (Camp tab) to start Smithing${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
+    return `<div class="rows"><p class="hint">Build a Furnace to start Smithing${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   const at = (station: BuildingId, label: string) => {
     const rows = nextLockedOnly(RECIPES.filter((r) => r.skill === 'smithing' && r.station === station && r.group !== 'gear').sort((a, b) => a.level - b.level || a.rung - b.rung), (r) => !!recipeLock(state, r));
@@ -159,7 +159,7 @@ export function renderSmithing(): string {
 export function renderCrafting(): string {
   if (!state.buildings.bench) {
     const lock = buildingLock(state, 'bench');
-    return `<div class="rows"><p class="hint">Build the Bench (Camp tab) to start Crafting${lock ? `: ${lcFirst(lock)}` : ''}. Packs are in the Camp tab.</p></div>`;
+    return `<div class="rows"><p class="hint">Build the Bench to start Crafting${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   const recipes = nextLockedOnly(RECIPES.filter((r) => r.skill === 'crafting' && (!r.needsFound || found(state, r.needsFound))), (r) => !!recipeLock(state, r)).map(recipeRow);
   const rings = nextLockedOnly(RINGS, (r) => !state.rings[r.id] && !!ringLock(state, r.id)).map((r) => {
@@ -192,7 +192,7 @@ export function renderCrafting(): string {
 export function renderMagic(): string {
   if (!state.buildings.sanctum) {
     const lock = buildingLock(state, 'sanctum');
-    return `<div class="rows"><p class="hint">Build the Sanctum (Camp tab) to start Magic${lock ? `: ${lcFirst(lock)}` : ''}. It takes firebricks, titanium gears, a cut sapphire and a Hauler's Ring, which is set into the altar.</p></div>`;
+    return `<div class="rows"><p class="hint">Build the Sanctum to start Magic${lock ? `: ${lcFirst(lock)}` : ''}. It takes firebricks, titanium gears, a cut sapphire and a Hauler's Ring, which is set into the altar.</p></div>`;
   }
   const maxTier = magicTier(state);
   if (ui.enchTier > maxTier) ui.enchTier = maxTier;
@@ -263,7 +263,7 @@ export function renderCombat(): string {
 export function renderHerblore(): string {
   if (!state.buildings.still) {
     const lock = buildingLock(state, 'still');
-    return `<div class="rows"><p class="hint">Build the Still (Camp tab) to start Herblore${lock ? `: ${lcFirst(lock)}` : ''}. Grow Glimmerleaf on the farm from Farming 10.</p></div>`;
+    return `<div class="rows"><p class="hint">Build the Still to start Herblore${lock ? `: ${lcFirst(lock)}` : ''}. Grow Glimmerleaf on the farm from Farming 10.</p></div>`;
   }
   const hl = level(state, 'herblore');
   const brews = learnLast(RECIPES.filter((r) => r.skill === 'herblore' && (!r.needsFound || found(state, r.needsFound))).sort((a, b) => a.level - b.level).map(recipeRow));
@@ -309,7 +309,7 @@ export function renderWorkBody(): string {
     const bId = SKILL_BUILDING[sk]!;
     const lock = buildingLock(state, bId);
     const bName = BUILDINGS.find((x) => x.id === bId)!.name;
-    return `<div class="rows"><p class="hint">You haven't discovered this yet. Build the ${bName} (Camp tab)${lock && lock !== 'Built' ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
+    return `<div class="rows"><p class="hint">You haven't discovered this yet. Build the ${bName}${lock && lock !== 'Built' ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   if (sk === 'mining' || sk === 'woodcutting' || sk === 'fishing') return renderGather(sk);
   if (sk === 'smithing') return renderSmithing();
@@ -326,7 +326,7 @@ export function renderWorkBody(): string {
 export function renderSawing(): string {
   if (!state.buildings.sawpit) {
     const lock = buildingLock(state, 'sawpit');
-    return `<div class="rows"><p class="hint">Build a Sawpit (Camp tab) to start sawing planks${lock && lock !== 'Built' ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
+    return `<div class="rows"><p class="hint">Build a Sawpit to start sawing planks${lock && lock !== 'Built' ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   const saw = learnLast(nextLockedOnly(RECIPES.filter((r) => r.skill === 'construction'), (r) => !!recipeLock(state, r)).map(recipeRow));
   return `<div class="rows"><p class="hint">Saw logs into planks. Building and upgrading in Camp and Town trains Construction too.</p>${section('saw', 'Sawpit', saw)}</div>`;

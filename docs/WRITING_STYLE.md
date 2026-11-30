@@ -34,3 +34,4 @@ Applies to everything a player reads: log lines, hints, quest text, descriptions
 ## Words to avoid
 
 hums, glints, whispers, beckons, stubborn (for metal), simply, truly, a fine thing, worth keeping, part of you, journey, adventure awaits, for now (as a tease), a story for another day.
+12. **No tab directions in hints, locks or the log** (added 2026-11-30). Say what to build or do, not where to tap: "Build the river bridge to leave the valley", not "Build the river bridge (Town tab)" or "Explore Kettle Hollow (tap Agility)". A tip that needs a way there gets a button instead.

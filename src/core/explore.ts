@@ -98,12 +98,12 @@ export function nextDiscovery(s: GameState, area: number): Discovery | null {
   return (DISCOVERIES[area] ?? []).find((d) => !discovered(s, d.id) && reachable(s, area, d)) ?? null;
 }
 export function exploreLock(s: GameState, area: number): string | null {
-  if (area === 6 && !s.projects.includes('highPass')) return 'Needs the High Pass stabilised (Town tab)';
-  if (area === 7 && !s.projects.includes('ashRoad')) return 'Needs the Ash Road (Town tab)';
-  if (area === 8 && !s.projects.includes('gorgeBridge')) return 'Needs the gorge bridge (Town tab)';
-  if (area === 9 && !s.projects.includes('oldWay')) return 'Needs the Old Way cleared (Town tab)';
+  if (area === 6 && !s.projects.includes('highPass')) return 'Needs the High Pass stabilised';
+  if (area === 7 && !s.projects.includes('ashRoad')) return 'Needs the Ash Road';
+  if (area === 8 && !s.projects.includes('gorgeBridge')) return 'Needs the gorge bridge';
+  if (area === 9 && !s.projects.includes('oldWay')) return 'Needs the Old Way cleared';
   if (area > 1 && !openedFrom(s, area)) return 'Explore closer to home first';
-  if (area === 5 && !s.projects.includes('ferry')) return 'Needs the island ferry (Town tab)';
+  if (area === 5 && !s.projects.includes('ferry')) return 'Needs the island ferry';
   if (!nextDiscovery(s, area) && area === 4 && !s.projects.includes('bridge')) return 'Build the river bridge to explore further';
   if (expedition(s, area) && !rationFor(s)) return 'Bring food: outside the valley, each stretch takes one';
   return null; // with nothing new to find, exploring here is foraging
@@ -207,10 +207,10 @@ export function finishStretch(s: GameState, area: number, roll: () => number, ad
     s.explorePity[area] = 0;
     s.discovered.push(d.id);
     hint(s, `Exploring ${areaPlace(area)}, you find ${d.label}.`);
-    if (d.id === 'crossing') log(s, 'You find a place to cross the river. The town could build a bridge there (Town tab).');
-    if (d.id === 'island') log(s, 'You can see an island out past the reef. A ferry could reach it (Town tab).');
+    if (d.id === 'crossing') log(s, 'You find a place to cross the river. The town could build a bridge there.');
+    if (d.id === 'island') log(s, 'You can see an island out past the reef. A ferry could reach it.');
   }
-  if (d.id === 'bronzeOre' && discovered(s, d.id)) log(s, 'Copper and tin: mine them for Bronze (Mining tab).');
+  if (d.id === 'bronzeOre' && discovered(s, d.id)) log(s, 'Copper and tin: mine them for Bronze.');
   if (!nextDiscovery(s, area)) {
     hint(s, `You've found everything you can use ${areaPlace(area)} so far. Exploring here again forages instead.`);
     return true;

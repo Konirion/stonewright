@@ -69,7 +69,7 @@ describe('Hints from the real save', () => {
     expect(s.log[0].msg).not.toMatch(/still waiting/);
     s.crowns = 1000;
     remindApplicant(s);
-    expect(s.log[0].msg).toBe('Pim Haddow is still waiting at the Inn, and you have the crowns to hire them (Crew tab).');
+    expect(s.log[0].msg).toBe('Pim Haddow is still waiting at the Inn, and you have the crowns to hire them.');
     remindApplicant(s);
     expect(s.log.filter((l) => l.msg.startsWith('Pim Haddow is still')).length).toBe(1);
   });

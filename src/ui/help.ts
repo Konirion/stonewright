@@ -20,7 +20,7 @@ export function pointers(): Pointer[] {
   if (j?.kind === 'gather') {
     const item = nodeById(j.node).item as ItemId;
     const cap = itemCap(state, item);
-    if (cap !== null && have(state, item) >= cap - 1) out.push({ text: `The Storehouse is full of ${ITEMS[item].name.toLowerCase()}. Use some up, build up its store on the Camp tab, or change jobs.`, act: 'atab:build', label: 'Camp' });
+    if (cap !== null && have(state, item) >= cap - 1) out.push({ text: `The Storehouse is full of ${ITEMS[item].name.toLowerCase()}. Use some up, build up its store, or change jobs.`, act: 'atab:build', label: 'Camp' });
   }
   const r = j ? currentRunway() : null;
   if (r?.kind === 'out' && r.seconds !== null && r.seconds < 15 * 60) out.push({ text: 'Your job is about to run out of materials. Gather what it uses, or line up the next job.' });
@@ -29,14 +29,15 @@ export function pointers(): Pointer[] {
   if (ready) out.push({ text: `You have what the town wants: ${ITEMS[ready.item].name.toLowerCase()} for a commission. Deliver it for crowns.`, act: 'atab:town', label: 'Town' });
   if (state.applicant && !hireLock(state)) out.push({ text: `${state.applicant.name} is waiting at the Inn, and you can afford to hire them.`, act: 'atab:crew', label: 'Crew' });
   const idle = state.hirelings.find((h) => !h.job && !h.unpaid);
-  if (idle) out.push({ text: `${idle.name.split(' ')[0]} has nothing to do. Give them a job on the Crew tab.`, act: 'atab:crew', label: 'Crew' });
+  if (idle) out.push({ text: `${idle.name.split(' ')[0]} has nothing to do. Give them a job.`, act: 'atab:crew', label: 'Crew' });
   if (state.beds.some((b) => b.plantedAt === null)) out.push({ text: 'A plot on the Farm is empty. Plant something: crops grow while you do other work.', act: 'skill:farming', label: 'Farm' });
   else if (state.beds.some((b) => b.plantedAt !== null && b.left > 0 && state.farmTime >= (bedReadyAt(b) ?? Infinity))) out.push({ text: 'Crops are ready on the Farm. Harvest them before you replant.', act: 'skill:farming', label: 'Farm' });
-  if (hasNew((v) => v === 'build')) out.push({ text: 'Something new can be built on the Camp tab.', act: 'atab:build', label: 'Camp' });
+  if (hasNew((v) => v === 'build')) out.push({ text: 'Something new can be built.', act: 'atab:build', label: 'Camp' });
   // The long goal last, so a pressing thing comes first.
   const goal = nextGoal();
   if (goal) {
-    const tab = /Camp tab|^Build a Furnace|^Build a Sawpit/.test(goal) ? ['atab:build', 'Camp'] : /Town tab|commission|the Inn/.test(goal) ? ['atab:town', 'Town'] : /Crew tab/.test(goal) ? ['atab:crew', 'Crew'] : null;
+    const tab = /Furnace|Sawpit|Anvil|the Farm/.test(goal) && !/blast furnace/.test(goal) ? ['atab:build', 'Camp']
+      : /smithy|blast furnace|bridge|ferry|outpost|High Pass|Ash Road|Old Way|Old Forge|commission|the Inn/.test(goal) ? ['atab:town', 'Town'] : null;
     out.push(tab ? { text: goal, act: tab[0], label: tab[1] } : { text: goal });
   }
   return out.slice(0, 3);

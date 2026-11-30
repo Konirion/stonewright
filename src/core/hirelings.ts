@@ -78,9 +78,9 @@ export function slotGates(s: GameState, i: number): Gate[] {
     { label: `Leadership ${d.leadership}`, met: leadershipLevel(s) >= d.leadership },
   ];
   if (d.inn) gates.push({ label: `Inn level ${d.inn}`, met: s.inn >= d.inn });
-  if (d.bunkhouse === 1) gates.push({ label: 'Bunkhouse (Town tab)', met: s.projects.includes('bunkhouse') });
-  else if (d.bunkhouse === 2) gates.push({ label: 'Bunkhouse extension (Town tab)', met: s.projects.includes('bunkhouse2') });
-  else if (d.bunkhouse === 3) gates.push({ label: 'Bunkhouse yew wing (Town tab)', met: s.projects.includes('bunkhouse3') });
+  if (d.bunkhouse === 1) gates.push({ label: 'Bunkhouse', met: s.projects.includes('bunkhouse') });
+  else if (d.bunkhouse === 2) gates.push({ label: 'Bunkhouse extension', met: s.projects.includes('bunkhouse2') });
+  else if (d.bunkhouse === 3) gates.push({ label: 'Bunkhouse yew wing', met: s.projects.includes('bunkhouse3') });
   return gates;
 }
 
@@ -130,7 +130,7 @@ export function remindApplicant(s: GameState): void {
   const a = s.applicant;
   if (!a || a.told || hireLock(s)) return;
   a.told = true;
-  log(s, `${a.name} is still waiting at the Inn, and you have the crowns to hire them (Crew tab).`);
+  log(s, `${a.name} is still waiting at the Inn, and you have the crowns to hire them.`);
 }
 
 export function hireLock(s: GameState): string | null {
@@ -154,7 +154,7 @@ export function hire(s: GameState): string | null {
   const h: Hireling = { id: s.nextHirelingId++, name: a.name, story: a.story, job: null, pack: {}, unpaid: false };
   s.hirelings.push(h);
   s.applicant = null;
-  log(s, `Hired ${h.name}. Give them a job in the Crew tab.`);
+  log(s, `Hired ${h.name}. Give them a job.`);
   checkAchievements(s);
   return null;
 }

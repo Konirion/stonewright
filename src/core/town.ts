@@ -240,7 +240,7 @@ export function projectLock(s: GameState, id: ProjectId): string | null {
   const p = projectById(id);
   if (s.projects.includes(id)) return 'Built';
   if (p.discovery && !s.discovered.includes(p.discovery)) return 'Not found yet: keep exploring';
-  if (p.outpost && !s.outposts?.[p.outpost] && !(p.gate && s.trials.includes(p.gate))) return `Needs the ${OUTPOSTS.find((o) => o.area === p.outpost)!.name} (Town tab)`;
+  if (p.outpost && !s.outposts?.[p.outpost] && !(p.gate && s.trials.includes(p.gate))) return `Needs the ${OUTPOSTS.find((o) => o.area === p.outpost)!.name}`;
   if (p.requires && !s.projects.includes(p.requires)) return `Needs ${projectRef(projectById(p.requires))}`;
   if (p.trial && !s.trials.includes(p.trial)) return `Needs ${projectRef(ageProject(p.trial))}`;
   if (p.gate && !s.trials.includes(p.gate)) { // (an old save may have opened the age the old way, by forging a set)

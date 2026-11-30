@@ -135,7 +135,7 @@ describe('Over the Pass', () => {
     s.crowns = 1e6;
     s.xp.construction = xpForLevel(55);
     for (const [k, v] of Object.entries({ mithrilBar: 40, springs: 60, yewPlanks: 120, firebricks: 80 })) s.bank[k as ItemId] = v;
-    expect(projectLock(s, 'ashRoad')).toBe('Needs the Mistmere outpost (Town tab)');
+    expect(projectLock(s, 'ashRoad')).toBe('Needs the Mistmere outpost');
     const o = outpostDef(6)!;
     for (const [k, v] of Object.entries(o.items)) s.bank[k as ItemId] = (s.bank[k as ItemId] ?? 0) + v!;
     expect(buildOutpost(s, 6)).toBeNull();
@@ -158,7 +158,7 @@ describe('Over the Pass', () => {
     s.tally.titaniumOre = 100;
     s.tools.pickaxe = { tier: 4, plus: 0 };
     s.xp.smithing = xpForLevel(40); s.xp.construction = xpForLevel(30);
-    expect(projectLock(s, 'ferry')).toBe('Needs the Saltreach outpost (Town tab)');
+    expect(projectLock(s, 'ferry')).toBe('Needs the Saltreach outpost');
     s.outposts[4] = { stock: {} };
     expect(projectLock(s, 'ferry')).toBeNull();
     s.trials.push('titanium'); s.projects.push('ferry');

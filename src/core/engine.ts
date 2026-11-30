@@ -129,7 +129,7 @@ export const withArticle = (word: string): string => `${/^[AEIOU]/i.test(word) ?
 /** Why a node can't be gathered, or null. */
 export function nodeLock(s: GameState, n: NodeDef): string | null {
   if (!s.discovered.includes(n.id)) return `Not found yet: explore ${areaTo(n.rung)}`;
-  if (n.project && !s.projects.includes(n.project)) return `Needs ${projectRef(PROJECTS.find((p) => p.id === n.project)!)} (Town tab)`;
+  if (n.project && !s.projects.includes(n.project)) return `Needs ${projectRef(PROJECTS.find((p) => p.id === n.project)!)}`;
   if (n.building && !s.buildings[n.building]) return `Needs the ${BUILDINGS.find((b) => b.id === n.building)!.name}`;
   if (level(s, n.skill) < n.level) return `Needs ${SKILL_LABEL[n.skill]} ${n.level}`;
   if (isFishTool(n.tool)) {
@@ -200,7 +200,7 @@ export function recipeLock(s: GameState, r: RecipeDef): string | null {
   if (r.needsFound && !found(s, r.needsFound)) return 'Not discovered yet';
   if (!s.buildings[r.station]) return `Needs the ${BUILDINGS.find((b) => b.id === r.station)!.name}`;
   if (level(s, r.skill) < r.level) return `Needs ${SKILL_NAME[r.skill]} ${r.level}`;
-  if (r.trial && !s.trials.includes(r.trial)) return `Needs ${ageProjectName(r.trial)} (Town tab)`;
+  if (r.trial && !s.trials.includes(r.trial)) return `Needs ${ageProjectName(r.trial)}`;
   return null;
 }
 
@@ -733,7 +733,7 @@ function spendForEnchant(s: GameState, pool: PoolId, tier: number): void {
 /** Chains need the foreman's office (a Leadership 10 project); the Kitchen hand also needs the Kitchen. */
 export function chainLock(s: GameState, chain: ChainId): string | null {
   const c = CHAINS.find((x) => x.id === chain)!;
-  if (!s.projects.includes('foreman')) return "Needs the foreman's office (Town tab)";
+  if (!s.projects.includes('foreman')) return "Needs the foreman's office";
   if (c.station && !s.buildings[c.station]) return `Needs the ${BUILDINGS.find((b) => b.id === c.station)!.name}`;
   return null;
 }
@@ -954,7 +954,7 @@ export function fishToolLock(s: GameState, id: FishToolId): string | null {
   if (s.fishTools.includes(id)) return 'Owned';
   if (!s.buildings.anvil) return 'Needs the Anvil';
   if (level(s, 'smithing') < t.smithing) return `Needs Smithing ${t.smithing}`;
-  if (t.trial && !s.trials.includes(t.trial)) return `Needs ${ageProjectName(t.trial)} (Town tab)`;
+  if (t.trial && !s.trials.includes(t.trial)) return `Needs ${ageProjectName(t.trial)}`;
   return null;
 }
 
@@ -1375,7 +1375,7 @@ export function toolCraftLock(s: GameState, slot: ToolSlot, tier: number): strin
   const m = METALS[tier - 1];
   if (level(s, 'smithing') < m.level) return `Needs Smithing ${m.level}`;
   const prev = METALS[tier - 2];
-  if (prev && !s.trials.includes(prev.id)) return `Needs ${ageProjectName(prev.id)} (Town tab)`;
+  if (prev && !s.trials.includes(prev.id)) return `Needs ${ageProjectName(prev.id)}`;
   return null;
 }
 

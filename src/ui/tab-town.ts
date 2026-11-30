@@ -57,7 +57,7 @@ export function renderCommissions(): string {
     const addable = state.made.filter((k) => !state.sellList.includes(k))
       .sort((a, b) => ITEMS[a].name.localeCompare(ITEMS[b].name))
       .map((k) => ({ value: k, label: ITEMS[k].name, icon: ic(k), note: `You have ${fmt(have(state, k))}` }));
-    const note = `${traders ? `${traders} trader${traders > 1 ? 's' : ''} on duty.` : 'No one is minding the stall: give a hireling the Trader job (Crew tab).'} Each morning a trader sells what they can from this list, most valuable first, and keeps a cut.`;
+    const note = `${traders ? `${traders} trader${traders > 1 ? 's' : ''} on duty.` : 'No one is minding the stall: give a hireling the Trader job.'} Each morning a trader sells what they can from this list, most valuable first, and keeps a cut.`;
     sellBox = `<div class="section-label${nc('stall')}">Market stall${nt('stall')}</div><p class="hint">${note}</p>
       <div class="sell-list">${listed || '<span class="meta">Nothing on the list yet.</span>'}</div>
       ${addable.length ? `<div class="assign">${choice('selladd', 'Add to the sell list', '', addable, (v) => { toggleSell(state, v as ItemId); }, 'Add an item…')}</div>` : ''}`;

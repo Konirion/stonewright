@@ -206,7 +206,7 @@ export function fightLock(s: GameState, area: number): string | null {
   if (!s.buildings.yard && area > 2) return 'Needs the Training Yard';
   if (!s.buildings.yard && !canFight(s)) return 'Forge a weapon first';
   if (!s.discovered.includes(`enemy:${area}`)) return `Not found yet: explore ${areaTo(area)}`;
-  if (e.project && !s.projects.includes(e.project)) return `Needs ${projectRef(PROJECTS.find((p) => p.id === e.project)!)} (Town tab)`;
+  if (e.project && !s.projects.includes(e.project)) return `Needs ${projectRef(PROJECTS.find((p) => p.id === e.project)!)}`;
   if (!s.equip.Weapon) return 'Wield a weapon first';
   return null;
 }

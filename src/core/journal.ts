@@ -22,10 +22,10 @@ export interface Step { label: string; progress: Progress; /** The age project: 
 
 export interface QuestDef { metal: MetalDef['id']; name: string; intro: string; outro: string; steps: Step[]; crowns: number }
 /** The quest's last step: build its age project (design doc: Tiers, Age projects). */
-const gate = (id: ProjectId, name: string): Step => ({ label: `Build ${name} (Town tab)`, progress: (s) => [s.projects.includes(id) ? 1 : 0, 1], gate: true });
+const gate = (id: ProjectId, name: string): Step => ({ label: `Build ${name}`, progress: (s) => [s.projects.includes(id) ? 1 : 0, 1], gate: true });
 const made = (label: string, keys: string[], goal: number): Step => ({ label, progress: (s) => [tallied(s, ...keys), goal] });
 /** Outside the valley, each age's quest asks for the area's outpost before its age project appears. */
-const outpost = (area: number, name: string): Step => ({ label: `Build the ${name} (Town tab)`, progress: (s) => [s.outposts?.[area] ? 1 : 0, 1] });
+const outpost = (area: number, name: string): Step => ({ label: `Build the ${name}`, progress: (s) => [s.outposts?.[area] ? 1 : 0, 1] });
 
 export const QUESTS: QuestDef[] = [
   { metal: 'bronze', name: 'First Forge', crowns: 30,
@@ -74,7 +74,7 @@ export const QUESTS: QuestDef[] = [
       made('Mine 300 adamantine ore', ['adamantineOre'], 300),
       { label: 'Forge an Adamantine pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 7 ? 1 : 0, 1] },
       outpost(7, 'Ashen Steps outpost'),
-      { label: 'Build the gorge bridge (Town tab)', progress: (s) => [s.projects.includes('gorgeBridge') ? 1 : 0, 1] },
+      { label: 'Build the gorge bridge', progress: (s) => [s.projects.includes('gorgeBridge') ? 1 : 0, 1] },
       made('Chop 200 ironwood logs in Hollowcrown', ['ironwood'], 200),
       outpost(8, 'Hollowcrown outpost'),
       gate('oldWay', 'Clear the Old Way'),
