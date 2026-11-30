@@ -1,7 +1,7 @@
 // The Town tab: commissions, the Inn, town projects, outposts and roads.
 import { choice } from './choice';
 import { ic, gi } from './icons';
-import { OUTPOSTS, buildingCost, buildingLevel, buildingLock as outpostBuildingLock, crewOffset, haulRate, outpostLevel, outpostLock, outpostStock, outpostUpgradeCost, outpostVisible, upgradeLock, upkeepFor } from '../core/outposts';
+import { OUTPOSTS, PELT_MAX, PELT_STEP, buildingCost, buildingLevel, buildingLock as outpostBuildingLock, crewOffset, haulRate, outpostLevel, outpostLock, outpostStock, outpostUpgradeCost, outpostVisible, peltCost, peltLevel, peltLock, upgradeLock, upkeepFor } from '../core/outposts';
 import { roadCost, INN_MAX_SLOT_LEVELS, ITEMS, itemName, TROPHY_CROWNS, innCost, METALS, ItemId } from '../core/data';
 import { canAfford, have } from '../core/engine';
 import { roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, rerollCost, trophyLock, calendar, deliverLock, innLock, offlineLimit, secondsToRefresh, toggleSell } from '../core/town';
@@ -11,6 +11,18 @@ import { hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../c
 import { btn, costHtml, dur, fmt, section } from './helpers';
 import { nc, nt, townProjects } from './reveals';
 import { state } from './store';
+/** Lining an outpost's tents with fell bear pelts: shown once you've had a pelt. */
+function peltRow(o: (typeof OUTPOSTS)[number]): string {
+  const lock = peltLock(state, o.area);
+  if (lock === 'Needs fell bear pelts' || lock === 'Build the outpost first') return '';
+  const lv = peltLevel(state, o.area);
+  if (lv >= PELT_MAX) return `<div class="row done"><div><div class="name">${ic('bearPelt')} Pelt-lined tents (level ${lv})</div><div class="meta">The crew carries ${Math.round(PELT_STEP * lv * 100)}% more.</div></div><span class="good">Done</span></div>`;
+  const c = peltCost(state, o.area);
+  const ok = !lock && canAfford(state, c);
+  return `<div class="row"><div><div class="name">${ic('bearPelt')} Line the tents with pelts${lv ? ` (level ${lv})` : ''}</div><div class="meta">Warm tents keep the crew working longer: each level, they carry ${Math.round(PELT_STEP * 100)}% more.</div>
+    <div class="cost">${costHtml(c)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn(`pelts:${o.area}`, 'Line', { disabled: !ok })}</div>`;
+}
+
 /** An outpost's own building: what it pays toward the crew, its extra, and the next level. */
 export function outpostBuildingRow(o: (typeof OUTPOSTS)[number]): string {
   const b = o.building;
@@ -108,7 +120,7 @@ export function renderTown(): string {
       return `<div class="row"><div><div class="name">${gi('camp')} ${o.name}${lv ? ` (level ${lv})` : ''}</div><div class="meta">Your trips ${areaPlace(o.area)} end here. ${crew}</div>
         <div class="meta">${waiting >= 1 ? `Waiting to be carried home: ${fmt(waiting)} items.` : 'Nothing waiting.'}</div>${op.unpaid ? '<div class="lock">The crew is unpaid and has stopped carrying.</div>' : ''}
         ${ul === 'As big as it gets' ? '' : `<div class="meta">Level ${lv + 1}: the crew carries ${fmt(o.haulPerHour / 2)} more an hour, and the walk is a little shorter.</div><div class="cost"><span class="${state.crowns < uc.crowns ? 'short' : ''}">${fmt(uc.crowns)} crowns</span>, ${costHtml(uc.items)}</div>${ul ? `<div class="lock">${ul}</div>` : ''}`}</div>
-        ${ul === 'As big as it gets' ? '<span class="good">Done</span>' : btn(`outpostup:${o.area}`, 'Enlarge', { disabled: !canUp })}</div>${outpostBuildingRow(o)}`;
+        ${ul === 'As big as it gets' ? '<span class="good">Done</span>' : btn(`outpostup:${o.area}`, 'Enlarge', { disabled: !canUp })}</div>${outpostBuildingRow(o)}${peltRow(o)}`;
     }
     const lock = outpostLock(state, o.area);
     const ok = !lock && state.crowns >= o.crowns && canAfford(state, o.items);

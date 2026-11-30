@@ -1,12 +1,15 @@
 // Combat (design doc: Combat). Melee only, fought as a job: walk out with food, fight until the food runs out or the
 // pack is full of loot, walk home and deposit. Numbers are tuned in sim/sim8_combat.py. No DOM.
-import { BOSS, ENEMIES, EnemyDef, SIGNATURE_DROP, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem } from './data';
+import { BOSS, ENEMIES, EnemyDef, SIGNATURE_DROP, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem, projectRef, PROJECTS } from './data';
 import { healFor, healGrilled, levelFromXp } from './formulas';
 import { GameState, Job } from './state';
 import { addXp, buffEffect, deposit, tripFor, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility } from './engine';
 import { AGILITY_ACTIONS_PER_TRIP } from './data';
 import { areaTripMult, eventOn, researchAmount, secretChance, secretFound, tally } from './journal';
 import { areaTo } from './explore';
+import { buildingLevel, outpostAt } from './outposts';
+/** The Bathhouse's extra: from level 3, fighting on the Ashen Steps, you're whole again after every trip. */
+const bathheals = (s: GameState, area: number): boolean => area === 7 && outpostAt(s, 7) && !s.outposts[7]?.unpaid && buildingLevel(s, 7) >= 3;
 import { xpPerAction } from './formulas';
 
 export type GearSlot = (typeof GEAR_PIECES)[number]['slot'];
@@ -48,6 +51,8 @@ const FIRST_FIND: Partial<Record<ItemId, string>> = {
   wolfFang: 'You pull a fang from the wolf. Herbalists use these in brews.',
   goblinEar: "You take the goblin's ear. Brewers have a use for these.",
   lurkerScale: 'You take a pale scale from the lurker. Enchanters pay attention to these.',
+  bearPelt: 'You skin the bear. A pelt that thick would keep a tent warm.',
+  magmaCrystal: 'A crystal glows in the cooling rock. Set in a furnace, it would burn very hot.',
 };
 
 /** HP back per second while you're not fighting: 1 every 6 s, twice as fast with the Training Yard's cots. */
@@ -199,7 +204,7 @@ export function fightLock(s: GameState, area: number): string | null {
   if (!s.buildings.yard && area > 2) return 'Needs the Training Yard';
   if (!s.buildings.yard && !canFight(s)) return 'Forge a weapon first';
   if (!s.discovered.includes(`enemy:${area}`)) return `Not found yet: explore ${areaTo(area)}`;
-  if (e.project && !s.projects.includes(e.project)) return e.project === 'ferry' ? 'Needs the Ferry (Town tab)' : 'Needs the River Bridge (Town tab)';
+  if (e.project && !s.projects.includes(e.project)) return `Needs ${projectRef(PROJECTS.find((p) => p.id === e.project)!)} (Town tab)`;
   if (!s.equip.Weapon) return 'Wield a weapon first';
   return null;
 }
@@ -252,6 +257,8 @@ function goHome(j: FightJob): void {
   j.wait = undefined;
 }
 
+const combatGem = (area: number): ItemId => (area >= 7 ? 'diamond' : area >= 5 ? 'ruby' : 'sapphire');
+
 function killBoss(s: GameState, j: FightJob, e: EnemyDef): void {
   const base = enemyByArea(j.area);
   s.bosses[j.area] = (s.bosses[j.area] ?? 0) + 1;
@@ -261,7 +268,7 @@ function killBoss(s: GameState, j: FightJob, e: EnemyDef): void {
     hint(s, FIRST_FIND[base.drop] ?? `${e.name} dropped something new.`);
   }
   s.crowns += BOSS.crowns * j.area;
-  if (j.area >= COMBAT_GEM.minArea) { const g = j.area >= 5 ? 'ruby' : 'sapphire'; s.bank[g] = have(s, g) + 1; }
+  if (j.area >= COMBAT_GEM.minArea) { const g = combatGem(j.area); s.bank[g] = have(s, g) + 1; }
   log(s, s.bosses[j.area] === 1 ? `You beat ${e.name}!` : `You beat ${e.name} again.`);
   j.boss = undefined;
   j.foe = undefined;
@@ -293,9 +300,9 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
     s.combatGemPity += 1;
     if (s.combatGemPity >= COMBAT_GEM.pity || rand01(s) < COMBAT_GEM.chance) {
       s.combatGemPity = 0;
-      const gem = j.area >= 5 ? 'ruby' : 'sapphire'; // Combat: rubies from area 5
+      const gem = combatGem(j.area); // Combat: rubies from area 5, diamonds from area 7
       s.bank[gem] = have(s, gem) + 1;
-      log(s, `The ${e.name.toLowerCase()} dropped ${gem === 'ruby' ? 'a ruby' : 'a sapphire'}!`);
+      log(s, `The ${e.name.toLowerCase()} dropped a ${ITEMS[gem].name.toLowerCase()}!`);
     }
   }
   // Signature drop: 1 kill in 8, guaranteed by the 16th. It goes straight to the Storehouse (uncapped, like gems).
@@ -344,7 +351,8 @@ export function runFight(s: GameState, dt: number): number {
       if (rand01(s) < BOSS.chance) {
         j.boss = true;
         s.stats.bossesMet = (s.stats.bossesMet ?? 0) + 1;
-        hint(s, `${bossOf(j.area).name} is waiting for you, twice the size of the others.`);
+        const base = enemyByArea(j.area);
+        hint(s, base.bossArrives ?? `${bossOf(j.area).name} is waiting for you, twice the size of the others.`);
       }
       continue;
     }
@@ -356,6 +364,8 @@ export function runFight(s: GameState, dt: number): number {
       } else {
         deposit(s, s, { name: null, carry: packCapacity(s), player: true });
         addAgility(s, AGILITY_ACTIONS_PER_TRIP * xpPerAction(j.area));
+        // The Bathhouse at the Ashen Steps outpost (level 3+): you soak in the hot spring and come out whole.
+        if (bathheals(s, j.area)) s.hp = maxHp(s);
       }
       if (j.then !== undefined) { const next = j.then; s.job = null; setWorkerJob(s, next); continue; }
       // Rest at home until you're whole again (slow without food; the Training Yard's cots halve it).

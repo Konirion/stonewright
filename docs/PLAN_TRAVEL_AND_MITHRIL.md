@@ -1,6 +1,6 @@
 # Plan: travel, the outer world and the Mithril age
 
-Proposal, 2026-11-29. Nothing here is built. Numbers marked *sim* need the 200-hour sim before they're final.
+Proposal, 2026-11-29. Most of it is built now (see the Built sections at the end). Numbers marked *sim* need the 200-hour sim before they're final.
 
 ## The idea in one line
 
@@ -146,7 +146,55 @@ How it would work:
 - Age projects as in the table above, named the Smithy, the Blast Furnace, the River Bridge, the Island Ferry and Stabilise the High Pass. The High Pass uses 120 hardwood planks instead of teak, so Woodcutting 45 doesn't hold up the Cobalt age.
 - Gear goes on by itself: the best you own and have the level for, with a log line. Pieces you can't wear yet wait in the Storehouse.
 
+## Built (2026-11-29, third pass): the Mithril age
+
+- Mistmere (area 6), opened by the High Pass. Exploring there is an expedition. It turns up the mithril lode, char in the lake, the yew wood and fell bears; once everything is found, foraging there finds wild cloudberries.
+- Mithril on the Tiers table (78.125 ore and 96 coal a bar in 32 slices, about 16 minutes), **mithril springs** as its part (chosen over the design doc's "chain"), the Mithril pickaxe, axe and harpoon, and gear with a cut ruby a piece (or 3 rough rubies and 1.5× the bars).
+- Yew (Woodcutting 55) and yew planks (Construction 45, 0.41 a log); lake char (Fishing 50, bites in the Evening); cloudberries (Farming 45), which replace the design doc's Pumpkin; grilled char and three char dishes at Cooking 50.
+- The fell bear (level 55, 104 HP, hits up to 9), boss Old Greyfoot, drop fell bear pelts.
+- Quest 6, *Over the Pass*: explore Mistmere for mithril, mine 200 mithril ore, forge a Mithril pickaxe, forge one of each mithril piece. It's the last quest in this version, so it has no age project; finishing it gives the *Over the Pass* achievement (one of hireling slot 5's gates; the slot also needs a later Bunkhouse level) and the end-of-version note.
+- The Mistmere diary (500 mithril ore, 300 yew logs, Old Greyfoot, char caught in the fog). Its boon: every outpost crew carries 10% more. Fog is a new town event that only rolls once the pass is open.
+- The Mistmere outpost (9,000 crowns, yew planks, springs, bearings, firebricks, Construction 45) with the Smokehouse, and pelt-lined tents for every outpost (5 levels of +10% carrying).
+
+**Not built yet:** the Ox cart (it needs a second kind of vehicle; the Mistmere outpost covers the long walk for now), and the sim check of the plan's pacing target (Mithril quest around hour 300 to 350).
+
+## Built (2026-11-29, fourth pass): outposts in the gates, and the Ash Road
+
+- Outside the valley, each age's project appears only once that area's outpost is built: Saltreach before the Ferry, Bluewater before the High Pass, Mistmere before the Ash Road. Each quest has a step for it.
+- *Over the Pass* is longer: explore Mistmere, mine 300 mithril ore (was 200), forge a Mithril pickaxe, build the Mistmere outpost, build **the Ash Road** (15,000 crowns, 40 mithril bars, 60 springs, 120 yew planks, 80 firebricks; Smithing 55, Construction 45). The gear-set step is gone: sets don't gate ages any more. Rough count after the pass: about 56 mithril bars (pickaxe, outpost springs, Ash Road bars and springs), so about 14 hours of ore, 7 of coal and 15 of smelting, plus 24,000 crowns, about 440 yew logs and Woodcutting 55. That's roughly 50 to 70 hours, inside the plan's 60 to 80 with levels.
+- Food heals whole numbers (the formula rounded up).
+
+## The Ashen Steps and the Adamantine age (tier 7): built 2026-11-29
+
+Built as below, with these choices: the age project is **the Gorge Bridge** (25,000 crowns, 40 adamantine bars, 60 plates, 160 yew planks, 100 firebricks; Smithing 65, Construction 55), the way on to Hollowcrown, which isn't built yet; Hollowcrown and ironwood come in a later version. The Cage Trap is 2 adamantine bars, 6 yew planks and 10 rope. Starfennel brews at Herblore 50. The Ashen Steps outpost costs 14,000 crowns, 80 yew planks, 60 plates, 60 springs and 100 firebricks (Construction 55). The diary asks for 500 adamantine ore, 100 crayfish, the Ash Wyrm and the salamanders; its boon makes every smelt 2% faster.
+
+**The place.** Above Mistmere the Ash Road climbs onto the Ashen Steps: broad black terraces of old ash, warm underfoot, cut by steam vents and hot springs, with glassy obsidian where the old flows cooled. Nothing tall grows there, only heather and low scrub. On clear days you can see smoke over Emberfall (area 9) to the north. Trips: 8.6 minutes round, so it's an outpost area from the start.
+
+**What's there**
+
+| Spot | Level | Notes |
+|---|---|---|
+| Adamantine seam (in the obsidian) | Mining 60 | The age's metal: 195 ore and 256 coal a bar, 38 minutes' smelting (Tiers table). Part: adamantine plates. |
+| Diamonds | Mining 64 | Drop while mining tier-7 nodes, like rubies at tier 5. Adamantine gear takes a cut diamond a piece (or 3 rough ones). |
+| Hot-spring crayfish | Fishing 60 | Instead of the doc's lobster, which doesn't fit hot springs. Same numbers (17.9 s, 0.33 food a fish). Needs the Adamantine Cage Trap (6 planks and 10 rope, plus bars). |
+| Wild starfennel | Farming 55 | The doc's potion herb, found when foraging on the warm slopes, and grown at home. |
+| No new wood | | Ironwood (Woodcutting 70) waits for Hollowcrown (area 8). Yew stays the high country's wood. |
+
+**The creatures** (revised 2026-11-29)
+- **Magma elementals** (the hunting ground): slow shapes of cooling rock that crawl out of the vents, glowing at the cracks. Level 65, 156 HP, hits up to 10 (the Combat table's area 7). Signature drop: the **magma crystal**.
+- **Magma crystals** work like bonemeal, but for the furnace: with the toggle on, starting a smelt sets a crystal in the fire, and the next 16 smelting actions are 1.5× as fast. A crystal saves about 3 minutes on an adamantine bar's 38, so an hour of fighting (about 10 crystals) buys back about half an hour of smelting. It speeds smelting; it doesn't change the 256 coal a bar.
+- **The boss is a different creature: the Ash Wyrm**, a long black serpent that sleeps under the terraces and comes up when the ground is disturbed. It drops 3 magma crystals like any boss drops 3 of its area's item. (Bosses no longer have to be a bigger one of the area's enemy.)
+- **Salamanders** (a secret, not a fight): small fire-coloured lizards in the hot springs. They turn up only while **foraging at Night** on the Ashen Steps, about 1 stretch in 150 the first time (1 in 30 once you know to look). Once you've seen them, dishes burn a little less (2 points).
+- **Ashfall** (a town event, once the Ash Road is built): grey ash drifts down over the valley for a day. Mining at the Ashen Steps is faster, trips there are slower.
+
+**Its outpost: the Ashen Steps outpost**, built from yew planks, mithril springs and adamantine plates. Its building, **the Bathhouse**, is built over a hot spring: travellers pay to bathe (it helps with the crew's wage), and from level 3 you heal fully between fights there.
+
+**Quest 7: The Ashen Steps.** Explore the Ashen Steps for adamantine, mine 300 adamantine ore, forge an Adamantine pickaxe, build the Ashen Steps outpost, then the age's project. The Adamantine age covers two areas, because level 70 has no new metal: Hollowcrown (area 8, ironwood at Woodcutting 70) would open mid-age with a smaller project, and the age project would be the way on to Emberfall, which opens Orichalcum.
+
+**Decided:** a boss can be a different creature from its area's enemy. Magma crystals replace the ember gland idea.
+
 ## Build order from here
 
-1. The Mithril age, behind the High Pass.
-2. Outpost levels, and fell bear pelts to line them.
+1. The Ox cart.
+2. A sim run past the High Pass to check the Mithril age's pacing.
+3. Hollowcrown (area 8, ironwood at Woodcutting 70), and the Orichalcum age past it.

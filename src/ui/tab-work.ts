@@ -1,7 +1,7 @@
 // The Work tab: each skill's page (gathering, smithing, farming, cooking, crafting, herblore, magic, combat) and exploring.
 import { choice } from './choice';
 import { ic, gi } from './icons';
-import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RingId, ringUpgradeCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId } from '../core/data';
+import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RingId, ringUpgradeCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA } from '../core/data';
 import { UNDER_TIER_PENALTY, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeById, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log } from '../core/engine';
 import { burnChance, foodPerFish, FIREPIT_BURN, FIREPIT_BURN_CAP, levelCost, xpPerAction } from '../core/formulas';
 
@@ -105,7 +105,7 @@ export function renderCooking(): string {
     const pit = d.station === 'firepit';
     const burn = pit ? Math.min(FIREPIT_BURN_CAP, burnChance(cl, d.level) + FIREPIT_BURN) : burnChance(cl, d.level);
     const serving = 1 / foodPerFish(fish.rung);
-    const meta = `${+serving.toFixed(2)} ${ITEMS[d.fish].name.toLowerCase()}${d.crop ? ` + ${ITEMS[d.crop].name.toLowerCase()}` : ''} + a log · ${cookTime(state, d).toFixed(1)} s · ${burn > 0.3 ? 'burns often' : burn > 0.1 ? 'sometimes burns' : 'rarely burns'} · heals ${dishHeal(d.id).toFixed(1)}`;
+    const meta = `${+serving.toFixed(2)} ${ITEMS[d.fish].name.toLowerCase()}${d.crop ? ` + ${ITEMS[d.crop].name.toLowerCase()}` : ''} + a log · ${cookTime(state, d).toFixed(1)} s · ${burn > 0.3 ? 'burns often' : burn > 0.1 ? 'sometimes burns' : 'rarely burns'} · heals ${dishHeal(d.id)}`;
     const tip = `Lv ${d.level} · ${(levelCost(d.level) / 80).toFixed(1)} XP${pit ? ' · on the Firepit' : ''}`;
     return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ic(d.id)} ${ITEMS[d.id].name} <small class="meta">(you have ${fmt(have(state, d.id))})</small></div>
       <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : short ? `<div class="lock">${short}</div>` : ''}</div>
@@ -143,7 +143,11 @@ export function renderSmithing(): string {
     const n = trialProgress(state, m.id);
     return section(`gear-${m.id}`, `${m.name} gear · ${n} of ${GEAR_PIECES.length} forged`, recipes.map(recipeRow).join(''));
   }).join('');
-  return `<div class="rows">${at('furnace', 'Furnace')}${at('anvil', 'Anvil')}
+  // Magma crystals (the Ashen Steps): like bonemeal, but for the furnace.
+  const crystals = found(state, 'magmaCrystal')
+    ? `<div class="row"><div><div class="name">${ic('magmaCrystal')} Use magma crystals when smelting</div><div class="meta">${fmt(have(state, 'magmaCrystal'))} left · one keeps the furnace hot for ${MAGMA.smelts} smelts, 1.5× as fast${state.crystalHeat > 0 ? ` · ${state.crystalHeat} smelts left on this one` : ''}</div></div>${btn('crystals', state.useCrystals ? 'On' : 'Off', { primary: state.useCrystals })}</div>`
+    : '';
+  return `<div class="rows">${crystals}${at('furnace', 'Furnace')}${at('anvil', 'Anvil')}
     ${gear}</div>`;
 }
 
@@ -232,7 +236,7 @@ export function renderCombat(): string {
     const lock = waiting ? equipLock(state, slot, waiting.id) : null;
     return `<div class="gear-line"><span class="meta">${slot}</span> <span>${worn ? ITEMS[gearItem(worn, slot)].name : 'Nothing yet'}</span>${waiting && lock ? ` <span class="meta">· ${ITEMS[gearItem(waiting.id, slot)].name.toLowerCase()} waiting: ${lock.toLowerCase()}</span>` : ''}</div>`;
   }).join('');
-  const food = foods().filter((f) => have(state, f) >= 1).map((f) => `${fmt(have(state, f))} ${itemName(f, Math.floor(have(state, f))).toLowerCase()} (heals ${dishHeal(f).toFixed(1)})`).join(', ');
+  const food = foods().filter((f) => have(state, f) >= 1).map((f) => `${fmt(have(state, f))} ${itemName(f, Math.floor(have(state, f))).toLowerCase()} (heals ${dishHeal(f)})`).join(', ');
   const armed = !!state.equip.Weapon;
   const areas = nextLockedOnly(ENEMIES, (e) => !!fightLock(state, e.area) && fightLock(state, e.area) !== 'Wield a weapon first').map((e) => {
     const raw = fightLock(state, e.area);

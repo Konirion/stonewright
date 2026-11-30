@@ -25,7 +25,7 @@ export const campPools = () => POOL_ROWS.filter(([p]) => (p === 'ore' || p === '
   && (state.storehouse[p] > 0 || revealedBy(`store:${p}`, storehouseCost(p, 0))));
 export const campCart = () => state.carts > 0 || (level(state, 'construction') >= 20 && revealedBy('cart', HANDCART.cost));
 export const townProjects = () => PROJECTS.filter((p) => (!p.requires || state.projects.includes(p.requires)) && (!p.discovery || discovered(state, p.discovery))
-  && (state.projects.includes(p.id) || (p.gate ? currentQuest(state)?.metal === p.gate : revealedBy(`proj:${p.id}`, p.items))));
+  && (state.projects.includes(p.id) || (p.gate ? currentQuest(state)?.metal === p.gate && (!p.outpost || !!state.outposts?.[p.outpost]) : revealedBy(`proj:${p.id}`, p.items))));
 /** Achievements show once you've made a start on them (past where a new game starts: total level 12 isn't a start). */
 export const ACH_START = new Map(ACHIEVEMENTS.map((a) => [a.id, a.progress(newGame(0))[0]]));
 export const achievementShown = (a: (typeof ACHIEVEMENTS)[number]) => state.achievements.includes(a.id) || a.progress(state)[0] > (ACH_START.get(a.id) ?? 0);

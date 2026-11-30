@@ -13,6 +13,7 @@ import { ENEMIES } from '../src/core/data';
 import { currentQuest } from '../src/core/journal';
 import { discovered, discoveryArea, expedition, exploreLock, foraging, rationFor } from '../src/core/explore';
 import { advance, buildProject, buildRoad, deliver, displayTrophy, roadLock, toggleSell, upgradeInn } from '../src/core/town';
+import { OUTPOSTS, buildOutpost } from '../src/core/outposts';
 
 const STEP = 30;
 /** Food runs start farming in the Iron age when true; otherwise once the Steel trial is done. */
@@ -121,9 +122,17 @@ function buildAge(s: GameState, metal: keyof typeof AGE) {
   const id = AGE[metal];
   const p = PROJECTS.find((x) => x.id === id)!;
   const bar = `${metal}Bar` as ItemId;
-  if (have(s, bar) < (p.items[bar] ?? 0)) return; // smelt more first
+  // Outside the valley the area's outpost comes first (its project only appears once the outpost is built).
+  const o = p.outpost && !s.outposts?.[p.outpost] ? OUTPOSTS.find((x) => x.area === p.outpost)! : null;
+  if (have(s, bar) < (p.items[bar] ?? 0) + (o?.items[bar] ?? 0)) return; // smelt more first
   if (id === 'bridge') ensureFound(s, 'crossing');
   if (id === 'ferry') ensureFound(s, 'island');
+  if (o) {
+    if (s.crowns < o.crowns) return;
+    for (const [k, v] of Object.entries(o.items) as [ItemId, number][]) if (k !== bar) stockUp(s, k, v);
+    buildOutpost(s, o.area);
+    if (!s.outposts?.[o.area]) return;
+  }
   for (const [k, v] of Object.entries(p.items) as [ItemId, number][]) if (k !== bar) stockUp(s, k, v);
   buildProject(s, id);
 }

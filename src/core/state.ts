@@ -167,12 +167,18 @@ export interface GameState {
   bosses: Record<number, number>;
   /** Mining actions at tier-5 nodes since the last ruby. */
   rubyPity: number;
+  /** Mining actions at tier-7 nodes since the last diamond. */
+  diamondPity: number;
+  /** Smelting actions left on the magma crystal in the furnace (0: none burning). */
+  crystalHeat: number;
+  /** Set a magma crystal in the furnace when a smelt starts (like bonemeal when planting). */
+  useCrystals: boolean;
   /** Road levels (Construction): -1% trip time each. */
   roads: number;
   /** Journal: how much of each thing you've gathered, made, cooked or beaten (quests and diaries read it). */
   tally: Record<string, number>;
   /** Outposts by area: stock waiting for the crew to carry home, and whether today's wage went unpaid. */
-  outposts: Record<number, { stock: Partial<Record<ItemId, number>>; unpaid?: boolean; /** Upgrades past the first build, 0 to 5. */ level?: number; /** The outpost's own building (Harbour, Dive Crew), 0 to 5. */ building?: number }>;
+  outposts: Record<number, { stock: Partial<Record<ItemId, number>>; unpaid?: boolean; /** Upgrades past the first build, 0 to 5. */ level?: number; /** The outpost's own building (Harbour, Dive Crew, Smokehouse), 0 to 5. */ building?: number; /** Fell bear pelts lining the tents, 0 to 5. */ pelts?: number }>;
   /** Journal: research done, area diaries finished, secrets found. */
   research: string[];
   diaries: number[];
@@ -264,6 +270,9 @@ export function newGame(now = Date.now()): GameState {
     found: [],
     bosses: {},
     rubyPity: 0,
+    diamondPity: 0,
+    crystalHeat: 0,
+    useCrystals: true,
     roads: 0,
     tally: {},
     outposts: {},

@@ -64,7 +64,7 @@ describe('Outposts', () => {
   it('are expensive, need Construction, and then trips there end at the outpost', () => {
     const s = saltreach();
     s.xp.construction = 0;
-    expect(outpostLock(s, 4)).toMatch(/Construction 30/);
+    expect(outpostLock(s, 4)).toMatch(/Construction 20/);
     s.xp.construction = xpForLevel(30);
     const before = tripFor(s, 4);
     expect(buildOutpost(s, 4)).toBeNull();

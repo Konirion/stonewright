@@ -2,7 +2,8 @@
 // Things in an area start hidden. Exploring takes time; each stretch has a chance to turn up the next thing there.
 // Finding a spot doesn't unlock it: level, tool and project requirements still apply.
 import { GameState } from './state';
-import { addToStorehouse, agilityLevel, hint, level, log } from './engine';
+import { addToStorehouse, agilityLevel, dayPhase, hint, level, log } from './engine';
+import { secretChance, secretFound } from './journal';
 import { VALLEY_AREAS, xpPerAction } from './formulas';
 import { ItemId, NODES } from './data';
 import { canFight, foods } from './combat';
@@ -15,7 +16,10 @@ export const AREAS: AreaDef[] = [
   { rung: 3, name: 'The Valley Head', short: 'Valley Head', place: 'at the valley head' },
   { rung: 4, name: 'The Saltreach', short: 'Saltreach', place: 'on the Saltreach' },
   { rung: 5, name: 'Bluewater Isle', short: 'Bluewater Isle', place: 'on Bluewater Isle' },
-  // Later ages (names reserved): Mistmere, the Ashen Steps, Hollowcrown, Emberfall, the Last Seam.
+  // The high country, over the High Pass from the valley head.
+  { rung: 6, name: 'Mistmere', short: 'Mistmere', place: 'at Mistmere' },
+  { rung: 7, name: 'The Ashen Steps', short: 'Ashen Steps', place: 'on the Ashen Steps' },
+  // Later ages (names reserved): Hollowcrown, Emberfall, the Last Seam.
 ];
 export const areaName = (rung: number): string => AREAS.find((a) => a.rung === rung)?.name ?? `Area ${rung}`;
 export const areaPlace = (rung: number): string => AREAS.find((a) => a.rung === rung)?.place ?? `in area ${rung}`;
@@ -43,6 +47,8 @@ export const DISCOVERIES: Record<number, Discovery[]> = {
     { id: 'goldOre', label: 'a gold vein' }, { id: 'enemy:4', label: 'a goblin camp' }, { id: 'island', label: 'an island on the horizon' },
   ],
   5: [{ id: 'cobaltOre', label: 'a black-rock cobalt seam' }, { id: 'exotic', label: 'a teak forest' }, { id: 'tuna', label: 'the tuna grounds' }, { id: 'enemy:5', label: 'lurkers on the reef' }],
+  7: [{ id: 'adamantineOre', label: 'an adamantine seam in the obsidian' }, { id: 'crayfish', label: 'crayfish in the hot springs' }, { id: 'enemy:7', label: 'magma elementals at the vents' }],
+  6: [{ id: 'mithrilOre', label: 'a pale mithril lode above the lake' }, { id: 'lakeChar', label: 'char rising in the lake' }, { id: 'yew', label: 'a yew wood on the far shore' }, { id: 'enemy:6', label: 'fell bear tracks' }],
 };
 export const ALL_DISCOVERIES: string[] = Object.values(DISCOVERIES).flat().map((d) => d.id);
 /** Known from the start: the quarry, the clay bank and the pine stand. */
@@ -60,6 +66,8 @@ export const discoveryArea = (id: string): number => Number(Object.entries(DISCO
 function reachable(s: GameState, area: number, d: Discovery): boolean {
   if (area === 4 && d.id !== 'crossing' && !s.projects.includes('bridge')) return false;
   if (area === 5 && !s.projects.includes('ferry')) return false;
+  if (area === 6 && !s.projects.includes('highPass')) return false;
+  if (area === 7 && !s.projects.includes('ashRoad')) return false;
   if (d.id === 'crossing') return s.trials.includes('iron'); // the Steel age: the bridge is its project
   if (d.id === 'island') return s.trials.includes('steel'); // the Titanium age: the ferry is its project
   if (d.id.startsWith('enemy:')) return canFight(s) && (area <= 2 || !!s.buildings.yard);
@@ -76,12 +84,16 @@ export const canFind = (s: GameState, id: string): boolean => {
 };
 /** Further areas open once you've found something of your own in the one before (copper and tin, in Kettle Hollow). */
 const openedFrom = (s: GameState, area: number): boolean =>
-  (DISCOVERIES[area - 1] ?? []).some((d) => !STARTING_DISCOVERIES.includes(d.id) && discovered(s, d.id));
+  // Mistmere is reached over the High Pass from the valley head, not from the isle: the pass is what opens it.
+  area === 6 ? s.projects.includes('highPass') : area === 7 ? s.projects.includes('ashRoad')
+    : (DISCOVERIES[area - 1] ?? []).some((d) => !STARTING_DISCOVERIES.includes(d.id) && discovered(s, d.id));
 /** What exploring this area could find next, or null. */
 export function nextDiscovery(s: GameState, area: number): Discovery | null {
   return (DISCOVERIES[area] ?? []).find((d) => !discovered(s, d.id) && reachable(s, area, d)) ?? null;
 }
 export function exploreLock(s: GameState, area: number): string | null {
+  if (area === 6 && !s.projects.includes('highPass')) return 'Needs the High Pass stabilised (Town tab)';
+  if (area === 7 && !s.projects.includes('ashRoad')) return 'Needs the Ash Road (Town tab)';
   if (area > 1 && !openedFrom(s, area)) return 'Explore closer to home first';
   if (area === 5 && !s.projects.includes('ferry')) return 'Needs the Ferry (Town tab)';
   if (!nextDiscovery(s, area) && area === 4 && !s.projects.includes('bridge')) return 'Build the River Bridge to explore further';
@@ -131,6 +143,29 @@ export const berryMult = (s: GameState): number => 1 + FORAGE.berriesPerAgility 
 const between = (roll: () => number, [lo, hi]: readonly [number, number]) => lo + Math.floor(roll() * (hi - lo + 1));
 
 function forage(s: GameState, area: number, roll: () => number): void {
+  // Mistmere: wild cloudberries on the slopes above the lake, a food crop you can also grow at home.
+  if (area === 6 && roll() < FORAGE.berryChance) {
+    if (!(s.tally.wildCloudberries ?? 0)) hint(s, 'Cloudberries grow wild on the slopes above Mistmere.');
+    const n = between(roll, FORAGE.berries);
+    addToStorehouse(s, 'cloudberries', n);
+    s.tally.wildCloudberries = (s.tally.wildCloudberries ?? 0) + n;
+  }
+  // The Ashen Steps: wild starfennel on the warm slopes, and at Night, now and then, salamanders in the hot springs.
+  if (area === 7) {
+    if (roll() < FORAGE.berryChance) {
+      if (!(s.tally.wildStarfennel ?? 0)) hint(s, 'Starfennel grows wild on the warm slopes of the Ashen Steps.');
+      const n = between(roll, FORAGE.berries);
+      addToStorehouse(s, 'starfennel', n);
+      s.tally.wildStarfennel = (s.tally.wildStarfennel ?? 0) + n;
+    }
+    if (dayPhase(s) === 'Night' && roll() < secretChance(s, 'salamanders', 1 / 150, 1 / 30)) {
+      const first = !s.secrets.includes('salamanders');
+      secretFound(s, 'salamanders');
+      hint(s, first
+        ? 'In the dark, small fire-coloured lizards are moving in the hot springs. Salamanders. You watch them for a long time, and come home with a feel for heat.'
+        : 'The salamanders are out in the hot springs again.');
+    }
+  }
   if (area === 1 && roll() < FORAGE.berryChance) {
     if (!s.bank.berries && !(s.tally.berries ?? 0)) hint(s, 'You find wild berries in Kettle Hollow. You can eat them raw on a fight.');
     const n = Math.round(between(roll, FORAGE.berries) * berryMult(s));
@@ -176,6 +211,6 @@ export function migrateDiscoveries(s: GameState, levelOf: (skill: string) => num
   }
   if (s.projects.includes('bridge') || s.trials.includes('steel')) found.add('crossing');
   if (s.trials.includes('titanium')) found.add('island');
-  for (let a = 1; a <= 5; a++) if ((DISCOVERIES[a] ?? []).some((d) => found.has(d.id) && !d.id.startsWith('enemy') && d.id !== 'crossing' && d.id !== 'island')) found.add(`enemy:${a}`);
+  for (let a = 1; a <= AREAS.length; a++) if ((DISCOVERIES[a] ?? []).some((d) => found.has(d.id) && !d.id.startsWith('enemy') && d.id !== 'crossing' && d.id !== 'island')) found.add(`enemy:${a}`);
   return [...found];
 }

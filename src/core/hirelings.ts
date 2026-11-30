@@ -21,7 +21,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'regularSupplier', name: 'Regular Supplier', desc: 'Deliver 25 commissions', xp: 300, progress: (s) => [s.stats.commissions, 25] },
   { id: 'trustedName', name: 'Trusted Name', desc: 'Deliver 250 commissions', xp: 3000, progress: (s) => [s.stats.commissions, 250] },
   ...METALS.map((m) => ({
-    id: `trial-${m.id}`, name: `${METALS[m.rung]?.name ?? 'Mithril'} age`, desc: `Open the ${METALS[m.rung]?.name ?? 'Mithril'} age`, xp: 100 * 2 ** (m.rung - 1),
+    // The last metal in this version has no next age: its achievement is for finishing its quest.
+    id: `trial-${m.id}`, name: METALS[m.rung] ? `${METALS[m.rung].name} age` : 'The Gorge Bridge', desc: METALS[m.rung] ? `Open the ${METALS[m.rung].name} age` : `Finish the ${m.name} quest`, xp: 100 * 2 ** (m.rung - 1),
     progress: (s: GameState): [number, number] => [s.trials.includes(m.id) ? 1 : 0, 1],
   })),
   { id: 'builder', name: 'Builder', desc: 'Build the Inn', xp: 50, progress: (s) => [Math.min(1, s.inn), 1] },

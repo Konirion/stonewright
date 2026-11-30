@@ -35,8 +35,10 @@ export function nextGoal(): string | null {
   if (!b.plot) return 'Build the Farm (Camp tab) and grow some crops.';
   if (!state.trials.includes('steel')) return 'Build the River Bridge (Town tab) to leave the valley.';
   if (!state.projects.includes('bridge')) return 'The Saltreach is across the river. The town needs a bridge.';
-  if (!state.trials.includes('titanium')) return 'Build the Island Ferry (Town tab) to open the Cobalt age.';
-  if (!state.trials.includes('cobalt')) return discovered(state, 'island') ? 'Mine cobalt on Bluewater Isle and stabilise the High Pass (Town tab).' : 'Explore the Saltreach: sailors say there is an island out past the reef.';
+  if (!state.trials.includes('titanium')) return state.outposts?.[4] ? 'Build the Island Ferry (Town tab) to open the Cobalt age.' : 'Build the Saltreach outpost (Town tab). The Island Ferry comes after it.';
+  if (!state.trials.includes('cobalt')) return !state.projects.includes('ferry') ? 'Explore the Saltreach: sailors say there is an island out past the reef.' : state.outposts?.[5] ? 'Stabilise the High Pass (Town tab).' : 'Mine cobalt on Bluewater Isle and build the Bluewater outpost (Town tab).';
+  if (!state.trials.includes('mithril')) return !discovered(state, 'mithrilOre') ? 'Cross the High Pass and explore Mistmere. Bring food: it is a long way.' : state.outposts?.[6] ? 'Build the Ash Road (Town tab).' : 'Mine mithril at Mistmere and build the Mistmere outpost (Town tab).';
+  if (!state.trials.includes('adamantine')) return !discovered(state, 'adamantineOre') ? 'Climb the Ash Road and explore the Ashen Steps. Bring plenty of food.' : state.outposts?.[7] ? 'Build the Gorge Bridge (Town tab).' : 'Mine adamantine on the Ashen Steps and build the Ashen Steps outpost (Town tab).';
   return null;
 }
 export function offlineCatchUp(now = Date.now()): void {

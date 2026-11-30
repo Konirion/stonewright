@@ -24,6 +24,8 @@ export interface QuestDef { metal: MetalDef['id']; name: string; intro: string; 
 /** The quest's last step: build its age project (design doc: Tiers, Age projects). */
 const gate = (id: ProjectId, name: string): Step => ({ label: `Build ${name} (Town tab)`, progress: (s) => [s.projects.includes(id) ? 1 : 0, 1], gate: true });
 const made = (label: string, keys: string[], goal: number): Step => ({ label, progress: (s) => [tallied(s, ...keys), goal] });
+/** Outside the valley, each age's quest asks for the area's outpost before its age project appears. */
+const outpost = (area: number, name: string): Step => ({ label: `Build the ${name} (Town tab)`, progress: (s) => [s.outposts?.[area] ? 1 : 0, 1] });
 
 export const QUESTS: QuestDef[] = [
   { metal: 'bronze', name: 'First Forge', crowns: 30,
@@ -47,11 +49,33 @@ export const QUESTS: QuestDef[] = [
   { metal: 'titanium', name: 'Out to Sea', crowns: 500,
     intro: 'Titanium is in the sea cliffs on the Saltreach. Sailors there talk about an island past the reef with blue rock in its cliffs.',
     outro: 'The ferry makes its first crossing to Bluewater Isle. The blue rock in the cliffs is cobalt.',
-    steps: [made('Mine 100 titanium ore', ['titaniumOre'], 100), { label: 'Forge a Titanium pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 4 ? 1 : 0, 1] }, gate('ferry', 'the Island Ferry')] },
+    steps: [made('Mine 100 titanium ore', ['titaniumOre'], 100), { label: 'Forge a Titanium pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 4 ? 1 : 0, 1] }, outpost(4, 'Saltreach outpost'), gate('ferry', 'the Island Ferry')] },
   { metal: 'cobalt', name: 'Into the Deep', crowns: 1200,
     intro: 'Every piece of cobalt gear needs a cut gem set into it. Traders on the isle talk about an old track over the mountains above the valley head.',
     outro: 'The high pass is safe for carts again. It leads up to a lake called Mistmere, but no one from the valley has been yet.',
-    steps: [made('Forge 40 cobalt bearings', ['bearings'], 40), { label: 'Forge a Cobalt pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 5 ? 1 : 0, 1] }, gate('highPass', 'Stabilise the High Pass')] },
+    steps: [made('Forge 40 cobalt bearings', ['bearings'], 40), { label: 'Forge a Cobalt pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 5 ? 1 : 0, 1] }, outpost(5, 'Bluewater outpost'), gate('highPass', 'Stabilise the High Pass')] },
+  // The Mithril age (plan: Quest 6). The last quest in this version: its project, the Ash Road, leads to the Adamantine age, which comes later.
+  { metal: 'mithril', name: 'Over the Pass', crowns: 3000,
+    intro: 'Traders from over the mountains talk about a lake called Mistmere, with a pale metal in the rocks above it. Every piece of mithril gear needs a cut ruby set into it.',
+    outro: 'Past Mistmere the track climbs onto black terraces of old ash. The traders call them the Ashen Steps.',
+    steps: [
+      { label: 'Explore Mistmere for mithril', progress: (s) => [s.discovered.includes('mithrilOre') ? 1 : 0, 1] },
+      made('Mine 300 mithril ore', ['mithrilOre'], 300),
+      { label: 'Forge a Mithril pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 6 ? 1 : 0, 1] },
+      outpost(6, 'Mistmere outpost'),
+      gate('ashRoad', 'the Ash Road'),
+    ] },
+  // The Adamantine age (plan: Quest 7). The last quest in this version: its project leads on to Hollowcrown, which comes later.
+  { metal: 'adamantine', name: 'The Ashen Steps', crowns: 6000,
+    intro: 'Up the Ash Road the ground is warm and black, and the obsidian holds a hard green metal. Every piece of adamantine gear needs a cut diamond set into it.',
+    outro: 'Past the gorge the ash gives way to old forest, so tall the light barely reaches the ground. The traders call it Hollowcrown.',
+    steps: [
+      { label: 'Explore the Ashen Steps for adamantine', progress: (s) => [s.discovered.includes('adamantineOre') ? 1 : 0, 1] },
+      made('Mine 300 adamantine ore', ['adamantineOre'], 300),
+      { label: 'Forge an Adamantine pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 7 ? 1 : 0, 1] },
+      outpost(7, 'Ashen Steps outpost'),
+      gate('gorgeBridge', 'the Gorge Bridge'),
+    ] },
 ];
 
 export const questDone = (s: GameState, q: QuestDef): boolean => s.trials.includes(q.metal);
@@ -87,6 +111,10 @@ export const DIARIES: DiaryDef[] = [
     tasks: [made('Mine 200 titanium ore', ['titaniumOre'], 200), made('Harvest 100 tomatoes', ['tomato'], 100), beat(4, 'Chief Skabble'), rare('Win a fight on the Saltreach during a storm', 'storm:4')] },
   { area: 5, name: 'Bluewater Isle', reward: 'Gems turn up 10% more often, everywhere.',
     tasks: [made('Mine 200 cobalt ore', ['cobaltOre'], 200), made('Catch 100 tuna', ['tuna'], 100), beat(5, 'The Pale Lurker'), rare('Find a ruby on Bluewater Isle', 'gem:ruby:5')] },
+  { area: 6, name: 'Mistmere', reward: 'Every outpost crew carries 10% more.',
+    tasks: [made('Mine 500 mithril ore', ['mithrilOre'], 500), made('Chop 300 yew logs', ['yew'], 300), beat(6, 'Old Greyfoot'), rare('Catch char in the fog', 'fog:lakeChar')] },
+  { area: 7, name: 'The Ashen Steps', reward: 'Every smelt, of every metal, is 2% faster.',
+    tasks: [made('Mine 500 adamantine ore', ['adamantineOre'], 500), made('Catch 100 crayfish', ['crayfish'], 100), beat(7, 'The Ash Wyrm'), rare('See salamanders in the hot springs', 'secret:salamanders')] },
 ];
 export const diaryDone = (s: GameState, area: number): boolean => s.diaries.includes(area);
 
@@ -175,6 +203,10 @@ export const EVENTS: EventDef[] = [
   { id: 'tinker', weight: 2, label: 'A tinker in town', msg: 'A travelling tinker is in town, sharpening tools.' },
   { id: 'storm', weight: 2, label: 'Stormy', msg: 'A storm rolls in off the hills. The fish go deep.' },
   { id: 'warmRain', weight: 2, label: 'Warm rain', msg: 'Warm rain overnight. The crops look heavy this morning.' },
+  // Mistmere's weather, only once the High Pass is open (the Mistmere diary asks for a char caught in it).
+  { id: 'fog', weight: 1, label: 'Fog on Mistmere', msg: 'Fog lies thick on Mistmere today.' },
+  // The Ashen Steps' weather, once the Ash Road is built: mining there is faster, the walk there slower.
+  { id: 'ashfall', weight: 1, label: 'Ashfall', msg: 'Grey ash drifts down over the valley today. Up on the Steps, the seams crack open in the heat.' },
   { id: 'ghostLight', weight: 0, label: 'The ghost light', msg: '' }, // a secret's return, never rolled
 ];
 export const EVENT_CHANCE = 0.2; // per in-game day
@@ -193,8 +225,9 @@ export function rollMorning(s: GameState, r: () => number): void {
     else if (!s.event) { s.event = { id: 'ghostLight', until: s.time + DAY_S }; hint(s, 'The ghost light is back on your anvil this morning.'); }
   }
   if (s.event || r() >= EVENT_CHANCE) return;
-  let pick = r() * EVENTS.reduce((a, e) => a + e.weight, 0);
-  const e = EVENTS.find((x) => (pick -= x.weight) < 0) ?? EVENTS[0];
+  const pool = EVENTS.filter((x) => (x.id !== 'fog' || s.projects.includes('highPass')) && (x.id !== 'ashfall' || s.projects.includes('ashRoad')));
+  let pick = r() * pool.reduce((a, e) => a + e.weight, 0);
+  const e = pool.find((x) => (pick -= x.weight) < 0) ?? pool[0];
   s.event = { id: e.id, until: s.time + DAY_S };
   hint(s, e.msg);
   if (e.id === 'warmRain') for (const b of s.beds) if (b.plantedAt !== null) b.left += 1;
@@ -213,6 +246,7 @@ export const SECRETS: Record<string, { name: string; text: string }> = {
   ghostLight: { name: 'The ghost light', text: 'Smithing has been a little faster since, and much faster on the mornings it comes back.' },
   moonpearl: { name: 'Moonpearls', text: 'Caught in night frenzies. They glow in the Storehouse.' },
   goblinMail: { name: 'Goblin mail', text: "Letters carried by dune goblins. Each one says where a stash is hidden." },
+  salamanders: { name: 'Salamanders', text: 'Seen at night in the hot springs on the Ashen Steps. Since then your dishes burn a little less.' },
 };
 
 export function secretFound(s: GameState, id: string): void {
@@ -225,7 +259,9 @@ export const secretChance = (s: GameState, id: string, first: number, again: num
 // ---------- Area bonuses from diaries and research, for the engine ----------
 
 // Diary boons are account-wide (small, and kept through retirement); research adds to them.
-export const areaTripMult = (s: GameState, _area: number): number => 1 - researchAmount(s, 'trips') - (diaryDone(s, 1) ? 0.02 : 0);
+export const areaTripMult = (s: GameState, area: number): number => 1 - researchAmount(s, 'trips') - (diaryDone(s, 1) ? 0.02 : 0) + (area === 7 && eventOn(s, 'ashfall') ? 0.1 : 0);
+/** The Ashen Steps diary's boon: every smelt is 2% faster. */
+export const diarySmeltMult = (s: GameState): number => (diaryDone(s, 7) ? 1.02 : 1);
 export const areaYieldMult = (s: GameState, _n: NodeDef): number => (diaryDone(s, 2) ? 1.01 : 1);
 export const diaryXpMult = (s: GameState): number => (diaryDone(s, 3) ? 1.01 : 1);
 export const diaryHireRate = (s: GameState): number => (diaryDone(s, 4) ? 0.01 : 0);

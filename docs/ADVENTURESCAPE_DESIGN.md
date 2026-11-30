@@ -76,13 +76,17 @@ Rungs 8 and 10 (levels 70 and 90) have no new metal; treat them as rows that reu
 | Iron | The Smithy | 30 bronze bars, 40 rivets, 60 planks, 40 bricks, 100 stone | Smithing 8 |
 | Steel | The Blast Furnace | 400 crowns, 40 iron bars, 80 nails, 60 planks, 60 bricks | Smithing 18, Construction 10 |
 | Titanium | The River Bridge | 2,000 crowns, 40 steel bars, 60 hinges, 80 hardwood planks, 200 stone | Smithing 28, Construction 15, the crossing found |
-| Cobalt | The Island Ferry | 3,000 crowns, 40 titanium bars, 60 gears, 100 hardwood planks, 40 firebricks | Smithing 38, Construction 20, the island found |
-| Mithril | Stabilise the High Pass | 8,000 crowns, 40 cobalt bars, 60 bearings, 120 hardwood planks, 60 firebricks | Smithing 45, Construction 30 |
+| Cobalt | The Island Ferry | 3,000 crowns, 40 titanium bars, 60 gears, 100 hardwood planks, 40 firebricks | Smithing 38, Construction 20, the island found, the Saltreach outpost |
+| Mithril | Stabilise the High Pass | 8,000 crowns, 40 cobalt bars, 60 bearings, 120 hardwood planks, 60 firebricks | Smithing 45, Construction 30, the Bluewater outpost |
+| Adamantine | The Ash Road | 15,000 crowns, 40 mithril bars, 60 mithril springs, 120 yew planks, 80 firebricks | Smithing 55, Construction 45, the Mistmere outpost |
+| Hollowcrown (a later version) | The Gorge Bridge | 25,000 crowns, 40 adamantine bars, 60 adamantine plates, 160 yew planks, 100 firebricks | Smithing 65, Construction 55, the Ashen Steps outpost |
 
+- **Outposts first (2026-11-29).** Outside the valley, an age's project appears only once that area's outpost is built, and the quest has a step for it just before the project: the Saltreach outpost before the Island Ferry, the Bluewater outpost before the High Pass, the Mistmere outpost before the Ash Road. To fit inside their ages, the Saltreach outpost now needs Construction 20 and costs 1,500 crowns, and the Bluewater outpost needs Construction 30, costs 3,500 crowns and uses 120 hardwood planks instead of teak (teak needs Woodcutting 45). **Sim check (200 hours, 9 runs):** the Ferry now lands at hour 95 to 141 (86 to 104 before), and the High Pass no longer arrives inside 200 hours (it used to, in three of nine runs, at about hour 200).
 - Each age's quest ends with its project. The project shows on the Town tab once its quest is current, and can be built once the quest's other steps are done. Building it finishes the quest (its crowns and story) and opens the next age.
 - Everything that checks an age (recipes, tools, hireling slots, roads, the Bunkhouse extension, retiring) checks the project. Saves call it a "trial" still, and older notes in this doc use "trial" for opening an age.
 - Old saves keep every age they've opened. If one opened an age the old way without building its project, the project can still be built, without the quest checks.
-- The High Pass is as far as this version goes. Mistmere and the Mithril age come next.
+- **The Mithril age (built 2026-11-29).** The High Pass opens Mistmere and Mithril. Its quest, *Over the Pass*: explore Mistmere for mithril, mine 300 mithril ore, forge a Mithril pickaxe, build the Mistmere outpost, then build the Ash Road, the way up to the Ashen Steps. Finishing it gives the achievement *Over the Pass* (one of hireling slot 5's gates; the slot also needs a Bunkhouse level from a later version) and the end-of-version note. Not yet sim-checked: the plan's target is the Mithril quest around hour 300 to 350.
+- **The Adamantine age (built 2026-11-29).** The Ash Road opens the Ashen Steps (area 7) and Adamantine. Its quest, *The Ashen Steps*, is the last in this version: explore the Ashen Steps for adamantine, mine 300 adamantine ore, forge an Adamantine pickaxe, build the Ashen Steps outpost, then the Gorge Bridge, the way on to Hollowcrown (a later version). Finishing it gives the achievement *The Gorge Bridge* and the end-of-version note. Rough count: about 58 adamantine bars (pickaxe, Cage Trap, outpost plates, the Bridge's bars and plates), so about 20 hours of ore at about 560 an hour with an outpost, 15 of coal and 37 of smelting (less with magma crystals), plus 39,000 crowns. Not sim-checked.
 - **Sim check (200 hours):** the Iron age opens around hour 9 (3.6 before), the Steel age at 22 to 33 (about 8), the bridge at 48 to 58 (41 to 48), the ferry at 86 to 104 (68 to 99), and the High Pass at about hour 198 to 206 in three of nine runs, later in the rest (the Cobalt set used to land at 149 to 206). The projects cost about twice what the sets did, which is the point. The High Pass uses hardwood rather than teak planks, because teak needs Woodcutting 45, which the scripted player only reaches after hour 200.
 
 Gathering the ore for a 10-bar piece takes about 0.4 hours at Titanium, 3.8 at Mithril and 103 at Orichalcum (one job, no bonuses, 85% efficiency).
@@ -132,25 +136,27 @@ Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder
 | Ruby | Cobalt |
 | Diamond | Adamantine |
 
-**Woodcutting.** Four woods, with time per log × 1.2 per rung and the plank ratio 0.8 per rung after rung 2.
+**Woodcutting.** Five woods, with time per log × 1.2 per rung and the plank ratio 0.8 per rung after rung 2.
 
 | Wood | Level | Time per log | Planks per log | Axe needed | Used for |
 |---|---|---|---|---|---|
 | Softwood (pine) | 1 | 6.0 s | 1.00 | Bronze | Plot, Dock, early camps |
 | Hardwood (oak) | 20 | 8.6 s | 0.80 | Steel | Kitchen, Bench, Training Yard, Bunkhouse |
 | Exotic (teak) | 45 | 12.4 s | 0.51 | Cobalt | Mid Workshop and Inn levels, carts |
+| Yew (Mistmere, added 2026-11-29) | 55 | 14.9 s | 0.41 | Mithril | The Mistmere outpost and its Smokehouse. Yew planks at Construction 45. |
 | Mythical (ironwood) | 70 | 21.5 s | 0.26 | Adamantine | Late Workshop levels, top-tier trials |
 
 **Wood uses.** Logs are the Bronze and Iron ages' fuel: the Furnace's kiln burns 5 logs into 5 charcoal per action, and every Bronze bar needs 1 and every Iron bar 2, so Woodcutting climbs alongside Smithing from the first smelt. Logs also go to the Sawpit as planks (Construction), into Furnace and Sawpit builds, and as Cooking fuel (see Cooking).
 
-**Fishing.** Five fish, each with its own tool at its metal tier. Food per fish uses the same 0.8 ratio, so a shark needs about 5 fish for one dish serving.
+**Fishing.** Six fish, each with its own tool at its metal tier. Food per fish uses the same 0.8 ratio, so a shark needs about 5 fish for one dish serving.
 
 | Fish | Level | Time per fish | Food per fish | Tool |
 |---|---|---|---|---|
 | Shrimp | 1 | 6.0 s | 1.00 | Bronze Net |
 | Salmon | 20 | 8.6 s | 0.80 | Steel Rod |
 | Tuna | 40 | 12.4 s | 0.51 | Cobalt Drift Net |
-| Lobster | 60 | 17.9 s | 0.33 | Adamantine Cage Trap |
+| Lake char (Mistmere, added 2026-11-29) | 50 | 14.9 s | 0.41 | Mithril Harpoon (2 mithril bars and 20 rope); bites in the Evening |
+| Hot-spring crayfish (the Ashen Steps; replaces the Lobster, 2026-11-29) | 60 | 17.9 s | 0.33 | Adamantine Cage Trap (2 adamantine bars, 6 yew planks and 10 rope); bites at Night |
 | Shark | 80 | 25.8 s | 0.21 | Orichalcum Harpoon |
 
 **Bite times (2026-11-28).** Each fish bites best at one time of day on the town clock: shrimp by Day, salmon in the Morning, tuna at Night. During its bite time a catch is 1.25× as fast. The log says "The shrimp are biting." when they start, and the row shows "biting now".
@@ -208,8 +214,8 @@ The game is played ironman: nothing is traded or sold, and every item comes from
 | Steel | Hinges | 1 (makes 10) | 0.5 | Kitchen, Bench and Bunkhouse doors, Pack Frames |
 | Titanium | Gears | 1 (makes 10) | 1.25 | Handcart, Still and Bench mechanisms, Workshop levels |
 | Cobalt | Bearings | 1 (makes 10) | 3.1 | Ox cart axles, Roads |
-| Mithril | Chain | 1 (makes 10) | 7.8 | Wagon couplings, Storehouse hoists |
-| Adamantine | Plates | 1 (makes 10) | 19.5 | Wagon armor, Caravan frame |
+| Mithril | Springs | 1 (makes 10) | 7.8 | Mithril tool upgrades, the Mistmere outpost and its Smokehouse; later Wagon couplings and Storehouse hoists |
+| Adamantine | Plates | 1 (makes 10) | 19.5 | Adamantine tool upgrades, the Ashen Steps outpost, its Bathhouse and the Gorge Bridge; later Wagon armor and the Caravan frame |
 | Orichalcum | Sigils | 1 (makes 10) | 122 | Caravan fittings, last Workshop and Inn levels |
 
 Building costs in parts: Plot 50 nails (5 iron bars), Dock 80 nails (8 bars), Still 20 pipes (5 bars), Kitchen 16 hinges (2 steel bars), Bunkhouse 24 hinges (3 steel bars).
@@ -236,7 +242,7 @@ Building costs in parts: Plot 50 nails (5 iron bars), Dock 80 nails (8 bars), St
 | Adamantine | 4 | 781 | 4.6 | 2 (Cage Trap) |
 | Orichalcum | 4 | 4,883 | 41 | 2 (Harpoon) |
 
-**Gear.** Each metal makes four pieces with the same bar counts at every tier: weapon 10, body 8, shield 4 and helm 2, so a set is 24 bars. A weapon is the 10-bar piece from the Tiers section. Each piece also takes 25% of the previous tier's bars for the same piece, so a weapon takes 2.5 of the previous metal's bars, and from Cobalt up one cut gem: Sapphire at Cobalt and Mithril, Ruby at Adamantine, Diamond at Orichalcum. Smithing levels 70 and 90 have no new metal, so they train on the previous metal's gear. Forging gear takes one Smithing action per bar (a weapon is 10 actions) and gives one action's XP per bar, so gear trains Smithing at the usual pace and is where surplus bars go. Owning one of each piece completes that metal's trial and unlocks the next metal's smelting, parts, tools and gear.
+**Gear.** Each metal makes four pieces with the same bar counts at every tier: weapon 10, body 8, shield 4 and helm 2, so a set is 24 bars. A weapon is the 10-bar piece from the Tiers section. Each piece also takes 25% of the previous tier's bars for the same piece, so a weapon takes 2.5 of the previous metal's bars, and from Cobalt up one cut gem: Sapphire at Cobalt, Ruby at Mithril (changed 2026-11-29; rubies come from Mining 47 and are cut at Crafting 50), Diamond at Adamantine and Orichalcum (diamonds from Mining 64 on the Ashen Steps, cut at Crafting 60). Smithing levels 70 and 90 have no new metal, so they train on the previous metal's gear. Forging gear takes one Smithing action per bar (a weapon is 10 actions) and gives one action's XP per bar, so gear trains Smithing at the usual pace and is where surplus bars go. Owning one of each piece completes that metal's trial and unlocks the next metal's smelting, parts, tools and gear.
 
 | Metal | Set bars | Ore, set | Ore hours, set | All-in hours, set |
 |---|---|---|---|---|
@@ -314,8 +320,13 @@ The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds t
 | 3 | The Valley Head | The Cinder Pits coal seam, the deep iron vein, the oak grove, the salmon run, pit wolves |
 | 4 | The Saltreach | The river mouth, across the River Bridge and out of the valley: titanium in the sea cliffs, gold sands, dune goblins |
 | 5 | Bluewater Isle | By the Ferry: the black-rock cobalt seam, the teak forest, the tuna grounds, reef lurkers |
+| 6 | Mistmere | Over the High Pass from the valley head (added 2026-11-29): the mithril lode, the yew wood, lake char, wild cloudberries when foraging, fell bears (boss Old Greyfoot, drop fell bear pelts). Fog sometimes lies on the lake (a town event, only once the pass is open). |
 
-Reserved for later ages: Mistmere, the Ashen Steps, Hollowcrown, Emberfall and the Last Seam.
+| 7 | The Ashen Steps | Up the Ash Road from Mistmere (added 2026-11-29): black terraces of old ash, warm underfoot, with steam vents, hot springs and obsidian. The adamantine seam, diamonds (Mining 64, 1 in 40 actions there, cut at Crafting 60), hot-spring crayfish, wild starfennel when foraging, magma elementals (drop magma crystals) and their boss, the Ash Wyrm, a different creature. No new wood. Salamanders are a secret, seen only while foraging there at Night (1 stretch in 150, then 1 in 30); after that, dishes burn 2 points less. Ashfall is a town event once the Ash Road is built: mining on the Steps 10% faster, trips there 10% longer. |
+
+**Magma crystals** work like bonemeal for the furnace: with the toggle on, a smelt that starts with the furnace cold sets one in the fire, and the next 16 smelting actions are 1.5× as fast. **The Ashen Steps outpost** costs 14,000 crowns, 80 yew planks, 60 plates, 60 springs and 100 firebricks at Construction 55, with a crew at 80 crowns a day; its building, the Bathhouse, pays 20 crowns a day a level toward the crew, and from level 3 you come back whole from every fighting trip on the Steps. **The Ashen Steps diary:** 500 adamantine ore, 100 crayfish, the Ash Wyrm, and seeing salamanders; its boon makes every smelt 2% faster.
+
+Reserved for later ages: Hollowcrown, Emberfall and the Last Seam.
 
 **Three bands (2026-11-29).** Areas 1 to 3 are **the valley**: home, on foot, short trips. Areas 4 and 5 are **the way out**, downriver to the sea: across the River Bridge to the Saltreach, then the Ferry to Bluewater Isle. Areas 6 and on are **the high country**, back up past the valley head into the mountains, starting with Mistmere. The Cinder Pits became the Valley Head (its coal seam keeps the name) and the Far Bank became the Saltreach, the river mouth, so an island past the reef makes sense.
 
@@ -454,7 +465,7 @@ Trips are short in the valley (×1.3 an area) and jump when you leave it: the Sa
 | 10 | 50 min | 17% | 29% | 45% | 61% | 84% | 94% |
 
 - A satchel or backpack covers the valley. The Saltreach needs a backpack, Bluewater Isle a pack frame, Mistmere a Handcart, and the high country an Ox cart or an Outpost.
-- **Outposts (added 2026-11-29):** an expensive camp in an area outside the valley. Once built, trips there end at the Outpost (the valley head's 34 s walk) for you, your hirelings and your fights, and packs are left there. A paid crew carries the stock home, about 300 items an hour, as the Storehouse has room. The crew is paid each Morning, about a skilled hireling's wage (15 crowns a game day at the Saltreach, 30 on the Isle), and stops carrying if you can't pay. The Saltreach outpost costs 2,500 crowns, 120 hardwood planks, 60 hinges, 30 titanium bars and 40 firebricks at Construction 30; the Bluewater outpost costs 5,000 crowns, 90 teak planks, 60 bearings, 60 gears and 60 firebricks at Construction 40 (lowered from 6,000 and 12,000 crowns, since crowns only come from commissions). **Levels (added 2026-11-29):** up to 5, each making the crew carry 50% more and the walk 10% shorter, with upkeep up by half the base each level. Level n costs a quarter of the build's crowns × 1.5^(n − 1), plus the area's own materials × n (hardwood planks, hinges and titanium bars on the Saltreach; teak planks, bearings and gears on the Isle), at the build's Construction + 2n. Fell bear pelts come with the Mithril age.
+- **Outposts (added 2026-11-29):** an expensive camp in an area outside the valley. Once built, trips there end at the Outpost (the valley head's 34 s walk) for you, your hirelings and your fights, and packs are left there. A paid crew carries the stock home, about 300 items an hour, as the Storehouse has room. The crew is paid each Morning, about a skilled hireling's wage (15 crowns a game day at the Saltreach, 30 on the Isle), and stops carrying if you can't pay. The Saltreach outpost costs 1,500 crowns, 120 hardwood planks, 60 hinges, 30 titanium bars and 40 firebricks at Construction 20; the Bluewater outpost costs 3,500 crowns, 120 hardwood planks, 60 bearings, 60 gears and 60 firebricks at Construction 30 (lowered twice: from 6,000 and 12,000 crowns, then again on 2026-11-29 when outposts became part of each age's gate). **Levels (added 2026-11-29):** up to 5, each making the crew carry 50% more and the walk 10% shorter, with upkeep up by half the base each level. Level n costs a quarter of the build's crowns × 1.5^(n − 1), plus the area's own materials × n (hardwood planks, hinges and titanium bars on the Saltreach; teak planks, bearings and gears on the Isle), at the build's Construction + 2n. **Mistmere outpost and pelts (added 2026-11-29):** the Mistmere outpost costs 9,000 crowns, 60 yew planks, 60 mithril springs, 60 bearings and 80 firebricks at Construction 45, with a crew at 50 crowns a day; its building, the Smokehouse, pays 12 crowns a day a level toward the crew and from level 3 sends 4 lake char home each Morning (2 more a level). Any outpost's tents can be lined with fell bear pelts: 5 levels, each making the crew carry 10% more, level n costing 4n pelts and 5n rope. The Mistmere diary's boon adds another 10% to every crew.
 - **Outpost buildings (added 2026-11-29):** each outpost has a building of its own, up to level 5, that pays toward its crew's wage, never more than 80% of it, so transit gets cheaper but is never free, and never pays for your hirelings. **The Harbour** (Saltreach): boats pay to tie up, 4 crowns a game day per level; from level 3, coastal traders post one more commission on the board. **The Dive Crew** (Bluewater Isle): 8 crowns a game day per level; divers bring up a sapphire about 1 day in 2 at level 1 (to about 1 a day at level 5), and from level 3 a ruby 1 day in 10 (1 in 5 at level 5). Level n costs 300 (Harbour) or 600 (Dive Crew) crowns × 1.5^(n − 1), plus hardwood planks and hinges or teak planks and bearings × n.
 - **Sim check (200 hours, with the new trips, expeditions and berry foraging):** the Titanium trial lands at hours 68 to 99, the Ferry at 94 to 138 and the Cobalt trial at 149 to 206, about where they were (150 to 208). The quicker valley pays for the longer trips outside it. The scripted player doesn't build Outposts yet.
 - Ox carts, wagons and caravans (4,000) are for hirelings and streaming income, where 94%+ efficiency is the goal.
@@ -706,7 +717,7 @@ Each level adds +0.1 points to every hireling's rate (+9.8 at 99), and Leadershi
 
 **Names (2026-11-29):** in the game the Plot building is called **the Farm**, and its beds are **plots** ("Plot 4", "Dig a new plot"). This doc still says Plot and beds in older notes.
 
-**The Firepit (2026-11-29).** Fishing used to arrive an age before Cooking (the Dock in the Iron age, the Kitchen in the Steel age), so early fish had no use. The **Firepit** (30 stone, 10 clay, 20 softwood logs, after the Dock) opens Cooking with **grilled fish**: one fish serving and a log, no crop. It's plainer than a dish: it heals the fish part only (4 for grilled shrimp against 6 for crispy shrimp hash), and burns 15 points more often than a kitchen (capped at 60%). Its XP per attempt is the same as a kitchen dish of its level (it was half at first, which with the extra burns left early Cooking at about a fifth of a gathering skill's XP an hour). Hirelings don't count it as a meal. Grilled shrimp is Cooking 1, grilled salmon 20 and grilled tuna 40. The Kitchen then adds proper dishes.
+**The Firepit (2026-11-29).** Fishing used to arrive an age before Cooking (the Dock in the Iron age, the Kitchen in the Steel age), so early fish had no use. The **Firepit** (30 stone, 10 clay, 20 softwood logs, after the Dock) opens Cooking with **grilled fish**: one fish serving and a log, no crop. It's plainer than a dish: it heals the fish part only (4 for grilled shrimp against 6 for crispy shrimp hash; whole numbers, see Cooking), and burns 15 points more often than a kitchen (capped at 60%). Its XP per attempt is the same as a kitchen dish of its level (it was half at first, which with the extra burns left early Cooking at about a fifth of a gathering skill's XP an hour). Hirelings don't count it as a meal. Grilled shrimp is Cooking 1, grilled salmon 20 and grilled tuna 40. The Kitchen then adds proper dishes.
 
 **Plots for hirelings (2026-11-29).** On a hireling's card you can give them some of the Farm's plots. They tend only those, and plant whatever their job needs (potatoes for crispy shrimp hash, flax for cord, the lowest dish crop for the Kitchen hand), so a cook grows their own crop between fishing and cooking instead of someone standing by the farm. Unassigned plots are yours: you choose their crop, and "Tend the farm" and anyone without plots look after them. Splitting the farm is just a number per hireling: 3 plots to the cook, the rest left for your flax.
 
@@ -729,8 +740,8 @@ Growth runs from 2 h (tier 1) through 4.9 h (tier 5) to 14.9 h (tier 10). Total 
 | Tomato | 30 | 3.9 h | Food |
 | Emberthyme | 30 | 3.9 h | Potions |
 | Hemp | 35 | 3.9 h | Rope |
-| Pumpkin | 50 | 6.1 h | Food |
-| Starfennel | 55 | 6.1 h | Potions |
+| Cloudberries | 45 | 6.1 h | Food (the Mithril age's crop, also foraged wild at Mistmere; replaces the Pumpkin, 2026-11-29) |
+| Starfennel | 55 | 6.1 h | Potions (brewed at Herblore 50; also foraged wild on the Ashen Steps) |
 | Dragonroot | 80 | 11.9 h | Potions |
 
 | Plots | 1 crop | 2 crops (each) | 3 crops (each) | 4 crops (each) |
@@ -760,31 +771,34 @@ The buff families are Learning (XP), Harvest (yield), Haste (action speed), Burd
 **Cooking.** The Kitchen unlocks Cooking. A dish is one fish serving plus one crop (food crops give 3 per pick at harvest), and any fish tier mixes with any crop tier. Dish level is the higher of the fish's and the crop's levels, and XP per action is `levelCost(dish level) ÷ 80`. Food heals HP and feeds hirelings.
 
 ```latex
-heal = 4 \times 1.2^{fishRung-1} + 2 \times 1.2^{cropRung-1}
+heal = \lceil 4 \times 1.2^{fishRung-1} + 2 \times 1.2^{cropRung-1} \rceil
 ```
+
+Food heals a whole number of HP (2026-11-29): the formula is rounded up, so a better dish never heals less than a plainer one. Grilled fish is the fish part alone, rounded up the same way (4, 6, 9 and 10 for shrimp, salmon, tuna and char).
 
 | Dish | Made from | Cooking level | Heals |
 |---|---|---|---|
-| Crispy Shrimp Hash | Shrimp + Potato | 1 | 6.0 |
-| Shrimp Dumplings | Shrimp + Wheat | 15 | 6.4 |
-| Shrimp Pomodoro | Shrimp + Tomato | 30 | 7.5 |
-| Pumpkin Shrimp Bisque | Shrimp + Pumpkin | 50 | 9.0 |
-| Smoked Salmon Hash | Salmon + Potato | 20 | 7.8 |
-| Salmon en Croûte | Salmon + Wheat | 20 | 8.2 |
-| Tomato-Glazed Salmon | Salmon + Tomato | 30 | 9.2 |
-| Harvest Salmon Roast | Salmon + Pumpkin | 50 | 10.7 |
-| Tuna Croquettes | Tuna + Potato | 40 | 10.3 |
-| Tuna Flatbread | Tuna + Wheat | 40 | 10.7 |
-| Tomato-Seared Tuna | Tuna + Tomato | 40 | 11.8 |
-| Tuna Pumpkin Curry | Tuna + Pumpkin | 50 | 13.3 |
-| Lobster Chowder | Lobster + Potato | 60 | 13.9 |
-| Lobster Pot Pie | Lobster + Wheat | 60 | 14.3 |
-| Lobster Fra Diavolo | Lobster + Tomato | 60 | 15.4 |
-| Lobster-Stuffed Pumpkin | Lobster + Pumpkin | 60 | 16.9 |
-| Shark Steak and Mash | Shark + Potato | 80 | 19.2 |
-| Shark Pie | Shark + Wheat | 80 | 19.6 |
-| Shark Cacciatore | Shark + Tomato | 80 | 20.7 |
-| Great Harvest Shark Stew | Shark + Pumpkin | 80 | 22.2 |
+| Crispy Shrimp Hash | Shrimp + Potato | 1 | 6 |
+| Shrimp Dumplings | Shrimp + Wheat | 15 | 7 |
+| Shrimp Pomodoro | Shrimp + Tomato | 30 | 8 |
+| Smoked Salmon Hash | Salmon + Potato | 20 | 8 |
+| Salmon en Croûte | Salmon + Wheat | 20 | 9 |
+| Tomato-Glazed Salmon | Salmon + Tomato | 30 | 10 |
+| Tuna Croquettes | Tuna + Potato | 40 | 11 |
+| Tuna Flatbread | Tuna + Wheat | 40 | 11 |
+| Tomato-Seared Tuna | Tuna + Tomato | 40 | 12 |
+| Grilled char (Firepit) | Lake char | 50 | 10 |
+| Char Rösti | Lake char + Potato | 50 | 12 |
+| Lakeside Char Pie | Lake char + Wheat | 50 | 13 |
+| Cloudberry-Glazed Char | Lake char + Cloudberries | 50 | 15 |
+| Grilled crayfish (Firepit) | Crayfish | 60 | 12 |
+| Crayfish Boil | Crayfish + Potato | 60 | 14 |
+| Crayfish Pasty | Crayfish + Wheat | 60 | 15 |
+| Cloudberry Crayfish Tart | Crayfish + Cloudberries | 60 | 17 |
+| Shark Steak and Mash | Shark + Potato | 80 | 20 |
+| Shark Pie | Shark + Wheat | 80 | 20 |
+| Shark Cacciatore | Shark + Tomato | 80 | 21 |
+| Great Harvest Shark Stew | Shark + Pumpkin | 80 | 23 |
 
 **Fuel.** Every cook attempt burns one log of any wood. Softwood burns for 1 cook, Hardwood 2, Exotic 3 and Mythical 4, so old wood stays useful and new wood is a little better per log. A burnt dish still uses its fuel. The Kitchen's Specialty can save fuel as well as cutting burn. Training Cooking to 100 takes about 14,000 attempts once burns are counted, which is about 7,000 logs if you burn the best wood you can cut. Woodcutting produces about 11,000 logs training to 100, so fuel is a real second sink next to planks without outgrowing supply.
 

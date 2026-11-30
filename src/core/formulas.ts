@@ -101,9 +101,10 @@ export const burnChance = (cookingLevel: number, dishLevel: number): number =>
   Math.min(0.5, Math.max(0.01, 0.5 - 0.012 * (cookingLevel - dishLevel)));
 
 /** Cooking: heal = 4 × 1.2^(fishRung−1) + 2 × 1.2^(cropRung−1). */
-export const healFor = (fishRung: number, cropRung: number): number => 4 * 1.2 ** (fishRung - 1) + 2 * 1.2 ** (cropRung - 1);
+// Food heals a whole number of HP (2026-11-29): the formula, rounded up, so a better dish never heals less than a plainer one.
+export const healFor = (fishRung: number, cropRung: number): number => Math.ceil(4 * 1.2 ** (fishRung - 1) + 2 * 1.2 ** (cropRung - 1) - 1e-9);
 /** Grilled fish (the Firepit): the fish part alone, so 4 for shrimp against 6 for a hash. */
-export const healGrilled = (fishRung: number): number => 4 * 1.2 ** (fishRung - 1);
+export const healGrilled = (fishRung: number): number => Math.ceil(4 * 1.2 ** (fishRung - 1) - 1e-9);
 /** The Firepit burns 15 points more often than a kitchen, up to FIREPIT_BURN_CAP. Its XP is the same as a kitchen dish's. */
 export const FIREPIT_BURN = 0.15;
 export const FIREPIT_BURN_CAP = 0.6;

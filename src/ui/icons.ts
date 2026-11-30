@@ -11,9 +11,9 @@ export const ICON_CREDITS = ['Lorc', 'Delapouite', 'Faithtoken', 'Caro Asercion'
 /** One colour per metal, used for its ore, bar and gear. */
 const METAL = {
   bronze: '#c8803c', iron: '#8d8f94', steel: '#6d90ad', titanium: '#c9d4dc',
-  cobalt: '#3d6fd6', silver: '#c3cad1', gold: '#e2b22e',
+  cobalt: '#3d6fd6', mithril: '#8fd8cc', adamantine: '#3f9a5a', silver: '#c3cad1', gold: '#e2b22e',
 };
-const WOOD = { soft: '#d6b071', hard: '#8c5a33', teak: '#b8692f' };
+const WOOD = { soft: '#d6b071', hard: '#8c5a33', teak: '#b8692f', yew: '#a0453a' };
 const COOKED = '#d9a35a';
 
 const ICON: Partial<Record<ItemId, [string, string]>> = {
@@ -46,10 +46,20 @@ const ICON: Partial<Record<ItemId, [string, string]>> = {
   bones: ['crossed-bones', '#e6ddc8'], boarHide: ['animal-hide', '#9a6a48'], wolfFang: ['tooth', '#e6ddc8'],
   goblinEar: ['elf-ear', '#7fa64a'], bonemeal: ['powder-bag', '#ddd3b8'], leather: ['rolled-cloth', '#8c5a33'],
   lurkerScale: ['fish-scales', '#4aa79f'], lures: ['fishing-lure', METAL.silver], moonpearl: ['oyster-pearl', '#e4e4f4'],
+  // The Mithril age.
+  mithrilOre: ['ore', METAL.mithril], mithrilBar: ['metal-bar', METAL.mithril], springs: ['bolt-drop', METAL.mithril],
+  yew: ['log', WOOD.yew], yewPlanks: ['planks', WOOD.yew], lakeChar: ['salmon', '#c8a0d8'], cloudberries: ['berries-bowl', '#f0a040'],
+  grilledChar: ['fish-cooked', '#c8a0d8'], charRosti: ['hot-meal', COOKED], charPie: ['pie-slice', COOKED], charCloudberry: ['fish-cooked', COOKED],
+  bearPelt: ['animal-hide', '#6b5a4a'],
+  // The Adamantine age.
+  adamantineOre: ['ore', METAL.adamantine], adamantineBar: ['metal-bar', METAL.adamantine], plates: ['stone-block', METAL.adamantine],
+  diamond: ['saphir', '#e6eef4'], cutDiamond: ['cut-diamond', '#e6eef4'], crayfish: ['shrimp', '#d0503c'], starfennel: ['leaf-swirl', '#e0c050'],
+  grilledCrayfish: ['fish-cooked', '#d0503c'], crayfishBoil: ['hot-meal', COOKED], crayfishPasty: ['pie-slice', COOKED], crayfishTart: ['pie-slice', '#f0a040'],
+  magmaCrystal: ['cut-diamond', '#f06a2a'],
 };
 
 // Gear: one shape per slot, tinted by metal.
-for (const m of ['bronze', 'iron', 'steel', 'titanium', 'cobalt'] as const) {
+for (const m of ['bronze', 'iron', 'steel', 'titanium', 'cobalt', 'mithril', 'adamantine'] as const) {
   const t = METAL[m];
   ICON[`${m}Weapon` as ItemId] = ['broadsword', t];
   ICON[`${m}Body` as ItemId] = ['breastplate', t];

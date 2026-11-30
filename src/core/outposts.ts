@@ -4,7 +4,7 @@
 // Expensive to start, because the benefit is big, and it costs a daily wage for the crew.
 import { ItemId, ProjectId } from './data';
 import { addXp, canAfford, have, hint, itemCap, level, log, pay } from './engine';
-import { tally } from './journal';
+import { diaryDone, tally } from './journal';
 import { rungForLevel, xpPerAction } from './formulas';
 import { GameState } from './state';
 
@@ -25,15 +25,27 @@ export interface OutpostDef {
 
 export const OUTPOSTS: OutpostDef[] = [
   { area: 4, name: 'Saltreach outpost', desc: 'A hut and a cart track on the Saltreach.',
-    crowns: 2500, items: { hardPlanks: 120, hinges: 60, titaniumBar: 30, firebricks: 40 }, construction: 30,
+    crowns: 1500, items: { hardPlanks: 120, hinges: 60, titaniumBar: 30, firebricks: 40 }, construction: 20,
     requires: 'bridge', upkeep: 15, haulPerHour: 300, levelItems: { hardPlanks: 20, hinges: 10, titaniumBar: 4 },
-    building: { name: 'The Harbour', desc: 'Fishing boats and river barges pay to tie up.', perLevel: 4, crowns: 300, items: { hardPlanks: 15, hinges: 8 }, construction: 30,
+    building: { name: 'The Harbour', desc: 'Fishing boats and river barges pay to tie up.', perLevel: 4, crowns: 300, items: { hardPlanks: 15, hinges: 8 }, construction: 20,
       extra: 'From level 3, coastal traders post one more commission on the board.' } },
   { area: 5, name: 'Bluewater outpost', desc: 'A store shed and a jetty crew on Bluewater Isle.',
-    crowns: 5000, items: { exoticPlanks: 90, bearings: 60, gears: 60, firebricks: 60 }, construction: 40,
+    crowns: 3500, items: { hardPlanks: 120, bearings: 60, gears: 60, firebricks: 60 }, construction: 30,
     requires: 'ferry', upkeep: 30, haulPerHour: 300, levelItems: { exoticPlanks: 20, bearings: 10, gears: 10 },
-    building: { name: 'The Dive Crew', desc: 'Island divers sell what they bring up from the reef.', perLevel: 8, crowns: 600, items: { exoticPlanks: 15, bearings: 8 }, construction: 40,
+    building: { name: 'The Dive Crew', desc: 'Island divers sell what they bring up from the reef.', perLevel: 8, crowns: 600, items: { exoticPlanks: 15, bearings: 8 }, construction: 30,
       extra: 'The divers bring up a sapphire now and then, and from level 3 a ruby too.' } },
+  // Mistmere (plan: Outposts, the Mithril age): reached over the High Pass, built from the high country's own wood.
+  { area: 6, name: 'Mistmere outpost', desc: 'Log huts and a mule track on the shore of Mistmere.',
+    crowns: 9000, items: { yewPlanks: 60, springs: 60, bearings: 60, firebricks: 80 }, construction: 45,
+    requires: 'highPass', upkeep: 50, haulPerHour: 300, levelItems: { yewPlanks: 15, springs: 10, bearings: 10 },
+    building: { name: 'The Smokehouse', desc: 'Traders over the pass buy smoked char.', perLevel: 12, crowns: 1000, items: { yewPlanks: 12, springs: 8 }, construction: 45,
+      extra: 'From level 3, the smokers send some lake char home each Morning.' } },
+  // The Ashen Steps (plan: Adamantine): built from the high country's yew and the age's plates.
+  { area: 7, name: 'Ashen Steps outpost', desc: 'Stone huts on the warm ground of the Ashen Steps, with a mule track down the Ash Road.',
+    crowns: 14000, items: { yewPlanks: 80, plates: 60, springs: 60, firebricks: 100 }, construction: 55,
+    requires: 'ashRoad', upkeep: 80, haulPerHour: 300, levelItems: { yewPlanks: 20, plates: 10, springs: 10 },
+    building: { name: 'The Bathhouse', desc: 'Built over a hot spring. Travellers pay to bathe.', perLevel: 20, crowns: 1500, items: { yewPlanks: 15, plates: 8 }, construction: 55,
+      extra: 'From level 3, you come back whole from every trip you fight on the Steps.' } },
 ];
 
 export const outpostDef = (area: number): OutpostDef | undefined => OUTPOSTS.find((o) => o.area === area);
@@ -44,7 +56,32 @@ export const outpostDef = (area: number): OutpostDef | undefined => OUTPOSTS.fin
  */
 export const OUTPOST_MAX = 5;
 export const outpostLevel = (s: GameState, area: number): number => s.outposts?.[area]?.level ?? 0;
-export const haulRate = (s: GameState, o: OutpostDef): number => o.haulPerHour * (1 + 0.5 * outpostLevel(s, o.area));
+/** Fell bear pelts (plan: Outposts): lining an outpost's tents makes its crew carry 10% more a level, up to 5. */
+export const PELT_MAX = 5;
+export const PELT_STEP = 0.1;
+export const peltLevel = (s: GameState, area: number): number => s.outposts?.[area]?.pelts ?? 0;
+/** Level n takes 4n pelts and 5n rope. */
+export const peltCost = (s: GameState, area: number): Partial<Record<ItemId, number>> => { const n = peltLevel(s, area) + 1; return { bearPelt: 4 * n, rope: 5 * n }; };
+export function peltLock(s: GameState, area: number): string | null {
+  if (!outpostAt(s, area)) return 'Build the outpost first';
+  if (peltLevel(s, area) >= PELT_MAX) return 'Fully lined';
+  if (!(s.tally.bearPelt ?? 0) && !have(s, 'bearPelt')) return 'Needs fell bear pelts';
+  return null;
+}
+export function linePelts(s: GameState, area: number): string | null {
+  const lock = peltLock(s, area);
+  if (lock) return lock;
+  const c = peltCost(s, area);
+  if (!canAfford(s, c)) return 'Not enough pelts or rope';
+  pay(s, c);
+  const op = s.outposts[area];
+  op.pelts = (op.pelts ?? 0) + 1;
+  log(s, `The ${outpostDef(area)!.name} tents are lined with pelts (level ${op.pelts}). The crew carries more.`);
+  return null;
+}
+/** The Mistmere diary's boon: every outpost crew carries 10% more. */
+const diaryHaul = (s: GameState): number => (diaryDone(s, 6) ? 0.1 : 0);
+export const haulRate = (s: GameState, o: OutpostDef): number => o.haulPerHour * (1 + 0.5 * outpostLevel(s, o.area)) * (1 + PELT_STEP * peltLevel(s, o.area) + diaryHaul(s));
 export const upkeepFor = (s: GameState, o: OutpostDef): number => Math.round(o.upkeep * (1 + 0.5 * outpostLevel(s, o.area)));
 /** The walk to an outpost, as a share of the valley head's round trip. */
 export const outpostWalk = (s: GameState, area: number): number => 1 - 0.1 * outpostLevel(s, area);
@@ -90,7 +127,7 @@ export function outpostLock(s: GameState, area: number): string | null {
   const o = outpostDef(area);
   if (!o) return 'No outpost here';
   if (outpostAt(s, area)) return 'Built';
-  if (!s.projects.includes(o.requires)) return o.requires === 'ferry' ? 'Needs the Ferry' : 'Needs the River Bridge';
+  if (!s.projects.includes(o.requires)) return o.requires === 'ferry' ? 'Needs the Ferry' : o.requires === 'highPass' ? 'Needs the High Pass stabilised' : o.requires === 'ashRoad' ? 'Needs the Ash Road' : 'Needs the River Bridge';
   if (level(s, 'construction') < o.construction) return `Needs Construction ${o.construction}`;
   return null;
 }
@@ -176,6 +213,15 @@ function diveFinds(s: GameState, roll: () => number): void {
   if (lv >= 3 && roll() < 0.1 + 0.05 * (lv - 3)) { s.bank.ruby = have(s, 'ruby') + 1; tally(s, 'gem:ruby:dive'); hint(s, 'The divers bring up a ruby.'); }
 }
 
+/** The Smokehouse's extra, each Morning from level 3: 4 lake char, and 2 more a level past 3. */
+function smokeFinds(s: GameState): void {
+  const lv = buildingLevel(s, 6);
+  if (lv < 3 || s.outposts[6]?.unpaid) return;
+  const n = 4 + 2 * (lv - 3);
+  const cap = itemCap(s, 'lakeChar') ?? Infinity;
+  s.bank.lakeChar = Math.min(cap, have(s, 'lakeChar') + n);
+}
+
 /** Each Morning: pay the crews (less what the outpost's building brings in). Unpaid, a crew stops carrying until the next Morning you can pay. */
 export function payOutposts(s: GameState, roll: () => number = Math.random): void {
   for (const [a, op] of Object.entries(s.outposts ?? {})) {
@@ -192,4 +238,5 @@ export function payOutposts(s: GameState, roll: () => number = Math.random): voi
     }
   }
   diveFinds(s, roll);
+  smokeFinds(s);
 }

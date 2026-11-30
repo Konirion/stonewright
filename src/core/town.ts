@@ -2,7 +2,7 @@
 // Design doc: "Town: calendar, commissions and crowns".
 import { ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, INN_MAX_SLOT_LEVELS, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
 import { addLeadership, addXp, canAfford, have, hirelingRate, hirelingRateFor, leadershipLevel, level, log, pay, rand01, tick } from './engine';
-import { harbourSlots, haulOutposts, payOutposts } from './outposts';
+import { harbourSlots, haulOutposts, payOutposts, OUTPOSTS } from './outposts';
 import { checkAchievements, checkApplicant, payWages, remindApplicant } from './hirelings';
 import { QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmount, rollMorning, season, stepDone } from './journal';
 import { legacyOffline } from './legacy';
@@ -66,9 +66,9 @@ export function itemValueSeconds(item: ItemId): number {
     const fish = NODES.find((n) => n.item === dish.fish)!;
     v = itemValueSeconds(dish.fish) / foodPerFish(fish.rung) + (dish.crop ? itemValueSeconds(dish.crop) : 0) + itemValueSeconds('softwood')
       + actionTime(BASE_ACTION.cooking, rungForLevel(dish.level));
-  } else if (item === 'sapphire' || item === 'ruby') {
+  } else if (item === 'sapphire' || item === 'ruby' || item === 'diamond') {
     // Gems: about 40 mining actions at their tier per find (1 in 40, pity at 80).
-    v = 40 * actionTime(BASE_ACTION.gather, item === 'ruby' ? 5 : 3) / PRICE_EFFICIENCY;
+    v = 40 * actionTime(BASE_ACTION.gather, item === 'diamond' ? 7 : item === 'ruby' ? 5 : 3) / PRICE_EFFICIENCY;
   } else {
     const r = RECIPES.find((x) => (x.outputs[item] ?? 0) > 0);
     if (!r) throw new Error(`No way to make ${item}`);
@@ -239,6 +239,7 @@ export function projectLock(s: GameState, id: ProjectId): string | null {
   const p = projectById(id);
   if (s.projects.includes(id)) return 'Built';
   if (p.discovery && !s.discovered.includes(p.discovery)) return 'Not found yet: keep exploring';
+  if (p.outpost && !s.outposts?.[p.outpost] && !(p.gate && s.trials.includes(p.gate))) return `Needs the ${OUTPOSTS.find((o) => o.area === p.outpost)!.name} (Town tab)`;
   if (p.requires && !s.projects.includes(p.requires)) return `Needs ${projectRef(projectById(p.requires))}`;
   if (p.trial && !s.trials.includes(p.trial)) return `Needs ${projectRef(ageProject(p.trial))}`;
   if (p.gate && !s.trials.includes(p.gate)) { // (an old save may have opened the age the old way, by forging a set)

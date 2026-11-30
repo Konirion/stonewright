@@ -1,4 +1,5 @@
 // Game rules that change state. No DOM.
+import { projectRef, PROJECTS, DIAMOND, MAGMA } from './data';
 import {
   ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RingId,
   BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
@@ -15,7 +16,7 @@ import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFigh
 import { checkMastery, hasHeirloom, legacyBonus, masteryXpMult } from './legacy';
 import { areaTo, eatRation, expedition, exploreLock, exploreSeconds, finishStretch } from './explore';
 import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
-import { areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally } from './journal';
+import { areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult } from './journal';
 
 const LOG_MAX = 60;
 
@@ -124,7 +125,7 @@ export const withArticle = (word: string): string => `${/^[AEIOU]/i.test(word) ?
 /** Why a node can't be gathered, or null. */
 export function nodeLock(s: GameState, n: NodeDef): string | null {
   if (!s.discovered.includes(n.id)) return `Not found yet: explore ${areaTo(n.rung)}`;
-  if (n.project && !s.projects.includes(n.project)) return n.project === 'ferry' ? 'Needs the Ferry (Town tab)' : 'Needs the River Bridge (Town tab)';
+  if (n.project && !s.projects.includes(n.project)) return `Needs ${projectRef(PROJECTS.find((p) => p.id === n.project)!)} (Town tab)`;
   if (n.building && !s.buildings[n.building]) return `Needs the ${BUILDINGS.find((b) => b.id === n.building)!.name}`;
   if (level(s, n.skill) < n.level) return `Needs ${SKILL_LABEL[n.skill]} ${n.level}`;
   if (isFishTool(n.tool)) {
@@ -150,7 +151,8 @@ export function gatherTime(s: GameState, n: NodeDef): number {
   const tool = s.tools[n.tool];
   const penalty = tiersShort(s, n) === 1 ? UNDER_TIER_PENALTY : 1;
   const enchanted = 1 + enchantBonus(s, `tool:${n.tool}` as EnchantTarget);
-  return (actionTime(BASE_ACTION.gather, n.rung) * penalty) / (toolPower(tool.tier, tool.plus) * enchanted) / speedFor(s, n.skill);
+  const ash = n.rung === 7 && n.skill === 'mining' && eventOn(s, 'ashfall') ? 1.1 : 1; // ashfall loosens the seams on the Steps
+  return (actionTime(BASE_ACTION.gather, n.rung) * penalty) / (toolPower(tool.tier, tool.plus) * enchanted * ash) / speedFor(s, n.skill);
 }
 
 export const gatherYield = (s: GameState, n: NodeDef): number =>
@@ -179,8 +181,11 @@ export const floorMult = (t: number): number => Math.max(1, MIN_ACTION_S / t);
 /** One gathering action's raw time, before the floor (a frenzy is faster). */
 const gatherRaw = (s: GameState, n: NodeDef, j: { frenzy?: number }): number => gatherTime(s, n) / (j.frenzy && biting(s, n) ? FRENZY.speed : 1);
 
+export const isSmelt = (r: RecipeDef): boolean => r.id.startsWith('smelt-');
 export function recipeTime(s: GameState, r: RecipeDef): number {
-  return actionTime(r.base, r.rung) / speedFor(s, r.skill);
+  // Smelting: a magma crystal in the furnace (1.5x), and the Ashen Steps diary's boon.
+  const smelt = isSmelt(r) ? (s.crystalHeat > 0 ? MAGMA.speed : 1) * diarySmeltMult(s) : 1;
+  return actionTime(r.base, r.rung) / speedFor(s, r.skill) / smelt;
 }
 
 /** Why a recipe can't run at all (station or level), or null. Missing inputs are checked separately. */
@@ -523,7 +528,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       dt -= need;
       j.t = 0;
       pay(s, cookInputs(s, d));
-      const burnAdj = researchAmount(s, 'burn') + (season(s) === 'Winter' ? 0.03 : 0);
+      const burnAdj = researchAmount(s, 'burn') + (season(s) === 'Winter' ? 0.03 : 0) + (s.secrets.includes('salamanders') ? 0.02 : 0);
       const pit = d.station === 'firepit' ? FIREPIT_BURN : 0; // an open fire burns more
       const burnt = rollUnder(s, Math.min(pit ? FIREPIT_BURN_CAP : 1, Math.max(0.01, burnChance(level(s, 'cooking'), d.level) + pit - burnAdj)));
       if (!burnt) {
@@ -567,6 +572,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         if (!(rules.player && s.dropMode)) w.pack[n.item] = (w.pack[n.item] ?? 0) + got;
         tally(s, n.item, got);
         if (n.skill === 'mining' && n.rung === 2 && eventOn(s, 'tinker')) tally(s, 'tinker:hills');
+        if (n.id === 'lakeChar' && eventOn(s, 'fog')) tally(s, 'fog:lakeChar'); // the Mistmere diary
         if (n.skill === 'fishing') {
           s.stats.fish += 1;
           const b = biting(s, n);
@@ -609,6 +615,15 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
             log(s, `${rules.name ? `${rules.name} found` : 'You found'} a ruby!`);
           }
         }
+        if (n.skill === 'mining' && n.rung >= DIAMOND.minRung && level(s, 'mining') >= DIAMOND.mining) {
+          s.diamondPity += 1;
+          if (s.diamondPity >= DIAMOND.pity || rollUnder(s, DIAMOND.chance * gemMult(s, n.rung, 'ruby') * extra)) {
+            s.diamondPity = 0;
+            s.bank.diamond = have(s, 'diamond') + 1;
+            tally(s, `gem:diamond:${n.rung}`);
+            log(s, `${rules.name ? `${rules.name} found` : 'You found'} a diamond!`);
+          }
+        }
         if (rules.player) {
           addXp(s, n.skill, xpPerAction(n.rung) * extra);
           addStrength(s, 0.1 * xpPerAction(n.rung) * extra); // Strength: 10% of every gathering action's XP
@@ -624,6 +639,11 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       const r = recipeById(j.recipe);
       const why = recipeLock(s, r) ?? recipeShort(s, r);
       if (why) { stop(s, w, rules, `Stopped: ${r.name.toLowerCase()}. ${why}.`); break; }
+      // Magma crystals (the Ashen Steps): a smelt starting with the furnace cold sets a crystal in it, if you use them.
+      if (isSmelt(r) && j.t === 0 && s.crystalHeat <= 0 && s.useCrystals && have(s, 'magmaCrystal') >= 1) {
+        s.bank.magmaCrystal = have(s, 'magmaCrystal') - 1;
+        s.crystalHeat = MAGMA.smelts;
+      }
       const need = stepDuration(s, j) - j.t;
       if (dt < need) { j.t += dt; dt = 0; break; }
       dt -= need;
@@ -648,6 +668,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         log(s, `A trader in town admires your ${ITEMS[Object.keys(r.outputs)[0] as ItemId].name.toLowerCase()}. The commission board is open.`);
       }
       if (rules.player) addXp(s, r.skill, xpPerAction(r.rung) * (r.xpMult ?? 1) * batch);
+      if (isSmelt(r) && s.crystalHeat > 0) s.crystalHeat = Math.max(0, s.crystalHeat - batch);
       if (r.group === 'gear') { checkQuests(s); if (rules.player) autoEquip(s); }
     }
   }
