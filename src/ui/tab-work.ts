@@ -1,8 +1,8 @@
 // The Work tab: each skill's page (gathering, smithing, farming, cooking, crafting, herblore, magic, combat) and exploring.
 import { choice } from './choice';
 import { ic, gi } from './icons';
-import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RingId, ringUpgradeCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA } from '../core/data';
-import { UNDER_TIER_PENALTY, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeById, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log } from '../core/engine';
+import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RingId, ringUpgradeCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, TROLL_FAT } from '../core/data';
+import { UNDER_TIER_PENALTY, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeById, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
 import { burnChance, foodPerFish, FIREPIT_BURN, FIREPIT_BURN_CAP, levelCost, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, areaPlace, areaTo, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
@@ -37,7 +37,7 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
       const active = isActive('gather', n.id);
       const t = gatherTime(state, n);
       const slow = !lock && tiersShort(state, n) === 1
-        ? `<div class="warn">×${UNDER_TIER_PENALTY} slower: your ${TOOL_NAMES[n.tool as ToolSlot].toLowerCase()} is one tier low. ${withArticle(TOOL_TIERS[n.rung])[0].toUpperCase()}${withArticle(TOOL_TIERS[n.rung]).slice(1)} one gathers at full speed.</div>`
+        ? `<div class="warn">×${UNDER_TIER_PENALTY} slower: your ${TOOL_NAMES[n.tool as ToolSlot].toLowerCase()} is one tier low. ${withArticle(TOOL_TIERS[neededToolTier(n)])[0].toUpperCase()}${withArticle(TOOL_TIERS[neededToolTier(n)]).slice(1)} one gathers at full speed.</div>`
         : '';
       const frenzy = state.job?.kind === 'gather' && state.job.node === n.id && state.job.frenzy && biting(state, n);
       const bite = n.bite ? (frenzy ? ' · <span class="good">frenzy!</span>' : biting(state, n) ? ' · <span class="good">biting now</span>' : '') : '';
@@ -114,7 +114,11 @@ export function renderCooking(): string {
   const hint = kitchen
     ? 'A dish is one fish and one crop, cooked over a log. Some attempts burn. Your crew eats what you cook.'
     : 'Grill fish over the Firepit: plain food for fighting, and it burns more than a kitchen would. A Kitchen (Camp tab) makes proper dishes your crew will eat.';
-  return `<div class="rows"><p class="hint">${hint}</p>${learnLastHtml(rows)}</div>`;
+  // Troll fat (Hollowcrown): a greased pan can't burn a dish.
+  const fat = found(state, 'trollFat')
+    ? `<div class="row"><div><div class="name">${ic('trollFat')} Grease the pan with troll fat</div><div class="meta">${fmt(have(state, 'trollFat'))} left · one keeps the next ${TROLL_FAT.cooks} cooks from burning${state.fatLeft > 0 ? ` · ${state.fatLeft} cooks left on this one` : ''}</div></div>${btn('fat', state.useFat ? 'On' : 'Off', { primary: state.useFat })}</div>`
+    : '';
+  return `<div class="rows"><p class="hint">${hint}</p>${fat}${learnLastHtml(rows)}</div>`;
 }
 
 export function renderSmithing(): string {

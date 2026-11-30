@@ -22,7 +22,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'trustedName', name: 'Trusted Name', desc: 'Deliver 250 commissions', xp: 3000, progress: (s) => [s.stats.commissions, 250] },
   ...METALS.map((m) => ({
     // The last metal in this version has no next age: its achievement is for finishing its quest.
-    id: `trial-${m.id}`, name: METALS[m.rung] ? `${METALS[m.rung].name} age` : 'The Gorge Bridge', desc: METALS[m.rung] ? `Open the ${METALS[m.rung].name} age` : `Finish the ${m.name} quest`, xp: 100 * 2 ** (m.rung - 1),
+    id: `trial-${m.id}`, name: METALS[METALS.indexOf(m) + 1] ? `${METALS[METALS.indexOf(m) + 1].name} age` : 'The Old Forge', desc: METALS[METALS.indexOf(m) + 1] ? `Open the ${METALS[METALS.indexOf(m) + 1].name} age` : `Finish the ${m.name} quest`, xp: 100 * 2 ** (m.rung - 1),
     progress: (s: GameState): [number, number] => [s.trials.includes(m.id) ? 1 : 0, 1],
   })),
   { id: 'builder', name: 'Builder', desc: 'Build the Inn', xp: 50, progress: (s) => [Math.min(1, s.inn), 1] },
@@ -80,7 +80,7 @@ export function slotGates(s: GameState, i: number): Gate[] {
   if (d.inn) gates.push({ label: `Inn level ${d.inn}`, met: s.inn >= d.inn });
   if (d.bunkhouse === 1) gates.push({ label: 'Bunkhouse (Town tab)', met: s.projects.includes('bunkhouse') });
   else if (d.bunkhouse === 2) gates.push({ label: 'Bunkhouse extension (Town tab)', met: s.projects.includes('bunkhouse2') });
-  else if (d.bunkhouse) gates.push({ label: `Bunkhouse level ${d.bunkhouse} (a later version)`, met: false });
+  else if (d.bunkhouse === 3) gates.push({ label: 'Bunkhouse yew wing (Town tab)', met: s.projects.includes('bunkhouse3') });
   return gates;
 }
 

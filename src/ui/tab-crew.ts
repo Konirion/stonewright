@@ -2,7 +2,7 @@
 import { choice } from './choice';
 import { ic, gi } from './icons';
 import { hirelingOutput } from '../core/skillinfo';
-import { HANDCART, CHAINS, DISHES, ITEMS, itemName, ItemId, RECIPES, SKILLS } from '../core/data';
+import { HANDCART, CHAINS, DISHES, ITEMS, itemName, ItemId, RECIPES, SKILLS, OXCART } from '../core/data';
 import { freeCarts, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, HIRELING_CARRY, nodeById, recipeById } from '../core/engine';
 import { SLOTS, dailyWage, wageTier, mealFor, hireLock, hirelingJobs, jobId, queuedJob, slotGates } from '../core/hirelings';
 import { GameState } from '../core/state';
@@ -83,7 +83,7 @@ export function renderHirelings(): string {
     const status = `<span class="${st.tone}">${st.text}</span>`;
     const cart = hirelingHasCart(state, state.hirelings.indexOf(h));
     const fed = h.fedBonus && h.lastMeal ? `ate your ${ITEMS[h.lastMeal].name.toLowerCase()}` : state.buildings.kitchen ? 'ate at the Inn' : '';
-    const details = [`${Math.round(hirelingRateFor(state, h) * 1000) / 10}% of your speed`, fed, cart ? `Handcart (carries ${HANDCART.carry})` : `carries ${HIRELING_CARRY}`, `today's wage ${dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h))}`].filter(Boolean).join(' · ');
+    const details = [`${Math.round(hirelingRateFor(state, h) * 1000) / 10}% of your speed`, fed, state.oxHolders.includes(h.id) ? `Ox cart (carries ${OXCART.carry})` : cart ? `Handcart (carries ${HANDCART.carry})` : `carries ${HIRELING_CARRY}`, `today's wage ${dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h))}`].filter(Boolean).join(' · ');
     return `<div class="row"><div><div class="name">${gi('hireling')} ${h.name} <span class="meta">· ${hirelingTitle(h)}, level ${hirelingLevel(h)}</span></div><div class="crew-status">${status}</div>${crewOutput(h) ? `<div class="meta crew-out">${crewOutput(h)}</div>` : ''}
       <div class="bar"><i style="width:${Math.round(hirelingLevelProgress(h) * 100)}%"></i></div>
       <div class="meta">${details}</div><div class="meta">${h.name.split(' ')[0]} ${h.story}.</div>
@@ -190,8 +190,9 @@ export function openPicker(id: number): void {
 }
 
 export function closePicker(fromBack = false): void {
-  if (!ui.picker && !ui.skillSheet && !ui.myPicker && !ui.choice) return;
+  if (!ui.picker && !ui.skillSheet && !ui.myPicker && !ui.choice && !ui.help) return;
   ui.picker = null;
+  ui.help = false;
   ui.skillSheet = null;
   ui.myPicker = null;
   ui.choice = null;

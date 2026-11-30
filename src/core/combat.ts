@@ -3,7 +3,7 @@
 import { BOSS, ENEMIES, EnemyDef, SIGNATURE_DROP, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem, projectRef, PROJECTS } from './data';
 import { healFor, healGrilled, levelFromXp } from './formulas';
 import { GameState, Job } from './state';
-import { addXp, buffEffect, deposit, tripFor, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility } from './engine';
+import { addXp, buffEffect, deposit, tripFor, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility, vehicleTripMult } from './engine';
 import { AGILITY_ACTIONS_PER_TRIP } from './data';
 import { areaTripMult, eventOn, researchAmount, secretChance, secretFound, tally } from './journal';
 import { areaTo } from './explore';
@@ -53,6 +53,8 @@ const FIRST_FIND: Partial<Record<ItemId, string>> = {
   lurkerScale: 'You take a pale scale from the lurker. Enchanters pay attention to these.',
   bearPelt: 'You skin the bear. A pelt that thick would keep a tent warm.',
   magmaCrystal: 'A crystal glows in the cooling rock. Set in a furnace, it would burn very hot.',
+  trollFat: 'You cut away a slab of troll fat. Cooks swear nothing sticks or burns in a pan greased with it.',
+  guardianCore: 'A warm core of orichalcum sits in the guardian\'s chest. The old smiths built these, and something big could use them.',
 };
 
 /** HP back per second while you're not fighting: 1 every 6 s, twice as fast with the Training Yard's cots. */
@@ -215,7 +217,7 @@ type FightJob = Extract<Job, { kind: 'fight' }>;
 
 function legTime(s: GameState, j: FightJob): number {
   // The same trips as gathering, with the Handcart, the Wayfarer's Ring and Haste.
-  const cart = s.cartHolders.includes('you') ? 0.85 : 1;
+  const cart = vehicleTripMult(s, 'you');
   return (tripFor(s, j.area) / 2) * cart * (1 - ringEffect(s, 'trip time')) * (1 - 0.01 * s.roads) * areaTripMult(s, j.area);
 }
 

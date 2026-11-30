@@ -14,7 +14,8 @@ import { itemValueSeconds } from './town';
 export function retirePoints(s: GameState): { total: number; xp: number; ages: number; diaries: number; achievements: number } {
   const runXp = SKILLS.reduce((a, k) => a + s.xp[k.id], 0);
   const xp = Math.floor(Math.sqrt(runXp / 5000));
-  const ages = 2 * s.trials.length;
+  // Later ages are worth more (2026-11-29), so a long run pays about as well per hour as a short one, and more in all.
+  const ages = s.trials.reduce((a, t) => a + (AGE_LEGACY[t] ?? 2), 0);
   const diaries = Math.max(0, s.diaries.length - s.legacy.diariesCounted);
   const achievements = Math.max(0, Math.floor(s.achievements.length / 5) - s.legacy.achievementsCounted);
   return { total: xp + ages + diaries + achievements, xp, ages, diaries, achievements };
@@ -129,8 +130,12 @@ const safeValue = (k: ItemId): number => { try { return itemValueSeconds(k); } c
 
 // ---------- Retiring ----------
 
+/** Legacy for each age opened, by the metal whose quest opened it: Bronze opens Iron (1), ... Adamantine opens Orichalcum (15). */
+export const AGE_LEGACY: Record<string, number> = { bronze: 1, iron: 1, steel: 2, titanium: 3, cobalt: 6, mithril: 10, adamantine: 15, orichalcum: 20 };
+
 export function retireLock(s: GameState): string | null {
-  if (!s.trials.includes('iron')) return 'Finish the Down the Vein quest first';
+  // From the Cobalt age (the Island Ferry built): about when the soft wall in the 40s bites (2026-11-29; was the Iron age).
+  if (!s.trials.includes('titanium') && s.legacy.retirements === 0) return 'Build the Island Ferry first'; // after a first retirement, earlier is fine
   return null;
 }
 

@@ -64,7 +64,7 @@ export function renderJournal(): string {
   return `${strip}<div class="rows">${body}</div>`;
 }
 
-/** Retiring is mentioned only once you could retire (after Down the Vein) or already have. */
+/** Retiring is mentioned only once you could retire (from the Cobalt age) or already have. */
 export const retirementKnown = (): boolean => !retireLock(state) || state.legacy.retirements > 0;
 
 /** Legacy: points held (the bonus), heirlooms and kept books to spend them on, masteries, and Retirement. */

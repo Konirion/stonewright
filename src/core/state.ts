@@ -96,6 +96,9 @@ export interface GameState {
   carts: number;
   /** Who has each cart: 'you' or a hireling id. New carts go to you first, then hirelings in order; you can move them. */
   cartHolders: ('you' | number)[];
+  /** Ox carts built, and who has each (you first, then hirelings in order). They're used instead of a Handcart. */
+  oxcarts: number;
+  oxHolders: ('you' | number)[];
   /** Enchantment points per target (Magic). */
   enchant: Partial<Record<EnchantTarget, number>>;
   /** Mining actions since the last sapphire (pity counter). */
@@ -173,6 +176,9 @@ export interface GameState {
   crystalHeat: number;
   /** Set a magma crystal in the furnace when a smelt starts (like bonemeal when planting). */
   useCrystals: boolean;
+  /** Cooks left on the troll fat in the pan (0: none), and whether to use it. */
+  fatLeft: number;
+  useFat: boolean;
   /** Road levels (Construction): -1% trip time each. */
   roads: number;
   /** Journal: how much of each thing you've gathered, made, cooked or beaten (quests and diaries read it). */
@@ -229,6 +235,8 @@ export function newGame(now = Date.now()): GameState {
     agility: 0,
     carts: 0,
     cartHolders: [],
+    oxcarts: 0,
+    oxHolders: [],
     seenEnd: false,
     farmTime: 0,
     storehouse: { ore: 0, timber: 0, fish: 0, farm: 0 },
@@ -273,6 +281,8 @@ export function newGame(now = Date.now()): GameState {
     diamondPity: 0,
     crystalHeat: 0,
     useCrystals: true,
+    fatLeft: 0,
+    useFat: true,
     roads: 0,
     tally: {},
     outposts: {},

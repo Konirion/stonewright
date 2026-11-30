@@ -19,7 +19,9 @@ export const AREAS: AreaDef[] = [
   // The high country, over the High Pass from the valley head.
   { rung: 6, name: 'Mistmere', short: 'Mistmere', place: 'at Mistmere' },
   { rung: 7, name: 'The Ashen Steps', short: 'Ashen Steps', place: 'on the Ashen Steps' },
-  // Later ages (names reserved): Hollowcrown, Emberfall, the Last Seam.
+  { rung: 8, name: 'Hollowcrown', short: 'Hollowcrown', place: 'in Hollowcrown' },
+  { rung: 9, name: 'Emberfall', short: 'Emberfall', place: 'at Emberfall' },
+  // Reserved: the Last Seam (rung 10).
 ];
 export const areaName = (rung: number): string => AREAS.find((a) => a.rung === rung)?.name ?? `Area ${rung}`;
 export const areaPlace = (rung: number): string => AREAS.find((a) => a.rung === rung)?.place ?? `in area ${rung}`;
@@ -47,7 +49,9 @@ export const DISCOVERIES: Record<number, Discovery[]> = {
     { id: 'goldOre', label: 'a gold vein' }, { id: 'enemy:4', label: 'a goblin camp' }, { id: 'island', label: 'an island on the horizon' },
   ],
   5: [{ id: 'cobaltOre', label: 'a black-rock cobalt seam' }, { id: 'exotic', label: 'a teak forest' }, { id: 'tuna', label: 'the tuna grounds' }, { id: 'enemy:5', label: 'lurkers on the reef' }],
-  7: [{ id: 'adamantineOre', label: 'an adamantine seam in the obsidian' }, { id: 'crayfish', label: 'crayfish in the hot springs' }, { id: 'enemy:7', label: 'magma elementals at the vents' }],
+  8: [{ id: 'ironwood', label: 'an ironwood stand' }, { id: 'enemy:8', label: 'moss trolls under the roots' }],
+  9: [{ id: 'orichalcumOre', label: 'orichalcum scrap in the ruined forge halls' }, { id: 'shark', label: 'sharks in the old harbour' }, { id: 'enemy:9', label: 'guardians on watch in the ruins' }],
+  7: [{ id: 'adamantineOre', label: 'an adamantine seam in the obsidian' }, { id: 'cinderSeam', label: 'a cinder seam of hot black coal' }, { id: 'crayfish', label: 'crayfish in the hot springs' }, { id: 'enemy:7', label: 'magma elementals at the vents' }],
   6: [{ id: 'mithrilOre', label: 'a pale mithril lode above the lake' }, { id: 'lakeChar', label: 'char rising in the lake' }, { id: 'yew', label: 'a yew wood on the far shore' }, { id: 'enemy:6', label: 'fell bear tracks' }],
 };
 export const ALL_DISCOVERIES: string[] = Object.values(DISCOVERIES).flat().map((d) => d.id);
@@ -68,6 +72,8 @@ function reachable(s: GameState, area: number, d: Discovery): boolean {
   if (area === 5 && !s.projects.includes('ferry')) return false;
   if (area === 6 && !s.projects.includes('highPass')) return false;
   if (area === 7 && !s.projects.includes('ashRoad')) return false;
+  if (area === 8 && !s.projects.includes('gorgeBridge')) return false;
+  if (area === 9 && !s.projects.includes('oldWay')) return false;
   if (d.id === 'crossing') return s.trials.includes('iron'); // the Steel age: the bridge is its project
   if (d.id === 'island') return s.trials.includes('steel'); // the Titanium age: the ferry is its project
   if (d.id.startsWith('enemy:')) return canFight(s) && (area <= 2 || !!s.buildings.yard);
@@ -85,7 +91,7 @@ export const canFind = (s: GameState, id: string): boolean => {
 /** Further areas open once you've found something of your own in the one before (copper and tin, in Kettle Hollow). */
 const openedFrom = (s: GameState, area: number): boolean =>
   // Mistmere is reached over the High Pass from the valley head, not from the isle: the pass is what opens it.
-  area === 6 ? s.projects.includes('highPass') : area === 7 ? s.projects.includes('ashRoad')
+  area === 6 ? s.projects.includes('highPass') : area === 7 ? s.projects.includes('ashRoad') : area === 8 ? s.projects.includes('gorgeBridge') : area === 9 ? s.projects.includes('oldWay')
     : (DISCOVERIES[area - 1] ?? []).some((d) => !STARTING_DISCOVERIES.includes(d.id) && discovered(s, d.id));
 /** What exploring this area could find next, or null. */
 export function nextDiscovery(s: GameState, area: number): Discovery | null {
@@ -94,6 +100,8 @@ export function nextDiscovery(s: GameState, area: number): Discovery | null {
 export function exploreLock(s: GameState, area: number): string | null {
   if (area === 6 && !s.projects.includes('highPass')) return 'Needs the High Pass stabilised (Town tab)';
   if (area === 7 && !s.projects.includes('ashRoad')) return 'Needs the Ash Road (Town tab)';
+  if (area === 8 && !s.projects.includes('gorgeBridge')) return 'Needs the Gorge Bridge (Town tab)';
+  if (area === 9 && !s.projects.includes('oldWay')) return 'Needs the Old Way cleared (Town tab)';
   if (area > 1 && !openedFrom(s, area)) return 'Explore closer to home first';
   if (area === 5 && !s.projects.includes('ferry')) return 'Needs the Ferry (Town tab)';
   if (!nextDiscovery(s, area) && area === 4 && !s.projects.includes('bridge')) return 'Build the River Bridge to explore further';
@@ -165,6 +173,13 @@ function forage(s: GameState, area: number, roll: () => number): void {
         ? 'In the dark, small fire-coloured lizards are moving in the hot springs. Salamanders. You watch them for a long time, and come home with a feel for heat.'
         : 'The salamanders are out in the hot springs again.');
     }
+  }
+  // Emberfall: wild dragonroot grows in the warm rubble.
+  if (area === 9 && roll() < FORAGE.berryChance) {
+    if (!(s.tally.wildDragonroot ?? 0)) hint(s, 'Dragonroot grows wild in the warm rubble at Emberfall.');
+    const n = between(roll, FORAGE.berries);
+    addToStorehouse(s, 'dragonroot', n);
+    s.tally.wildDragonroot = (s.tally.wildDragonroot ?? 0) + n;
   }
   if (area === 1 && roll() < FORAGE.berryChance) {
     if (!s.bank.berries && !(s.tally.berries ?? 0)) hint(s, 'You find wild berries in Kettle Hollow. You can eat them raw on a fight.');

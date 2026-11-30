@@ -1,5 +1,5 @@
 // Game rules that change state. No DOM.
-import { projectRef, PROJECTS, DIAMOND, MAGMA } from './data';
+import { projectRef, PROJECTS, DIAMOND, MAGMA, OXCART, TROLL_FAT } from './data';
 import {
   ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RingId,
   BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
@@ -16,7 +16,7 @@ import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFigh
 import { checkMastery, hasHeirloom, legacyBonus, masteryXpMult } from './legacy';
 import { areaTo, eatRation, expedition, exploreLock, exploreSeconds, finishStretch } from './explore';
 import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
-import { areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult } from './journal';
+import { areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
 
 const LOG_MAX = 60;
 
@@ -64,7 +64,7 @@ export const itemCap = (s: GameState, item: ItemId): number | null => {
 };
 
 export const packCapacity = (s: GameState): number =>
-  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (strengthLevel(s) - 1) + STRAP_CARRY * s.straps));
+  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0, hasOxcart(s, 'you') ? OXCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (strengthLevel(s) - 1) + STRAP_CARRY * s.straps));
 
 /** Strength: +0.5% pack capacity per level (Attributes). */
 export const STRENGTH_CARRY = 0.005;
@@ -110,8 +110,12 @@ const isFishTool = (t: NodeDef['tool']): t is FishToolId => FISH_TOOLS.some((f) 
 /** How many tiers the equipped tool is below the node (0 = full speed). Fishing tools are per fish, so never short. */
 export function tiersShort(s: GameState, n: NodeDef): number {
   if (isFishTool(n.tool)) return 0;
-  return Math.max(0, n.rung - accessTier(s.tools[n.tool].tier));
+  return Math.max(0, neededToolTier(n) - accessTier(s.tools[n.tool].tier));
 }
+/** The tool tier a node needs for full speed: the newest metal at or below its rung (an Adamantine axe for rung-8 ironwood). */
+export const neededToolTier = (n: NodeDef): number => METALS.filter((m) => m.rung <= n.rung).length;
+/** The rung a tool tier works at, for its power (Orichalcum is tier 8 but rung 9). Worn tools stay 0. */
+export const toolRung = (tier: number): number => (tier === 0 ? 0 : METALS[tier - 1].rung);
 
 const SKILL_LABEL: Record<string, string> = {
   mining: 'Mining', woodcutting: 'Woodcutting', fishing: 'Fishing', farming: 'Farming', smithing: 'Smithing',
@@ -132,7 +136,7 @@ export function nodeLock(s: GameState, n: NodeDef): string | null {
     if (!s.fishTools.includes(n.tool)) return `Needs a ${FISH_TOOLS.find((t) => t.id === n.tool)!.name}`;
     return null;
   }
-  if (tiersShort(s, n) >= 2) return `Needs at least ${withArticle(TOOL_TIERS[n.rung - 1])} ${TOOL_NAMES[n.tool].toLowerCase()}`;
+  if (tiersShort(s, n) >= 2) return `Needs at least ${withArticle(TOOL_TIERS[neededToolTier(n) - 1])} ${TOOL_NAMES[n.tool].toLowerCase()}`;
   return null;
 }
 
@@ -152,7 +156,7 @@ export function gatherTime(s: GameState, n: NodeDef): number {
   const penalty = tiersShort(s, n) === 1 ? UNDER_TIER_PENALTY : 1;
   const enchanted = 1 + enchantBonus(s, `tool:${n.tool}` as EnchantTarget);
   const ash = n.rung === 7 && n.skill === 'mining' && eventOn(s, 'ashfall') ? 1.1 : 1; // ashfall loosens the seams on the Steps
-  return (actionTime(BASE_ACTION.gather, n.rung) * penalty) / (toolPower(tool.tier, tool.plus) * enchanted * ash) / speedFor(s, n.skill);
+  return (actionTime(BASE_ACTION.gather, n.rung) * penalty) / (toolPower(toolRung(tool.tier), tool.plus) * enchanted * ash) / speedFor(s, n.skill);
 }
 
 export const gatherYield = (s: GameState, n: NodeDef): number =>
@@ -228,7 +232,12 @@ export const HIRELING_CARRY = 20;
 /** Workshop: each level is +0.25% (hireling speed, carry), or +0.25 points of rate for Mentors. */
 export const WORKSHOP_STEP = 0.0025;
 export const hirelingCarry = (s: GameState): number => Math.floor(HIRELING_CARRY * (1 + WORKSHOP_STEP * s.workshop.harness));
-const playerRules = (s: GameState): WorkerRules => ({ name: null, carry: packCapacity(s), player: true, tripMult: youHaveCart(s) ? HANDCART.tripMult : 1 });
+const playerRules = (s: GameState): WorkerRules => ({ name: null, carry: packCapacity(s), player: true, tripMult: vehicleTripMult(s, 'you') });
+/** Who has an Ox cart (it's used instead of a Handcart). */
+export const hasOxcart = (s: GameState, holder: 'you' | number): boolean => s.oxHolders.includes(holder);
+/** A vehicle's trip multiplier for you or a hireling: the Ox cart's, else the Handcart's, else 1. */
+export const vehicleTripMult = (s: GameState, holder: 'you' | number): number =>
+  hasOxcart(s, holder) ? OXCART.tripMult : s.cartHolders.includes(holder) ? HANDCART.tripMult : 1;
 
 export const youHaveCart = (s: GameState): boolean => s.cartHolders.includes('you');
 /** Does hireling i have a Handcart? */
@@ -252,10 +261,11 @@ export function assignCart(s: GameState, holder: 'you' | number, give: boolean):
 const hirelingRules = (s: GameState, i: number, quiet = false): WorkerRules => {
   const cart = hirelingHasCart(s, i);
   const h = s.hirelings[i];
+  const ox = hasOxcart(s, h.id);
   return {
     name: h.name, player: false, quiet, id: h.id,
-    carry: cart ? Math.floor(HANDCART.carry * (1 + WORKSHOP_STEP * s.workshop.harness)) : hirelingCarry(s),
-    tripMult: cart ? HANDCART.tripMult : 1,
+    carry: ox || cart ? Math.floor((ox ? OXCART.carry : HANDCART.carry) * (1 + WORKSHOP_STEP * s.workshop.harness)) : hirelingCarry(s),
+    tripMult: vehicleTripMult(s, h.id),
   };
 };
 
@@ -361,7 +371,7 @@ export function deposit(s: GameState, w: Worker, rules: WorkerRules, area?: numb
 
 /** Seconds the current step takes at your speed, for progress bars. Hirelings run the same steps slower. */
 export function stepDuration(s: GameState, job: Job, player = true): number {
-  return stepDurationFor(s, job, player, player && youHaveCart(s) ? HANDCART.tripMult : 1);
+  return stepDurationFor(s, job, player, player ? vehicleTripMult(s, 'you') : 1);
 }
 
 function stepDurationFor(s: GameState, job: Job, player: boolean, tripMult = 1): number {
@@ -530,7 +540,11 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       pay(s, cookInputs(s, d));
       const burnAdj = researchAmount(s, 'burn') + (season(s) === 'Winter' ? 0.03 : 0) + (s.secrets.includes('salamanders') ? 0.02 : 0);
       const pit = d.station === 'firepit' ? FIREPIT_BURN : 0; // an open fire burns more
-      const burnt = rollUnder(s, Math.min(pit ? FIREPIT_BURN_CAP : 1, Math.max(0.01, burnChance(level(s, 'cooking'), d.level) + pit - burnAdj)));
+      // Troll fat (Hollowcrown): with fat in the pan, a dish can't burn. A cook that starts without any uses one, if you use them.
+      if (s.fatLeft <= 0 && s.useFat && have(s, 'trollFat') >= 1) { s.bank.trollFat = have(s, 'trollFat') - 1; s.fatLeft = TROLL_FAT.cooks; }
+      const greased = s.fatLeft > 0;
+      if (greased) s.fatLeft -= 1;
+      const burnt = !greased && rollUnder(s, Math.min(pit ? FIREPIT_BURN_CAP : 1, Math.max(0.01, burnChance(level(s, 'cooking'), d.level) + pit - burnAdj)));
       if (!burnt) {
         s.bank[d.id] = have(s, d.id) + 1;
         tally(s, d.id);
@@ -567,12 +581,14 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       } else if (j.phase === 'gather') {
         // Hirelings have no levels, so no yield bonus and no skill XP (Hirelings: what they do).
         const extra = floorMult(gatherRaw(s, n, j)); // past the 2 s floor, speed becomes yield
-        const got = (rules.player ? gatherYield(s, n) : 1) * extra;
+        const got = (rules.player ? gatherYield(s, n) : 1) * extra * (n.perSwing ?? 1);
         // Drop as you go (you only): no hauling, so no trips home, just XP.
         if (!(rules.player && s.dropMode)) w.pack[n.item] = (w.pack[n.item] ?? 0) + got;
         tally(s, n.item, got);
         if (n.skill === 'mining' && n.rung === 2 && eventOn(s, 'tinker')) tally(s, 'tinker:hills');
         if (n.id === 'lakeChar' && eventOn(s, 'fog')) tally(s, 'fog:lakeChar'); // the Mistmere diary
+        if (n.id === 'ironwood' && eventOn(s, 'warmRain')) tally(s, 'rain:ironwood'); // the Hollowcrown diary
+        if (n.id === 'orichalcumOre' && eventOn(s, 'ashfall')) tally(s, 'ashfall:9'); // the Emberfall diary
         if (n.skill === 'fishing') {
           s.stats.fish += 1;
           const b = biting(s, n);
@@ -655,7 +671,8 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       const one = r.brewTier
         ? { doses: (0.5 + 0.01 * level(s, 'herblore')) * 1.2 ** (r.brewTier - 1) * (r.brewMult ?? 1) * (1 + researchAmount(s, 'doses')) }
         : r.outputs;
-      const outputs = Object.fromEntries((Object.entries(one) as [ItemId, number][]).map(([k, v]) => [k, v * batch]));
+      const planks = r.id.startsWith('saw-') ? diaryPlankMult(s) : 1; // the Hollowcrown diary's boon
+      const outputs = Object.fromEntries((Object.entries(one) as [ItemId, number][]).map(([k, v]) => [k, v * batch * planks]));
       for (const [k, v] of Object.entries(outputs) as [ItemId, number][]) {
         s.bank[k] = have(s, k) + v;
         tally(s, k, v);
@@ -667,7 +684,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         s.board.refreshIdx = -1; // the clock posts the first commissions on its next step
         log(s, `A trader in town admires your ${ITEMS[Object.keys(r.outputs)[0] as ItemId].name.toLowerCase()}. The commission board is open.`);
       }
-      if (rules.player) addXp(s, r.skill, xpPerAction(r.rung) * (r.xpMult ?? 1) * batch);
+      if (rules.player) addXp(s, r.skill, xpPerAction(r.rung) * (r.xpMult ?? 1) * batch * (r.skill === 'smithing' ? diarySmithXp(s) : 1));
       if (isSmelt(r) && s.crystalHeat > 0) s.crystalHeat = Math.max(0, s.crystalHeat - batch);
       if (r.group === 'gear') { checkQuests(s); if (rules.player) autoEquip(s); }
     }
@@ -1212,6 +1229,30 @@ export function cartLock(s: GameState): string | null {
 export function nextCartHolder(s: GameState): 'you' | number | null {
   if (!youHaveCart(s)) return 'you';
   return s.hirelings.find((h) => !s.cartHolders.includes(h.id))?.id ?? null;
+}
+
+export function oxcartLock(s: GameState): string | null {
+  if (!s.buildings.sawpit) return 'Needs the Sawpit';
+  if (level(s, 'construction') < OXCART.construction) return `Needs Construction ${OXCART.construction}`;
+  return null;
+}
+/** Who the next Ox cart goes to: you, then the first hireling without one, or null (it waits in the shed). */
+export function nextOxHolder(s: GameState): 'you' | number | null {
+  if (!hasOxcart(s, 'you')) return 'you';
+  return s.hirelings.find((h) => !s.oxHolders.includes(h.id))?.id ?? null;
+}
+export function buildOxcart(s: GameState): string | null {
+  const lock = oxcartLock(s);
+  if (lock) return lock;
+  if (!canAfford(s, OXCART.cost)) return 'Not enough materials';
+  pay(s, OXCART.cost);
+  s.oxcarts += 1;
+  addXp(s, 'construction', 40 * xpPerAction(rungForLevel(OXCART.construction)));
+  const next = nextOxHolder(s);
+  if (next !== null) s.oxHolders.push(next);
+  const who = next === null ? 'the shed' : next === 'you' ? 'you' : s.hirelings.find((h) => h.id === next)!.name;
+  log(s, `Built Ox cart ${s.oxcarts}, for ${who}.`);
+  return null;
 }
 
 /** Build a Handcart: it goes to you first, then hirelings in order (you can move it). */

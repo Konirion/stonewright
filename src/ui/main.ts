@@ -1,4 +1,5 @@
 import './style.css';
+import { openHelp, renderHelp } from './help';
 import { installIconSprite, ICON_CREDITS } from './icons';
 import { openChoice, pickChoice, renderChoice } from './choice';
 import { pushSupported, notifyOn, enableNotify, disableNotify, loadPush, scheduleAway } from './push';
@@ -6,7 +7,7 @@ import { forecast } from '../core/forecast';
 import { buildOutpost, upgradeBuilding, upgradeOutpost, linePelts } from '../core/outposts';
 import { type AttrId } from '../core/skillinfo';
 import { RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SKILLS, SkillId, ToolSlot, WorkbenchSkill } from '../core/data';
-import { assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, upgradeWorkbench } from '../core/engine';
+import { assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, upgradeWorkbench, buildOxcart } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
 import { buildRoad, DAY_S, advance, toggleSell, buildProject, displayTrophy, reroll, deliver, secondsToRefresh, upgradeInn } from '../core/town';
 import { assign, hire, payNow, turnAway } from '../core/hirelings';
@@ -24,8 +25,8 @@ import { renderActions, renderBank, renderLog, renderMobileNav } from './tab-sto
 offlineCatchUp();
 autoEquip(state); // saves from before gear went on by itself
 
-window.addEventListener('popstate', () => { if (ui.picker || ui.skillSheet || ui.myPicker || ui.choice) { closePicker(true); render(); } });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (ui.picker || ui.skillSheet || ui.myPicker || ui.choice)) { closePicker(); render(); } });
+window.addEventListener('popstate', () => { if (ui.picker || ui.skillSheet || ui.myPicker || ui.choice || ui.help) { closePicker(true); render(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (ui.picker || ui.skillSheet || ui.myPicker || ui.choice || ui.help)) { closePicker(); render(); } });
 
 // ---------- Render loop ----------
 
@@ -55,8 +56,8 @@ function render(): void {
   put('top-meta', renderTop());
   put('menu', ui.menuOpen ? `<div class="menu-pop" role="menu"><button data-act="export">Export save</button><button data-act="import">Import save</button>${pushSupported() ? `<button data-act="notify">${notifyOn() ? 'Turn off away alerts' : 'Alert me while away…'}</button>` : ''}<button data-act="reset" class="danger">Reset game…</button><p class="credits">Material icons by ${ICON_CREDITS.join(', ')} from <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, recoloured.</p></div>` : '');
   put('clock', renderClock());
-  if (!banner && state.trials.includes('adamantine') && state.seenEnd !== 'adamantine') {
-    setBanner('<div class="banner"><div><h3>You\'ve reached the last tier in this version</h3><p>The Gorge Bridge is built, but Hollowcrown and the ages past it come in a later version. Everything keeps running: keep levelling, fill commissions, pave roads, and build up your crew, your outposts and the town.</p></div><button data-act="seenend">OK</button></div>');
+  if (!banner && state.trials.includes('orichalcum') && state.seenEnd !== 'orichalcum') {
+    setBanner('<div class="banner"><div><h3>You\'ve reached the last tier in this version</h3><p>The Old Forge burns again. The Last Seam, below Emberfall, comes in a later version. Everything keeps running: keep levelling, fill commissions, pave roads, and build up your crew, your outposts and the town.</p></div><button data-act="seenend">OK</button></div>');
   }
   put('banner', banner);
   put('skills', renderSkills());
@@ -66,7 +67,7 @@ function render(): void {
   put('log', renderLog());
   put('mnav', renderMobileNav());
   put('mtop', renderMobileTop());
-  put('picker', renderPicker() || renderSkillSheet() || renderMyPicker() || renderChoice());
+  put('picker', renderPicker() || renderSkillSheet() || renderMyPicker() || renderChoice() || renderHelp());
   document.body.dataset.mtab = ui.mobileStore ? 'store' : ui.actionsTab === 'journal' ? 'more' : ui.actionsTab;
   // Continuous bars are set directly so the panels above only rebuild on real changes.
   document.querySelectorAll<HTMLElement>('[data-str]').forEach((el) => { el.style.width = `${levelProgress(state.strength) * 100}%`; });
@@ -150,9 +151,11 @@ function act(a: string): void {
     case 'scale': ui.enchScale = !ui.enchScale; break;
     case 'bonemeal': state.useBonemeal = !state.useBonemeal; break;
     case 'fight': setJob(state, fightJob(Number(x))); break;
-    case 'seenend': state.seenEnd = 'adamantine'; setBanner(''); break;
+    case 'seenend': state.seenEnd = 'orichalcum'; setBanner(''); break;
+    case 'fat': state.useFat = !state.useFat; break;
     case 'crystals': state.useCrystals = !state.useCrystals; break;
     case 'cart': err = buildCart(state); break;
+    case 'oxcart': err = buildOxcart(state); break;
     case 'cartme': err = assignCart(state, 'you', x === 'give'); break;
     case 'cartfor': err = assignCart(state, Number(x), y === 'give'); break;
     case 'pick': openPicker(Number(x)); break;
@@ -161,6 +164,8 @@ function act(a: string): void {
       if (ui.picker) { ui.picker.group = a.slice('pickgroup:'.length); document.querySelector('.sheet-list')?.scrollTo({ top: 0 }); }
       break;
     case 'pickclose': closePicker(); break;
+    case 'help': openHelp(); break;
+    case 'helpgo': { closePicker(); const rest = a.slice('helpgo:'.length); if (rest === 'mypick') openMyPicker(); else { const [c2, x2] = rest.split(':'); if (c2 === 'atab') { ui.actionsTab = x2; ui.mobileStore = false; } else if (c2 === 'skill') { ui.explorePage = false; ui.skill = x2 as SkillId; ui.actionsTab = 'work'; ui.mobileStore = false; } } break; }
     case 'mypick': openMyPicker(); break;
     case 'choose': openChoice(a.slice('choose:'.length)); break;
     case 'choosepick': if (pickChoice(Number(x))) closePicker(); break;

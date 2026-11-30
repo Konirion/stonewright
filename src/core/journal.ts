@@ -65,16 +65,30 @@ export const QUESTS: QuestDef[] = [
       outpost(6, 'Mistmere outpost'),
       gate('ashRoad', 'the Ash Road'),
     ] },
-  // The Adamantine age (plan: Quest 7). The last quest in this version: its project leads on to Hollowcrown, which comes later.
+  // The Adamantine age (plan: Quest 7): two areas, since level 70 has no new metal. The Ashen Steps, then Hollowcrown.
   { metal: 'adamantine', name: 'The Ashen Steps', crowns: 6000,
-    intro: 'Up the Ash Road the ground is warm and black, and the obsidian holds a hard green metal. Every piece of adamantine gear needs a cut diamond set into it.',
-    outro: 'Past the gorge the ash gives way to old forest, so tall the light barely reaches the ground. The traders call it Hollowcrown.',
+    intro: 'Up the Ash Road the ground is warm and black, and the obsidian holds a hard green metal. Every piece of adamantine gear needs a cut diamond set into it. Past the gorge at the top, the traders say, is an old forest.',
+    outro: 'Under the roots of Hollowcrown the old road runs downhill for miles, to a ruined city on a dark sea. The traders call it Emberfall. The old smiths lived there.',
     steps: [
       { label: 'Explore the Ashen Steps for adamantine', progress: (s) => [s.discovered.includes('adamantineOre') ? 1 : 0, 1] },
       made('Mine 300 adamantine ore', ['adamantineOre'], 300),
       { label: 'Forge an Adamantine pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 7 ? 1 : 0, 1] },
       outpost(7, 'Ashen Steps outpost'),
-      gate('gorgeBridge', 'the Gorge Bridge'),
+      { label: 'Build the Gorge Bridge (Town tab)', progress: (s) => [s.projects.includes('gorgeBridge') ? 1 : 0, 1] },
+      made('Chop 200 ironwood logs in Hollowcrown', ['ironwood'], 200),
+      outpost(8, 'Hollowcrown outpost'),
+      gate('oldWay', 'Clear the Old Way'),
+    ] },
+  // The Orichalcum age (plan: Quest 8). The last quest in this version.
+  { metal: 'orichalcum', name: 'The Old Smiths', crowns: 10000,
+    intro: 'The old smiths of Emberfall worked a metal no one makes any more. What is left of it lies in their ruins, half-melted and full of slag: it takes a great deal of scrap, and a long time in the furnace, to win back one bar.',
+    outro: 'The great forge burns again. Somewhere below Emberfall, the miners say, there is a seam the old smiths never reached.',
+    steps: [
+      { label: 'Explore Emberfall for orichalcum', progress: (s) => [s.discovered.includes('orichalcumOre') ? 1 : 0, 1] },
+      made('Dig 500 orichalcum scrap', ['orichalcumOre'], 500),
+      { label: 'Forge an Orichalcum pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 8 ? 1 : 0, 1] },
+      outpost(9, 'Emberfall outpost'),
+      gate('oldForge', 'Relight the Old Forge'),
     ] },
 ];
 
@@ -115,6 +129,10 @@ export const DIARIES: DiaryDef[] = [
     tasks: [made('Mine 500 mithril ore', ['mithrilOre'], 500), made('Chop 300 yew logs', ['yew'], 300), beat(6, 'Old Greyfoot'), rare('Catch char in the fog', 'fog:lakeChar')] },
   { area: 7, name: 'The Ashen Steps', reward: 'Every smelt, of every metal, is 2% faster.',
     tasks: [made('Mine 500 adamantine ore', ['adamantineOre'], 500), made('Catch 100 crayfish', ['crayfish'], 100), beat(7, 'The Ash Wyrm'), rare('See salamanders in the hot springs', 'secret:salamanders')] },
+  { area: 8, name: 'Hollowcrown', reward: 'Every plank you saw comes out 2% bigger.',
+    tasks: [made('Chop 400 ironwood logs', ['ironwood'], 400), made('Saw 100 ironwood planks', ['ironwoodPlanks'], 100), beat(8, 'Old Mossback'), rare('Chop ironwood in a warm rain', 'rain:ironwood')] },
+  { area: 9, name: 'Emberfall', reward: 'You learn Smithing 3% faster.',
+    tasks: [made('Dig 1,000 orichalcum scrap', ['orichalcumOre'], 1000), made('Catch 100 sharks', ['shark'], 100), beat(9, 'The Last Warden'), rare('Dig in the ruins during an ashfall', 'ashfall:9')] },
 ];
 export const diaryDone = (s: GameState, area: number): boolean => s.diaries.includes(area);
 
@@ -262,6 +280,9 @@ export const secretChance = (s: GameState, id: string, first: number, again: num
 export const areaTripMult = (s: GameState, area: number): number => 1 - researchAmount(s, 'trips') - (diaryDone(s, 1) ? 0.02 : 0) + (area === 7 && eventOn(s, 'ashfall') ? 0.1 : 0);
 /** The Ashen Steps diary's boon: every smelt is 2% faster. */
 export const diarySmeltMult = (s: GameState): number => (diaryDone(s, 7) ? 1.02 : 1);
+/** The Hollowcrown diary's boon: planks 2% bigger. The Emberfall diary's: Smithing XP 3% higher. */
+export const diaryPlankMult = (s: GameState): number => (diaryDone(s, 8) ? 1.02 : 1);
+export const diarySmithXp = (s: GameState): number => (diaryDone(s, 9) ? 1.03 : 1);
 export const areaYieldMult = (s: GameState, _n: NodeDef): number => (diaryDone(s, 2) ? 1.01 : 1);
 export const diaryXpMult = (s: GameState): number => (diaryDone(s, 3) ? 1.01 : 1);
 export const diaryHireRate = (s: GameState): number => (diaryDone(s, 4) ? 0.01 : 0);

@@ -144,7 +144,7 @@ Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder
 | Hardwood (oak) | 20 | 8.6 s | 0.80 | Steel | Kitchen, Bench, Training Yard, Bunkhouse |
 | Exotic (teak) | 45 | 12.4 s | 0.51 | Cobalt | Mid Workshop and Inn levels, carts |
 | Yew (Mistmere, added 2026-11-29) | 55 | 14.9 s | 0.41 | Mithril | The Mistmere outpost and its Smokehouse. Yew planks at Construction 45. |
-| Mythical (ironwood) | 70 | 21.5 s | 0.26 | Adamantine | Late Workshop levels, top-tier trials |
+| Mythical (ironwood, Hollowcrown) | 70 | 21.5 s | 0.26 | Adamantine | The Hollowcrown and Emberfall outposts, the Old Way and the Old Forge; planks at Construction 60 |
 
 **Wood uses.** Logs are the Bronze and Iron ages' fuel: the Furnace's kiln burns 5 logs into 5 charcoal per action, and every Bronze bar needs 1 and every Iron bar 2, so Woodcutting climbs alongside Smithing from the first smelt. Logs also go to the Sawpit as planks (Construction), into Furnace and Sawpit builds, and as Cooking fuel (see Cooking).
 
@@ -157,7 +157,7 @@ Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder
 | Tuna | 40 | 12.4 s | 0.51 | Cobalt Drift Net |
 | Lake char (Mistmere, added 2026-11-29) | 50 | 14.9 s | 0.41 | Mithril Harpoon (2 mithril bars and 20 rope); bites in the Evening |
 | Hot-spring crayfish (the Ashen Steps; replaces the Lobster, 2026-11-29) | 60 | 17.9 s | 0.33 | Adamantine Cage Trap (2 adamantine bars, 6 yew planks and 10 rope); bites at Night |
-| Shark | 80 | 25.8 s | 0.21 | Orichalcum Harpoon |
+| Shark (Emberfall's old harbour) | 80 | 25.8 s | 0.21 | Orichalcum Harpoon (1 orichalcum bar and 6 rope); bites in the Morning |
 
 **Bite times (2026-11-28).** Each fish bites best at one time of day on the town clock: shrimp by Day, salmon in the Morning, tuna at Night. During its bite time a catch is 1.25× as fast. The log says "The shrimp are biting." when they start, and the row shows "biting now".
 
@@ -225,7 +225,7 @@ Building costs in parts: Plot 50 nails (5 iron bars), Dock 80 nails (8 bars), St
 | Vehicle | Construction level | Recipe | Carry | Ore hours |
 |---|---|---|---|---|
 | Handcart | 30 | 8 gears, 20 nails, 24 hardwood planks | 150 | 0.04 |
-| Ox cart | 40 | 6 bearings, 12 hinges, 20 exotic planks | 500 | 0.09 |
+| Ox cart (built 2026-11-29) | 40 | 6 bearings, 12 hinges, 20 exotic planks | 250 (cut from the draft's 500), trips −25% | 0.09 |
 | Wagon | 60 | 10 chain, 4 plates, 24 mythical planks | 1,500 | 0.84 |
 | Caravan | 80 | 6 sigils, 6 plates, 4 chain, 40 mythical planks | 4,000 | 7.0 |
 
@@ -322,11 +322,24 @@ The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds t
 | 5 | Bluewater Isle | By the Ferry: the black-rock cobalt seam, the teak forest, the tuna grounds, reef lurkers |
 | 6 | Mistmere | Over the High Pass from the valley head (added 2026-11-29): the mithril lode, the yew wood, lake char, wild cloudberries when foraging, fell bears (boss Old Greyfoot, drop fell bear pelts). Fog sometimes lies on the lake (a town event, only once the pass is open). |
 
-| 7 | The Ashen Steps | Up the Ash Road from Mistmere (added 2026-11-29): black terraces of old ash, warm underfoot, with steam vents, hot springs and obsidian. The adamantine seam, diamonds (Mining 64, 1 in 40 actions there, cut at Crafting 60), hot-spring crayfish, wild starfennel when foraging, magma elementals (drop magma crystals) and their boss, the Ash Wyrm, a different creature. No new wood. Salamanders are a secret, seen only while foraging there at Night (1 stretch in 150, then 1 in 30); after that, dishes burn 2 points less. Ashfall is a town event once the Ash Road is built: mining on the Steps 10% faster, trips there 10% longer. |
+| 7 | The Ashen Steps | Up the Ash Road from Mistmere (added 2026-11-29): black terraces of old ash, warm underfoot, with steam vents, hot springs and obsidian. The adamantine seam, the **cinder seam** (Mining 60, added 2026-11-29: the same coal as the Cinder Pits, 3 a swing at tier-7 XP, because late-game coal at the tier-3 pits paid a tenth of the age's Mining XP), diamonds (Mining 64, 1 in 40 actions there, cut at Crafting 60), hot-spring crayfish, wild starfennel when foraging, magma elementals (drop magma crystals) and their boss, the Ash Wyrm, a different creature. No new wood. Salamanders are a secret, seen only while foraging there at Night (1 stretch in 150, then 1 in 30); after that, dishes burn 2 points less. Ashfall is a town event once the Ash Road is built: mining on the Steps 10% faster, trips there 10% longer. |
 
 **Magma crystals** work like bonemeal for the furnace: with the toggle on, a smelt that starts with the furnace cold sets one in the fire, and the next 16 smelting actions are 1.5× as fast. **The Ashen Steps outpost** costs 14,000 crowns, 80 yew planks, 60 plates, 60 springs and 100 firebricks at Construction 55, with a crew at 80 crowns a day; its building, the Bathhouse, pays 20 crowns a day a level toward the crew, and from level 3 you come back whole from every fighting trip on the Steps. **The Ashen Steps diary:** 500 adamantine ore, 100 crayfish, the Ash Wyrm, and seeing salamanders; its boon makes every smelt 2% faster.
 
-Reserved for later ages: Hollowcrown, Emberfall and the Last Seam.
+| 8 | Hollowcrown | Over the Gorge Bridge from the Ashen Steps (added 2026-11-29): old forest so tall the light barely reaches the ground. The ironwood stand (Woodcutting 70; an Adamantine axe is its axe, since level 70 has no metal), moss trolls (drop troll fat) and their boss Old Mossback. |
+| 9 | Emberfall | Down the Old Way from Hollowcrown (added 2026-11-29): the ruined harbour city of the old smiths, under a smoking volcano on a dark sea. Orichalcum scrap in the ruined forge halls (Mining 80), sharks in the old harbour (Fishing 80, Orichalcum Harpoon: 1 bar and 6 rope), wild dragonroot when foraging, and ruin guardians (drop guardian cores) with their boss, the Last Warden. |
+
+**Orichalcum is salvaged, not mined from a seam (2026-11-29).** The old smiths of Emberfall worked it; what's left lies in their ruins, half-melted and full of slag. That's why a bar takes 1,221 scrap, 1,280 coal and 3.7 hours of smelting (the Tiers table): you're winning back old metal, not refining ore.
+
+**The Adamantine age has two areas** (level 70 has no metal). Its quest, *The Ashen Steps*: explore the Steps, mine 300 adamantine ore, forge an Adamantine pickaxe, build the Ashen Steps outpost, build the Gorge Bridge (now a step, not the age's project), chop 200 ironwood logs in Hollowcrown, build the Hollowcrown outpost, then **Clear the Old Way** (40,000 crowns, 40 adamantine bars, 80 plates, 120 ironwood planks, 120 firebricks; Smithing 70, Construction 65), which opens the Orichalcum age.
+
+**The Orichalcum age.** Its quest, *The Old Smiths*, is the last in this version: explore Emberfall for orichalcum, dig 500 scrap, forge an Orichalcum pickaxe, build the Emberfall outpost, then **Relight the Old Forge** (60,000 crowns, 8 orichalcum bars, 40 sigils, 20 guardian cores, 200 ironwood planks, 200 firebricks; Smithing 80, Construction 75). Sigils are Orichalcum's part. Gear takes a cut diamond a piece.
+
+**Hollowcrown and Emberfall extras.** Troll fat works like magma crystals for the kitchen: with the toggle on, one keeps the next 10 cooks from burning. Ironwood planks are sawn at Construction 60 (0.26 a log). Dragonroot brews at Herblore 70. The Hollowcrown outpost (20,000 crowns, Construction 62) has the Woodsmen's Lodge, which from level 3 sends ironwood logs each Morning; the Emberfall outpost (30,000 crowns, Construction 72) has the Coal Wharf, which from level 3 sends 100 coal each Morning (50 more a level), for Orichalcum's coal. Diaries: Hollowcrown (400 ironwood, 100 ironwood planks, Old Mossback, chop ironwood in a warm rain; boon: planks 2% bigger) and Emberfall (1,000 scrap, 100 sharks, the Last Warden, dig during an ashfall; boon: Smithing XP 3% higher).
+
+**Tools past rung 7.** A tool's power uses its metal's rung (Orichalcum is tier 8 but rung 9: power 3.06), and a node needs the newest metal at or below its rung for full speed, so an Adamantine axe chops rung-8 ironwood at full speed.
+
+Reserved for later ages: the Last Seam (rung 10).
 
 **Three bands (2026-11-29).** Areas 1 to 3 are **the valley**: home, on foot, short trips. Areas 4 and 5 are **the way out**, downriver to the sea: across the River Bridge to the Saltreach, then the Ferry to Bluewater Isle. Areas 6 and on are **the high country**, back up past the valley head into the mountains, starting with Mistmere. The Cinder Pits became the Valley Head (its coal seam keeps the name) and the Far Bank became the Saltreach, the river mouth, so an island past the reef makes sense.
 
@@ -364,7 +377,7 @@ The fifth tier, unlocked by the Titanium trial at level 40, on Bluewater Isle (a
 - **Combat area 5:** the Reef lurker (level 45, 70 HP, hits up to 7). Its boss is The Pale Lurker. Its signature drop, the **lurker scale**, can be set into an enchant to make it 50% stronger. The Magic tab shows that switch once you've found a scale.
 - **Roads:** a levelled town build from the Titanium trial and Construction 25. Each level cuts every trip leg by 1% for you and your hirelings, up to 25 levels (−25%). Level n + 1 costs 300 × 1.1^n crowns, 5 + n bearings and 50 stone, about 29,500 crowns for all 25. This is the late crown sink.
 - **Bunkhouse extension:** a town project after the Bunkhouse and the Titanium trial. It costs 6,000 crowns, 30 teak planks, 30 bearings, 40 firebricks and 60 hardwood planks, at Construction 25, and opens hireling slot 4. Slot 4 used to need Journeyman (five skills at 50) and "Bunkhouse level 2", which never existed, so it could never open. It now needs the Cobalt trial, Leadership 50, the extension and the 12,000-crown fee. In the sim, Leadership 50 lands around hours 105–115 but teak (Woodcutting 45) only at hours 199–208, so slot 4 comes just after hour 200.
-- **Not built yet:** the Ox cart (Construction 40: bearings, hinges and teak planks), and anything for teak planks beyond the commission board.
+- **The Ox cart (built 2026-11-29):** Construction 40, 6 bearings, 12 hinges and 20 teak planks. It carries 250 and makes trips 25% shorter, and is used instead of a Handcart. Like the Handcart it goes to you first, then your hirelings in order.
 
 **What the 200-hour sim says.** The scripted player now carries on into Cobalt:
 - Mining and Smithing reach 40 at about hours 66–73, around the Titanium trial.
@@ -625,7 +638,7 @@ Hirelings are the game's parallel income: you still do one job at a time, and ea
 | 2 | Steel age (the Blast Furnace) | 12 | 1,000 crowns | Inn level 3 | Steel age (about hour 29 to 36) |
 | 3 | Cobalt age (the Island Ferry) | 30 | 3,000 crowns | Bunkhouse | Cobalt age (about hour 103 to 128) |
 | 4 | Journeyman (five skills at 50) | 50 | 12,000 crowns | Bunkhouse level 2 | Mithril |
-| 5 | Mithril trial | 70 | 25,000 crowns | Bunkhouse level 3 | Adamantine |
+| 5 | The Adamantine age (the Mithril quest) | 70 | 25,000 crowns | The Bunkhouse yew wing (12,000 crowns, 60 yew planks, 30 springs, 60 firebricks, 40 teak planks; Construction 45; added 2026-11-29, since a third Bunkhouse level never existed) | Adamantine |
 
 - **Why crowns bind early.** Leadership 2 takes 150 XP, which your first commission plus the First Deal and Builder achievements cover. The first fee is 400 crowns, which takes about 3 to 8 hours of commissions to save, so the first hireling is a savings goal.
 - **Why Leadership binds later.** Income grows with every hireling you add, while Leadership needs about 2,400, 14,300, 67,000 and 292,000 XP for levels 12, 30, 50 and 70.
@@ -742,7 +755,7 @@ Growth runs from 2 h (tier 1) through 4.9 h (tier 5) to 14.9 h (tier 10). Total 
 | Hemp | 35 | 3.9 h | Rope |
 | Cloudberries | 45 | 6.1 h | Food (the Mithril age's crop, also foraged wild at Mistmere; replaces the Pumpkin, 2026-11-29) |
 | Starfennel | 55 | 6.1 h | Potions (brewed at Herblore 50; also foraged wild on the Ashen Steps) |
-| Dragonroot | 80 | 11.9 h | Potions |
+| Dragonroot | 80 | 11.9 h | Potions (brewed at Herblore 70; also foraged wild at Emberfall) |
 
 | Plots | 1 crop | 2 crops (each) | 3 crops (each) | 4 crops (each) |
 |---|---|---|---|---|
@@ -795,10 +808,10 @@ Food heals a whole number of HP (2026-11-29): the formula is rounded up, so a be
 | Crayfish Boil | Crayfish + Potato | 60 | 14 |
 | Crayfish Pasty | Crayfish + Wheat | 60 | 15 |
 | Cloudberry Crayfish Tart | Crayfish + Cloudberries | 60 | 17 |
+| Grilled shark (Firepit) | Shark | 80 | 18 |
 | Shark Steak and Mash | Shark + Potato | 80 | 20 |
 | Shark Pie | Shark + Wheat | 80 | 20 |
-| Shark Cacciatore | Shark + Tomato | 80 | 21 |
-| Great Harvest Shark Stew | Shark + Pumpkin | 80 | 23 |
+| Cloudberry-Glazed Shark | Shark + Cloudberries | 80 | 23 |
 
 **Fuel.** Every cook attempt burns one log of any wood. Softwood burns for 1 cook, Hardwood 2, Exotic 3 and Mythical 4, so old wood stays useful and new wood is a little better per log. A burnt dish still uses its fuel. The Kitchen's Specialty can save fuel as well as cutting burn. Training Cooking to 100 takes about 14,000 attempts once burns are counted, which is about 7,000 logs if you burn the best wood you can cut. Woodcutting produces about 11,000 logs training to 100, so fuel is a real second sink next to planks without outgrowing supply.
 
@@ -1008,20 +1021,20 @@ Each goblin-mail stash is worth 2% of the crowns you've earned from commissions 
 
 **Retirement.** You hand the forge to an apprentice and start again, carrying Legacy. It's the Kittens-style loop. Later levels are steep on purpose (the XP curve grows 7.5% a level), so a run slows into a soft wall in the 40s and 50s, and retiring a couple of times is how you get past it.
 
-**When you can retire.** From the Iron quest (Down the Vein) on. Legacy scales with what you did, so an early retirement gives a little and a full run gives a lot. Retiring in your 40s should feel like the right call by the second or third run, not a mistake.
+**When you can retire (changed 2026-11-29).** From the Cobalt age on: once the Island Ferry is built (about hour 100 to 140), which is about when the soft wall in the 40s bites. After a first retirement you can retire any time. Legacy scales with what you did, and later ages are worth much more, so a long run pays about as well per hour as a short one and much more in all.
 
 **Legacy points, earned when you retire.** They come from what you accomplished, not from time spent (time alone would reward idling):
 
 ```latex
-points = \lfloor \sqrt{runXP / 5000} \rfloor + 2 \times agesCleared + diaries + \lfloor achievements / 5 \rfloor
+points = \lfloor \sqrt{runXP / 5000} \rfloor + \sum ageLegacy + diaries + \lfloor achievements / 5 \rfloor
 ```
 
 - **XP earned this run, square-rooted.** Getting four main skills to 40 (about 154,000 XP) is worth 5 points. A full Cobalt run in the sim (about 490,000 XP) is worth 9. The square root means grinding one more level is always worth a little, but never dominates.
-- **Ages cleared:** 2 each.
+- **Ages opened (changed 2026-11-29):** by the quest that opened them: Iron 1, Steel 1, Titanium 2, Cobalt 3, Mithril 6, Adamantine 10, Orichalcum 15, and finishing the last quest 20. A run that reaches the Cobalt age is worth 7 here, the Mithril age 13, the Adamantine age 23, the Orichalcum age 38.
 - **Diaries finished:** 1 each.
 - **Achievements:** 1 per 5.
 
-An early retirement with four skills at 40 and two ages cleared is worth about 9 points. A full Cobalt run with three diaries is about 22.
+**How it adds up.** The parts add, and the bonus is 4% × √(Legacy held), so it's a square root of a sum that is partly a square root of XP. XP grows about 7.5% a level, so the XP part grows slowly: about 7 points with ten skills near 40 (a Cobalt-age run), 14 near 55 (Mithril), 20 near 65 (Adamantine). Ages now carry most of a long run's Legacy. Rough totals: retiring as the Cobalt age opens (about hour 120) is about 21 points (+18%); as the Mithril age opens (about hour 260) about 36 (+24%); as the Adamantine age opens about 52 (+29%); at the Orichalcum age about 70 (+33%). That's roughly 0.15 to 0.18 points an hour throughout, so going further is never a loss per hour, and it's a much bigger bonus in all. Before this change ages were 2 each, and a long run earned clearly less per hour than retiring early.
 
 **Holding Legacy is the bonus.** Every point you hold adds to XP and action speed, with diminishing returns:
 

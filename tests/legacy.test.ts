@@ -23,13 +23,21 @@ function midRun() {
 }
 
 describe('Retirement', () => {
-  it('opens after the Down the Vein quest and pays √(XP / 5,000) + 2 per age + diaries + 1 per 5 achievements', () => {
-    expect(retireLock(newGame(0))).toMatch(/Down the Vein/);
+  it('opens in the Cobalt age and pays √(XP / 5,000) + more for later ages + diaries + 1 per 5 achievements', () => {
+    expect(retireLock(newGame(0))).toMatch(/Island Ferry/);
     const s = midRun();
-    expect(retireLock(s)).toBeNull();
+    expect(retireLock(s)).toMatch(/Island Ferry/); // two ages in: too early on a first run
+    s.legacy.retirements = 1;
+    expect(retireLock(s)).toBeNull(); // after a first retirement, any time
+    s.legacy.retirements = 0;
     const p = retirePoints(s);
     expect(p.xp).toBe(Math.floor(Math.sqrt((4 * xpForLevel(40)) / 5000)));
-    expect(p.ages).toBe(4);
+    expect(p.ages).toBe(2); // Bronze and Iron: 1 each
+    s.trials.push('steel', 'titanium');
+    expect(retireLock(s)).toBeNull();
+    expect(retirePoints(s).ages).toBe(7);
+    s.trials.push('cobalt', 'mithril', 'adamantine');
+    expect(retirePoints(s).ages).toBe(38); // a long run: later ages are worth much more
     expect(p.diaries).toBe(1);
     expect(p.achievements).toBe(1);
   });

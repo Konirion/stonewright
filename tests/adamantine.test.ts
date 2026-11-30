@@ -159,23 +159,31 @@ describe('Food from the Steps', () => {
 });
 
 describe('The Ashen Steps quest, outpost and the Gorge Bridge', () => {
-  it('the Bridge appears after the outpost, and finishes the last quest in this version', () => {
+  it('the Bridge appears after the outpost and opens Hollowcrown; the Old Way, after its outpost, opens Orichalcum', () => {
     const s = upTheAshRoad();
     expect(currentQuest(s)?.metal).toBe('adamantine');
     s.discovered.push('adamantineOre');
     s.tally.adamantineOre = 300;
     s.tools.pickaxe = { tier: 7, plus: 0 };
-    s.crowns = 1e6;
-    for (const [k, v] of Object.entries({ adamantineBar: 40, plates: 60, yewPlanks: 160, firebricks: 100 })) s.bank[k as ItemId] = v;
+    s.crowns = 1e7;
+    s.xp.construction = xpForLevel(70); s.xp.smithing = xpForLevel(70);
+    for (const [k, v] of Object.entries({ adamantineBar: 80, plates: 300, yewPlanks: 160, firebricks: 400, ironwoodPlanks: 300, springs: 100 })) s.bank[k as ItemId] = v;
     expect(projectLock(s, 'gorgeBridge')).toBe('Needs the Ashen Steps outpost (Town tab)');
     const o = outpostDef(7)!;
     for (const [k, v] of Object.entries(o.items)) s.bank[k as ItemId] = (s.bank[k as ItemId] ?? 0) + v!;
     expect(buildOutpost(s, 7)).toBeNull();
     expect(buildProject(s, 'gorgeBridge')).toBeNull();
+    expect(s.trials).not.toContain('adamantine'); // the bridge is a step, not the age's project
+    expect(exploreLock(s, 8)).not.toMatch(/Gorge Bridge/);
+    s.tally.ironwood = 200;
+    expect(projectLock(s, 'oldWay')).toBe('Needs the Hollowcrown outpost (Town tab)');
+    expect(buildOutpost(s, 8)).toBeNull();
+    expect(buildProject(s, 'oldWay')).toBeNull();
     expect(s.trials).toContain('adamantine');
-    expect(currentQuest(s)).toBeNull();
-    expect(s.log.some((l) => /^Quest complete: The Ashen Steps\. .*Hollowcrown\.$/.test(l.msg))).toBe(true);
-    expect(ACHIEVEMENTS.find((x) => x.id === 'trial-adamantine')!.name).toBe('The Gorge Bridge');
+    expect(currentQuest(s)?.metal).toBe('orichalcum');
+    expect(s.log.some((l) => /^Quest complete: The Ashen Steps\. .*old smiths lived there\. Orichalcum is unlocked\.$/.test(l.msg))).toBe(true);
+    expect(ACHIEVEMENTS.find((x) => x.id === 'trial-adamantine')!.name).toBe('Orichalcum age');
+    expect(ACHIEVEMENTS.find((x) => x.id === 'trial-orichalcum')!.name).toBe('The Old Forge');
   });
 
   it('the Bathhouse at level 3 sends you out whole after every fight on the Steps', () => {
@@ -194,5 +202,26 @@ describe('The Ashen Steps quest, outpost and the Gorge Bridge', () => {
     tick(s, 2 * 3600);
     expect(s.stats.kills ?? 0).toBeGreaterThan(0);
     expect(s.job?.kind === 'fight' && s.job.phase === 'rest').toBe(false); // never resting at home
+  });
+});
+
+describe('The cinder seam', () => {
+  it('brings up 3 coal a swing at tier-7 XP, so late coal is worth mining', () => {
+    const s = upTheAshRoad();
+    s.discovered.push('adamantineOre', 'cinderSeam');
+    s.tools.pickaxe = { tier: 7, plus: 5 };
+    s.dropMode = true;
+    const hour = (node: string) => {
+      const t = { ...s, bank: {}, xp: { ...s.xp }, tally: {} } as typeof s;
+      const xp0 = t.xp.mining;
+      setJob(t, { kind: 'gather', node, phase: 'gather', t: 0 });
+      tick(t, 3600);
+      return { coal: t.tally.coal ?? 0, xp: t.xp.mining - xp0 };
+    };
+    const pits = hour('coal');
+    const seam = hour('cinderSeam');
+    expect(seam.coal).toBeGreaterThan(pits.coal); // more coal an hour
+    expect(seam.xp).toBeGreaterThan(5 * pits.xp); // and much more Mining XP
+    expect(nodeLock(s, NODES.find((n) => n.id === 'cinderSeam')!)).toBeNull();
   });
 });

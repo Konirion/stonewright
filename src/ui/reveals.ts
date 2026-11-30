@@ -19,7 +19,7 @@ export function revealedBy(key: string, c: Cost): boolean {
   state.revealed.push(key);
   return true;
 }
-export const campBuildings = () => nextLockedOnly(BUILDINGS.filter((x) => !state.buildings[x.id] && revealedBy(`bld:${x.id}`, x.cost)), (x) => !!buildingLock(state, x.id));
+export const campBuildings = () => nextLockedOnly(BUILDINGS.filter((x) => !state.buildings[x.id] && (!x.requires || !!state.buildings[x.requires] || state.revealed.includes(`bld:${x.id}`)) && revealedBy(`bld:${x.id}`, x.cost)), (x) => !!buildingLock(state, x.id));
 export const campBenches = () => WORKBENCH_SKILLS.filter((k) => skillOpen(k) && (state.workbench[k] > 0 || revealedBy(`bench:${k}`, workbenchCost(0))));
 export const campPools = () => POOL_ROWS.filter(([p]) => (p === 'ore' || p === 'timber' || (p === 'fish' && state.buildings.dock) || (p === 'farm' && state.buildings.plot))
   && (state.storehouse[p] > 0 || revealedBy(`store:${p}`, storehouseCost(p, 0))));

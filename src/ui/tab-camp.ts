@@ -1,7 +1,7 @@
 // The Camp tab: buildings, tools and packs, vehicles and the Workshop.
 import { gi } from './icons';
-import { HANDCART, WORKSHOP_MAX, WORKSHOP_TRACKS, workshopCost, BUILDINGS, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, storehouseCost, workbenchCost } from '../core/data';
-import { cartLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, buildingLock, canAfford, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, workbenchLock } from '../core/engine';
+import { HANDCART, WORKSHOP_MAX, WORKSHOP_TRACKS, workshopCost, BUILDINGS, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, storehouseCost, workbenchCost, OXCART } from '../core/data';
+import { cartLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, buildingLock, canAfford, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, workbenchLock, oxcartLock, nextOxHolder, toolRung } from '../core/engine';
 import { storageCap, toolPower, workbenchSpeed } from '../core/formulas';
 import { AREAS, areaPlace } from '../core/explore';
 import { btn, costHtml, fmt, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, section } from './helpers';
@@ -15,7 +15,7 @@ export function renderTools(): string {
     const name = `${TOOL_TIERS[t.tier]} ${TOOL_NAMES[slot].toLowerCase()}${t.plus ? ` +${t.plus}` : ''}`;
     const up = toolUpgradeInfo(state, slot);
     const h = `<div class="row"><div><div class="name">${gi(slot === 'pickaxe' ? 'pickaxe' : 'axe')} ${name}</div>
-      <div class="meta">Power ×${toolPower(t.tier, t.plus).toFixed(3)}${up.lock ? '' : `, next ×${toolPower(t.tier, t.plus + 1).toFixed(3)}`}</div>
+      <div class="meta">Power ×${toolPower(toolRung(t.tier), t.plus).toFixed(3)}${up.lock ? '' : `, next ×${toolPower(toolRung(t.tier), t.plus + 1).toFixed(3)}`}</div>
       ${up.lock ? '' : `<div class="meta"><span class="cost">${costHtml(up.cost)}</span></div>`}
       ${up.lock && t.tier > 0 ? `<div class="lock">${up.lock}</div>` : ''}</div>
       ${t.tier > 0 ? btn(`upg:${slot}`, `Upgrade to +${t.plus + 1}`, { disabled: !!up.lock || !canAfford(state, up.cost) }) : ''}</div>`;
@@ -26,7 +26,7 @@ export function renderTools(): string {
       const lock = toolCraftLock(state, slot, next);
       const cost = toolCraftCost(next);
       forge.push([next, `<div class="row"><div><div class="name">Forge a ${TOOL_TIERS[next]} ${TOOL_NAMES[slot].toLowerCase()}</div>
-        <div class="meta">Power ×${toolPower(next, 0).toFixed(3)}${slot === 'pickaxe' && next <= AREAS.length ? ` · full speed ${areaPlace(next)}` : ''}</div>
+        <div class="meta">Power ×${toolPower(toolRung(next), 0).toFixed(3)}${slot === 'pickaxe' && toolRung(next) <= AREAS.length ? ` · full speed ${areaPlace(toolRung(next))}` : ''}</div>
         <div class="meta"><span class="cost">${costHtml(cost)}</span></div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
         ${btn(`tool:${slot}:${next}`, 'Forge', { disabled: !!lock || !canAfford(state, cost), primary: !lock && canAfford(state, cost) })}</div>`]);
     }
@@ -109,7 +109,21 @@ export function renderVehicles(): string {
   return `<div class="section-label">Vehicles</div><div class="row${nc('cart')}"><div><div class="name">${gi('cart')} Handcart × ${state.carts}${nt('cart')}</div>
     <div class="meta">Carry ${HANDCART.carry}, trips −${Math.round((1 - HANDCART.tripMult) * 100)}%. In use by ${who}${free > 0 ? ` · ${free} free in the shed` : ''}. A new one goes to ${next}. Give or take carts on hireling cards.</div>
     <div class="cost">${costHtml(HANDCART.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
-    <div class="job-btns">${mine}${btn('cart', 'Build', { disabled: !ok, primary: ok })}</div></div>`;
+    <div class="job-btns">${mine}${btn('cart', 'Build', { disabled: !ok, primary: ok })}</div></div>${oxcartRow()}`;
+}
+
+/** The Ox cart: shown once you have a Handcart. It goes to you first, then hirelings in order. */
+function oxcartRow(): string {
+  if (state.carts === 0 && state.oxcarts === 0) return '';
+  const lock = oxcartLock(state);
+  const ok = !lock && canAfford(state, OXCART.cost);
+  const names = state.oxHolders.map((x) => (x === 'you' ? 'you' : state.hirelings.find((h) => h.id === x)?.name ?? '?'));
+  const nh = nextOxHolder(state);
+  const next = nh === null ? 'the shed' : nh === 'you' ? 'you' : state.hirelings.find((h) => h.id === nh)!.name;
+  return `<div class="row"><div><div class="name">${gi('cart')} Ox cart${state.oxcarts ? ` × ${state.oxcarts}` : ''}</div>
+    <div class="meta">Carry ${OXCART.carry}, trips −${Math.round((1 - OXCART.tripMult) * 100)}%, used instead of a Handcart. ${names.length ? `In use by ${names.join(', ')}. ` : ''}A new one goes to ${next}.</div>
+    <div class="cost">${costHtml(OXCART.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    ${btn('oxcart', 'Build', { disabled: !ok, primary: ok })}</div>`;
 }
 
 export function renderWorkshop(): string {

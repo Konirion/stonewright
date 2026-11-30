@@ -11,9 +11,9 @@ export const ICON_CREDITS = ['Lorc', 'Delapouite', 'Faithtoken', 'Caro Asercion'
 /** One colour per metal, used for its ore, bar and gear. */
 const METAL = {
   bronze: '#c8803c', iron: '#8d8f94', steel: '#6d90ad', titanium: '#c9d4dc',
-  cobalt: '#3d6fd6', mithril: '#8fd8cc', adamantine: '#3f9a5a', silver: '#c3cad1', gold: '#e2b22e',
+  cobalt: '#3d6fd6', mithril: '#8fd8cc', adamantine: '#3f9a5a', orichalcum: '#e08a3a', silver: '#c3cad1', gold: '#e2b22e',
 };
-const WOOD = { soft: '#d6b071', hard: '#8c5a33', teak: '#b8692f', yew: '#a0453a' };
+const WOOD = { soft: '#d6b071', hard: '#8c5a33', teak: '#b8692f', yew: '#a0453a', iron: '#5e5246' };
 const COOKED = '#d9a35a';
 
 const ICON: Partial<Record<ItemId, [string, string]>> = {
@@ -56,10 +56,15 @@ const ICON: Partial<Record<ItemId, [string, string]>> = {
   diamond: ['saphir', '#e6eef4'], cutDiamond: ['cut-diamond', '#e6eef4'], crayfish: ['shrimp', '#d0503c'], starfennel: ['leaf-swirl', '#e0c050'],
   grilledCrayfish: ['fish-cooked', '#d0503c'], crayfishBoil: ['hot-meal', COOKED], crayfishPasty: ['pie-slice', COOKED], crayfishTart: ['pie-slice', '#f0a040'],
   magmaCrystal: ['cut-diamond', '#f06a2a'],
+  // Hollowcrown and the Orichalcum age.
+  ironwood: ['log', WOOD.iron], ironwoodPlanks: ['planks', WOOD.iron], trollFat: ['powder-bag', '#c8c070'],
+  orichalcumOre: ['ore', METAL.orichalcum], orichalcumBar: ['metal-bar', METAL.orichalcum], sigils: ['cog', METAL.orichalcum],
+  shark: ['tropical-fish', '#7a8a9a'], dragonroot: ['flamed-leaf', '#c0392b'], guardianCore: ['stone-sphere', METAL.orichalcum],
+  grilledShark: ['fish-cooked', '#7a8a9a'], sharkMash: ['hot-meal', COOKED], sharkPie: ['pie-slice', COOKED], sharkCloudberry: ['fish-cooked', '#f0a040'],
 };
 
 // Gear: one shape per slot, tinted by metal.
-for (const m of ['bronze', 'iron', 'steel', 'titanium', 'cobalt', 'mithril', 'adamantine'] as const) {
+for (const m of ['bronze', 'iron', 'steel', 'titanium', 'cobalt', 'mithril', 'adamantine', 'orichalcum'] as const) {
   const t = METAL[m];
   ICON[`${m}Weapon` as ItemId] = ['broadsword', t];
   ICON[`${m}Body` as ItemId] = ['breastplate', t];

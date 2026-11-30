@@ -46,6 +46,16 @@ export const OUTPOSTS: OutpostDef[] = [
     requires: 'ashRoad', upkeep: 80, haulPerHour: 300, levelItems: { yewPlanks: 20, plates: 10, springs: 10 },
     building: { name: 'The Bathhouse', desc: 'Built over a hot spring. Travellers pay to bathe.', perLevel: 20, crowns: 1500, items: { yewPlanks: 15, plates: 8 }, construction: 55,
       extra: 'From level 3, you come back whole from every trip you fight on the Steps.' } },
+  { area: 8, name: 'Hollowcrown outpost', desc: 'A timber hall raised on the roots of the old forest.',
+    crowns: 20000, items: { ironwoodPlanks: 60, plates: 80, springs: 60, firebricks: 120 }, construction: 62,
+    requires: 'gorgeBridge', upkeep: 110, haulPerHour: 300, levelItems: { ironwoodPlanks: 15, plates: 15, springs: 10 },
+    building: { name: "The Woodsmen's Lodge", desc: 'Woodsmen from over the gorge lodge here and sell their work.', perLevel: 28, crowns: 2500, items: { ironwoodPlanks: 12, plates: 10 }, construction: 62,
+      extra: 'From level 3, the woodsmen send some ironwood logs home each Morning.' } },
+  { area: 9, name: 'Emberfall outpost', desc: 'A camp in the old harbour master\'s house, the only roof left whole at Emberfall.',
+    crowns: 30000, items: { ironwoodPlanks: 100, plates: 100, firebricks: 160 }, construction: 72,
+    requires: 'oldWay', upkeep: 150, haulPerHour: 300, levelItems: { ironwoodPlanks: 20, plates: 20 },
+    building: { name: 'The Coal Wharf', desc: 'Colliers bring coal round by sea and pay to unload at the old wharf.', perLevel: 40, crowns: 4000, items: { ironwoodPlanks: 15, plates: 15 }, construction: 72,
+      extra: 'From level 3, the colliers leave coal for you each Morning.' } },
 ];
 
 export const outpostDef = (area: number): OutpostDef | undefined => OUTPOSTS.find((o) => o.area === area);
@@ -127,7 +137,7 @@ export function outpostLock(s: GameState, area: number): string | null {
   const o = outpostDef(area);
   if (!o) return 'No outpost here';
   if (outpostAt(s, area)) return 'Built';
-  if (!s.projects.includes(o.requires)) return o.requires === 'ferry' ? 'Needs the Ferry' : o.requires === 'highPass' ? 'Needs the High Pass stabilised' : o.requires === 'ashRoad' ? 'Needs the Ash Road' : 'Needs the River Bridge';
+  if (!s.projects.includes(o.requires)) return o.requires === 'ferry' ? 'Needs the Ferry' : o.requires === 'highPass' ? 'Needs the High Pass stabilised' : o.requires === 'ashRoad' ? 'Needs the Ash Road' : o.requires === 'gorgeBridge' ? 'Needs the Gorge Bridge' : o.requires === 'oldWay' ? 'Needs the Old Way cleared' : 'Needs the River Bridge';
   if (level(s, 'construction') < o.construction) return `Needs Construction ${o.construction}`;
   return null;
 }
@@ -239,4 +249,13 @@ export function payOutposts(s: GameState, roll: () => number = Math.random): voi
   }
   diveFinds(s, roll);
   smokeFinds(s);
+  morningDelivery(s, 8, 'ironwood', (lv) => 6 + 3 * (lv - 3));
+  morningDelivery(s, 9, 'coal', (lv) => 100 + 50 * (lv - 3));
+}
+/** The Woodsmen's Lodge and the Coal Wharf from level 3: a delivery each Morning, as the Storehouse has room. */
+function morningDelivery(s: GameState, area: number, item: ItemId, amount: (lv: number) => number): void {
+  const lv = buildingLevel(s, area);
+  if (lv < 3 || s.outposts[area]?.unpaid) return;
+  const cap = itemCap(s, item) ?? Infinity;
+  s.bank[item] = Math.min(cap, have(s, item) + amount(lv));
 }

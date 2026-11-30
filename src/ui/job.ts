@@ -22,7 +22,7 @@ export function nextGoal(): string | null {
   if (!b.furnace) return `Build a Furnace: ${need(BUILDINGS.find((x) => x.id === 'furnace')!.cost)}.`;
   if (!b.sawpit) return 'Build a Sawpit so you can saw planks.';
   if (!discovered(state, 'bronzeOre')) return 'Explore Kettle Hollow (tap Agility) to find copper and tin.';
-  if (!b.anvil) return 'Burn some logs into charcoal, smelt a few Bronze bars, and build an Anvil.';
+  if (!b.anvil) return have(state, 'planks') >= 1 || state.revealed.includes('bld:anvil') ? 'Burn some logs into charcoal, smelt a few Bronze bars, and build an Anvil (Camp tab).' : 'Burn some logs into charcoal and smelt a few Bronze bars. Saw some planks at the Sawpit too: the Anvil needs them.';
   if (state.tools.pickaxe.tier < 1) return 'Forge a Bronze pickaxe.';
   // Something new you could use, waiting to be found close to home.
   if (b.dock && !discovered(state, 'shrimp')) return 'Explore Kettle Hollow for somewhere to fish.';
@@ -38,7 +38,14 @@ export function nextGoal(): string | null {
   if (!state.trials.includes('titanium')) return state.outposts?.[4] ? 'Build the Island Ferry (Town tab) to open the Cobalt age.' : 'Build the Saltreach outpost (Town tab). The Island Ferry comes after it.';
   if (!state.trials.includes('cobalt')) return !state.projects.includes('ferry') ? 'Explore the Saltreach: sailors say there is an island out past the reef.' : state.outposts?.[5] ? 'Stabilise the High Pass (Town tab).' : 'Mine cobalt on Bluewater Isle and build the Bluewater outpost (Town tab).';
   if (!state.trials.includes('mithril')) return !discovered(state, 'mithrilOre') ? 'Cross the High Pass and explore Mistmere. Bring food: it is a long way.' : state.outposts?.[6] ? 'Build the Ash Road (Town tab).' : 'Mine mithril at Mistmere and build the Mistmere outpost (Town tab).';
-  if (!state.trials.includes('adamantine')) return !discovered(state, 'adamantineOre') ? 'Climb the Ash Road and explore the Ashen Steps. Bring plenty of food.' : state.outposts?.[7] ? 'Build the Gorge Bridge (Town tab).' : 'Mine adamantine on the Ashen Steps and build the Ashen Steps outpost (Town tab).';
+  if (!state.trials.includes('adamantine')) {
+    if (!discovered(state, 'adamantineOre')) return 'Climb the Ash Road and explore the Ashen Steps. Bring plenty of food.';
+    if (!state.outposts?.[7]) return 'Mine adamantine on the Ashen Steps and build the Ashen Steps outpost (Town tab).';
+    if (!state.projects.includes('gorgeBridge')) return 'Build the Gorge Bridge (Town tab) across to Hollowcrown.';
+    if (!state.outposts?.[8]) return 'Explore Hollowcrown, chop ironwood and build the Hollowcrown outpost (Town tab).';
+    return 'Clear the Old Way (Town tab) down to Emberfall.';
+  }
+  if (!state.trials.includes('orichalcum')) return !discovered(state, 'orichalcumOre') ? 'Go down the Old Way and explore the ruins of Emberfall.' : state.outposts?.[9] ? 'Relight the Old Forge (Town tab).' : 'Dig orichalcum scrap in the ruins and build the Emberfall outpost (Town tab).';
   return null;
 }
 export function offlineCatchUp(now = Date.now()): void {
@@ -173,7 +180,7 @@ export function renderJob(): string {
       return `<button class="crew-chip ${st.tone}" data-act="atab:crew" title="${st.text}">${gi('hireling')} ${h.name.split(' ')[0]} · ${st.text.replace(/^Working: /, '')}</button>`;
     }).join('')}</div>` : '';
   return `<h2>Current job</h2><div class="job-head"><span class="job-title${j ? '' : ' idle'}">${title}</span><span class="job-phase">${phase}</span></div>${runwayHtml()}${body}
-    ${goal ? `<div class="next-goal"><span>Next</span> ${goal}</div>` : ''}${strip}`;
+    ${goal ? `<div class="next-goal"><span>Next</span> ${goal}</div>` : ''}<div class="help-link"><button class="ghost-btn" data-act="help">What now?</button></div>${strip}`;
 }
 
 export function renderClock(): string {
@@ -189,7 +196,7 @@ export function renderMobileTop(): string {
   const { title, phase } = jobTitle();
   const goal = !j ? nextGoal() : null;
   const btns = j ? `${btn('mypick', 'Change')}${(j.kind === 'gather' || j.kind === 'fight') && j.phase !== 'back' ? btn('home', 'Home') : ''}${btn('stop', 'Stop')}` : btn('mypick', 'Pick a job', { primary: true });
-  return `<div class="mtop-row"><span class="mtop-title${j ? '' : ' idle'}">${title}</span><span class="mtop-btns">${btns}</span></div>
+  return `<div class="mtop-row"><span class="mtop-title${j ? '' : ' idle'}">${title}</span><span class="mtop-btns">${btns}<button class="help-q" data-act="help" aria-label="What now?">?</button></span></div>
     <div class="mtop-sub">${goal ? `<span class="good">Next</span> ${goal}` : phase}${j?.kind === 'fight' ? ` · HP ${Math.max(0, Math.round(state.hp))}/${maxHp(state)} · ${fmt(foodIn(state.pack))} food` : j?.kind === 'gather' ? ` · pack ${fmt(packCount(state))}/${packCapacity(state)}` : ''}${runwayHtml(true)}</div>${j ? '<span class="bar"><i data-step></i></span>' : ''}`;
 }
 

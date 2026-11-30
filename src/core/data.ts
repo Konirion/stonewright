@@ -1,4 +1,4 @@
-// Content: the Bronze, Iron, Steel, Titanium, Cobalt, Mithril and Adamantine ages, with Farming, Fishing, Cooking, Crafting and Herblore.
+// Content: the Bronze, Iron, Steel, Titanium, Cobalt, Mithril, Adamantine and Orichalcum ages, with Farming, Fishing, Cooking, Crafting and Herblore.
 // Decisions not in the design doc are marked "review #n" (docs/DESIGN_REVIEW.md).
 
 export type SkillId =
@@ -44,7 +44,10 @@ export type ItemId =
   | 'mithrilOre' | 'mithrilBar' | 'springs' | 'mithrilWeapon' | 'mithrilBody' | 'mithrilShield' | 'mithrilHelm'
   | 'yew' | 'yewPlanks' | 'lakeChar' | 'cloudberries' | 'grilledChar' | 'charRosti' | 'charPie' | 'charCloudberry' | 'bearPelt'
   | 'adamantineOre' | 'adamantineBar' | 'plates' | 'adamantineWeapon' | 'adamantineBody' | 'adamantineShield' | 'adamantineHelm'
-  | 'diamond' | 'cutDiamond' | 'crayfish' | 'starfennel' | 'grilledCrayfish' | 'crayfishBoil' | 'crayfishPasty' | 'crayfishTart' | 'magmaCrystal';
+  | 'diamond' | 'cutDiamond' | 'crayfish' | 'starfennel' | 'grilledCrayfish' | 'crayfishBoil' | 'crayfishPasty' | 'crayfishTart' | 'magmaCrystal'
+  | 'ironwood' | 'ironwoodPlanks' | 'trollFat'
+  | 'orichalcumOre' | 'orichalcumBar' | 'sigils' | 'orichalcumWeapon' | 'orichalcumBody' | 'orichalcumShield' | 'orichalcumHelm'
+  | 'shark' | 'dragonroot' | 'grilledShark' | 'sharkMash' | 'sharkPie' | 'sharkCloudberry' | 'guardianCore';
 
 export interface ItemDef { id: ItemId; name: string; pool?: PoolId; tab: SkillId; icon: string }
 
@@ -180,6 +183,26 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   crayfishPasty: { id: 'crayfishPasty', name: 'Crayfish Pasty', tab: 'cooking', icon: '🥟' },
   crayfishTart: { id: 'crayfishTart', name: 'Cloudberry Crayfish Tart', tab: 'cooking', icon: '🥧' },
   magmaCrystal: { id: 'magmaCrystal', name: 'Magma crystal', tab: 'attack', icon: '🔶' },
+  // Hollowcrown (rung 8, level 70): old forest past the Gorge Bridge. No new metal at 70.
+  ironwood: { id: 'ironwood', name: 'Ironwood logs', pool: 'timber', tab: 'woodcutting', icon: '🪵' },
+  ironwoodPlanks: { id: 'ironwoodPlanks', name: 'Ironwood planks', tab: 'construction', icon: '🟫' },
+  trollFat: { id: 'trollFat', name: 'Troll fat', tab: 'attack', icon: '🫙' },
+  // The Orichalcum age (rung 9, level 80): Emberfall, the ruined harbour city of the old smiths. Orichalcum is salvaged
+  // from their ruins: half-melted old work full of slag, which is why a bar takes so much ore and so long to smelt.
+  orichalcumOre: { id: 'orichalcumOre', name: 'Orichalcum scrap', pool: 'ore', tab: 'mining', icon: '🟠' },
+  orichalcumBar: { id: 'orichalcumBar', name: 'Orichalcum bar', tab: 'smithing', icon: '🟧' },
+  sigils: { id: 'sigils', name: 'Orichalcum sigils', tab: 'smithing', icon: '🔆' },
+  orichalcumWeapon: { id: 'orichalcumWeapon', name: 'Orichalcum sword', tab: 'smithing', icon: '🗡️' },
+  orichalcumBody: { id: 'orichalcumBody', name: 'Orichalcum platebody', tab: 'smithing', icon: '🧥' },
+  orichalcumShield: { id: 'orichalcumShield', name: 'Orichalcum shield', tab: 'smithing', icon: '🛡️' },
+  orichalcumHelm: { id: 'orichalcumHelm', name: 'Orichalcum helm', tab: 'smithing', icon: '⛑️' },
+  shark: { id: 'shark', name: 'Shark', pool: 'fish', tab: 'fishing', icon: '🦈' },
+  dragonroot: { id: 'dragonroot', name: 'Dragonroot', pool: 'farm', tab: 'farming', icon: '🌶️' },
+  grilledShark: { id: 'grilledShark', name: 'Grilled shark', tab: 'cooking', icon: '🦈' },
+  sharkMash: { id: 'sharkMash', name: 'Shark Steak and Mash', tab: 'cooking', icon: '🥩' },
+  sharkPie: { id: 'sharkPie', name: 'Shark Pie', tab: 'cooking', icon: '🥧' },
+  sharkCloudberry: { id: 'sharkCloudberry', name: 'Cloudberry-Glazed Shark', tab: 'cooking', icon: '🍊' },
+  guardianCore: { id: 'guardianCore', name: 'Guardian core', tab: 'attack', icon: '🔸' },
 };
 
 /**
@@ -193,8 +216,9 @@ const ONE: Partial<Record<ItemId, string>> = {
   rivets: 'Bronze rivet', nails: 'Iron nail', hinges: 'Steel hinge', gears: 'Titanium gear', bearings: 'Cobalt bearing', pipes: 'Iron pipe',
   lures: 'Silver lure', doses: 'Potion dose', bones: 'Bone', tunaCroquettes: 'Tuna Croquette',
   yew: 'Yew log', yewPlanks: 'Yew plank', cloudberries: 'Cloudberry', springs: 'Mithril spring', plates: 'Adamantine plate', crayfishPasty: 'Crayfish Pasty',
+  ironwood: 'Ironwood log', ironwoodPlanks: 'Ironwood plank', sigils: 'Orichalcum sigil', sharkPie: 'Shark Pie',
 };
-const COUNTABLE = /( bar| sword| platebody| shield| helm|apphire| ruby| fang| hide| ear| scale|pearl| pelt| crystal|iamond| Pasty|^Ruby|^Sapphire)$/;
+const COUNTABLE = /( bar| sword| platebody| shield| helm|apphire| ruby| fang| hide| ear| scale|pearl| pelt| crystal|iamond| Pasty| core|^Shark|^Ruby|^Sapphire)$/;
 const plural = (name: string): string => (name.endsWith('y') && !/[aeiou]y$/.test(name) ? `${name.slice(0, -1)}ies` : `${name}s`);
 /** An item's name for `n` of it: "Bronze bar" / "Bronze bars", "Softwood log" / "Softwood logs". */
 export function itemName(id: ItemId, n: number): string {
@@ -206,7 +230,7 @@ export function itemName(id: ItemId, n: number): string {
 
 export type ToolSlot = 'pickaxe' | 'axe';
 /** Fishing tools live on a small tool belt, one per fish type (Gathering ladders: Fishing). */
-export type FishToolId = 'net' | 'rod' | 'driftNet' | 'harpoon' | 'cageTrap';
+export type FishToolId = 'net' | 'rod' | 'driftNet' | 'harpoon' | 'cageTrap' | 'sharkHarpoon';
 
 export interface NodeDef {
   id: string; name: string; skill: 'mining' | 'woodcutting' | 'fishing'; item: ItemId;
@@ -217,6 +241,8 @@ export interface NodeDef {
   building?: BuildingId;
   /** Fishing: the time of day this fish bites best (Fishing: bite times). */
   bite?: 'Morning' | 'Day' | 'Evening' | 'Night';
+  /** Items each swing brings up (the cinder seam's coal comes up in lumps of 3). */
+  perSwing?: number;
 }
 /** Fishing: during a fish's bite time, each catch is 1.25x as fast (about +6% over a whole day). */
 export const BITE_SPEED = 1.25;
@@ -249,6 +275,13 @@ export const NODES: NodeDef[] = [
   { id: 'mithrilOre', name: 'Mithril lode', skill: 'mining', item: 'mithrilOre', level: 50, rung: 6, tool: 'pickaxe', project: 'highPass' },
   { id: 'yew', name: 'Yew wood', skill: 'woodcutting', item: 'yew', level: 55, rung: 6, tool: 'axe', project: 'highPass' },
   // The Adamantine age: the Ashen Steps (area 7), up the Ash Road. No new wood: ironwood waits for Hollowcrown.
+  // Hollowcrown (area 8): ironwood at Woodcutting 70. The Adamantine axe is its axe (no new metal at 70).
+  { id: 'ironwood', name: 'Ironwood stand', skill: 'woodcutting', item: 'ironwood', level: 70, rung: 8, tool: 'axe', project: 'gorgeBridge' },
+  // Emberfall (area 9): orichalcum scrap dug out of the old smiths' ruins.
+  { id: 'orichalcumOre', name: 'Ruined forge halls', skill: 'mining', item: 'orichalcumOre', level: 80, rung: 9, tool: 'pickaxe', project: 'oldWay' },
+  // The cinder seam (2026-11-29): hot black coal on the Ashen Steps. Tier-7 XP, and 3 coal a swing, so late-game coal
+  // is worth mining instead of a tier-3 chore. The same coal as the Cinder Pits.
+  { id: 'cinderSeam', name: 'Cinder seam', skill: 'mining', item: 'coal', level: 60, rung: 7, tool: 'pickaxe', project: 'ashRoad', perSwing: 3 },
   { id: 'adamantineOre', name: 'Obsidian adamantine seam', skill: 'mining', item: 'adamantineOre', level: 60, rung: 7, tool: 'pickaxe', project: 'ashRoad' },
   // Fishing: each fish has its own tool at its metal tier.
   { id: 'shrimp', name: 'Shrimp shallows', skill: 'fishing', item: 'shrimp', level: 1, rung: 1, tool: 'net', building: 'dock', bite: 'Day' },
@@ -256,6 +289,7 @@ export const NODES: NodeDef[] = [
   { id: 'tuna', name: 'Tuna grounds', skill: 'fishing', item: 'tuna', level: 40, rung: 5, tool: 'driftNet', building: 'dock', bite: 'Night', project: 'ferry' },
   { id: 'lakeChar', name: 'Mistmere char', skill: 'fishing', item: 'lakeChar', level: 50, rung: 6, tool: 'harpoon', building: 'dock', bite: 'Evening', project: 'highPass' },
   // Instead of the design doc's lobster, which doesn't fit hot springs: the same tier, a cage trap.
+  { id: 'shark', name: 'Old harbour sharks', skill: 'fishing', item: 'shark', level: 80, rung: 9, tool: 'sharkHarpoon', building: 'dock', bite: 'Morning', project: 'oldWay' },
   { id: 'crayfish', name: 'Hot-spring crayfish', skill: 'fishing', item: 'crayfish', level: 60, rung: 7, tool: 'cageTrap', building: 'dock', bite: 'Night', project: 'ashRoad' },
 ];
 
@@ -266,6 +300,7 @@ export const FISH_TOOLS: FishToolDef[] = [
   { id: 'rod', name: 'Steel Rod', tier: 3, cost: { steelBar: 2, cord: 4, planks: 1 }, smithing: 20, trial: 'iron' },
   { id: 'driftNet', name: 'Cobalt Drift Net', tier: 5, cost: { cobaltBar: 2, rope: 20 }, smithing: 40, trial: 'titanium' },
   { id: 'harpoon', name: 'Mithril Harpoon', tier: 6, cost: { mithrilBar: 2, rope: 20 }, smithing: 50, trial: 'cobalt' },
+  { id: 'sharkHarpoon', name: 'Orichalcum Harpoon', tier: 9, cost: { orichalcumBar: 1, rope: 6 }, smithing: 80, trial: 'adamantine' },
   { id: 'cageTrap', name: 'Adamantine Cage Trap', tier: 7, cost: { adamantineBar: 2, yewPlanks: 6, rope: 10 }, smithing: 60, trial: 'mithril' },
 ];
 
@@ -283,6 +318,8 @@ export const CROPS: CropDef[] = [
   { id: 'cloudberries', name: 'Cloudberries', level: 45, rung: 6, use: 'Food' },
   // The Adamantine age's herb: grown at home, and found wild when foraging on the Ashen Steps.
   { id: 'starfennel', name: 'Starfennel', level: 55, rung: 6, use: 'Potions' },
+  // The Orichalcum age's herb: grown at home, and found wild when foraging at Emberfall.
+  { id: 'dragonroot', name: 'Dragonroot', level: 80, rung: 9, use: 'Potions' },
 ];
 
 /** Gems: a sapphire drops on 1 in 40 actions at tier-3+ mining nodes from Mining 26, guaranteed by the 80th (pity). */
@@ -311,6 +348,7 @@ export const DISHES: DishDef[] = [
   { id: 'grilledTuna', fish: 'tuna', level: 40, station: 'firepit' },
   { id: 'grilledChar', fish: 'lakeChar', level: 50, station: 'firepit' },
   { id: 'grilledCrayfish', fish: 'crayfish', level: 60, station: 'firepit' },
+  { id: 'grilledShark', fish: 'shark', level: 80, station: 'firepit' },
   { id: 'shrimpHash', fish: 'shrimp', crop: 'potato', level: 1 },
   { id: 'shrimpDumplings', fish: 'shrimp', crop: 'wheat', level: 15 },
   { id: 'shrimpPomodoro', fish: 'shrimp', crop: 'tomato', level: 30 },
@@ -326,9 +364,12 @@ export const DISHES: DishDef[] = [
   { id: 'crayfishBoil', fish: 'crayfish', crop: 'potato', level: 60 },
   { id: 'crayfishPasty', fish: 'crayfish', crop: 'wheat', level: 60 },
   { id: 'crayfishTart', fish: 'crayfish', crop: 'cloudberries', level: 60 },
+  { id: 'sharkMash', fish: 'shark', crop: 'potato', level: 80 },
+  { id: 'sharkPie', fish: 'shark', crop: 'wheat', level: 80 },
+  { id: 'sharkCloudberry', fish: 'shark', crop: 'cloudberries', level: 80 },
 ];
 
-export interface MetalDef { id: 'bronze' | 'iron' | 'steel' | 'titanium' | 'cobalt' | 'mithril' | 'adamantine'; name: string; rung: number; ore: ItemId; bar: ItemId; level: number }
+export interface MetalDef { id: 'bronze' | 'iron' | 'steel' | 'titanium' | 'cobalt' | 'mithril' | 'adamantine' | 'orichalcum'; name: string; rung: number; ore: ItemId; bar: ItemId; level: number }
 export const METALS: MetalDef[] = [
   { id: 'bronze', name: 'Bronze', rung: 1, ore: 'bronzeOre', bar: 'bronzeBar', level: 1 },
   { id: 'iron', name: 'Iron', rung: 2, ore: 'ironOre', bar: 'ironBar', level: 10 },
@@ -338,6 +379,8 @@ export const METALS: MetalDef[] = [
   { id: 'cobalt', name: 'Cobalt', rung: 5, ore: 'cobaltOre', bar: 'cobaltBar', level: 40 },
   { id: 'mithril', name: 'Mithril', rung: 6, ore: 'mithrilOre', bar: 'mithrilBar', level: 50 },
   { id: 'adamantine', name: 'Adamantine', rung: 7, ore: 'adamantineOre', bar: 'adamantineBar', level: 60 },
+  // Rung 8 (level 70) has no metal; Orichalcum is rung 9 (Tiers).
+  { id: 'orichalcum', name: 'Orichalcum', rung: 9, ore: 'orichalcumOre', bar: 'orichalcumBar', level: 80 },
 ];
 
 /** Signature parts: 1 bar makes a batch of 10. */
@@ -350,11 +393,12 @@ export const PARTS: PartDef[] = [
   { id: 'bearings', metal: 'cobalt', perBar: 10 },
   { id: 'springs', metal: 'mithril', perBar: 10 },
   { id: 'plates', metal: 'adamantine', perBar: 10 },
+  { id: 'sigils', metal: 'orichalcum', perBar: 10 },
 ];
 
 export const TOOL_NAMES: Record<ToolSlot, string> = { pickaxe: 'Pickaxe', axe: 'Axe' };
 /** Tool tier → metal. 0 is the Worn starter tool (review #1). */
-export const TOOL_TIERS = ['Worn', 'Bronze', 'Iron', 'Steel', 'Titanium', 'Cobalt', 'Mithril', 'Adamantine'] as const;
+export const TOOL_TIERS = ['Worn', 'Bronze', 'Iron', 'Steel', 'Titanium', 'Cobalt', 'Mithril', 'Adamantine', 'Orichalcum'] as const;
 export const TOOL_BARS = 4; // a new pickaxe or axe costs 4 bars at every tier
 
 export type Cost = Partial<Record<ItemId, number>>;
@@ -469,6 +513,9 @@ export const RECIPES: RecipeDef[] = [
   { id: 'smelt-mithril', name: 'Smelt Mithril bar', skill: 'smithing', station: 'furnace', level: 50, rung: 6, base: 12, inputs: { mithrilOre: 2.44140625, coal: 3 }, outputs: { mithrilBar: 0.03125 }, trial: 'cobalt' },
   // Tiers: Adamantine is 64 slices of 195.3125/64 ore and 256/64 coal, 35.8 s each (about 38 minutes a bar).
   { id: 'smelt-adamantine', name: 'Smelt Adamantine bar', skill: 'smithing', station: 'furnace', level: 60, rung: 7, base: 12, inputs: { adamantineOre: 3.0517578125, coal: 4 }, outputs: { adamantineBar: 0.015625 }, trial: 'mithril' },
+  // Tiers: Orichalcum is 256 slices of 1,220.7/256 scrap and 1,280/256 coal, 51.6 s each (about 3.7 hours a bar).
+  { id: 'smelt-orichalcum', name: 'Smelt Orichalcum bar', skill: 'smithing', station: 'furnace', level: 80, rung: 9, base: 12, inputs: { orichalcumOre: 4.76837158203125, coal: 5 }, outputs: { orichalcumBar: 0.00390625 }, trial: 'adamantine' },
+  { id: 'forge-sigils', name: 'Forge Orichalcum sigils', skill: 'smithing', station: 'anvil', level: 80, rung: 9, base: 12, inputs: { orichalcumBar: 1 }, outputs: { sigils: 10 }, trial: 'adamantine' },
   { id: 'forge-plates', name: 'Forge Adamantine plates', skill: 'smithing', station: 'anvil', level: 60, rung: 7, base: 12, inputs: { adamantineBar: 1 }, outputs: { plates: 10 }, trial: 'mithril' },
   { id: 'forge-springs', name: 'Forge Mithril springs', skill: 'smithing', station: 'anvil', level: 50, rung: 6, base: 12, inputs: { mithrilBar: 1 }, outputs: { springs: 10 }, trial: 'cobalt' },
   { id: 'forge-bearings', name: 'Forge Cobalt bearings', skill: 'smithing', station: 'anvil', level: 40, rung: 5, base: 12, inputs: { cobaltBar: 1 }, outputs: { bearings: 10 }, trial: 'titanium' },
@@ -483,6 +530,7 @@ export const RECIPES: RecipeDef[] = [
   // Woodcutting: the plank ratio is 0.8 per rung after rung 2.
   { id: 'saw-hardwood', name: 'Saw Hardwood planks', skill: 'construction', station: 'sawpit', level: 15, rung: 3, base: 12, inputs: { hardwood: 1 }, outputs: { hardPlanks: 0.8 } },
   { id: 'saw-exotic', name: 'Saw Teak planks', skill: 'construction', station: 'sawpit', level: 35, rung: 5, base: 12, inputs: { exotic: 1 }, outputs: { exoticPlanks: 0.512 } },
+  { id: 'saw-ironwood', name: 'Saw Ironwood planks', skill: 'construction', station: 'sawpit', level: 60, rung: 8, base: 12, inputs: { ironwood: 1 }, outputs: { ironwoodPlanks: 0.262144 } },
   { id: 'saw-yew', name: 'Saw Yew planks', skill: 'construction', station: 'sawpit', level: 45, rung: 6, base: 12, inputs: { yew: 1 }, outputs: { yewPlanks: 0.4096 } },
   // Flax refines into cord 1:1 (Fibers). Spun at the Plot until Crafting exists.
   { id: 'spin-cord', name: 'Spin flax cord', skill: 'farming', station: 'plot', level: 1, rung: 1, base: 10, inputs: { flax: 1 }, outputs: { cord: 1 }, xpMult: 0.5 },
@@ -503,6 +551,7 @@ export const RECIPES: RecipeDef[] = [
   { id: 'gold-jewelry', name: 'Craft gold jewelry', skill: 'crafting', station: 'bench', level: 38, rung: 4, base: 15, inputs: { goldBar: 1 }, outputs: { goldJewelry: 1 }, xpMult: 2 },
   // Herblore at the Still: dosesPerHerb = (0.5 + 0.01 × Herblore level) × 1.2^(herb tier − 1).
   { id: 'brew-glimmerleaf', name: 'Brew glimmerleaf', skill: 'herblore', station: 'still', level: 1, rung: 2, base: 12, inputs: { glimmerleaf: 1 }, outputs: { doses: 1 }, brewTier: 2 },
+  { id: 'brew-dragonroot', name: 'Brew dragonroot', skill: 'herblore', station: 'still', level: 70, rung: 9, base: 12, inputs: { dragonroot: 1 }, outputs: { doses: 1 }, brewTier: 9 },
   { id: 'brew-starfennel', name: 'Brew starfennel', skill: 'herblore', station: 'still', level: 50, rung: 6, base: 12, inputs: { starfennel: 1 }, outputs: { doses: 1 }, brewTier: 6 },
   { id: 'brew-emberthyme', name: 'Brew emberthyme', skill: 'herblore', station: 'still', level: 30, rung: 4, base: 12, inputs: { emberthyme: 1 }, outputs: { doses: 1 }, brewTier: 4 },
   // Combat drops (Combat: signature drops). A wolf fang fortifies 5 brews (+25% doses); hides tan into leather; bones grind into bonemeal.
@@ -538,13 +587,14 @@ export const SELLABLE: ItemId[] = [
   'steelWeapon', 'steelBody', 'steelShield', 'steelHelm',
   'titaniumWeapon', 'titaniumBody', 'titaniumShield', 'titaniumHelm',
   'bearings', 'exoticPlanks', 'rope', 'lures', 'cobaltWeapon', 'cobaltBody', 'cobaltShield', 'cobaltHelm', 'tunaCroquettes', 'tunaFlatbread', 'tunaTomato',
+  'sigils', 'ironwoodPlanks', 'orichalcumWeapon', 'orichalcumBody', 'orichalcumShield', 'orichalcumHelm', 'sharkMash', 'sharkPie', 'sharkCloudberry',
   'plates', 'adamantineWeapon', 'adamantineBody', 'adamantineShield', 'adamantineHelm', 'crayfishBoil', 'crayfishPasty', 'crayfishTart',
   'springs', 'yewPlanks', 'mithrilWeapon', 'mithrilBody', 'mithrilShield', 'mithrilHelm', 'charRosti', 'charPie', 'charCloudberry',
   'silverJewelry', 'goldJewelry', 'cord', 'shrimpHash', 'shrimpDumplings', 'shrimpPomodoro', 'salmonHash', 'salmonCroute', 'salmonTomato',
 ];
 
 /** Town projects: one-time builds paid in crowns and materials (Town: town projects). */
-export type ProjectId = 'foreman' | 'trophyHall' | 'marketHall' | 'smithy' | 'blastFurnace' | 'bridge' | 'bunkhouse' | 'bunkhouse2' | 'ferry' | 'highPass' | 'ashRoad' | 'gorgeBridge';
+export type ProjectId = 'foreman' | 'trophyHall' | 'marketHall' | 'smithy' | 'blastFurnace' | 'bridge' | 'bunkhouse' | 'bunkhouse2' | 'ferry' | 'highPass' | 'ashRoad' | 'gorgeBridge' | 'bunkhouse3' | 'oldWay' | 'oldForge';
 export interface ProjectDef { id: ProjectId; name: string; desc: string; crowns: number; items: Cost; construction: number; /** Another project that must come first. */ requires?: ProjectId; /** A tier trial that must be done first. */ trial?: MetalDef['id']; /** Something you must find by exploring first. */ discovery?: string; /** Leadership needed. */ leadership?: number; /** An age gate: building it finishes that metal's quest and opens the next age (design doc: Tiers, Age projects). */ gate?: MetalDef['id']; /** Smithing needed. */ smithing?: number; /** Outside the valley, an age project appears only once this area's outpost is built (2026-11-29). */ outpost?: number }
 export const PROJECTS: ProjectDef[] = [
   // Hirelings: with a foreman, a hireling told to make something gathers and makes everything it needs.
@@ -563,14 +613,20 @@ export const PROJECTS: ProjectDef[] = [
   { id: 'highPass', name: 'Stabilise the High Pass', desc: 'Shore up the old track over the mountains above the valley head, the way to Mistmere.', crowns: 8000, items: { cobaltBar: 40, bearings: 60, hardPlanks: 120, firebricks: 60 }, construction: 30, smithing: 45, gate: 'cobalt', outpost: 5 },
   // Mithril age: the way up from Mistmere to the Ashen Steps. The Adamantine age itself comes in a later version.
   { id: 'ashRoad', name: 'The Ash Road', desc: 'Cut a cart road up the black ash terraces above Mistmere, toward the Ashen Steps.', crowns: 15000, items: { mithrilBar: 40, springs: 60, yewPlanks: 120, firebricks: 80 }, construction: 45, smithing: 55, gate: 'mithril', outpost: 6 },
-  // Adamantine age: the way on from the Ashen Steps to Hollowcrown. What lies past it comes in a later version.
-  { id: 'gorgeBridge', name: 'The Gorge Bridge', desc: 'A bridge of adamantine plates and yew over the ash gorge at the top of the Steps, the way on to Hollowcrown.', crowns: 25000, items: { adamantineBar: 40, plates: 60, yewPlanks: 160, firebricks: 100 }, construction: 55, smithing: 65, gate: 'adamantine', outpost: 7 },
+  // Adamantine age, mid-way: the bridge over the ash gorge to Hollowcrown (area 8), a step of the age's quest.
+  { id: 'gorgeBridge', name: 'The Gorge Bridge', desc: 'A bridge of adamantine plates and yew over the ash gorge at the top of the Steps, the way on to Hollowcrown.', crowns: 25000, items: { adamantineBar: 40, plates: 60, yewPlanks: 160, firebricks: 100 }, construction: 55, smithing: 65, requires: 'ashRoad', trial: 'mithril', outpost: 7 },
+  // Adamantine age's project: the old road through Hollowcrown, down to the ruins of Emberfall. Opens the Orichalcum age.
+  { id: 'oldWay', name: 'Clear the Old Way', desc: 'Dig out the old paved road under the roots of Hollowcrown, down to the ruins of Emberfall by the sea.', crowns: 40000, items: { adamantineBar: 40, plates: 80, ironwoodPlanks: 120, firebricks: 120 }, construction: 65, smithing: 70, gate: 'adamantine', outpost: 8 },
+  // Orichalcum age: the last project in this version. The old smiths' great forge, lit again.
+  { id: 'oldForge', name: 'Relight the Old Forge', desc: 'Clear the great forge hall at Emberfall and light its furnace for the first time in a thousand years.', crowns: 60000, items: { orichalcumBar: 8, sigils: 40, guardianCore: 20, ironwoodPlanks: 200, firebricks: 200 }, construction: 75, smithing: 80, gate: 'orichalcum', outpost: 9 },
+  // Mithril age: the Bunkhouse's yew wing opens hireling slot 5 (with the Adamantine age and Leadership 70).
+  { id: 'bunkhouse3', name: 'Bunkhouse yew wing', desc: 'A long wing of yew bunks with a stove at each end. Opens hireling slot 5.', crowns: 12000, items: { yewPlanks: 60, springs: 30, firebricks: 60, exoticPlanks: 40 }, construction: 45, requires: 'bunkhouse2', trial: 'cobalt' },
   { id: 'bunkhouse2', name: 'Bunkhouse extension', desc: 'More bunks, built from teak. Opens hireling slot 4.', crowns: 6000, items: { exoticPlanks: 30, bearings: 30, firebricks: 40, hardPlanks: 60 }, construction: 25, requires: 'bunkhouse', trial: 'titanium' },
 ];
 /** The age project that opens the age after `metal` (its "trial"), for lock text: "Needs the Blast Furnace". */
 export const ageProjectName = (metal: string): string => { const p = PROJECTS.find((x) => x.gate === metal); return p ? projectRef(p) : `the ${metal} age project`; };
 /** A project's name inside a sentence: "the Smithy", "the River Bridge", "the High Pass stabilised". */
-export const projectRef = (p: ProjectDef): string => (p.id === 'highPass' ? 'the High Pass stabilised' : p.name.startsWith('The ') ? `the ${p.name.slice(4)}` : `the ${p.name}`);
+export const projectRef = (p: ProjectDef): string => (p.id === 'highPass' ? 'the High Pass stabilised' : p.id === 'oldWay' ? 'the Old Way cleared' : p.id === 'oldForge' ? 'the Old Forge relit' : p.name.startsWith('The ') ? `the ${p.name.slice(4)}` : `the ${p.name}`);
 /** Displaying a set in the Trophy Hall costs this many crowns, plus one of each piece. */
 export const TROPHY_CROWNS = 1000;
 
@@ -619,6 +675,12 @@ export const PACKS: PackDef[] = [
  * hirelings in order.
  */
 export const HANDCART = { name: 'Handcart', carry: 100, tripMult: 0.85, construction: 30, cost: { gears: 8, nails: 20, hardPlanks: 24 } as Cost };
+/**
+ * The Ox cart (Vehicles, built 2026-11-29): Construction 40, the doc's 6 bearings, 12 hinges and 20 teak planks. It carries
+ * 250 (the doc's draft 500 is cut like the Handcart's 150 was) and cuts trips by 25%. Like the Handcart it goes to you first,
+ * then hirelings in order; whoever has one uses it instead of a Handcart.
+ */
+export const OXCART = { name: 'Ox cart', carry: 250, tripMult: 0.75, construction: 40, cost: { bearings: 6, hinges: 12, exoticPlanks: 20 } as Cost };
 
 /**
  * Agility (1 to 99) levels from trips you walk: 5 actions' XP at the area's tier per trip. Each leg of a trip has a
@@ -728,6 +790,10 @@ export const ENEMIES: EnemyDef[] = [
   // Mistmere (plan: the Combat table's area 6). Pelts line an outpost's tents.
   { area: 6, name: 'Fell bear', level: 55, hp: 104, maxHit: 9, accuracy: 5, defence: 55, project: 'highPass', drop: 'bearPelt', boss: 'Old Greyfoot' },
   // The Ashen Steps (the Combat table's area 7). The boss is a different creature: a serpent that sleeps under the terraces.
+  // Hollowcrown (the Combat table's area 8). Troll fat keeps a dish from burning.
+  { area: 8, name: 'Moss troll', level: 75, hp: 187, maxHit: 11, accuracy: 5, defence: 75, project: 'gorgeBridge', drop: 'trollFat', boss: 'Old Mossback' },
+  // Emberfall (area 9): the old smiths' guardians, still on watch in their halls. The Old Forge needs their cores.
+  { area: 9, name: 'Ruin guardian', level: 85, hp: 321, maxHit: 13, accuracy: 5, defence: 85, project: 'oldWay', drop: 'guardianCore', boss: 'The Last Warden', bossArrives: 'Something huge unfolds from the rubble. The Last Warden is still on watch.' },
   { area: 7, name: 'Magma elemental', level: 65, hp: 156, maxHit: 10, accuracy: 5, defence: 65, project: 'ashRoad', drop: 'magmaCrystal', boss: 'The Ash Wyrm', bossArrives: 'The ground shifts. The Ash Wyrm comes up out of the ash.' },
 ];
 export const SIGNATURE_DROP = { chance: 1 / 8, pity: 16 };
@@ -744,6 +810,8 @@ export const strapCost = (n: number): Cost => ({ leather: 5 * (n + 1), cord: 4 }
 export const strapLevel = (n: number): number => 15 + 5 * n;
 /** Magma crystals: with the toggle on, starting a smelt sets one in the fire, and the next 16 smelting actions are 1.5x as fast. */
 export const MAGMA = { smelts: 16, speed: 1.5 };
+/** Troll fat: with the toggle on, a cook that starts with none in the pan uses one, and the next 10 cooks can't burn. */
+export const TROLL_FAT = { cooks: 10 };
 /** Bonemeal: a bed planted with it yields one more. Fury drains a goblin ear every 5 minutes. */
 export const BONEMEAL_EXTRA = 1;
 export const FURY_EAR_SECONDS = 300;

@@ -34,4 +34,6 @@ export const ui = {
   myPicker: null as { group: string; rows: PlayerJob[] } | null,
   /** An open themed choice (see choice.ts), by its key. */
   choice: null as string | null,
+  /** The What now? sheet is open. */
+  help: false,
 };
