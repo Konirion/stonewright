@@ -1,7 +1,7 @@
 // The Camp tab: buildings, tools and packs, vehicles and the Workshop.
 import { gi } from './icons';
 import { HANDCART, WORKSHOP_MAX, WORKSHOP_TRACKS, workshopCost, BUILDINGS, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, storehouseCost, workbenchCost, OXCART } from '../core/data';
-import { cartLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, workbenchLock, oxcartLock, nextOxHolder, toolRung, carriedPlus } from '../core/engine';
+import { level, cartLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, workbenchLock, oxcartLock, nextOxHolder, toolRung, carriedPlus } from '../core/engine';
 import { storageCap, tackleMult, toolPower, workbenchSpeed, TACKLE_PER_METAL } from '../core/formulas';
 import { AREAS, areaPlace } from '../core/explore';
 import { btn, costHtml, fmt, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, section } from './helpers';
@@ -48,8 +48,10 @@ export function renderTools(): string {
   let tackle = '';
   if (belt.length) {
     const tk = tackleInfo(state);
-    const max = METALS.length * TACKLE_PER_METAL;
-    const dots = Array.from({ length: max }, (_, i) => `<i class="${i < state.tackle ? 'on' : ''}${i % TACKLE_PER_METAL === 0 && i ? ' gap' : ''}"></i>`).join('');
+    // Only the levels of metals you can smith now; later bands appear as Smithing reaches them.
+    const metals = METALS.filter((m) => level(state, 'smithing') >= m.level).length;
+    const shown = Math.max(state.tackle, Math.max(1, metals) * TACKLE_PER_METAL);
+    const dots = Array.from({ length: shown }, (_, i) => `<i class="${i < state.tackle ? 'on' : ''}${i % TACKLE_PER_METAL === 0 && i ? ' gap' : ''}"></i>`).join('');
     tackle = `<div class="row"><div><div class="name">${gi('rod')} Tackle${state.tackle ? ` +${state.tackle}` : ''}</div>
       <div class="meta">Fishing speed ×${tackleMult(state.tackle).toFixed(2)}${tk.metal ? `, next ×${tackleMult(state.tackle + 1).toFixed(2)}` : ''} · ${belt.map((t) => t.name).join(', ')}</div>
       <div class="tackle-dots" aria-hidden="true">${dots}</div>
