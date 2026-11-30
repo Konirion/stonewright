@@ -822,7 +822,13 @@ function runChain(s: GameState, h: GameState['hirelings'][number], dt: number): 
   const job = h.job as Extract<Job, { kind: 'chain' }>;
   const rules: WorkerRules = hirelingRules(s, s.hirelings.indexOf(h), true);
   let left = dt;
+  // Crops take hours, so a hireling whose job grows something reaps and sows the moment a plot is ready or empty,
+  // breaking off cooking or crafting at home to do it (a trip out is finished first).
+  const grows = job.chain === 'kitchen' || (job.chain === 'make' && !!job.item && !!cropIn(job.item));
   for (let guard = 0; left > 1e-9 && guard < 10_000; guard++) {
+    if (grows && (!h.step || h.step.kind === 'cook' || h.step.kind === 'craft') && farmNow(s, h.id)) {
+      h.step = { kind: 'farm', t: 0 }; h.stepGoal = null;
+    }
     const reached = h.stepGoal && have(s, h.stepGoal.item) >= h.stepGoal.qty;
     if (!h.step || reached) {
       const next = chooseChainStep(s, job, h.chainTarget, h.id);
@@ -844,6 +850,15 @@ function runChain(s: GameState, h: GameState['hirelings'][number], dt: number): 
 }
 
 // ---------- Farming ----------
+
+/** A plot `owner` tends that needs sowing, or is ripe with room in the Storehouse for what it gives. */
+function farmNow(s: GameState, owner?: number): boolean {
+  const f = pickFarmTask(s, owner);
+  if (!f) return false;
+  if (f.task === 'plant') return true;
+  const crop = s.beds[f.bed].crop;
+  return have(s, crop) < (itemCap(s, crop) ?? Infinity);
+}
 
 export const cropById = (id: ItemId) => CROPS.find((c) => c.id === id)!;
 export const growthSeconds = (crop: ItemId): number => growthHours(cropById(crop).rung) * 3600;

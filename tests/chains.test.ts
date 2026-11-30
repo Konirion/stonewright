@@ -161,6 +161,25 @@ describe('Plots for hirelings', () => {
     return s;
   }
 
+  it('a cook breaks off cooking to reap and sow as soon as a plot is ready', async () => {
+    const { setPlots } = await import('../src/core/engine');
+    const s = farm();
+    s.xp.farming = 1e5; s.xp.cooking = 1e5; s.xp.fishing = 1e5;
+    s.buildings = { ...s.buildings, dock: true, kitchen: true };
+    s.fishTools = ['net'];
+    s.bank = { shrimp: 40, potato: 40, softwood: 100 };
+    expect(assign(s, 1, 'chain:make:shrimpHash')).toBeNull();
+    setPlots(s, 1, 2);
+    const { growthSeconds } = await import('../src/core/engine');
+    const ripeAt = s.farmTime + 300; // both plots ripen 5 minutes in
+    for (const i of [2, 3]) s.beds[i] = { crop: 'potato', plantedAt: ripeAt - growthSeconds('potato'), left: 3, owner: 1 };
+    s.hirelings[0].step = { kind: 'cook', dish: 'shrimpHash', t: 0 }; // cooking toward 60 dishes, which takes about an hour
+    s.hirelings[0].stepGoal = { item: 'shrimpHash', qty: 60 };
+    advance(s, 1800);
+    expect(have(s, 'shrimpHash')).toBeLessThan(60); // still cooking...
+    for (const i of [2, 3]) expect(s.beds[i].plantedAt).toBeGreaterThan(ripeAt - 1000); // ...but reaped and sowed again
+  });
+
   it('a hireling tends only their own plots; you tend the rest', async () => {
     const { setPlots, plotsOf, pickFarmTask } = await import('../src/core/engine');
     const s = farm();
