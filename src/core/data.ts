@@ -490,6 +490,8 @@ function gearRecipes(): RecipeDef[] {
 export interface RecipeDef {
   id: string; name: string; skill: 'smithing' | 'construction' | 'farming' | 'crafting' | 'herblore'; station: BuildingId;
   level: number; rung: number; base: number; inputs: Cost; outputs: Cost; xpMult?: number; note?: string;
+  /** Smelting: heats per bar. The recipe is one heat (a slice of a bar); the UI shows the whole bar. */
+  heats?: number;
   /** A metal's age that must be open first: its age project built (Tiers, Age projects). Still called a trial in saves. */
   trial?: MetalDef['id'];
   group?: 'gear';
@@ -501,22 +503,24 @@ export interface RecipeDef {
   needsFound?: ItemId;
 }
 export const RECIPES: RecipeDef[] = [
+  // Smelting (changed 2026-11-30): shown as whole bars over heats. Ore per bar is rounded to an easy number
+  // (Tiers: 1, 2, 5, 12, 30, 75, 200, 1,200; each within 4% of the old 2.5x-a-tier curve).
   { id: 'smelt-bronze', name: 'Smelt Bronze bar', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 12, inputs: { bronzeOre: 1, charcoal: 1 }, outputs: { bronzeBar: 1 } },
-  { id: 'smelt-iron', name: 'Smelt Iron bar', skill: 'smithing', station: 'furnace', level: 10, rung: 2, base: 12, inputs: { ironOre: 1, charcoal: 1 }, outputs: { ironBar: 0.5 }, trial: 'bronze' },
+  { id: 'smelt-iron', name: 'Smelt Iron bar', skill: 'smithing', station: 'furnace', level: 10, rung: 2, base: 12, inputs: { ironOre: 2 / 2, charcoal: 1 }, outputs: { ironBar: 1 / 2 }, heats: 2, trial: 'bronze' },
   // The kiln burns a batch of 5 logs into 5 charcoal: the Bronze and Iron ages' fuel (1 per Bronze bar, 2 per Iron bar).
   { id: 'charcoal', name: 'Burn charcoal', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 12, inputs: { softwood: 5 }, outputs: { charcoal: 5 }, note: 'Fuel for Bronze and Iron.' },
   { id: 'forge-rivets', name: 'Forge Bronze rivets', skill: 'smithing', station: 'anvil', level: 1, rung: 1, base: 12, inputs: { bronzeBar: 1 }, outputs: { rivets: perBar('rivets') } },
-  { id: 'smelt-steel', name: 'Smelt Steel bar', skill: 'smithing', station: 'furnace', level: 20, rung: 3, base: 12, inputs: { ironOre: 1.25, coal: 2 }, outputs: { steelBar: 0.25 }, trial: 'iron' },
-  // Tiers: Titanium is 8 slices of 12.5/8 ore and 16/8 coal, 20.7 s each.
-  { id: 'smelt-titanium', name: 'Smelt Titanium bar', skill: 'smithing', station: 'furnace', level: 30, rung: 4, base: 12, inputs: { titaniumOre: 1.5625, coal: 2 }, outputs: { titaniumBar: 0.125 }, trial: 'steel' },
-  // Tiers: Cobalt is 16 slices of 31.25/16 ore and 48/16 coal, 24.9 s each.
-  { id: 'smelt-cobalt', name: 'Smelt Cobalt bar', skill: 'smithing', station: 'furnace', level: 40, rung: 5, base: 12, inputs: { cobaltOre: 1.953125, coal: 3 }, outputs: { cobaltBar: 0.0625 }, trial: 'titanium' },
-  // Tiers: Mithril is 32 slices of 78.125/32 ore and 96/32 coal, 29.9 s each (about 16 minutes a bar).
-  { id: 'smelt-mithril', name: 'Smelt Mithril bar', skill: 'smithing', station: 'furnace', level: 50, rung: 6, base: 12, inputs: { mithrilOre: 2.44140625, coal: 3 }, outputs: { mithrilBar: 0.03125 }, trial: 'cobalt' },
-  // Tiers: Adamantine is 64 slices of 195.3125/64 ore and 256/64 coal, 35.8 s each (about 38 minutes a bar).
-  { id: 'smelt-adamantine', name: 'Smelt Adamantine bar', skill: 'smithing', station: 'furnace', level: 60, rung: 7, base: 12, inputs: { adamantineOre: 3.0517578125, coal: 4 }, outputs: { adamantineBar: 0.015625 }, trial: 'mithril' },
-  // Tiers: Orichalcum is 256 slices of 1,220.7/256 scrap and 1,280/256 coal, 51.6 s each (about 3.7 hours a bar).
-  { id: 'smelt-orichalcum', name: 'Smelt Orichalcum bar', skill: 'smithing', station: 'furnace', level: 80, rung: 9, base: 12, inputs: { orichalcumOre: 4.76837158203125, coal: 5 }, outputs: { orichalcumBar: 0.00390625 }, trial: 'adamantine' },
+  { id: 'smelt-steel', name: 'Smelt Steel bar', skill: 'smithing', station: 'furnace', level: 20, rung: 3, base: 12, inputs: { ironOre: 5 / 4, coal: 2 }, outputs: { steelBar: 1 / 4 }, heats: 4, trial: 'iron' },
+  // Tiers: Titanium is 8 heats of 12/8 ore and 16/8 coal, 20.7 s each.
+  { id: 'smelt-titanium', name: 'Smelt Titanium bar', skill: 'smithing', station: 'furnace', level: 30, rung: 4, base: 12, inputs: { titaniumOre: 12 / 8, coal: 2 }, outputs: { titaniumBar: 1 / 8 }, heats: 8, trial: 'steel' },
+  // Tiers: Cobalt is 16 heats of 30/16 ore and 48/16 coal, 24.9 s each.
+  { id: 'smelt-cobalt', name: 'Smelt Cobalt bar', skill: 'smithing', station: 'furnace', level: 40, rung: 5, base: 12, inputs: { cobaltOre: 30 / 16, coal: 3 }, outputs: { cobaltBar: 1 / 16 }, heats: 16, trial: 'titanium' },
+  // Tiers: Mithril is 32 heats of 75/32 ore and 96/32 coal, 29.9 s each (about 16 minutes a bar).
+  { id: 'smelt-mithril', name: 'Smelt Mithril bar', skill: 'smithing', station: 'furnace', level: 50, rung: 6, base: 12, inputs: { mithrilOre: 75 / 32, coal: 3 }, outputs: { mithrilBar: 1 / 32 }, heats: 32, trial: 'cobalt' },
+  // Tiers: Adamantine is 64 heats of 200/64 ore and 256/64 coal, 35.8 s each (about 38 minutes a bar).
+  { id: 'smelt-adamantine', name: 'Smelt Adamantine bar', skill: 'smithing', station: 'furnace', level: 60, rung: 7, base: 12, inputs: { adamantineOre: 200 / 64, coal: 4 }, outputs: { adamantineBar: 1 / 64 }, heats: 64, trial: 'mithril' },
+  // Tiers: Orichalcum is 256 heats of 1,200/256 scrap and 1,280/256 coal, 51.6 s each (about 3.7 hours a bar).
+  { id: 'smelt-orichalcum', name: 'Smelt Orichalcum bar', skill: 'smithing', station: 'furnace', level: 80, rung: 9, base: 12, inputs: { orichalcumOre: 1200 / 256, coal: 5 }, outputs: { orichalcumBar: 1 / 256 }, heats: 256, trial: 'adamantine' },
   { id: 'forge-sigils', name: 'Forge Orichalcum sigils', skill: 'smithing', station: 'anvil', level: 80, rung: 9, base: 12, inputs: { orichalcumBar: 1 }, outputs: { sigils: perBar('sigils') }, trial: 'adamantine' },
   { id: 'forge-plates', name: 'Forge Adamantine plates', skill: 'smithing', station: 'anvil', level: 60, rung: 7, base: 12, inputs: { adamantineBar: 1 }, outputs: { plates: perBar('plates') }, trial: 'mithril' },
   { id: 'forge-springs', name: 'Forge Mithril springs', skill: 'smithing', station: 'anvil', level: 50, rung: 6, base: 12, inputs: { mithrilBar: 1 }, outputs: { springs: perBar('springs') }, trial: 'cobalt' },
@@ -528,12 +532,14 @@ export const RECIPES: RecipeDef[] = [
   { id: 'fire-firebricks', name: 'Fire firebricks', skill: 'smithing', station: 'furnace', level: 30, rung: 4, base: 12, inputs: { fireClay: 2, coal: 1 }, outputs: { firebricks: 1 }, trial: 'steel' },
   { id: 'forge-hinges', name: 'Forge Steel hinges', skill: 'smithing', station: 'anvil', level: 20, rung: 3, base: 12, inputs: { steelBar: 1 }, outputs: { hinges: perBar('hinges') }, trial: 'iron' },
   { id: 'forge-nails', name: 'Forge Iron nails', skill: 'smithing', station: 'anvil', level: 10, rung: 2, base: 12, inputs: { ironBar: 1 }, outputs: { nails: perBar('nails') }, trial: 'bronze' },
+  // Sawing (changed 2026-11-30): whole logs and planks. A saw of n logs takes n log-times and gives n logs' XP,
+  // close to the doc's 0.8-per-rung plank ratio (hardwood exact, teak and yew 2% dearer, ironwood 5%).
   { id: 'saw-softwood', name: 'Saw Softwood planks', skill: 'construction', station: 'sawpit', level: 1, rung: 1, base: 12, inputs: { softwood: 1 }, outputs: { planks: 1 } },
   // Woodcutting: the plank ratio is 0.8 per rung after rung 2.
-  { id: 'saw-hardwood', name: 'Saw Hardwood planks', skill: 'construction', station: 'sawpit', level: 15, rung: 3, base: 12, inputs: { hardwood: 1 }, outputs: { hardPlanks: 0.8 } },
-  { id: 'saw-exotic', name: 'Saw Teak planks', skill: 'construction', station: 'sawpit', level: 35, rung: 5, base: 12, inputs: { exotic: 1 }, outputs: { exoticPlanks: 0.512 } },
-  { id: 'saw-ironwood', name: 'Saw Ironwood planks', skill: 'construction', station: 'sawpit', level: 60, rung: 8, base: 12, inputs: { ironwood: 1 }, outputs: { ironwoodPlanks: 0.262144 } },
-  { id: 'saw-yew', name: 'Saw Yew planks', skill: 'construction', station: 'sawpit', level: 45, rung: 6, base: 12, inputs: { yew: 1 }, outputs: { yewPlanks: 0.4096 } },
+  { id: 'saw-hardwood', name: 'Saw Hardwood planks', skill: 'construction', station: 'sawpit', level: 15, rung: 3, base: 60, inputs: { hardwood: 5 }, outputs: { hardPlanks: 4 }, xpMult: 5 },
+  { id: 'saw-exotic', name: 'Saw Teak planks', skill: 'construction', station: 'sawpit', level: 35, rung: 5, base: 24, inputs: { exotic: 2 }, outputs: { exoticPlanks: 1 }, xpMult: 2 },
+  { id: 'saw-ironwood', name: 'Saw Ironwood planks', skill: 'construction', station: 'sawpit', level: 60, rung: 8, base: 48, inputs: { ironwood: 4 }, outputs: { ironwoodPlanks: 1 }, xpMult: 4 },
+  { id: 'saw-yew', name: 'Saw Yew planks', skill: 'construction', station: 'sawpit', level: 45, rung: 6, base: 60, inputs: { yew: 5 }, outputs: { yewPlanks: 2 }, xpMult: 5 },
   // Flax refines into cord 1:1 (Fibers). Spun at the Plot until Crafting exists.
   { id: 'spin-cord', name: 'Spin flax cord', skill: 'farming', station: 'plot', level: 1, rung: 1, base: 10, inputs: { flax: 1 }, outputs: { cord: 1 }, xpMult: 0.5 },
   { id: 'smelt-silver', name: 'Smelt Silver bar', skill: 'smithing', station: 'furnace', level: 14, rung: 2, base: 12, inputs: { silverOre: 2, charcoal: 1 }, outputs: { silverBar: 1 } },
@@ -544,7 +550,7 @@ export const RECIPES: RecipeDef[] = [
   // Silver jewelry trains Crafting from level 1, so it isn't limited by how fast flax grows (review #38).
   { id: 'silver-jewelry', name: 'Craft silver jewelry', skill: 'crafting', station: 'bench', level: 1, rung: 2, base: 15, inputs: { silverBar: 1 }, outputs: { silverJewelry: 1 }, xpMult: 4 },
   // Fibers: hemp twists into rope at 0.8:1. Rubies are cut at Crafting 50.
-  { id: 'twist-rope', name: 'Twist hemp rope', skill: 'crafting', station: 'bench', level: 25, rung: 4, base: 15, inputs: { hemp: 1 }, outputs: { rope: 0.8 } },
+  { id: 'twist-rope', name: 'Twist hemp rope', skill: 'crafting', station: 'bench', level: 25, rung: 4, base: 75, inputs: { hemp: 5 }, outputs: { rope: 4 }, xpMult: 5 },
   { id: 'cut-diamond', name: 'Cut a diamond', skill: 'crafting', station: 'bench', level: 60, rung: 7, base: 15, inputs: { diamond: 1 }, outputs: { cutDiamond: 1 }, xpMult: 3 },
   { id: 'cut-ruby', name: 'Cut a ruby', skill: 'crafting', station: 'bench', level: 50, rung: 6, base: 15, inputs: { ruby: 1 }, outputs: { cutRuby: 1 }, xpMult: 3 },
   // Lures (Crafting 20): a mid-level Crafting item. Owning one makes fishing frenzies likelier; each frenzy uses one.

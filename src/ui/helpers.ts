@@ -72,6 +72,8 @@ export function isActive(kind: string, id: string): boolean {
   return false;
 }
 
+/** A cost multiplied out, rounded to clear floating-point dust (a bar's ore over its heats). */
+const times = (c: Cost, n: number): Cost => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, Math.round(v! * n * 1e6) / 1e6]));
 export const amounts = (c: Cost) => ordered(c)
   .map(([k, v]) => `${v < 1 && Number.isInteger(1 / v) ? `1/${1 / v}` : Number.isInteger(v) ? fmt(v) : String(+v.toFixed(2))} ${ITEMS[k].name}`).join(' + ');
 
@@ -119,7 +121,7 @@ export function recipeRow(r: RecipeDef): string {
   const xp = xpPerAction(r.rung) * (r.xpMult ?? 1);
   const altLine = alt ? `<div class="meta">or ${amounts(alt.inputs)}${use === alt ? ' <span class="good">(using rough)</span>' : ''}</div>` : '';
   return `<div class="row${active ? ' active' : ''}${nc(`recipe:${r.id}`)}" title="Lv ${r.level} · ${xp.toFixed(1)} XP each"><div><div class="name">${ic(Object.keys(r.outputs)[0] as ItemId)} ${r.name}${nt(`recipe:${r.id}`)}</div>
-    <div class="meta">${amounts(r.inputs)} → ${amounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s</div>${altLine}
+    <div class="meta">${r.heats ? `${amounts(times(r.inputs, r.heats))} → ${amounts(times(r.outputs, r.heats))} · ${r.heats} heats of ${recipeTime(state, r).toFixed(1)} s` : `${amounts(r.inputs)} → ${amounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s`}</div>${altLine}
     ${short ? `<div class="meta short">${short[0].toUpperCase()}${short.slice(1)}</div>` : ''}
     ${r.note ? `<div class="meta">${r.note}</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
     ${active ? '<span class="meta">Working</span>' : btn(`craft:${use.id}`, 'Start', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;

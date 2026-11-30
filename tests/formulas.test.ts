@@ -39,7 +39,7 @@ describe('Levels and XP (matches sim2.py)', () => {
 
 describe('Tiers table', () => {
   it('ore and coal per bar', () => {
-    expect([1, 2, 3, 4, 5, 6, 7, 9].map((t) => r1(orePerBar(t)))).toEqual([1, 2, 5, 12.5, 31.3, 78.1, 195.3, 1220.7]);
+    expect([1, 2, 3, 4, 5, 6, 7, 9].map((t) => r1(orePerBar(t)))).toEqual([1, 2, 5, 12, 30, 75, 200, 1200]);
     expect([1, 2, 3, 4, 5, 6, 7, 9].map(coalPerBar)).toEqual([1, 2, 8, 16, 48, 96, 256, 1280]);
   });
   it('smelting time per bar', () => {

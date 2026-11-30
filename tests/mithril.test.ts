@@ -67,7 +67,7 @@ describe('Mithril', () => {
     const r = recipeById('smelt-mithril');
     const slices = 1 / r.outputs.mithrilBar!;
     expect(slices).toBe(32);
-    expect(r.inputs.mithrilOre! * slices).toBeCloseTo(78.125, 6);
+    expect(r.inputs.mithrilOre! * slices).toBeCloseTo(75, 6);
     expect(r.inputs.coal! * slices).toBe(96);
     expect((actionTime(r.base, r.rung) * slices) / 60).toBeCloseTo(15.9, 1);
     expect(recipeLock(overThePass(), r)).toBeNull();
@@ -90,7 +90,7 @@ describe('Mithril', () => {
 
   it('springs, yew planks and the harpoon are on the ladder', () => {
     expect(recipeById('forge-springs').outputs).toEqual({ springs: 3 });
-    expect(recipeById('saw-yew').outputs.yewPlanks).toBeCloseTo(0.8 ** 4, 9);
+    expect(recipeById('saw-yew').inputs.yew! / recipeById('saw-yew').outputs.yewPlanks!).toBe(2.5); // 5 logs, 2 planks
     expect(ITEMS.springs.name).toBe('Mithril springs');
   });
 });

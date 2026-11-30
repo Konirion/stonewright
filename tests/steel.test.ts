@@ -48,7 +48,7 @@ describe('Steel tier', () => {
     expect(slow / gatherTime(s, nodeById('coal'))).toBeCloseTo(UNDER_TIER_PENALTY * 1.15, 5);
   });
 
-  it('hardwood saws at 0.8 planks per log', () => {
+  it('hardwood saws 5 logs into 4 planks', () => {
     const s = newGame(0);
     s.xp.construction = 1e6;
     s.buildings.sawpit = true;

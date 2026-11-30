@@ -41,7 +41,7 @@ Hours are the active play needed to reach each building's prerequisite levels, s
 
 ## Tiers
 
-There are eight metals on ten level rungs, one rung every 10 skill levels, and Orichalcum at level 80 is about 3.1× the power of Bronze but costs about 1,221× the raw ore. Power grows slowly while the ore, coal and smelting time in each bar grow fast, which is what makes each age feel expensive. Recipes ask for the same number of bars at every tier, so a top-tier piece is expensive because its bars are.
+There are eight metals on ten level rungs, one rung every 10 skill levels, and Orichalcum at level 80 is about 3.1× the power of Bronze but costs 1,200× the raw ore. Power grows slowly while the ore, coal and smelting time in each bar grow fast, which is what makes each age feel expensive. Recipes ask for the same number of bars at every tier, so a top-tier piece is expensive because its bars are.
 
 ```latex
 power(t) = 1.15^{t-1} \qquad orePerBar(t) = 2^{t-1} \times 1.25^{t-2}\ (t \ge 2) \qquad coalPerBar(t) = \lceil t/2 \rceil \times 2^{t-1}
@@ -52,13 +52,13 @@ power(t) = 1.15^{t-1} \qquad orePerBar(t) = 2^{t-1} \times 1.25^{t-2}\ (t \ge 2)
 | 1 | Bronze | 1 | 1.00 | 1 | 1 | 12 s |
 | 2 | Iron | 10 | 1.15 | 2 | 2 | 29 s |
 | 3 | Steel | 20 | 1.32 | 5 | 8 | 1.2 min |
-| 4 | Titanium | 30 | 1.52 | 12.5 | 16 | 2.8 min |
-| 5 | Cobalt | 40 | 1.75 | 31 | 48 | 6.6 min |
-| 6 | Mithril | 50 | 2.01 | 78 | 96 | 16 min |
-| 7 | Adamantine | 60 | 2.31 | 195 | 256 | 38 min |
-| 9 | Orichalcum | 80 | 3.06 | 1,221 | 1,280 | 3.7 h |
+| 4 | Titanium | 30 | 1.52 | 12 | 16 | 2.8 min |
+| 5 | Cobalt | 40 | 1.75 | 30 | 48 | 6.6 min |
+| 6 | Mithril | 50 | 2.01 | 75 | 96 | 16 min |
+| 7 | Adamantine | 60 | 2.31 | 200 | 256 | 38 min |
+| 9 | Orichalcum | 80 | 3.06 | 1,200 | 1,280 | 3.7 h |
 
-Rungs 8 and 10 (levels 70 and 90) have no new metal; treat them as rows that reuse Adamantine and Orichalcum so code can index every rung. Smithing keeps using the previous metal there, while Fishing, Farming and the other skills still step up, and levels 90 to 100 are mastery. Smelting accumulates fractional bars; parts and gear need whole bars, so a remainder carries over. Smelting works in small slices, so a bar can need more ore than the pool cap (1,221 ore against a cap of about 516 for Orichalcum) and still be possible. The same ratio applies to every refining step: logs to planks, fish to fillets, herbs to extract.
+Rungs 8 and 10 (levels 70 and 90) have no new metal; treat them as rows that reuse Adamantine and Orichalcum so code can index every rung. Smithing keeps using the previous metal there, while Fishing, Farming and the other skills still step up, and levels 90 to 100 are mastery. Smelting accumulates fractional bars; parts and gear need whole bars, so a remainder carries over. Smelting works in small slices, so a bar can need more ore than the pool cap (1,200 ore against a cap of about 516 for Orichalcum) and still be possible. The same ratio applies to every refining step: logs to planks, fish to fillets, herbs to extract.
 
 **Making top tiers hard.** Beyond the cost curve, every piece of gear and every tool upgrade adds these:
 
@@ -136,15 +136,15 @@ Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder
 | Ruby | Cobalt |
 | Diamond | Adamantine |
 
-**Woodcutting.** Five woods, with time per log × 1.2 per rung and the plank ratio 0.8 per rung after rung 2.
+**Woodcutting.** Five woods, with time per log × 1.2 per rung and the plank ratio 0.8 per rung after rung 2. Sawing works in whole logs and planks (changed 2026-11-30): each recipe is the closest small whole-number ratio, and a saw of n logs takes n log-times and gives n logs' XP.
 
-| Wood | Level | Time per log | Planks per log | Axe needed | Used for |
+| Wood | Level | Time per log | Sawing recipe | Axe needed | Used for |
 |---|---|---|---|---|---|
-| Softwood (pine) | 1 | 6.0 s | 1.00 | Bronze | Plot, Dock, early camps |
-| Hardwood (oak) | 20 | 8.6 s | 0.80 | Steel | Kitchen, Bench, Training Yard, Bunkhouse |
-| Exotic (teak) | 45 | 12.4 s | 0.51 | Cobalt | Mid Workshop and Inn levels, carts |
-| Yew (Mistmere, added 2026-11-29) | 55 | 14.9 s | 0.41 | Mithril | The Mistmere outpost and its Smokehouse. Yew planks at Construction 45. |
-| Mythical (ironwood, Hollowcrown) | 70 | 21.5 s | 0.26 | Adamantine | The Hollowcrown and Emberfall outposts, the Old Way and the Old Forge; planks at Construction 60 |
+| Softwood (pine) | 1 | 6.0 s | 1 log → 1 plank | Bronze | Plot, Dock, early camps |
+| Hardwood (oak) | 20 | 8.6 s | 5 logs → 4 planks | Steel | Kitchen, Bench, Training Yard, Bunkhouse |
+| Exotic (teak) | 45 | 12.4 s | 2 logs → 1 plank | Cobalt | Mid Workshop and Inn levels, carts |
+| Yew (Mistmere, added 2026-11-29) | 55 | 14.9 s | 5 logs → 2 planks | Mithril | The Mistmere outpost and its Smokehouse. Yew planks at Construction 45. |
+| Mythical (ironwood, Hollowcrown) | 70 | 21.5 s | 4 logs → 1 plank | Adamantine | The Hollowcrown and Emberfall outposts, the Old Way and the Old Forge; planks at Construction 60 |
 
 **Wood uses.** Logs are the Bronze and Iron ages' fuel: the Furnace's kiln burns 5 logs into 5 charcoal per action, and every Bronze bar needs 1 and every Iron bar 2, so Woodcutting climbs alongside Smithing from the first smelt. Logs also go to the Sawpit as planks (Construction), into Furnace and Sawpit builds, and as Cooking fuel (see Cooking).
 
@@ -153,9 +153,9 @@ Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder
 | Fish | Level | Time per fish | Food per fish | Tool |
 |---|---|---|---|---|
 | Shrimp | 1 | 6.0 s | 1.00 | Bronze Net |
-| Salmon | 20 | 8.6 s | 0.80 | Steel Rod |
-| Tuna | 40 | 12.4 s | 0.51 | Cobalt Drift Net |
-| Lake char (Mistmere, added 2026-11-29) | 50 | 14.9 s | 0.41 | Mithril Harpoon (2 mithril bars and 20 rope); bites in the Evening |
+| Salmon | 20 | 8.6 s | 5 logs → 4 planks | Steel Rod |
+| Tuna | 40 | 12.4 s | 2 logs → 1 plank | Cobalt Drift Net |
+| Lake char (Mistmere, added 2026-11-29) | 50 | 14.9 s | 5 logs → 2 planks | Mithril Harpoon (2 mithril bars and 20 rope); bites in the Evening |
 | Hot-spring crayfish (the Ashen Steps; replaces the Lobster, 2026-11-29) | 60 | 17.9 s | 0.33 | Adamantine Cage Trap (2 adamantine bars, 6 yew planks and 10 rope); bites at Night |
 | Shark (Emberfall's old harbour) | 80 | 25.8 s | 0.21 | Orichalcum Harpoon (1 orichalcum bar and 6 rope); bites in the Morning |
 
@@ -177,7 +177,7 @@ Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder
 | Magic | Diminishing enchantment, and the overflow altar |
 | Attack and Defence | Styles, food in the pack, knockouts and bosses |
 
-**Fibers.** Flax (Farming 1) refines into cord 1:1 (in v0.0.1, spun at the Plot as a Farming action until Crafting exists). Hemp (Farming 35) refines into rope at 0.8:1. They compete with other crops for plots.
+**Fibers.** Flax (Farming 1) refines into cord 1:1 (in v0.0.1, spun at the Plot as a Farming action until Crafting exists). Hemp (Farming 35) refines into rope at 0.8:1, as 5 hemp to 4 rope in one action of five times the length. They compete with other crops for plots.
 
 | Tool | Fiber and parts, plus bars |
 |---|---|
@@ -191,7 +191,7 @@ Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder
 
 The game is played ironman: nothing is traded or sold, and every item comes from your own gathering. Smithing turns ore into bars, bars into one signature part per metal, and parts and bars into tools, vehicles and gear. Recipes use the same bar counts at every tier, and the Tiers table puts the difficulty in the bars: a higher metal needs more ore, coal and smelting time per bar. Hours count ore gathering only (one job, 85% efficiency, no bonuses) unless a column says otherwise.
 
-**Smelting.** A smelting action takes 12 s × 1.2^(rung − 1) and turns a slice of ore and fuel (charcoal for Bronze and Iron, coal from Steel) into a slice of a bar. The slice is 1 over 2^(rung − 1) of a bar, so a whole bar costs the ore, coal and time in the Tiers table.
+**Smelting.** A smelting action (a heat) takes 12 s × 1.2^(rung − 1) and turns a slice of ore and fuel (charcoal for Bronze and Iron, coal from Steel) into a slice of a bar. The slice is 1 over 2^(rung − 1) of a bar, so a whole bar costs the ore, coal and time in the Tiers table. The game shows the whole bar ("30 cobalt ore + 48 coal → 1 cobalt bar · 16 heats") and the heat you're on, never a fraction of a bar (changed 2026-11-30). Ore per bar is rounded to easy numbers, each within 4% of 2.5× a tier from Steel: 12, 30, 75, 200 and 1,200.
 
 | Metal | Smithing level | Actions per bar | Seconds per action |
 |---|---|---|---|
@@ -333,7 +333,7 @@ The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds t
 | 8 | Hollowcrown | Over the Gorge Bridge from the Ashen Steps (added 2026-11-29): old forest so tall the light barely reaches the ground. The ironwood stand (Woodcutting 70; an Adamantine axe is its axe, since level 70 has no metal), moss trolls (drop troll fat) and their boss Old Mossback. |
 | 9 | Emberfall | Down the Old Way from Hollowcrown (added 2026-11-29): the ruined harbour city of the old smiths, under a smoking volcano on a dark sea. Orichalcum scrap in the ruined forge halls (Mining 80), sharks in the old harbour (Fishing 80, Orichalcum Harpoon: 1 bar and 6 rope), wild dragonroot when foraging, and ruin guardians (drop guardian cores) with their boss, the Last Warden. |
 
-**Orichalcum is salvaged, not mined from a seam (2026-11-29).** The old smiths of Emberfall worked it; what's left lies in their ruins, half-melted and full of slag. That's why a bar takes 1,221 scrap, 1,280 coal and 3.7 hours of smelting (the Tiers table): you're winning back old metal, not refining ore.
+**Orichalcum is salvaged, not mined from a seam (2026-11-29).** The old smiths of Emberfall worked it; what's left lies in their ruins, half-melted and full of slag. That's why a bar takes 1,200 scrap, 1,280 coal and 3.7 hours of smelting (the Tiers table): you're winning back old metal, not refining ore.
 
 **The Adamantine age has two areas** (level 70 has no metal). Its quest, *The Ashen Steps*: explore the Steps, mine 300 adamantine ore, forge an Adamantine pickaxe, build the Ashen Steps outpost, build the Gorge Bridge (now a step, not the age's project), chop 200 ironwood logs in Hollowcrown, build the Hollowcrown outpost, then **Clear the Old Way** (40,000 crowns, 40 adamantine bars, 80 plates, 120 ironwood planks, 120 firebricks; Smithing 70, Construction 65), which opens the Orichalcum age.
 
@@ -372,11 +372,11 @@ The early game opens out as you make things, in the Kittens Game way:
 
 The fifth tier, unlocked by the Titanium trial at level 40, on Bluewater Isle (area 5), reached by the Ferry. Numbers follow the Tiers, Smithing and Gathering tables above.
 
-- **Cobalt:** the black-rock cobalt seam at Mining 40. A bar is 16 smelting slices, 31.25 ore and 48 coal in all (Smithing 40). Bearings are forged 10 from a bar.
+- **Cobalt:** the black-rock cobalt seam at Mining 40. A bar is 16 heats, 30 ore and 48 coal in all (Smithing 40). Bearings are forged 3 from a bar.
 - **Tools:** a Cobalt pickaxe and axe cost 4 bars each, and +n upgrades are paid in bearings.
 - **Gear:** a Cobalt set (24 bars plus 25% of the Titanium bars per piece) needs **one cut sapphire per piece**, or three rough sapphires and 1.5× the Cobalt bars if you haven't trained Crafting (soft gates). The full set is the Cobalt trial, which is the last tier in this version.
 - **Teak:** the Teak grove at Woodcutting 45 needs a Cobalt axe. Teak saws into teak planks at 0.512 a log (Construction 35).
-- **Tuna:** the Tuna banks at Fishing 40 need a **Cobalt Drift Net** (2 cobalt bars and 20 rope). Rope is twisted from **hemp** (Farming 35) at the Bench at 0.8 a hemp (Crafting 25). Tuna Croquettes, Tuna Flatbread and Tomato-Seared Tuna are Cooking 40.
+- **Tuna:** the Tuna banks at Fishing 40 need a **Cobalt Drift Net** (2 cobalt bars and 20 rope). Rope is twisted from **hemp** (Farming 35) at the Bench, 5 hemp to 4 rope (Crafting 25). Tuna Croquettes, Tuna Flatbread and Tomato-Seared Tuna are Cooking 40.
 - **Rubies:** 1 in 400 actions at tier-5 mining nodes from Mining 47, guaranteed by the 800th. They're cut at Crafting 50 and set into the **Warrior's Ring** (Crafting 52: 3 gold bars and a cut ruby, +4% melee damage). Combat area 5 drops rubies instead of sapphires.
 - **Combat area 5:** the Reef lurker (level 45, 70 HP, hits up to 7). Its boss is The Pale Lurker. Its signature drop, the **lurker scale**, can be set into an enchant to make it 50% stronger. The Magic tab shows that switch once you've found a scale.
 - **Roads:** a levelled town build from the Titanium trial and Construction 25. Each level cuts every trip leg by 1% for you and your hirelings, up to 25 levels (−25%). Level n + 1 costs 300 × 1.1^n crowns, 5 + n bearings and 50 stone, about 29,500 crowns for all 25. This is the late crown sink.

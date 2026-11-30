@@ -18,7 +18,7 @@ function smith(): GameState {
 }
 
 describe('Cobalt age', () => {
-  it('a Cobalt bar is 16 slices: 31.25 ore and 48 coal, once the Island Ferry opens the Cobalt age', () => {
+  it('a Cobalt bar is 16 heats: 30 ore and 48 coal, once the Island Ferry opens the Cobalt age', () => {
     const s = smith();
     s.bank = { cobaltOre: 100, coal: 100 };
     s.trials = ['bronze', 'iron', 'steel'];
@@ -27,7 +27,7 @@ describe('Cobalt age', () => {
     setJob(s, { kind: 'craft', recipe: 'smelt-cobalt', t: 0 });
     tick(s, 16 * 12 * 1.2 ** 4 + 1);
     expect(have(s, 'cobaltBar')).toBeCloseTo(1, 9);
-    expect(100 - have(s, 'cobaltOre')).toBeCloseTo(31.25, 6);
+    expect(100 - have(s, 'cobaltOre')).toBeCloseTo(30, 6);
     expect(100 - have(s, 'coal')).toBeCloseTo(48, 6);
   });
 
@@ -87,7 +87,7 @@ describe('Cobalt age', () => {
     s.bank.rope = 20;
     expect(craftFishTool(s, 'driftNet')).toBeNull();
     expect(nodeById('tuna').tool).toBe('driftNet');
-    expect(recipeById('twist-rope').outputs.rope).toBeCloseTo(0.8, 9);
+    expect(recipeById('twist-rope').outputs.rope! / recipeById('twist-rope').inputs.hemp!).toBeCloseTo(0.8, 9);
   });
 
   it('roads cost crowns and bearings, and cut every trip leg by 1% a level', () => {

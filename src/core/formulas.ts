@@ -67,7 +67,9 @@ export function haulEfficiency(capacity: number, rung: number, secondsPerItem = 
 }
 
 /** Tiers: ore and fuel per bar. Fuel is charcoal for rungs 1 and 2 and coal from rung 3 (Steel) on. */
-export const orePerBar = (t: number): number => (t === 1 ? 1 : 2 ** (t - 1) * 1.25 ** (t - 2));
+// Ore per bar (Tiers, rounded 2026-11-30 to easy numbers, each within 4% of 2.5x a tier from Steel).
+const ORE_PER_BAR: Record<number, number> = { 1: 1, 2: 2, 3: 5, 4: 12, 5: 30, 6: 75, 7: 200, 8: 200, 9: 1200, 10: 1200 };
+export const orePerBar = (t: number): number => ORE_PER_BAR[t];
 export const coalPerBar = (t: number): number => Math.ceil(t / 2) * 2 ** (t - 1);
 /** Smithing recipes, Smelting: one action makes 1 / 2^(rung−1) of a bar. */
 export const smeltSlicesPerBar = (t: number): number => 2 ** (t - 1);

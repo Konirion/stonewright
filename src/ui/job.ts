@@ -122,7 +122,13 @@ export function jobTitle(): { title: string; phase: string } {
     return { title: `Fighting: ${e.name}s`, phase };
   }
   const r = recipeById(j.recipe);
-  return { title: r.name, phase: `At the ${BUILDINGS.find((b) => b.id === r.station)!.name.toLowerCase()}` };
+  const at = `At the ${BUILDINGS.find((b) => b.id === r.station)!.name.toLowerCase()}`;
+  if (r.heats) { // the bar in the furnace: how many of its heats are done
+    const bar = Object.keys(r.outputs)[0] as ItemId;
+    const done = Math.round((have(state, bar) % 1) * r.heats) % r.heats;
+    return { title: r.name, phase: `${at} · heat ${done + 1} of ${r.heats}` };
+  }
+  return { title: r.name, phase: at };
 }
 
 // How long the current job runs with what's in the Storehouse now. A 24-hour look ahead is too slow for every

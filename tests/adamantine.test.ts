@@ -65,7 +65,7 @@ describe('Adamantine', () => {
     const r = recipeById('smelt-adamantine');
     const slices = 1 / r.outputs.adamantineBar!;
     expect(slices).toBe(64);
-    expect(r.inputs.adamantineOre! * slices).toBeCloseTo(195.3125, 6);
+    expect(r.inputs.adamantineOre! * slices).toBeCloseTo(200, 6);
     expect(r.inputs.coal! * slices).toBe(256);
     expect((actionTime(r.base, r.rung) * slices) / 60).toBeCloseTo(38.2, 1);
     expect(recipeLock(upTheAshRoad(), r)).toBeNull();

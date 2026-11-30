@@ -51,7 +51,7 @@ describe('Hollowcrown', () => {
     expect(exploreLock(s, 8)).toMatch(/gorge bridge/);
     const e = enemyByArea(8);
     expect([e.name, e.level, e.hp, e.maxHit, e.drop, e.boss]).toEqual(['Moss troll', 75, 187, 11, 'trollFat', 'Old Mossback']);
-    expect(recipeById('saw-ironwood').outputs.ironwoodPlanks).toBeCloseTo(0.8 ** 6, 9);
+    expect(recipeById('saw-ironwood').inputs.ironwood! / recipeById('saw-ironwood').outputs.ironwoodPlanks!).toBe(4); // 4 logs, 1 plank
   });
 
   it('troll fat keeps the next 10 cooks from burning', () => {
@@ -82,7 +82,7 @@ describe('Emberfall and orichalcum', () => {
     const r = recipeById('smelt-orichalcum');
     const slices = 1 / r.outputs.orichalcumBar!;
     expect(slices).toBe(256);
-    expect(r.inputs.orichalcumOre! * slices).toBeCloseTo(1220.7, 1);
+    expect(r.inputs.orichalcumOre! * slices).toBe(1200);
     expect(r.inputs.coal! * slices).toBe(1280);
     expect((actionTime(r.base, r.rung) * slices) / 3600).toBeCloseTo(3.67, 2);
     expect(RECIPES.find((x) => x.id === 'gear-orichalcum-weapon')!.inputs).toEqual({ orichalcumBar: 10, adamantineBar: 2.5, cutDiamond: 1 });
