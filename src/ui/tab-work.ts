@@ -73,8 +73,9 @@ export function renderFarming(): string {
       return `<div class="row"><div><div class="name">${ic(crop.id)} Plot ${i + 1} <span class="meta">· ${owner.name.split(' ')[0]}</span></div><div>${status}</div>
         <div class="meta">${want ? `${itemName(want, 2)} for ${job}` : `Nothing to grow for ${job}`}. Change it on ${owner.name.split(' ')[0]}'s card (Crew tab).</div></div></div>`;
     }
-    return `<div class="row"><div><div class="name">${ic(crop.id)} Plot ${i + 1}</div><div>${status}</div>
-      <div class="assign">Crop ${choice(`crop:${i}`, `Crop for plot ${i + 1}`, b.crop, opts, (v) => { const err = setBedCrop(state, i, v as ItemId); if (err) log(state, err, Date.now()); })}</div></div></div>`;
+    const next = b.next && b.plantedAt !== null ? `<div class="meta">Then ${lcFirst(itemName(b.next, 2))}</div>` : '';
+    return `<div class="row"><div><div class="name">${ic(crop.id)} Plot ${i + 1} <span class="meta">· ${crop.name}</span></div><div>${status}</div>${next}</div>
+      <div class="assign side">${choice(`crop:${i}`, `Crop for plot ${i + 1}`, b.next ?? b.crop, opts, (v) => { const err = setBedCrop(state, i, v as ItemId); if (err) log(state, err, Date.now()); })}</div></div>`;
   }).join('');
   const bl = bedLock(state);
   const bc = bedCost(state.beds.length);

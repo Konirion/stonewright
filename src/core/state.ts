@@ -24,7 +24,7 @@ export type Job =
       packed?: boolean; ko?: boolean; then?: Job | null; /** The area's boss is the one in front of you. */ boss?: boolean };
 
 /** A farm bed: its chosen crop, when it was planted (game seconds) and how many items are left to harvest. */
-export interface Bed { crop: ItemId; plantedAt: number | null; left: number; /** A hireling's plot: only they tend it, and they pick its crop. */ owner?: number }
+export interface Bed { crop: ItemId; plantedAt: number | null; left: number; /** The crop to sow next, picked while this one grows. */ next?: ItemId; /** A hireling's plot: only they tend it, and they pick its crop. */ owner?: number }
 
 export interface Commission { id: number; item: ItemId; qty: number; reward: number; /** Market Hall rush order: 1.5× reward, gone at evening. */ rush?: boolean }
 

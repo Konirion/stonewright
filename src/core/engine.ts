@@ -489,10 +489,11 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         bed.left -= 1;
         // Farming XP is per bed: 5 actions per harvested item and 12 for planting (review #4).
         if (rules.player) addXp(s, 'farming', 5 * xpPerAction(crop.rung));
-        if (bed.left <= 0) { bed.plantedAt = null; bed.left = 0; }
+        if (bed.left <= 0) { bed.plantedAt = null; bed.left = 0; if (bed.next) { bed.crop = bed.next; delete bed.next; } }
       } else {
         // A hireling's plot grows what their job needs.
-        const want = bed.owner !== undefined ? plotCrop(s, bed.owner) : null;
+        const want = bed.owner !== undefined ? plotCrop(s, bed.owner) : bed.next ?? null;
+        delete bed.next;
         if (want && want !== bed.crop && level(s, 'farming') >= cropById(want).level) { bed.crop = want; crop = cropById(want); }
         bed.plantedAt = s.farmTime;
         bed.left = BED_YIELD + (season(s) === 'Spring' ? 1 : 0); // Seasons: beds planted in spring give one more
@@ -922,7 +923,8 @@ export function setBedCrop(s: GameState, i: number, crop: ItemId): string | null
   const c = cropById(crop);
   if (!c) return 'Unknown crop';
   if (level(s, 'farming') < c.level) return `Needs Farming ${c.level}`;
-  b.crop = crop; // takes effect at the next planting
+  // A sown plot keeps growing what's in it; the pick is sown after the harvest.
+  if (b.plantedAt === null) { b.crop = crop; delete b.next; } else if (crop === b.crop) delete b.next; else b.next = crop;
   return null;
 }
 
