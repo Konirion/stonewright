@@ -1,5 +1,5 @@
 // The skills list, the phone skill grid, and the skill details sheet.
-import { gi } from './icons';
+import { gi, type UiIcon } from './icons';
 import { ATTRS, type AttrId, howToTrain, nextUnlockLevels, trainingNow } from '../core/skillinfo';
 import { PROJECTS, SKILLS, SkillId } from '../core/data';
 import { agilityLevel, shortcutChance, level, leadershipLevel } from '../core/engine';
@@ -10,22 +10,45 @@ import { fmt, hrs } from './helpers';
 import { jobTitle } from './job';
 import { hasNew, ndot, skillOpen, skillView } from './reveals';
 import { state, ui } from './store';
+/** The skills list in four groups (Gathering, Crafting, Combat, Attributes); attributes work differently from skills. */
+const GROUPS: [string, (SkillId | AttrId)[]][] = [
+  ['Gathering', ['mining', 'woodcutting', 'fishing', 'farming']],
+  ['Crafting', ['smithing', 'cooking', 'crafting', 'herblore', 'construction', 'magic']],
+  ['Combat', ['attack', 'defence']],
+  ['Attributes', ['strength', 'agility', 'leadership']],
+];
+const skIcon = (id: SkillId | AttrId): string => gi(`sk${id[0].toUpperCase()}${id.slice(1)}` as UiIcon);
+const attrLevel = (id: AttrId): number => (id === 'strength' ? strengthLevel(state) : id === 'agility' ? agilityLevel(state) : leadershipLevel(state));
+const attrXp = (id: AttrId): number => (id === 'strength' ? state.strength : id === 'agility' ? state.agility : state.leadership);
+const barData = (id: SkillId | AttrId): string => (id === 'strength' ? 'data-str' : id === 'agility' ? 'data-agi' : id === 'leadership' ? 'data-lead' : `data-xp="${id}"`);
+/** Never trained: shown faint, without its 0%. */
+const untrained = (id: SkillId | AttrId): boolean => (isAttr(id) ? attrXp(id) : state.xp[id] ?? 0) <= 0;
+/** What tapping a row does: a skill opens its page, Agility the Explore page, the others their details. */
+const rowAct = (id: SkillId | AttrId): string => (id === 'agility' ? 'explorepage' : isAttr(id) ? `skillinfo:${id}` : `skill:${id}`);
+const rowNew = (id: SkillId | AttrId): string => (id === 'agility' ? ndot(hasNew((v) => v === 'explore')) : isAttr(id) ? '' : ndot(hasNew((v) => v === skillView(id))));
+const shown = (id: SkillId | AttrId): boolean => isAttr(id) || skillOpen(id);
+/** In the list: anything you've trained, or something with news to see, or the page you're on. Open but never trained
+ *  skills wait in a short "Not trained yet" line at the end, so they stay one tap away without filling the list. */
+const listed = (id: SkillId | AttrId): boolean => shown(id) && (!untrained(id) || !!rowNew(id) || (!isAttr(id) && ui.actionsTab === 'work' && !ui.explorePage && ui.skill === id));
+const waiting = (): string => {
+  const ids = GROUPS.flatMap(([, ids]) => ids).filter((id) => shown(id) && !listed(id));
+  return ids.length ? `<div class="sk-waiting">Not trained yet: ${ids.map((id) => `<button class="link" data-act="${rowAct(id)}">${nameOf(id)}</button>`).join(' · ')}</div>` : '';
+};
+const nameOf = (id: SkillId | AttrId): string => SKILLS.find((s) => s.id === id)?.name ?? ATTRS.find((a) => a.id === id)!.name;
+const lvOf = (id: SkillId | AttrId): number => (isAttr(id) ? attrLevel(id) : level(state, id));
+
 export function renderSkills(): string {
   // Skills you haven't discovered yet don't show at all; they appear once their building is up.
-  const rows = SKILLS.filter((s) => skillOpen(s.id)).map((s) => {
-    const lv = level(state, s.id);
-    const on = ui.actionsTab === 'work' && !ui.explorePage && ui.skill === s.id;
-    return `<button class="skill skill-nav${on ? ' on' : ''}" data-act="skill:${s.id}" title="${fmt(state.xp[s.id])} XP">
-      <span>${s.name}${ndot(hasNew((v) => v === skillView(s.id)))}${levelChip(s.id)}</span><span class="lv"><small class="pct">${pct(s.id)}</small> ${lv}</span>
-      <div class="bar"><i data-xp="${s.id}"></i></div></button>`;
-  }).join('');
-  const lead = `<button class="skill skill-nav attr" data-act="skillinfo:leadership" title="${fmt(state.leadership)} XP"><span>Leadership${levelChip('leadership')}</span><span class="lv"><small class="pct">${pct('leadership')}</small> ${leadershipLevel(state)}</span>
-    <div class="bar"><i data-lead></i></div></button>`;
-  const agi = `<button class="skill skill-nav${ui.explorePage && ui.actionsTab === 'work' ? ' on' : ''}" data-act="explorepage" title="${fmt(state.agility)} XP · ${(shortcutChance(state) * 100).toFixed(1)}% shortcut chance per trip leg"><span>Agility${ndot(hasNew((v) => v === 'explore'))}${levelChip('agility')}</span><span class="lv"><small class="pct">${pct('agility')}</small> ${agilityLevel(state)}</span>
-    <div class="bar"><i data-agi></i></div></button>`;
-  const str = `<button class="skill skill-nav attr" data-act="skillinfo:strength" title="${fmt(state.strength)} XP · sets your max hit and adds to your carry"><span>Strength${levelChip('strength')}</span><span class="lv"><small class="pct">${pct('strength')}</small> ${strengthLevel(state)}</span>
-    <div class="bar"><i data-str></i></div></button>`;
-  return `<h2>Skills</h2><div class="list">${rows}${str}${agi}${lead}</div>`;
+  const row = (id: SkillId | AttrId) => {
+    const on = id === 'agility' ? ui.explorePage && ui.actionsTab === 'work' : !isAttr(id) && ui.actionsTab === 'work' && !ui.explorePage && ui.skill === id;
+    const quiet = untrained(id);
+    const tip = id === 'agility' ? ` · ${(shortcutChance(state) * 100).toFixed(1)}% shortcut chance per trip leg` : id === 'strength' ? ' · sets your max hit and adds to your carry' : '';
+    return `<button class="skill skill-nav${on ? ' on' : ''}${quiet ? ' untrained' : ''}" data-act="${rowAct(id)}" title="${fmt(isAttr(id) ? attrXp(id) : state.xp[id])} XP${tip}">
+      <span class="sk-name">${skIcon(id)}<span>${nameOf(id)}</span>${rowNew(id)}</span><span class="lv">${quiet ? '' : levelChip(id) || `<small class="pct">${pct(id)}</small> `}${lvOf(id)}</span>
+      <div class="bar"><i ${barData(id)}></i></div></button>`;
+  };
+  const groups = GROUPS.map(([h, ids]) => { const r = ids.filter(listed).map(row).join(''); return r ? `<div class="sk-group">${h}</div>${r}` : ''; }).join('');
+  return `<h2>Skills</h2><div class="list">${groups}${waiting()}</div>`;
 }
 
 // What your work trains and how fast: your job, plus your crew (they train Leadership). Worked out like the
@@ -66,7 +89,8 @@ export const pct = (sk: SkillId | string): string => {
   const xp = attr[sk] ?? (state.xp as Record<string, number>)[sk];
   return xp === undefined ? '' : `${Math.floor(levelProgress(xp) * 100)}%`;
 };
-export const levelChip = (sk: SkillId | AttrId): string => { const t = trainingFor(sk); return t ? ` <small class="lvl-chip">+1 in ${hrs(t)}</small>` : ''; };
+// Short, so a two-digit level beside it still fits (the full "next level in" is in the details).
+export const levelChip = (sk: SkillId | AttrId): string => { const t = trainingFor(sk); return t ? ` <small class="lvl-chip" title="Next level in ${hrs(t)}">↑ ${hrs(t)}</small>` : ''; };
 
 /** Levels that open something: skills from their recipes and spots, Leadership from hireling slots and chains. */
 export function unlockLevels(id: SkillId | AttrId, lv: number): number[] {
@@ -121,14 +145,14 @@ export function skillHead(sk: SkillId | AttrId): string {
     <button class="ghost-btn" data-act="skillinfo:${sk}" aria-haspopup="dialog">Details</button></div>`;
 }
 
-/** Phones: every skill you've unlocked in a 3-wide grid, each with a bar to its next level. Tap one to open it. */
+/** Phones: every skill you've unlocked in a 2-wide grid under the same group headings, each with a bar to its next level. */
 export function renderSkillGrid(): string {
-  const cell = (id: SkillId, name: string, lv: number, data: string) =>
-    `<button class="sg-cell" data-act="skill:${id}"><span class="sg-name">${name}${ndot(hasNew((v) => v === skillView(id)))}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span>${pct(id) ? `<span class="sg-pct">${pct(id)}${trainingFor(id as SkillId) ? ` · ${hrs(trainingFor(id as SkillId)!)}` : ''}</span>` : ''}</button>`;
-  const skills = SKILLS.filter((s) => skillOpen(s.id)).map((s) => cell(s.id, s.name, level(state, s.id), `data-xp="${s.id}"`)).join('');
-  const attr = (name: string, lv: number, data: string) =>
-    `<button class="sg-cell" data-act="skillinfo:${name.toLowerCase()}"><span class="sg-name">${name}</span><span class="sg-lv">${lv}</span><span class="bar"><i ${data}></i></span><span class="sg-pct">${pct(name.toLowerCase())}${trainingFor(name.toLowerCase() as AttrId) ? ` · ${hrs(trainingFor(name.toLowerCase() as AttrId)!)}` : ''}</span></button>`;
-  return `<div class="skill-grid">${skills}${attr('Strength', strengthLevel(state), 'data-str')}<button class="sg-cell" data-act="explorepage"><span class="sg-name">Agility</span><span class="sg-lv">${agilityLevel(state)}</span><span class="bar"><i data-agi></i></span><span class="sg-pct">${pct('agility')}${trainingFor('agility') ? ` · ${hrs(trainingFor('agility')!)}` : ''}</span></button>${attr('Leadership', leadershipLevel(state), 'data-lead')}</div>`;
+  const cell = (id: SkillId | AttrId) => {
+    const quiet = untrained(id);
+    const t = trainingFor(id);
+    return `<button class="sg-cell${quiet ? ' untrained' : ''}" data-act="${rowAct(id)}"><span class="sg-name">${skIcon(id)}<span>${nameOf(id)}</span>${rowNew(id)}</span><span class="sg-lv">${lvOf(id)}</span><span class="bar"><i ${barData(id)}></i></span>${quiet ? '' : `<span class="sg-pct">${pct(id)}${t ? ` · ${hrs(t)}` : ''}</span>`}</button>`;
+  };
+  return GROUPS.map(([h, ids]) => { const c = ids.filter(listed).map(cell).join(''); return c ? `<div class="sk-group">${h}</div><div class="skill-grid">${c}</div>` : ''; }).join('') + waiting();
 }
 
 /** Phones only: the skills you've discovered as a swipeable row of chips at the top of Work. */

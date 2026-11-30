@@ -82,11 +82,12 @@ describe('Farming', () => {
     expect(s.farmTime >= s.beds[0].plantedAt! + 2 * HOUR).toBe(true);
   });
 
-  it('flax spins into cord, and the Dock needs Farming 5 and 20 cord', () => {
+  it('flax spins into cord at the Bench, and the Dock needs Farming 5 and 20 cord', () => {
     const s = withPlot();
+    s.buildings.bench = true;
     s.bank.flax = 30;
-    setJob(s, { kind: 'craft', recipe: 'spin-cord', t: 0 });
-    tick(s, 10 * 25 + 1);
+    setJob(s, { kind: 'craft', recipe: 'bench-cord', t: 0 });
+    tick(s, 15 * 25 + 1);
     expect(have(s, 'cord')).toBe(25);
     expect(buildingLock(s, 'dock')).toMatch(/Farming 5/);
     s.xp.farming = 1e4;

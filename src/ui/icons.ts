@@ -100,6 +100,11 @@ const UI = {
   map: ['treasure-map', '#d8c493'], book: ['open-book', '#8a6ad8'], heirloom: ['column-vase', '#c98a5a'], books: ['book-pile', '#8a6ad8'],
   compass: ['compass', '#4aa79f'], camp: ['camping-tent', '#6aa84f'], skills: ['progression', INK], town: ['village', '#c98a5a'],
   storage: ['wooden-crate', '#a5764a'], settings: ['cog', INK],
+  // Skills and attributes (the skills list and the phone grid).
+  skMining: ['mining', '#8d8f94'], skWoodcutting: ['wood-axe', '#a5764a'], skSmithing: ['metal-bar', '#c08a4a'], skConstruction: ['crane', '#e0a43a'],
+  skFarming: ['wheat', '#d8b45a'], skFishing: ['fishing-pole', '#5aa0c8'], skCooking: ['hot-meal', '#e0784a'], skCrafting: ['sewing-string', '#c9b48a'],
+  skHerblore: ['round-bottom-flask', '#6ab86a'], skMagic: ['sparkles', '#9a6ad8'], skAttack: ['broadsword', '#c8ccd2'], skDefence: ['checked-shield', '#7a9ac8'],
+  skStrength: ['open-palm', '#d9a77a'], skAgility: ['compass', '#4aa79f'], skLeadership: ['crown', METAL.gold],
   // Tab bar: plain ink so the active tab reads by colour.
   tabWork: ['mining', INK], tabCamp: ['camping-tent', INK], tabTown: ['village', INK], tabCrew: ['miner', INK],
   tabStore: ['wooden-crate', INK], tabMore: ['scroll-unfurled', INK],

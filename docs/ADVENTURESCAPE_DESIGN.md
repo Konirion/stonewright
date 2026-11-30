@@ -177,7 +177,7 @@ Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder
 | Magic | Diminishing enchantment, and the overflow altar |
 | Attack and Defence | Styles, food in the pack, knockouts and bosses |
 
-**Fibers.** Flax (Farming 1) refines into cord 1:1 (in v0.0.1, spun at the Plot as a Farming action until Crafting exists). Hemp (Farming 35) refines into rope at 0.8:1, as 5 hemp to 4 rope in one action of five times the length. They compete with other crops for plots.
+**Fibers.** Flax (Farming 1) refines into cord 1:1, spun at the Bench as a Crafting action (changed 2026-11-30: it used to be a Farming action at the Plot too). The Dock's 20 cord means the Bench comes before the Dock. Hemp (Farming 35) refines into rope at 0.8:1, as 5 hemp to 4 rope in one action of five times the length. They compete with other crops for plots.
 
 | Tool | Fiber and parts, plus bars |
 |---|---|
@@ -273,7 +273,7 @@ Hireling rates of 25/28/30% correspond to roughly Leadership 30 to 50 plus Mento
 
 Crafting makes packs, cut gems and jewelry at the Bench. Its actions take 15 s × 1.2^(rung − 1).
 
-**The Bench comes in the Iron age** (4 iron bars, 30 planks, Construction 5), moved from Steel because the simulation showed packs arriving too late to pay back before Titanium. Crafting trains on silver jewelry from level 1 (1 silver bar each, at 4 actions' XP), so it isn't limited by how fast flax grows; cord can be spun at the Bench or the Plot. Silver (Mining 14, 2 ore + 1 charcoal a bar) and Gold (Mining 38, on the Saltreach, 2 ore + 2 coal a bar) are smelted at the Furnace. Sapphires drop on 1 in 400 actions at tier-3+ mining nodes from Mining 26, guaranteed by the 800th (pity counter; changed 2026-11-30 from 1 in 40, which gave about 10 an hour against about 21 needed before the Cobalt age), and are cut at Crafting 30. In v0.0.1 the Hauler's, Wayfarer's and Prospector's rings exist; Ruby and Diamond rings come with their gems.
+**The Bench comes in the Iron age** (4 iron bars, 30 planks, Construction 5), moved from Steel because the simulation showed packs arriving too late to pay back before Titanium. Crafting trains on silver jewelry from level 1 (1 silver bar each, at 4 actions' XP), so it isn't limited by how fast flax grows; cord is spun at the Bench. Silver (Mining 14, 2 ore + 1 charcoal a bar) and Gold (Mining 38, on the Saltreach, 2 ore + 2 coal a bar) are smelted at the Furnace. Sapphires drop on 1 in 400 actions at tier-3+ mining nodes from Mining 26, guaranteed by the 800th (pity counter; changed 2026-11-30 from 1 in 40, which gave about 10 an hour against about 21 needed before the Cobalt age), and are cut at Crafting 30. In v0.0.1 the Hauler's, Wayfarer's and Prospector's rings exist; Ruby and Diamond rings come with their gems.
 
 **Packs.**
 

@@ -96,7 +96,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   tomato: { id: 'tomato', name: 'Tomatoes', pool: 'farm', tab: 'farming', icon: '🍅' },
   // Early food (design doc: Combat, Early food): foraged in Kettle Hollow, eaten raw. Capped with the farm pool.
   berries: { id: 'berries', name: 'Wild berries', pool: 'farm', tab: 'cooking', icon: '🫐' },
-  cord: { id: 'cord', name: 'Flax cord', tab: 'farming', icon: '🧵' },
+  cord: { id: 'cord', name: 'Flax cord', tab: 'crafting', icon: '🧵' },
   shrimp: { id: 'shrimp', name: 'Shrimp', pool: 'fish', tab: 'fishing', icon: '🦐' },
   salmon: { id: 'salmon', name: 'Salmon', pool: 'fish', tab: 'fishing', icon: '🐟' },
   // Grilled fish (design doc: Cooking, the Firepit): a plain food from the Firepit, before the Kitchen.
@@ -540,8 +540,6 @@ export const RECIPES: RecipeDef[] = [
   { id: 'saw-exotic', name: 'Saw Teak planks', skill: 'construction', station: 'sawpit', level: 35, rung: 5, base: 24, inputs: { exotic: 2 }, outputs: { exoticPlanks: 1 }, xpMult: 2 },
   { id: 'saw-ironwood', name: 'Saw Ironwood planks', skill: 'construction', station: 'sawpit', level: 60, rung: 8, base: 48, inputs: { ironwood: 4 }, outputs: { ironwoodPlanks: 1 }, xpMult: 4 },
   { id: 'saw-yew', name: 'Saw Yew planks', skill: 'construction', station: 'sawpit', level: 45, rung: 6, base: 60, inputs: { yew: 5 }, outputs: { yewPlanks: 2 }, xpMult: 5 },
-  // Flax refines into cord 1:1 (Fibers). Spun at the Plot until Crafting exists.
-  { id: 'spin-cord', name: 'Spin flax cord', skill: 'farming', station: 'plot', level: 1, rung: 1, base: 10, inputs: { flax: 1 }, outputs: { cord: 1 }, xpMult: 0.5 },
   { id: 'smelt-silver', name: 'Smelt Silver bar', skill: 'smithing', station: 'furnace', level: 14, rung: 2, base: 12, inputs: { silverOre: 2, charcoal: 1 }, outputs: { silverBar: 1 } },
   { id: 'smelt-gold', name: 'Smelt Gold bar', skill: 'smithing', station: 'furnace', level: 38, rung: 4, base: 12, inputs: { goldOre: 2, coal: 2 }, outputs: { goldBar: 1 } },
   { id: 'forge-pipes', name: 'Forge Iron pipes', skill: 'smithing', station: 'anvil', level: 10, rung: 2, base: 12, inputs: { ironBar: 1 }, outputs: { pipes: 4 }, trial: 'bronze' },
