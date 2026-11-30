@@ -17,8 +17,8 @@ describe('Steel tier', () => {
     expect(nodeLock(s, nodeById('coal'))).toMatch(/Mining 20/);
     s.xp.smithing = 1e6;
     s.trials = ['bronze'];
-    expect(recipeLock(s, recipeById('smelt-steel'))).toMatch(/Blast Furnace/);
-    expect(toolCraftLock(s, 'pickaxe', 3)).toMatch(/Blast Furnace/);
+    expect(recipeLock(s, recipeById('smelt-steel'))).toMatch(/blast furnace/);
+    expect(toolCraftLock(s, 'pickaxe', 3)).toMatch(/blast furnace/);
     s.trials.push('iron');
     expect(recipeLock(s, recipeById('smelt-steel'))).toBeNull();
     expect(recipeLock(s, recipeById('gear-steel-weapon'))).toBeNull();

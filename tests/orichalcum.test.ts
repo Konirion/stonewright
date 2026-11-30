@@ -48,7 +48,7 @@ describe('Hollowcrown', () => {
     expect(AREAS.find((a) => a.rung === 8)?.name).toBe('Hollowcrown');
     expect(nodeLock(s, NODES.find((n) => n.id === 'ironwood')!)).toBeNull();
     s.projects = s.projects.filter((p) => p !== 'gorgeBridge');
-    expect(exploreLock(s, 8)).toMatch(/Gorge Bridge/);
+    expect(exploreLock(s, 8)).toMatch(/gorge bridge/);
     const e = enemyByArea(8);
     expect([e.name, e.level, e.hp, e.maxHit, e.drop, e.boss]).toEqual(['Moss troll', 75, 187, 11, 'trollFat', 'Old Mossback']);
     expect(recipeById('saw-ironwood').outputs.ironwoodPlanks).toBeCloseTo(0.8 ** 6, 9);

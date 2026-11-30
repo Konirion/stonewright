@@ -183,7 +183,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   crayfishPasty: { id: 'crayfishPasty', name: 'Crayfish Pasty', tab: 'cooking', icon: '🥟' },
   crayfishTart: { id: 'crayfishTart', name: 'Cloudberry Crayfish Tart', tab: 'cooking', icon: '🥧' },
   magmaCrystal: { id: 'magmaCrystal', name: 'Magma crystal', tab: 'attack', icon: '🔶' },
-  // Hollowcrown (rung 8, level 70): old forest past the Gorge Bridge. No new metal at 70.
+  // Hollowcrown (rung 8, level 70): old forest past the gorge bridge. No new metal at 70.
   ironwood: { id: 'ironwood', name: 'Ironwood logs', pool: 'timber', tab: 'woodcutting', icon: '🪵' },
   ironwoodPlanks: { id: 'ironwoodPlanks', name: 'Ironwood planks', tab: 'construction', icon: '🟫' },
   trollFat: { id: 'trollFat', name: 'Troll fat', tab: 'attack', icon: '🫙' },
@@ -235,7 +235,7 @@ export type FishToolId = 'net' | 'rod' | 'driftNet' | 'harpoon' | 'cageTrap' | '
 export interface NodeDef {
   id: string; name: string; skill: 'mining' | 'woodcutting' | 'fishing'; item: ItemId;
   level: number; rung: number; tool: ToolSlot | FishToolId;
-  /** A town project that must be built to reach this node (the River Bridge for the Saltreach). */
+  /** A town project that must be built to reach this node (the river bridge for the Saltreach). */
   project?: ProjectId;
   /** A building that must exist (the Dock for fishing). */
   building?: BuildingId;
@@ -268,7 +268,7 @@ export const NODES: NodeDef[] = [
   { id: 'titaniumOre', name: 'Cliff titanium lode', skill: 'mining', item: 'titaniumOre', level: 30, rung: 4, tool: 'pickaxe', project: 'bridge' },
   { id: 'softwood', name: 'Pine stand', skill: 'woodcutting', item: 'softwood', level: 1, rung: 1, tool: 'axe' },
   { id: 'hardwood', name: 'Oak grove', skill: 'woodcutting', item: 'hardwood', level: 20, rung: 3, tool: 'axe' },
-  // The Cobalt age: Bluewater Isle (area 5), reached by the Ferry. Rubies drop while mining tier-5 nodes from Mining 47.
+  // The Cobalt age: Bluewater Isle (area 5), reached by the ferry. Rubies drop while mining tier-5 nodes from Mining 47.
   { id: 'cobaltOre', name: 'Black-rock cobalt seam', skill: 'mining', item: 'cobaltOre', level: 40, rung: 5, tool: 'pickaxe', project: 'ferry' },
   { id: 'exotic', name: 'Teak forest', skill: 'woodcutting', item: 'exotic', level: 45, rung: 5, tool: 'axe', project: 'ferry' },
   // The Mithril age: Mistmere (area 6), over the High Pass.
@@ -600,36 +600,37 @@ export type ProjectId = 'foreman' | 'trophyHall' | 'marketHall' | 'smithy' | 'bl
 export interface ProjectDef { id: ProjectId; name: string; desc: string; crowns: number; items: Cost; construction: number; /** Another project that must come first. */ requires?: ProjectId; /** A tier trial that must be done first. */ trial?: MetalDef['id']; /** Something you must find by exploring first. */ discovery?: string; /** Leadership needed. */ leadership?: number; /** An age gate: building it finishes that metal's quest and opens the next age (design doc: Tiers, Age projects). */ gate?: MetalDef['id']; /** Smithing needed. */ smithing?: number; /** Outside the valley, an age project appears only once this area's outpost is built (2026-11-29). */ outpost?: number }
 export const PROJECTS: ProjectDef[] = [
   // Hirelings: with a foreman, a hireling told to make something gathers and makes everything it needs.
-  { id: 'foreman', name: "The Foreman's Office", desc: 'A foreman plans the work. A hireling told to make something now gathers and makes everything it needs, up to the stock you set.', crowns: 600, items: { planks: 60, bricks: 40, rivets: 40 }, construction: 5, leadership: 10 },
-  { id: 'trophyHall', name: 'Trophy Hall', desc: 'Display each full gear set you forge.', crowns: 1000, items: { planks: 40, stone: 80, bricks: 20 }, construction: 5 },
-  { id: 'marketHall', name: 'Market Hall', desc: 'Every morning one commission is a rush order: 1.5× reward, gone at evening.', crowns: 1500, items: { planks: 60, stone: 100, nails: 30, bricks: 40 }, construction: 10 },
+  { id: 'foreman', name: "The foreman's office", desc: 'A foreman plans the work. A hireling told to make something now gathers and makes everything it needs, up to the stock you set.', crowns: 600, items: { planks: 60, bricks: 40, rivets: 40 }, construction: 5, leadership: 10 },
+  { id: 'trophyHall', name: 'Trophy hall', desc: 'Display each full gear set you forge.', crowns: 1000, items: { planks: 40, stone: 80, bricks: 20 }, construction: 5 },
+  { id: 'marketHall', name: 'Market hall', desc: 'Every morning one commission is a rush order: 1.5× reward, gone at evening.', crowns: 1500, items: { planks: 60, stone: 100, nails: 30, bricks: 40 }, construction: 10 },
   // Age projects: each age opens with a big build from the current metal's bars and part (design doc: Tiers, Age projects).
-  { id: 'smithy', name: 'The Smithy', desc: 'A proper forge with a chimney, hot enough for iron. Opens the Iron age.', crowns: 0, items: { bronzeBar: 30, rivets: 40, planks: 60, bricks: 40, stone: 100 }, construction: 1, smithing: 8, gate: 'bronze' },
-  { id: 'blastFurnace', name: 'The Blast Furnace', desc: 'A tall coal-fired furnace for steel. Opens the Steel age.', crowns: 400, items: { ironBar: 40, nails: 80, planks: 60, bricks: 60 }, construction: 10, smithing: 18, gate: 'iron' },
-  { id: 'bridge', name: 'River Bridge', desc: 'Crosses the river and leaves the valley for the Saltreach, where titanium is. Opens the Titanium age.', crowns: 2000, items: { steelBar: 40, hinges: 60, hardPlanks: 80, stone: 200 }, construction: 15, smithing: 28, discovery: 'crossing', gate: 'steel' },
+  { id: 'smithy', name: 'The smithy', desc: 'A proper forge with a chimney, hot enough for iron. Opens the Iron age.', crowns: 0, items: { bronzeBar: 30, rivets: 40, planks: 60, bricks: 40, stone: 100 }, construction: 1, smithing: 8, gate: 'bronze' },
+  { id: 'blastFurnace', name: 'The blast furnace', desc: 'A tall coal-fired furnace for steel. Opens the Steel age.', crowns: 400, items: { ironBar: 40, nails: 80, planks: 60, bricks: 60 }, construction: 10, smithing: 18, gate: 'iron' },
+  { id: 'bridge', name: 'River bridge', desc: 'Crosses the river and leaves the valley for the Saltreach, where titanium is. Opens the Titanium age.', crowns: 2000, items: { steelBar: 40, hinges: 60, hardPlanks: 80, stone: 200 }, construction: 15, smithing: 28, discovery: 'crossing', gate: 'steel' },
   // Bluewater Isle: built from what the mainland has (no cobalt or teak, which are on the island).
-  { id: 'ferry', name: 'The Island Ferry', desc: 'A boat and a jetty on the Saltreach, out to Bluewater Isle, where cobalt is. Opens the Cobalt age.', crowns: 3000, items: { titaniumBar: 40, gears: 60, hardPlanks: 100, firebricks: 40 }, construction: 20, smithing: 38, discovery: 'island', gate: 'titanium', outpost: 4 },
+  { id: 'ferry', name: 'The island ferry', desc: 'A boat and a jetty on the Saltreach, out to Bluewater Isle, where cobalt is. Opens the Cobalt age.', crowns: 3000, items: { titaniumBar: 40, gears: 60, hardPlanks: 100, firebricks: 40 }, construction: 20, smithing: 38, discovery: 'island', gate: 'titanium', outpost: 4 },
   { id: 'bunkhouse', name: 'Bunkhouse', desc: 'Lodges hirelings 3 to 5. Opens hireling slot 3.', crowns: 3000, items: { hardPlanks: 40, hinges: 24, firebricks: 30, stone: 100 }, construction: 20 },
-  // Cobalt age: the Bunkhouse extension (teak planks and bearings) opens hireling slot 4.
+  // Cobalt age: the bunkhouse extension (teak planks and bearings) opens hireling slot 4.
   // Cobalt age: the way over the mountains to Mistmere, which opens the Mithril age.
   { id: 'highPass', name: 'Stabilise the High Pass', desc: 'Shore up the old track over the mountains above the valley head, the way to Mistmere.', crowns: 8000, items: { cobaltBar: 40, bearings: 60, hardPlanks: 120, firebricks: 60 }, construction: 30, smithing: 45, gate: 'cobalt', outpost: 5 },
   // Mithril age: the way up from Mistmere to the Ashen Steps. The Adamantine age itself comes in a later version.
   { id: 'ashRoad', name: 'The Ash Road', desc: 'Cut a cart road up the black ash terraces above Mistmere, toward the Ashen Steps.', crowns: 15000, items: { mithrilBar: 40, springs: 60, yewPlanks: 120, firebricks: 80 }, construction: 45, smithing: 55, gate: 'mithril', outpost: 6 },
   // Adamantine age, mid-way: the bridge over the ash gorge to Hollowcrown (area 8), a step of the age's quest.
-  { id: 'gorgeBridge', name: 'The Gorge Bridge', desc: 'A bridge of adamantine plates and yew over the ash gorge at the top of the Steps, the way on to Hollowcrown.', crowns: 25000, items: { adamantineBar: 40, plates: 60, yewPlanks: 160, firebricks: 100 }, construction: 55, smithing: 65, requires: 'ashRoad', trial: 'mithril', outpost: 7 },
+  { id: 'gorgeBridge', name: 'The gorge bridge', desc: 'A bridge of adamantine plates and yew over the ash gorge at the top of the Steps, the way on to Hollowcrown.', crowns: 25000, items: { adamantineBar: 40, plates: 60, yewPlanks: 160, firebricks: 100 }, construction: 55, smithing: 65, requires: 'ashRoad', trial: 'mithril', outpost: 7 },
   // Adamantine age's project: the old road through Hollowcrown, down to the ruins of Emberfall. Opens the Orichalcum age.
   { id: 'oldWay', name: 'Clear the Old Way', desc: 'Dig out the old paved road under the roots of Hollowcrown, down to the ruins of Emberfall by the sea.', crowns: 40000, items: { adamantineBar: 40, plates: 80, ironwoodPlanks: 120, firebricks: 120 }, construction: 65, smithing: 70, gate: 'adamantine', outpost: 8 },
   // Orichalcum age: the last project in this version. The old smiths' great forge, lit again.
   { id: 'oldForge', name: 'Relight the Old Forge', desc: 'Clear the great forge hall at Emberfall and light its furnace for the first time in a thousand years.', crowns: 60000, items: { orichalcumBar: 8, sigils: 40, guardianCore: 20, ironwoodPlanks: 200, firebricks: 200 }, construction: 75, smithing: 80, gate: 'orichalcum', outpost: 9 },
-  // Mithril age: the Bunkhouse's yew wing opens hireling slot 5 (with the Adamantine age and Leadership 70).
+  // Mithril age: the bunkhouse's yew wing opens hireling slot 5 (with the Adamantine age and Leadership 70).
   { id: 'bunkhouse3', name: 'Bunkhouse yew wing', desc: 'A long wing of yew bunks with a stove at each end. Opens hireling slot 5.', crowns: 12000, items: { yewPlanks: 60, springs: 30, firebricks: 60, exoticPlanks: 40 }, construction: 45, requires: 'bunkhouse2', trial: 'cobalt' },
   { id: 'bunkhouse2', name: 'Bunkhouse extension', desc: 'More bunks, built from teak. Opens hireling slot 4.', crowns: 6000, items: { exoticPlanks: 30, bearings: 30, firebricks: 40, hardPlanks: 60 }, construction: 25, requires: 'bunkhouse', trial: 'titanium' },
 ];
-/** The age project that opens the age after `metal` (its "trial"), for lock text: "Needs the Blast Furnace". */
+/** The age project that opens the age after `metal` (its "trial"), for lock text: "Needs the blast furnace". */
 export const ageProjectName = (metal: string): string => { const p = PROJECTS.find((x) => x.gate === metal); return p ? projectRef(p) : `the ${metal} age project`; };
-/** A project's name inside a sentence: "the Smithy", "the River Bridge", "the High Pass stabilised". */
-export const projectRef = (p: ProjectDef): string => (p.id === 'highPass' ? 'the High Pass stabilised' : p.id === 'oldWay' ? 'the Old Way cleared' : p.id === 'oldForge' ? 'the Old Forge relit' : p.name.startsWith('The ') ? `the ${p.name.slice(4)}` : `the ${p.name}`);
-/** Displaying a set in the Trophy Hall costs this many crowns, plus one of each piece. */
+/** A project's name inside a sentence: "the smithy", "the river bridge", "the High Pass stabilised". */
+export const projectRef = (p: ProjectDef): string => (p.id === 'highPass' ? 'the High Pass stabilised' : p.id === 'oldWay' ? 'the Old Way cleared' : p.id === 'oldForge' ? 'the Old Forge relit' : `the ${['ashRoad'].includes(p.id) ? p.name.slice(4) : lcFirstName(p.name.replace(/^The /, ''))}`);
+const lcFirstName = (n: string): string => n[0].toLowerCase() + n.slice(1);
+/** Displaying a set in the trophy hall costs this many crowns, plus one of each piece. */
 export const TROPHY_CROWNS = 1000;
 
 /** Inn: each level adds a commission slot (up to +6) and 6 minutes of offline time. */

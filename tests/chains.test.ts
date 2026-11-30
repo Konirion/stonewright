@@ -29,7 +29,7 @@ describe("The Foreman's Office", () => {
     s.bank = { planks: 60, bricks: 40, rivets: 40 };
     s.xp.construction = 1e6;
     expect(buildProject(s, 'foreman')).toMatch(/Leadership 10/);
-    expect(chainLock(s, 'make')).toMatch(/Foreman/);
+    expect(chainLock(s, 'make')).toMatch(/foreman/);
     expect(hirelingJobs(s).map((o) => o.id)).toContain('craft:smelt-bronze');
     s.leadership = 2500;
     expect(buildProject(s, 'foreman')).toBeNull();

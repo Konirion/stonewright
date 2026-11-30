@@ -27,21 +27,22 @@ export function nextGoal(): string | null {
   // Something new you could use, waiting to be found close to home.
   if (b.dock && !discovered(state, 'shrimp')) return 'Explore Kettle Hollow for somewhere to fish.';
   if (canFight(state) && !discovered(state, 'enemy:1')) return 'Explore Kettle Hollow for something to fight.';
-  if (!state.trials.includes('bronze')) return 'Build the Smithy (Town tab) to open the Iron age.';
+  if (!state.trials.includes('bronze')) return 'Build the smithy (Town tab) to open the Iron age.';
   if (state.stats.commissions === 0) return 'Someone in town wants your work. Deliver a commission.';
   if (state.inn < 1) return 'Build the Inn.';
   if (!state.hirelings.length) return 'Save some crowns. Someone may come asking for work.';
-  if (!state.trials.includes('iron')) return 'Build the Blast Furnace (Town tab) to open the Steel age.';
+  if (!state.trials.includes('iron')) return 'Build the blast furnace (Town tab) to open the Steel age.';
   if (!b.plot) return 'Build the Farm (Camp tab) and grow some crops.';
-  if (!state.trials.includes('steel')) return 'Build the River Bridge (Town tab) to leave the valley.';
+  // Name a project only once the Town tab shows it (Steel age: the crossing has to be found first).
+  if (!state.trials.includes('steel')) return discovered(state, 'crossing') ? 'Build the river bridge (Town tab) to leave the valley.' : 'Explore the Saltreach (tap Agility) for a way across the river.';
   if (!state.projects.includes('bridge')) return 'The Saltreach is across the river. The town needs a bridge.';
-  if (!state.trials.includes('titanium')) return state.outposts?.[4] ? 'Build the Island Ferry (Town tab) to open the Cobalt age.' : 'Build the Saltreach outpost (Town tab). The Island Ferry comes after it.';
+  if (!state.trials.includes('titanium')) return state.outposts?.[4] ? 'Build the island ferry (Town tab) to open the Cobalt age.' : (discovered(state, 'island') ? 'Build the Saltreach outpost (Town tab). The island ferry comes after it.' : 'Build the Saltreach outpost (Town tab), and keep exploring the coast.');
   if (!state.trials.includes('cobalt')) return !state.projects.includes('ferry') ? 'Explore the Saltreach: sailors say there is an island out past the reef.' : state.outposts?.[5] ? 'Stabilise the High Pass (Town tab).' : 'Mine cobalt on Bluewater Isle and build the Bluewater outpost (Town tab).';
   if (!state.trials.includes('mithril')) return !discovered(state, 'mithrilOre') ? 'Cross the High Pass and explore Mistmere. Bring food: it is a long way.' : state.outposts?.[6] ? 'Build the Ash Road (Town tab).' : 'Mine mithril at Mistmere and build the Mistmere outpost (Town tab).';
   if (!state.trials.includes('adamantine')) {
     if (!discovered(state, 'adamantineOre')) return 'Climb the Ash Road and explore the Ashen Steps. Bring plenty of food.';
     if (!state.outposts?.[7]) return 'Mine adamantine on the Ashen Steps and build the Ashen Steps outpost (Town tab).';
-    if (!state.projects.includes('gorgeBridge')) return 'Build the Gorge Bridge (Town tab) across to Hollowcrown.';
+    if (!state.projects.includes('gorgeBridge')) return 'Build the gorge bridge (Town tab) across to Hollowcrown.';
     if (!state.outposts?.[8]) return 'Explore Hollowcrown, chop ironwood and build the Hollowcrown outpost (Town tab).';
     return 'Clear the Old Way (Town tab) down to Emberfall.';
   }
@@ -110,7 +111,7 @@ export function jobTitle(): { title: string; phase: string } {
   if (j.kind === 'explore') {
     const [f, t] = exploredCount(state, j.area);
     if (foraging(state, j.area)) return { title: `Foraging ${areaPlace(j.area)}`, phase: j.area === 1 ? 'Berries and odds and ends' : 'Odds and ends' };
-    return { title: `Exploring ${areaTo(j.area)}`, phase: `${f} of ${t} found here` };
+    return { title: `Exploring ${areaTo(j.area)}`, phase: f === t ? 'Fully explored' : 'Looking for something new' };
   }
   if (j.kind === 'fight') {
     const e = enemyByArea(j.area);

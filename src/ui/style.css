@@ -458,3 +458,10 @@ body.sheet-open { overflow: hidden; }
 .tackle-dots i { width: 10px; height: 4px; border-radius: 2px; background: var(--line); }
 .tackle-dots i.gap { margin-left: 4px; }
 .tackle-dots i.on { background: var(--good); }
+
+/* Commissions: on phones "You have" gets its own line so the row stays narrow. */
+@media (max-width: 640px) {
+  .meta .have-sep { display: none; }
+  .meta .have { display: block; }
+  .meta .have::first-letter { text-transform: uppercase; }
+}

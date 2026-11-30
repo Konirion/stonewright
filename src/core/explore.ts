@@ -65,7 +65,7 @@ export const discoveryArea = (id: string): number => Number(Object.entries(DISCO
 /**
  * You only find what you could use: a spot once you have the level (and building) for it, hunting grounds once you
  * can fight there, the river crossing after the Steel trial and the island after Titanium. On the Saltreach,
- * everything past the crossing needs the River Bridge; Bluewater Isle needs the Ferry.
+ * everything past the crossing needs the river bridge; Bluewater Isle needs the ferry.
  */
 function reachable(s: GameState, area: number, d: Discovery): boolean {
   if (area === 4 && d.id !== 'crossing' && !s.projects.includes('bridge')) return false;
@@ -100,11 +100,11 @@ export function nextDiscovery(s: GameState, area: number): Discovery | null {
 export function exploreLock(s: GameState, area: number): string | null {
   if (area === 6 && !s.projects.includes('highPass')) return 'Needs the High Pass stabilised (Town tab)';
   if (area === 7 && !s.projects.includes('ashRoad')) return 'Needs the Ash Road (Town tab)';
-  if (area === 8 && !s.projects.includes('gorgeBridge')) return 'Needs the Gorge Bridge (Town tab)';
+  if (area === 8 && !s.projects.includes('gorgeBridge')) return 'Needs the gorge bridge (Town tab)';
   if (area === 9 && !s.projects.includes('oldWay')) return 'Needs the Old Way cleared (Town tab)';
   if (area > 1 && !openedFrom(s, area)) return 'Explore closer to home first';
-  if (area === 5 && !s.projects.includes('ferry')) return 'Needs the Ferry (Town tab)';
-  if (!nextDiscovery(s, area) && area === 4 && !s.projects.includes('bridge')) return 'Build the River Bridge to explore further';
+  if (area === 5 && !s.projects.includes('ferry')) return 'Needs the island ferry (Town tab)';
+  if (!nextDiscovery(s, area) && area === 4 && !s.projects.includes('bridge')) return 'Build the river bridge to explore further';
   if (expedition(s, area) && !rationFor(s)) return 'Bring food: outside the valley, each stretch takes one';
   return null; // with nothing new to find, exploring here is foraging
 }

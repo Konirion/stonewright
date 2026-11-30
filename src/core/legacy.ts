@@ -95,7 +95,7 @@ export const strongroomCost = (n: number): { crowns: number; items: Partial<Reco
 });
 export function strongroomLock(s: GameState): string | null {
   if (!hasHeirloom(s, 'strongroom')) return 'Needs the Strongroom deed (Legacy)';
-  if (!s.trials.includes('titanium')) return 'Needs the Island Ferry';
+  if (!s.trials.includes('titanium')) return 'Needs the island ferry';
   if (s.strongroom >= STRONGROOM_MAX) return 'As big as it gets';
   return null;
 }
@@ -137,8 +137,8 @@ const safeValue = (k: ItemId): number => { try { return itemValueSeconds(k); } c
 export const AGE_LEGACY: Record<string, number> = { bronze: 1, iron: 1, steel: 2, titanium: 3, cobalt: 6, mithril: 10, adamantine: 15, orichalcum: 20 };
 
 export function retireLock(s: GameState): string | null {
-  // From the Cobalt age (the Island Ferry built): about when the soft wall in the 40s bites (2026-11-29; was the Iron age).
-  if (!s.trials.includes('titanium') && s.legacy.retirements === 0) return 'Build the Island Ferry first'; // after a first retirement, earlier is fine
+  // From the Cobalt age (the island ferry built): about when the soft wall in the 40s bites (2026-11-29; was the Iron age).
+  if (!s.trials.includes('titanium') && s.legacy.retirements === 0) return 'Build the island ferry first'; // after a first retirement, earlier is fine
   return null;
 }
 

@@ -730,10 +730,10 @@ function spendForEnchant(s: GameState, pool: PoolId, tier: number): void {
 
 // ---------- Hireling chains ----------
 
-/** Chains need the Foreman's Office (a Leadership 10 project); the Kitchen hand also needs the Kitchen. */
+/** Chains need the foreman's office (a Leadership 10 project); the Kitchen hand also needs the Kitchen. */
 export function chainLock(s: GameState, chain: ChainId): string | null {
   const c = CHAINS.find((x) => x.id === chain)!;
-  if (!s.projects.includes('foreman')) return "Needs the Foreman's Office (Town tab)";
+  if (!s.projects.includes('foreman')) return "Needs the foreman's office (Town tab)";
   if (c.station && !s.buildings[c.station]) return `Needs the ${BUILDINGS.find((b) => b.id === c.station)!.name}`;
   return null;
 }

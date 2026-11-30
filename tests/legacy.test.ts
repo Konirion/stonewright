@@ -24,9 +24,9 @@ function midRun() {
 
 describe('Retirement', () => {
   it('opens in the Cobalt age and pays √(XP / 5,000) + more for later ages + diaries + 1 per 5 achievements', () => {
-    expect(retireLock(newGame(0))).toMatch(/Island Ferry/);
+    expect(retireLock(newGame(0))).toMatch(/island ferry/);
     const s = midRun();
-    expect(retireLock(s)).toMatch(/Island Ferry/); // two ages in: too early on a first run
+    expect(retireLock(s)).toMatch(/island ferry/); // two ages in: too early on a first run
     s.legacy.retirements = 1;
     expect(retireLock(s)).toBeNull(); // after a first retirement, any time
     s.legacy.retirements = 0;

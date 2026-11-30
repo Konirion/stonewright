@@ -44,7 +44,7 @@ export function renderCommissions(): string {
       const lock = deliverLock(state, c);
       const rc = rerollCost(c);
       return `<div class="row${c.rush ? ' rush' : ''}"><div><div class="name">${c.rush ? '<span class="badge">Rush · until evening</span> ' : ''}${ic(c.item)} ${c.qty} ${itemName(c.item, c.qty).toLowerCase()}</div>
-        <div class="meta">Pays ${fmt(c.reward)} crowns · you have ${fmt(have(state, c.item))}</div></div>
+        <div class="meta">Pays ${fmt(c.reward)} crowns<span class="have-sep"> · </span><span class="have">you have ${fmt(have(state, c.item))}</span></div></div>
         <div class="job-btns">${btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock })}${btn(`reroll:${c.id}`, `Reroll (${rc})`, { disabled: state.crowns < rc })}</div></div>`;
     }).join('')
     : '<p class="empty">The board is empty. New commissions are posted every morning and evening.</p>';
@@ -95,7 +95,7 @@ export function renderTown(): string {
   }).join('');
   let trophies = '';
   if (state.projects.includes('trophyHall')) {
-    trophies = '<div class="section-label">Trophy Hall</div>' + METALS.map((m) => {
+    trophies = '<div class="section-label">Trophy hall</div>' + METALS.map((m) => {
       if (state.trophies.includes(m.id)) return `<div class="row done"><div><div class="name">${gi('trophy')} ${m.name} set</div><div class="meta">On display.</div></div></div>`;
       const lock = trophyLock(state, m.id);
       return `<div class="row"><div><div class="name">${m.name} set</div><div class="meta">${fmt(TROPHY_CROWNS)} crowns and one of each ${m.name} piece</div>

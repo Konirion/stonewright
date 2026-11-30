@@ -26,7 +26,7 @@ const rich = (): GameState => {
 describe('Town projects', () => {
   it('need Construction, crowns and materials, and are built once', () => {
     const s = newGame(0);
-    expect(buildProject(s, 'bridge')).toMatch(/Blast Furnace/); // an age project waits for its age
+    expect(buildProject(s, 'bridge')).toMatch(/blast furnace/); // an age project waits for its age
     const r = rich();
     expect(buildProject(r, 'bridge')).toBeNull();
     expect(r.crowns).toBe(48_000 + 200); // the bridge finishes Coal and Fire, which pays 200
@@ -40,7 +40,7 @@ describe('Town projects', () => {
   it('the River Bridge opens the Titanium lode', () => {
     const s = rich();
     s.xp.mining = 1e7;
-    expect(nodeLock(s, nodeById('titaniumOre'))).toMatch(/River Bridge/);
+    expect(nodeLock(s, nodeById('titaniumOre'))).toMatch(/river bridge/);
     buildProject(s, 'bridge');
     s.tools.pickaxe = { tier: 3, plus: 0 };
     expect(nodeLock(s, nodeById('titaniumOre'))).toBeNull();
@@ -84,7 +84,7 @@ describe('Town projects', () => {
   it('the Trophy Hall takes a full set and 1,000 crowns per metal', () => {
     const s = rich();
     s.trials = ['bronze'];
-    expect(trophyLock(s, 'bronze')).toMatch(/Trophy Hall/);
+    expect(trophyLock(s, 'bronze')).toMatch(/trophy hall/);
     buildProject(s, 'trophyHall');
     expect(trophyLock(s, 'bronze')).toMatch(/missing weapon, body, shield, helm/);
     Object.assign(s.bank, { bronzeWeapon: 2, bronzeBody: 1, bronzeShield: 1, bronzeHelm: 1 });
@@ -103,8 +103,8 @@ describe('Titanium tier', () => {
     s.buildings = { furnace: true, anvil: true, sawpit: true };
     s.xp.smithing = 1e7;
     s.trials = ['bronze', 'iron'];
-    expect(recipeLock(s, recipeById('smelt-titanium'))).toMatch(/River Bridge/);
-    expect(toolCraftLock(s, 'pickaxe', 4)).toMatch(/River Bridge/);
+    expect(recipeLock(s, recipeById('smelt-titanium'))).toMatch(/river bridge/);
+    expect(toolCraftLock(s, 'pickaxe', 4)).toMatch(/river bridge/);
     s.trials.push('steel');
     expect(recipeLock(s, recipeById('smelt-titanium'))).toBeNull();
     const r = recipeById('smelt-titanium');

@@ -37,7 +37,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'angler', name: 'Angler', desc: 'Catch 500 fish', xp: 300, progress: (s) => [s.stats.fish, 500] },
   { id: 'chef', name: 'Chef', desc: 'Cook 250 dishes', xp: 300, progress: (s) => [s.stats.dishes, 250] },
   { id: 'pathfinder', name: 'Pathfinder', desc: 'Take 100 shortcuts', xp: 300, progress: (s) => [s.stats.shortcuts ?? 0, 100] },
-  { id: 'collector', name: 'Collector', desc: 'Display 3 gear sets in the Trophy Hall', xp: 1000, progress: (s) => [s.trophies.length, 3] },
+  { id: 'collector', name: 'Collector', desc: 'Display 3 gear sets in the trophy hall', xp: 1000, progress: (s) => [s.trophies.length, 3] },
   { id: 'townBuilder', name: 'Town Builder', desc: 'Finish all four town projects', xp: 2000, progress: (s) => [s.projects.length, 4] },
   { id: 'yearOne', name: 'Year One', desc: 'Reach Year 2 on the calendar', xp: 500, progress: (s) => [Math.floor(s.time / (1200 * 365)), 1] },
 ];
@@ -63,7 +63,7 @@ export const SLOTS: SlotDef[] = [
   { achievement: 'firstDeal', achievementName: 'First Deal', leadership: 2, fee: 400, inn: 1 },
   { achievement: 'trial-iron', achievementName: 'Steel age', leadership: 12, fee: 1000, inn: 3 },
   { achievement: 'trial-titanium', achievementName: 'Cobalt age', leadership: 30, fee: 3000, bunkhouse: 1 },
-  // Slot 4 (balance review 2026-11-28): the Cobalt trial and the Bunkhouse extension, instead of Journeyman and a Bunkhouse level that didn't exist.
+  // Slot 4 (balance review 2026-11-28): the Cobalt trial and the bunkhouse extension, instead of Journeyman and a Bunkhouse level that didn't exist.
   { achievement: 'trial-cobalt', achievementName: 'Mithril age', leadership: 50, fee: 12000, bunkhouse: 2 },
   { achievement: 'trial-mithril', achievementName: 'Adamantine age', leadership: 70, fee: 25000, bunkhouse: 3 },
 ];
@@ -178,7 +178,7 @@ export function hirelingJobs(s: GameState): { id: string; label: string; job: Jo
     out.push({ id: `gather:${n.id}`, label: `${verb} ${n.name.toLowerCase()}`, job: { kind: 'gather', node: n.id, phase: 'out', t: 0 } });
   }
   if (s.buildings.plot) out.push({ id: 'farm', label: 'Tend the farm', job: { kind: 'farm', t: 0 } });
-  // With the Foreman's Office, cooking and crafting jobs make the product from scratch: the hireling gathers and
+  // With the foreman's office, cooking and crafting jobs make the product from scratch: the hireling gathers and
   // makes whatever it needs. Before it, they work the one step you pick and stop when its inputs run out.
   const make = !chainLock(s, 'make');
   const mk = (item: ItemId, label: string): { id: string; label: string; job: Job } =>

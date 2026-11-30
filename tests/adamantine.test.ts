@@ -175,7 +175,7 @@ describe('The Ashen Steps quest, outpost and the Gorge Bridge', () => {
     expect(buildOutpost(s, 7)).toBeNull();
     expect(buildProject(s, 'gorgeBridge')).toBeNull();
     expect(s.trials).not.toContain('adamantine'); // the bridge is a step, not the age's project
-    expect(exploreLock(s, 8)).not.toMatch(/Gorge Bridge/);
+    expect(exploreLock(s, 8)).not.toMatch(/gorge bridge/);
     s.tally.ironwood = 200;
     expect(projectLock(s, 'oldWay')).toBe('Needs the Hollowcrown outpost (Town tab)');
     expect(buildOutpost(s, 8)).toBeNull();

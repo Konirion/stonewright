@@ -289,7 +289,7 @@ export function renderExplore(): string {
     const food = foods().reduce((n, f) => n + Math.floor(have(state, f)), 0);
     const trek = expedition(state, a) ? `<div class="meta">Outside the valley: each stretch eats one piece of food, the plainest first. You have ${fmt(food)}.</div>` : '';
     const found = DISCOVERIES[a].filter((d) => discovered(state, d.id)).map((d) => d.label).join(', ');
-    return `<div class="row${active === a ? ' active' : ''}${nc(`area:${a}`)}"><div><div class="name">${gi('compass')} ${areaName(a)}${nt(`area:${a}`)} <span class="meta">· ${f} of ${t} found</span></div>
+    return `<div class="row${active === a ? ' active' : ''}${nc(`area:${a}`)}"><div><div class="name">${gi('compass')} ${areaName(a)}${nt(`area:${a}`)}${f === t ? ' <span class="meta">· fully explored</span>' : !forage && !lock ? ' <span class="meta">· more to find</span>' : ''}</div>
       ${found ? `<div class="meta">Found ${found}.</div>` : ''}${trek}${forage ? `<div class="meta">Nothing new to find here yet. Foraging turns up ${a === 1 ? 'wild berries (food you can eat raw) and ' : ''}a little of what's lying about.</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active === a ? `<span class="meta">${forage ? 'Foraging' : 'Exploring'}</span>` : lock ? '' : btn(`explore:${a}`, forage ? 'Forage' : 'Explore', { primary: !forage })}</div>`;
   }).join('');

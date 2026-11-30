@@ -45,11 +45,11 @@ describe('Exploration', () => {
     expect(nextDiscovery(s, 4)?.id).toBe('crossing');
     s.discovered.push('crossing');
     expect(projectLock(s, 'bridge')).toBeNull();
-    expect(exploreLock(s, 4)).toMatch(/River Bridge/);
+    expect(exploreLock(s, 4)).toMatch(/river bridge/);
     s.projects.push('bridge');
     s.trials.push('steel');
     expect(nextDiscovery(s, 4)?.id).toBe('titaniumOre');
-    expect(exploreLock(s, 5)).toMatch(/Ferry/);
+    expect(exploreLock(s, 5)).toMatch(/ferry/);
     expect(DISCOVERIES[5].map((d) => d.id)).toContain('cobaltOre');
   });
 

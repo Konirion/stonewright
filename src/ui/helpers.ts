@@ -10,7 +10,7 @@ import { state, ui } from './store';
 // ---------- Layout helpers ----------
 
 /** Every unlocked entry, plus only the first locked one: the next thing to reach for, not the whole map. */
-/** "Needs the River Bridge" → "needs the River Bridge": lower-case the first letter only, so names keep their capitals. */
+/** "Needs the river bridge" → "needs the river bridge": lower-case the first letter only, so names keep their capitals. */
 export const lcFirst = (t: string): string => t[0].toLowerCase() + t.slice(1);
 
 export function nextLockedOnly<T>(items: T[], locked: (x: T) => boolean): T[] {

@@ -22,7 +22,7 @@ describe('Cobalt age', () => {
     const s = smith();
     s.bank = { cobaltOre: 100, coal: 100 };
     s.trials = ['bronze', 'iron', 'steel'];
-    expect(recipeLock(s, recipeById('smelt-cobalt'))).toMatch(/Island Ferry/);
+    expect(recipeLock(s, recipeById('smelt-cobalt'))).toMatch(/island ferry/);
     s.trials.push('titanium');
     setJob(s, { kind: 'craft', recipe: 'smelt-cobalt', t: 0 });
     tick(s, 16 * 12 * 1.2 ** 4 + 1);

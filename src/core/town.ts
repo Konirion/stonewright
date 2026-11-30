@@ -123,7 +123,7 @@ export function refreshBoard(s: GameState, idx: number): void {
     const same = list.find((x) => x.item === pick);
     if (same) { same.qty += c.qty; same.reward += c.reward; } else list.push(c);
   }
-  // Market Hall: the morning posting carries one rush order.
+  // market hall: the morning posting carries one rush order.
   if (s.projects.includes('marketHall') && idx % 2 === 0 && list.length) {
     const c = list[Math.floor(r() * list.length)];
     c.rush = true;
@@ -185,7 +185,7 @@ export function deliver(s: GameState, id: number): string | null {
 /**
  * Market stall. A trader never touches the board: each in-game day they may sell goods from your sell list worth up
  * to a day of their own work (hireling rate × one day, in seconds of work), one whole item at a time, most valuable
- * first, at plain value (no commission premium). They keep 40%, or 30% once the Market Hall is built. Unused budget
+ * first, at plain value (no commission premium). They keep 40%, or 30% once the market hall is built. Unused budget
  * carries over, up to 5 days or the most valuable listed item, so a big item sells every few days.
  * Because the budget is work time, it scales with Leadership (and Mentors later), never with the tier of the goods.
  */
@@ -232,7 +232,7 @@ export function toggleSell(s: GameState, item: ItemId): void {
   s.sellList = s.sellList.includes(item) ? s.sellList.filter((x) => x !== item) : [...s.sellList, item];
 }
 
-// ---------- Town projects and the Trophy Hall ----------
+// ---------- Town projects and the trophy hall ----------
 
 export const projectById = (id: ProjectId) => PROJECTS.find((p) => p.id === id)!;
 
@@ -278,7 +278,7 @@ export function buildProject(s: GameState, id: ProjectId): string | null {
 /** Roads: a levelled town build (Cobalt age), -1% trip time per level for you and your hirelings. */
 export function roadLock(s: GameState): string | null {
   if (s.roads >= ROADS_MAX) return 'Every road is paved';
-  if (!s.trials.includes('titanium')) return 'Needs the Island Ferry (roads need cobalt bearings)';
+  if (!s.trials.includes('titanium')) return 'Needs the island ferry (roads need cobalt bearings)';
   if (level(s, 'construction') < ROADS_CONSTRUCTION) return `Needs Construction ${ROADS_CONSTRUCTION}`;
   return null;
 }
@@ -298,7 +298,7 @@ export function buildRoad(s: GameState): string | null {
 
 /** Display a metal's full set: one of each piece and some crowns. */
 export function trophyLock(s: GameState, metal: string): string | null {
-  if (!s.projects.includes('trophyHall')) return 'Needs the Trophy Hall';
+  if (!s.projects.includes('trophyHall')) return 'Needs the trophy hall';
   if (s.trophies.includes(metal)) return 'On display';
   const missing = GEAR_PIECES.filter((p) => have(s, gearItem(metal as 'bronze', p.slot)) < 1);
   if (missing.length) return `Needs one of each piece (missing ${missing.map((p) => p.slot.toLowerCase()).join(', ')})`;
@@ -312,7 +312,7 @@ export function displayTrophy(s: GameState, metal: string): string | null {
   s.crowns -= TROPHY_CROWNS;
   for (const p of GEAR_PIECES) pay(s, { [gearItem(metal as 'bronze', p.slot)]: 1 });
   s.trophies.push(metal);
-  log(s, `The ${METALS.find((m) => m.id === metal)!.name} set now stands in the Trophy Hall.`);
+  log(s, `The ${METALS.find((m) => m.id === metal)!.name} set now stands in the trophy hall.`);
   checkAchievements(s);
   return null;
 }

@@ -137,7 +137,7 @@ export function outpostLock(s: GameState, area: number): string | null {
   const o = outpostDef(area);
   if (!o) return 'No outpost here';
   if (outpostAt(s, area)) return 'Built';
-  if (!s.projects.includes(o.requires)) return o.requires === 'ferry' ? 'Needs the Ferry' : o.requires === 'highPass' ? 'Needs the High Pass stabilised' : o.requires === 'ashRoad' ? 'Needs the Ash Road' : o.requires === 'gorgeBridge' ? 'Needs the Gorge Bridge' : o.requires === 'oldWay' ? 'Needs the Old Way cleared' : 'Needs the River Bridge';
+  if (!s.projects.includes(o.requires)) return o.requires === 'ferry' ? 'Needs the island ferry' : o.requires === 'highPass' ? 'Needs the High Pass stabilised' : o.requires === 'ashRoad' ? 'Needs the Ash Road' : o.requires === 'gorgeBridge' ? 'Needs the gorge bridge' : o.requires === 'oldWay' ? 'Needs the Old Way cleared' : 'Needs the river bridge';
   if (level(s, 'construction') < o.construction) return `Needs Construction ${o.construction}`;
   return null;
 }

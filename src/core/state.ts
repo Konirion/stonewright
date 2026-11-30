@@ -26,7 +26,7 @@ export type Job =
 /** A farm bed: its chosen crop, when it was planted (game seconds) and how many items are left to harvest. */
 export interface Bed { crop: ItemId; plantedAt: number | null; left: number; /** The crop to sow next, picked while this one grows. */ next?: ItemId; /** A hireling's plot: only they tend it, and they pick its crop. */ owner?: number }
 
-export interface Commission { id: number; item: ItemId; qty: number; reward: number; /** Market Hall rush order: 1.5× reward, gone at evening. */ rush?: boolean }
+export interface Commission { id: number; item: ItemId; qty: number; reward: number; /** Market hall rush order: 1.5× reward, gone at evening. */ rush?: boolean }
 
 export interface Hireling {
   /** Hours of work done (their own level comes from this; Hirelings: experience). */
@@ -134,7 +134,7 @@ export interface GameState {
   stats: Stats;
   /** Town projects built. */
   projects: ProjectId[];
-  /** Metals whose full gear set is displayed in the Trophy Hall. */
+  /** Metals whose full gear set is displayed in the trophy hall. */
   trophies: string[];
   /** Items a trader may sell. */
   sellList: ItemId[];
@@ -367,7 +367,7 @@ export function deserialize(raw: string): GameState | null {
       // Saves from before the Journal: start the tally from what's in the Storehouse, so quests don't start from zero.
       tally: data.tally ?? Object.fromEntries(Object.entries(migrateBank(data.bank ?? {})).map(([k, v]) => [k, Math.floor(v as number)])),
     };
-    // Saves with a chain running from before the Foreman's Office: they keep it, so the office counts as built.
+    // Saves with a chain running from before the foreman's office: they keep it, so the office counts as built.
     if ((data.hirelings ?? []).some((h: any) => h.job?.kind === 'chain') && !out.projects.includes('foreman')) out.projects = [...out.projects, 'foreman'];
     // Saves from before exploration: count everything already reached as found.
     if (!data.discovered) out.discovered = migrateDiscoveries(out, (k) => levelFromXp(out.xp[k as SkillId] ?? 0), NODES);
