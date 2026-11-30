@@ -67,6 +67,8 @@ export interface Stats {
   frenzies?: number;
   /** Raw items lost to full storehouses, by pool. */
   lostByPool?: Partial<Record<PoolId, number>>;
+  /** The same, by item, for the away summary's "Didn't fit" line. */
+  lostByItem?: Partial<Record<ItemId, number>>;
   shortcuts?: number;
 }
 

@@ -2,7 +2,7 @@
 import { choice } from './choice';
 import { ic, gi } from './icons';
 import { hirelingOutput } from '../core/skillinfo';
-import { HANDCART, CHAINS, DISHES, ITEMS, itemName, ItemId, RECIPES, SKILLS, OXCART } from '../core/data';
+import { GEAR_TARGET, HANDCART, CHAINS, DISHES, ITEMS, itemName, ItemId, RECIPES, SKILLS, OXCART } from '../core/data';
 import { freeCarts, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, HIRELING_CARRY, nodeById, recipeById } from '../core/engine';
 import { SLOTS, dailyWage, wageTier, mealFor, hireLock, hirelingJobs, jobId, queuedJob, slotGates } from '../core/hirelings';
 import { GameState } from '../core/state';
@@ -72,6 +72,16 @@ export function jobTitleFor(j: NonNullable<GameState['job']>): string {
   return 'their job';
 }
 
+/** How much a make job makes: keep going (the default), or stop at a stock you pick. Gear stops are smaller. */
+function stopPicker(h: GameState['hirelings'][number], item: ItemId): string {
+  const gear = makeTarget(item) === GEAR_TARGET;
+  const stops = gear ? [5, 10, 25, 50, 100] : [50, 100, 250, 500, 1000, 2500];
+  if (h.chainTarget !== undefined && !stops.includes(h.chainTarget)) stops.push(h.chainTarget);
+  const opts = [{ value: '', label: 'Keep going', note: 'Until something it needs runs out' },
+    ...stops.sort((a, b) => a - b).map((n) => ({ value: String(n), label: `Stop at ${fmt(n)}`, note: `${fmt(n)} ${itemName(item, n).toLowerCase()} in the Storehouse`, icon: ic(item) }))];
+  return `<div class="assign">Amount ${choice(`stop:${h.id}`, `How much ${h.name.split(' ')[0]} makes`, h.chainTarget === undefined ? '' : String(h.chainTarget), opts, (v) => { h.chainTarget = v === '' ? undefined : Number(v); })}</div>`;
+}
+
 export function renderHirelings(): string {
   const wage = dailyWage(state);
   const jobs = hirelingJobs(state);
@@ -88,7 +98,7 @@ export function renderHirelings(): string {
       <div class="bar"><i style="width:${Math.round(hirelingLevelProgress(h) * 100)}%"></i></div>
       <div class="meta">${details}</div><div class="meta">${h.name.split(' ')[0]} ${h.story}.</div>
       <div class="assign">Job ${pick}</div>${plotsPicker(h)}
-      ${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? (() => { const item = h.job.item; const cur = h.chainTarget ?? makeTarget(item); const opts = [...new Set([5, 10, 25, 50, 100, 200, 400, 800, cur])].sort((a, b) => a - b); return `<div class="assign">Stop at ${choice(`stop:${h.id}`, `${h.name.split(' ')[0]} stops at`, String(cur), opts.map((n) => ({ value: String(n), label: `${n} ${itemName(item, n).toLowerCase()}`, icon: ic(item) })), (v) => { h.chainTarget = Number(v); })}</div>`; })() : ''}</div>
+      ${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}</div>
       <div class="job-btns">${state.carts > 0 ? hirelingHasCart(state, state.hirelings.indexOf(h)) ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : ''}
       ${h.unpaid ? btn(`paynow:${h.id}`, `Pay ${dailyWage(state, !!mealFor(state), wageTier(h))}`, { disabled: state.crowns < dailyWage(state, !!mealFor(state), wageTier(h)), primary: state.crowns >= dailyWage(state, !!mealFor(state), wageTier(h)) }) : ''}</div></div>`;
   }).join('');

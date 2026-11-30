@@ -6,11 +6,11 @@ import { jobRunway, type Runway } from '../core/forecast';
 import { outpostAt } from '../core/outposts';
 import { HANDCART, ENCHANT_TARGETS, BUFFS, BuffId, RINGS, BUILDINGS, Cost, ITEMS, itemName, ItemId, PACKS, SKILLS } from '../core/data';
 import { youHaveCart, gatherTime, gatherYield, have, tripFor, level, nodeById, packCapacity, packCount, recipeById } from '../core/engine';
-import { calendar, catchUp, offlineLimit } from '../core/town';
+import { calendar, catchUp, itemValueSeconds, offlineLimit } from '../core/town';
 import { EVENTS, SEASON_TEXT, eventOn, researched, season } from '../core/journal';
 import { areaPlace, areaTo, discovered, exploredCount, foraging } from '../core/explore';
 import { canFight, foeOf, enemyByArea, foodIn, maxHp } from '../core/combat';
-import { PHASE_ICON, btn, dur, fmt, hrs, ordered } from './helpers';
+import { PHASE_ICON, POOL_ROWS, btn, dur, fmt, hrs, ordered } from './helpers';
 
 import { POOL_NAMES, setBanner, state, ui } from './store';
 import { crewStatus } from './tab-crew';
@@ -50,27 +50,47 @@ export function nextGoal(): string | null {
   return null;
 }
 export function offlineCatchUp(now = Date.now()): void {
-  const before = { crowns: state.crowns, lost: state.lostToCap, altar: state.altarItems, bank: { ...state.bank }, lv: Object.fromEntries(SKILLS.map((s) => [s.id, level(state, s.id)])) };
+  const before = { crowns: state.crowns, altar: state.altarItems, bank: { ...state.bank }, lost: { ...(state.stats.lostByItem ?? {}) }, lv: Object.fromEntries(SKILLS.map((s) => [s.id, level(state, s.id)])) };
   const awayS = (now - state.lastTick) / 1000;
   const sim = catchUp(state, now);
   if (sim < 60) return;
-  const gains = (Object.keys(ITEMS) as ItemId[])
+  setBanner(awaySummary(before, awayS, sim));
+}
+
+/** How many gains "Made" names before "and N more". */
+const AWAY_MADE = 5;
+/** An item's worth for ranking gains; items with no price (gems, drops) count by number alone. */
+const worth = (k: ItemId): number => { try { return itemValueSeconds(k); } catch { return 1; } };
+
+/** The "While you were away" banner: levels, the most valuable things made, crowns, what ran out and what didn't fit. */
+export function awaySummary(before: { crowns: number; altar: number; bank: Partial<Record<ItemId, number>>; lost: Partial<Record<ItemId, number>>; lv: Record<string, number> }, awayS: number, sim: number): string {
+  const changes = (Object.keys(ITEMS) as ItemId[])
     .map((k) => [k, have(state, k) - (before.bank[k] ?? 0)] as const)
-    .filter(([, d]) => Math.abs(d) >= 1)
-    .map(([k, d]) => `${d > 0 ? '+' : ''}${fmt(d)} ${itemName(k, Math.abs(Math.floor(d))).toLowerCase()}`);
+    .filter(([, d]) => Math.abs(d) >= 1);
+  const count = (k: ItemId, d: number) => `${fmt(Math.abs(d))} ${itemName(k, Math.abs(Math.floor(d))).toLowerCase()}`;
+  const made = changes.filter(([, d]) => d > 0).sort((a, b) => b[1] * worth(b[0]) - a[1] * worth(a[0]));
+  const ranOut = changes.filter(([k, d]) => d < 0 && have(state, k) < 1).map(([k]) => itemName(k, 2).toLowerCase());
+  const lost = (Object.entries(state.stats.lostByItem ?? {}) as [ItemId, number][])
+    .map(([k, n]) => [k, n - (before.lost[k] ?? 0)] as const).filter(([, n]) => n >= 1).sort((a, b) => b[1] - a[1]);
   const lvls = SKILLS.filter((s) => level(state, s.id) > before.lv[s.id]).map((s) => `${s.name} ${level(state, s.id)}`);
   const capped = awayS > offlineLimit(state) ? ` (away ${dur(awayS)}, the offline limit is ${dur(offlineLimit(state))})` : '';
-  const lost = state.lostToCap - before.lost;
-  const body = [
-    ...lvls.map((l) => `Reached ${l}.`),
-    gains.length ? gains.join(', ') + '.' : 'Nothing changed.',
-    lost >= 1 ? `${fmt(lost)} items didn't fit in the storehouse.` : '',
-    state.altarItems - before.altar >= 1 ? `The altar drew in ${fmt(state.altarItems - before.altar)} more.` : '',
-    Math.abs(state.crowns - before.crowns) >= 1
-      ? `Crowns ${state.crowns >= before.crowns ? '+' : ''}${fmt(state.crowns - before.crowns)} (taproom, traders and wages).` : '',
-    state.board.unlocked ? 'The commission board has new orders.' : '',
-  ].join(' ');
-  setBanner(`<div class="banner"><div><h3>While you were away: ${dur(sim)}${capped}</h3><p>${body}</p></div><button data-act="dismiss">OK</button></div>`);
+  const crowns = state.crowns - before.crowns;
+  const pool = (k: ItemId) => { const p = ITEMS[k].pool; const row = p && POOL_ROWS.find(([id]) => id === p); return row ? ` (the ${row[1].toLowerCase()} are full)` : ''; };
+  const altar = state.altarItems - before.altar;
+  const also = [altar >= 1 ? `The altar drew in ${fmt(altar)} more.` : '', state.board.unlocked ? 'The commission board has new orders.' : ''].filter(Boolean).join(' ');
+  // Each kind of change gets a small heading of its own; a section with nothing to say is left out.
+  const sections: [string, string][] = ([
+    ['Levels', lvls.length ? `${lvls.length > 1 ? `${lvls.slice(0, -1).join(', ')} and ${lvls[lvls.length - 1]}` : lvls[0]}` : ''],
+    ['Crowns', Math.abs(crowns) >= 1 ? `${crowns >= 0 ? '+' : '−'}${fmt(Math.abs(crowns))} from the taproom, traders and wages` : ''],
+    ['Made', made.length ? `${made.slice(0, AWAY_MADE).map(([k, d]) => `+${count(k, d)}`).join(', ')}${made.length > AWAY_MADE ? `, and ${made.length - AWAY_MADE} more` : ''}` : ''],
+    ['Ran out', ranOut.join(', ')],
+    ["Didn't fit", lost.length ? `${lost.slice(0, 3).map(([k, n]) => `${count(k, n)}${pool(k)}`).join(', ')}${lost.length > 3 ? `, and ${lost.length - 3} more` : ''}` : ''],
+    ['Also', also],
+  ] as [string, string][]).filter(([, body]) => body);
+  if (!sections.length) sections.push(['Nothing changed', 'Your jobs had nothing to do while you were away.']);
+  const all = changes.length ? `<details class="away-all"><summary>Everything that changed</summary><ul>${changes.map(([k, d]) => `<li>${d > 0 ? '+' : '−'}${count(k, d)}</li>`).join('')}</ul></details>` : '';
+  // A window over everything else, closed with OK or by tapping outside it.
+  return `<button class="away-back" data-act="dismiss" aria-label="Close" tabindex="-1"></button><div class="away" role="dialog" aria-modal="true" aria-labelledby="away-h"><h3 id="away-h">While you were away: ${dur(sim)}${capped}</h3>${sections.map(([h, body]) => `<section class="away-sec"><h4>${h}</h4><p>${body[0].toUpperCase()}${body.slice(1)}</p></section>`).join('')}${all}<div class="away-ok"><button class="primary" data-act="dismiss">OK</button></div></div>`;
 }
 // ---------- Panels ----------
 

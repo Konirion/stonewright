@@ -43,7 +43,7 @@ export function renderJournal(): string {
   }).join('') + (locked.length ? `<div class="row unknown"><div><div class="name">${gi('unknown')} More to learn</div><div class="lock">Next: ${locked[0].gate.label}</div></div></div>` : '')
     + (studied.length ? section('studied', `Studied (${studied.length})`, studied.map((r) => `<div class="row done"><div><div class="name">${gi('book')} ${r.name}</div><div class="meta">${r.desc}</div></div></div>`).join(''), false) : '');
   const secrets = state.secrets.length
-    ? `<div class="section-label">Secrets (${state.secrets.length} found)</div>${state.secrets.map((id) => `<div class="row done"><div><div class="name">${gi('sparkle')} ${SECRETS[id].name}${(state.tally[`secret:${id}`] ?? 1) > 1 ? ` ×${state.tally[`secret:${id}`]}` : ''}</div><div class="meta">${SECRETS[id].text}</div></div></div>`).join('')}`
+    ? `<div class="section-label">Secrets (${state.secrets.length} found)</div>${state.secrets.map((id) => `<div class="row done"><div><div class="name">${gi('sparkle')} ${SECRETS[id].name}${(state.tally[`secret:${id}`] ?? 1) > 1 ? ` <span class="meta">· seen ${fmt(state.tally[`secret:${id}`]!)} times</span>` : ''}</div><div class="meta">${SECRETS[id].text}</div></div></div>`).join('')}`
     : '';
   // One section at a time, each on its own tab. On phones the log is a tab too (on wider screens it has its own panel).
   const phone = window.matchMedia('(max-width: 640px)').matches;

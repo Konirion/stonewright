@@ -43,9 +43,10 @@ describe("The Foreman's Office", () => {
 });
 
 describe('Make jobs', () => {
-  it('planks: chops, saws, and stops at 200', () => {
+  it('planks: chops, saws, and stops at 200 when told to', () => {
     const s = base();
     expect(assign(s, 1, 'chain:make:planks')).toBeNull();
+    s.hirelings[0].chainTarget = 200;
     advance(s, 24 * HOUR);
     expect(have(s, 'planks')).toBeGreaterThanOrEqual(200);
     expect(have(s, 'planks')).toBeLessThan(202);
@@ -63,9 +64,19 @@ describe('Make jobs', () => {
     expect(s.hirelings[0].job?.kind).toBe('chain');
   });
 
+  it('keeps going by default: no stop value, no waiting', () => {
+    const s = base();
+    expect(assign(s, 1, 'chain:make:planks')).toBeNull();
+    expect(s.hirelings[0].chainTarget).toBeUndefined();
+    advance(s, 24 * HOUR);
+    expect(have(s, 'planks')).toBeGreaterThan(400);
+    expect(s.hirelings[0].step).not.toBeNull();
+  });
+
   it('a finished product: ore to bars to a sword, stopping at 5', () => {
     const s = base();
     expect(assign(s, 1, 'chain:make:bronzeWeapon')).toBeNull();
+    s.hirelings[0].chainTarget = 5;
     advance(s, 24 * HOUR);
     expect(have(s, 'bronzeWeapon')).toBe(5);
     expect(s.hirelings[0].step).toBeNull();

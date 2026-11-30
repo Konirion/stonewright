@@ -324,6 +324,7 @@ function overflow(s: GameState, item: ItemId, n: number): number {
   if (!target || tier < 1 || tier > magicTier(s)) {
     const pool = ITEMS[item].pool;
     if (pool) (s.stats.lostByPool ??= {})[pool] = (s.stats.lostByPool[pool] ?? 0) + n;
+    (s.stats.lostByItem ??= {})[item] = (s.stats.lostByItem[item] ?? 0) + n;
     return n;
   }
   s.enchant[target] = (s.enchant[target] ?? 0) + (n * altarEfficiency(s.altarLevel) / ENCHANT_ITEMS) * 1.2 ** (tier - 1);
@@ -798,7 +799,8 @@ const craftStep = (recipe: string, item: ItemId, qty: number): Step => ({ job: {
 /** The next step of a chain: whatever is short, nearest the finished good first. Null means nothing to do. */
 export function chooseChainStep(s: GameState, job: Extract<Job, { kind: 'chain' }>, stockTarget?: number, owner?: number): Step | null {
   if (chainLock(s, job.chain)) return null;
-  if (job.chain === 'make') return job.item ? planMake(s, job.item, stockTarget ?? makeTarget(job.item), 0, owner) : null;
+  // No stop value means keep going until something runs out (changed 2026-11-30: hirelings are meant to be left alone).
+  if (job.chain === 'make') return job.item ? planMake(s, job.item, stockTarget ?? Infinity, 0, owner) : null;
   // Kitchen hand: crops, then fish, then whichever dish is lowest.
   const target = kitchenTarget(s);
   const dishes = DISHES.filter((d) => d.station !== 'firepit' && !cookLock(s, d)); // meals: grilled fish isn't one
