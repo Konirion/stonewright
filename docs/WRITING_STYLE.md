@@ -16,7 +16,7 @@ Applies to everything a player reads: log lines, hints, quest text, descriptions
 8. **Mechanics stay a little hidden.** Log lines and hints don't quote numbers. Research, diaries, heirlooms and season notes state their effect once, plainly, with the number: "Fishing is 3% faster."
 9. **Help text is an instruction.** Verb first, name the place in brackets: "Build the Dock (Camp tab) to start Fishing."
 10. **Exclamation marks** only for level-ups, boss kills and rare drops.
-11. **British spelling** (Defence, travelling, colour). Sentence case everywhere. Places, people and buildings keep their capitals (Kettle Hollow, Mara, the Furnace), except in the short status line under the current job, where buildings are lowercase ("At the plot", "At the furnace"). Item names are lowercase inside a sentence ("Mara is excited to eat crispy shrimp hash for a change", "Delivered 20 iron nails") and capitalised only where they stand alone as a label, title or list entry. With a number in front, use the right form for the count (`itemName` in data.ts): "4 bronze bars", "1 softwood log", "20 clay".
+11. **British spelling** (Defence, travelling, colour). Sentence case everywhere. Places, people and buildings keep their capitals (Kettle Hollow, Mara, the Furnace), except in the short status line under the current job, where buildings are lowercase ("At the plot", "At the furnace"). Item names are lowercase inside a sentence ("Mara is excited to eat crispy shrimp hash for a change", "Delivered 20 iron nails") and capitalised only where they stand alone as a label, title or list entry. With a number in front, use the right form for the count (`itemName` in data.ts): "4 bronze bars", "1 softwood log", "20 clay". Times of day are lowercase inside a sentence ("paid each morning", "bites best at night") and capitalised only as the clock's label.
 
 ## Shapes
 
@@ -28,7 +28,7 @@ Applies to everything a player reads: log lines, hints, quest text, descriptions
 | Quest intro | Who wants what, and where to start. | The hill farmers will buy nails, and there's iron in the Greyback Hills. |
 | Quest outro | What happened, then the next lead. | Sailors talk about an island past the reef with blue rock in its cliffs. |
 | Research, diary | What it is. The effect. | A merchant's ledger. Commissions pay 3% more. |
-| Help text | Instruction, then the one fact you need. | Hirelings take one job each and are paid each Morning. |
+| Help text | Instruction, then the one fact you need. | Hirelings take one job each and are paid each morning. |
 | Hireling story | One plain fact about their past. | used to chop wood for the Inn |
 
 ## Words to avoid

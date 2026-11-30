@@ -30,7 +30,7 @@ export function calendar(time: number): CalendarDate {
   };
 }
 
-/** The board refreshes twice a day: at the start of Morning and of Evening. */
+/** The board refreshes twice a day: at the start of morning and of evening. */
 export const REFRESH_S = DAY_S / 2;
 export const refreshIndex = (time: number): number => Math.floor(time / REFRESH_S);
 export const secondsToRefresh = (time: number): number => REFRESH_S - (time % REFRESH_S);
@@ -67,7 +67,8 @@ export function itemValueSeconds(item: ItemId): number {
     v = itemValueSeconds(dish.fish) / foodPerFish(fish.rung) + (dish.crop ? itemValueSeconds(dish.crop) : 0) + itemValueSeconds('softwood')
       + actionTime(BASE_ACTION.cooking, rungForLevel(dish.level));
   } else if (item === 'sapphire' || item === 'ruby' || item === 'diamond') {
-    // Gems: about 40 mining actions at their tier per find (1 in 40, pity at 80).
+    // Gems: priced at 40 mining actions at their tier. Finds became 1 in 400 on 2026-11-30, but the price stayed,
+    // because pricing them at 400 actions would double what Cobalt-and-up gear pays on commissions.
     v = 40 * actionTime(BASE_ACTION.gather, item === 'diamond' ? 7 : item === 'ruby' ? 5 : 3) / PRICE_EFFICIENCY;
   } else {
     const r = RECIPES.find((x) => (x.outputs[item] ?? 0) > 0);
@@ -122,7 +123,7 @@ export function refreshBoard(s: GameState, idx: number): void {
     const same = list.find((x) => x.item === pick);
     if (same) { same.qty += c.qty; same.reward += c.reward; } else list.push(c);
   }
-  // Market Hall: the Morning posting carries one rush order.
+  // Market Hall: the morning posting carries one rush order.
   if (s.projects.includes('marketHall') && idx % 2 === 0 && list.length) {
     const c = list[Math.floor(r() * list.length)];
     c.rush = true;
@@ -351,7 +352,7 @@ export function upgradeInn(s: GameState): string | null {
 
 /**
  * Advance everything by dt seconds: jobs, the clock, the board, wages, applicants and achievements.
- * Steps stop at every Morning and Evening so long catch-ups pay wages and post boards in order.
+ * Steps stop at every morning and evening so long catch-ups pay wages and post boards in order.
  */
 export function advance(s: GameState, dt: number): void {
   let guard = 0;
@@ -366,7 +367,7 @@ export function advance(s: GameState, dt: number): void {
     if (s.board.unlocked && idx !== s.board.refreshIdx) refreshBoard(s, idx);
     const day = Math.floor((s.time + 1e-6) / DAY_S);
     if (day > s.wageDay) {
-      // Each Morning: traders sell from the fresh board, the taproom pays out, then wages are due.
+      // Each morning: traders sell from the fresh board, the taproom pays out, then wages are due.
       for (let d = s.wageDay; d < day; d++) {
         runTraders(s);
         s.crowns += taproomIncome(s) * (eventOn(s, 'caravan') ? 2 : 1) * (season(s) === 'Winter' ? 1.5 : 1);

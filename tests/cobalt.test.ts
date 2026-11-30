@@ -74,9 +74,10 @@ describe('Cobalt age', () => {
     s.bank = { cobaltBar: 4 };
     expect(craftTool(s, 'pickaxe', 5)).toBeNull();
     s.xp.mining = xpForLevel(47);
+    s.rubyPity = 720; // 80 swings short of the guarantee (1 in 400, sure by the 800th)
     setJob(s, { kind: 'gather', node: 'cobaltOre', phase: 'gather', t: 0 });
     tick(s, 81 * 13 * 1.2 ** 4);
-    expect(have(s, 'ruby')).toBeGreaterThanOrEqual(1); // pity by the 80th action
+    expect(have(s, 'ruby')).toBeGreaterThanOrEqual(1); // pity by the 800th action
   });
 
   it('the Drift Net (2 cobalt bars, 20 rope) catches tuna; rope is twisted from hemp', () => {

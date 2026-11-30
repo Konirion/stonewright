@@ -7,7 +7,7 @@ import { forecast } from '../core/forecast';
 import { buildOutpost, upgradeBuilding, upgradeOutpost, linePelts } from '../core/outposts';
 import { type AttrId } from '../core/skillinfo';
 import { RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SKILLS, SkillId, ToolSlot, WorkbenchSkill } from '../core/data';
-import { assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, upgradeWorkbench, buildOxcart } from '../core/engine';
+import { assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, upgradeWorkbench, buildOxcart, upgradeTackle } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
 import { buildRoad, DAY_S, advance, toggleSell, buildProject, displayTrophy, reroll, deliver, secondsToRefresh, upgradeInn } from '../core/town';
 import { assign, hire, payNow, turnAway } from '../core/hirelings';
@@ -91,6 +91,8 @@ function render(): void {
     steps.forEach((el) => { el.style.width = `${Math.min(100, (state.job!.t / d) * 100)}%`; });
     const lbl = document.querySelector<HTMLElement>('[data-step-label]');
     if (lbl) lbl.textContent = `${Math.max(0, d - state.job.t).toFixed(1)} s left`;
+    const leg = document.querySelector<HTMLElement>('[data-leg]'); // the phone bar's walking leg, as m:ss
+    if (leg) { const left = Math.ceil(Math.max(0, d - state.job.t)); leg.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
   }
 }
 
@@ -127,6 +129,7 @@ function act(a: string): void {
     case 'cook': setJob(state, { kind: 'cook', dish: x as ItemId, t: 0 }); break;
     case 'bed': err = buyBed(state); break;
     case 'fishtool': err = craftFishTool(state, x as FishToolId); break;
+    case 'tackle': err = upgradeTackle(state); break;
     case 'ring': err = craftRing(state, x as RingId); break;
     case 'ringup': err = upgradeRing(state, x as RingId); break;
     case 'wear': wearRing(state, x as RingId); break;

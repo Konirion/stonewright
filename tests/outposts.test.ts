@@ -159,8 +159,8 @@ describe('Outpost buildings', () => {
     s.bank = { exoticPlanks: 999, bearings: 999 };
     for (let i = 0; i < 5; i++) expect(upgradeBuilding(s, 5)).toBeNull();
     s.bank.sapphire = 0; s.bank.ruby = 0;
-    advance(s, 30 * DAY_S);
-    expect(have(s, 'sapphire')).toBeGreaterThan(20); // about 1 a day at level 5
-    expect(have(s, 'ruby')).toBeGreaterThan(2); // about 1 in 5 days
+    advance(s, 90 * DAY_S); // 90 days, so the random finds average out (30 failed about 1 run in 20)
+    expect(have(s, 'sapphire')).toBeGreaterThan(60); // about 1 a day at level 5
+    expect(have(s, 'ruby')).toBeGreaterThan(8); // about 1 in 5 days, so about 18
   });
 });

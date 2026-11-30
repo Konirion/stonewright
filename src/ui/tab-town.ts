@@ -43,7 +43,7 @@ export function renderCommissions(): string {
     ? state.board.list.map((c) => {
       const lock = deliverLock(state, c);
       const rc = rerollCost(c);
-      return `<div class="row${c.rush ? ' rush' : ''}"><div><div class="name">${c.rush ? '<span class="badge">Rush · until Evening</span> ' : ''}${ic(c.item)} ${c.qty} ${itemName(c.item, c.qty).toLowerCase()}</div>
+      return `<div class="row${c.rush ? ' rush' : ''}"><div><div class="name">${c.rush ? '<span class="badge">Rush · until evening</span> ' : ''}${ic(c.item)} ${c.qty} ${itemName(c.item, c.qty).toLowerCase()}</div>
         <div class="meta">Pays ${fmt(c.reward)} crowns · you have ${fmt(have(state, c.item))}</div></div>
         <div class="job-btns">${btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock })}${btn(`reroll:${c.id}`, `Reroll (${rc})`, { disabled: state.crowns < rc })}</div></div>`;
     }).join('')
@@ -57,7 +57,7 @@ export function renderCommissions(): string {
     const addable = state.made.filter((k) => !state.sellList.includes(k))
       .sort((a, b) => ITEMS[a].name.localeCompare(ITEMS[b].name))
       .map((k) => ({ value: k, label: ITEMS[k].name, icon: ic(k), note: `You have ${fmt(have(state, k))}` }));
-    const note = `${traders ? `${traders} trader${traders > 1 ? 's' : ''} on duty.` : 'No one is minding the stall: give a hireling the Trader job (Crew tab).'} Each Morning a trader sells what they can from this list, most valuable first, and keeps a cut.`;
+    const note = `${traders ? `${traders} trader${traders > 1 ? 's' : ''} on duty.` : 'No one is minding the stall: give a hireling the Trader job (Crew tab).'} Each morning a trader sells what they can from this list, most valuable first, and keeps a cut.`;
     sellBox = `<div class="section-label${nc('stall')}">Market stall${nt('stall')}</div><p class="hint">${note}</p>
       <div class="sell-list">${listed || '<span class="meta">Nothing on the list yet.</span>'}</div>
       ${addable.length ? `<div class="assign">${choice('selladd', 'Add to the sell list', '', addable, (v) => { toggleSell(state, v as ItemId); }, 'Add an item…')}</div>` : ''}`;
@@ -110,7 +110,7 @@ export function renderTown(): string {
       ${rl === 'Every road is paved' ? '<span class="good">Done</span>' : btn('road', 'Pave', { disabled: !!rl || state.crowns < rc.crowns || !canAfford(state, rc.items) })}</div>` : '';
   const outposts = OUTPOSTS.filter((o) => outpostVisible(state, o)).map((o) => {
     const op = state.outposts[o.area];
-    const crew = `A crew carries about ${fmt(haulRate(state, o))} items an hour home for ${upkeepFor(state, o)} crowns a day, paid each Morning.`;
+    const crew = `A crew carries about ${fmt(haulRate(state, o))} items an hour home for ${upkeepFor(state, o)} crowns a day, paid each morning.`;
     if (op) {
       const waiting = outpostStock(state, o.area);
       const lv = outpostLevel(state, o.area);

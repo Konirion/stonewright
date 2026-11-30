@@ -121,7 +121,7 @@ Kitchen, Still and Bench use bricks. Training Yard and Bunkhouse use firebricks.
 
 ## Gathering ladders and tools
 
-Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder (Bronze, Iron, Steel, Titanium, Cobalt, Mithril, Adamantine, Orichalcum) and then with +n upgrades paid in that metal's bars. Fishing is the only skill with several tool types, kept on a small tool belt. Tool recipes only exist from the tool's minimum metal up, so there is no Bronze Harpoon.
+Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder (Bronze, Iron, Steel, Titanium, Cobalt, Mithril, Adamantine, Orichalcum) and then with +n upgrades paid in that metal's bars. Fishing is the only skill with several tool types, kept on a small tool belt. Tool recipes only exist from the tool's minimum metal up, so there is no Bronze Harpoon. Fishing tools have no +n of their own; **Tackle** (below) upgrades them all at once.
 
 **Tool rule (every gathering skill).** A node's tool tier is its own rung (rungs 8 and 10 use the last metal below). A tool one tier below still works at ×4 action time, which is how you mine the ore for your next pickaxe: 8 Iron ore with a Bronze pickaxe takes about 4 minutes. Two or more tiers below can't gather. Worn tools count as tier 1.
 
@@ -204,21 +204,21 @@ The game is played ironman: nothing is traded or sold, and every item comes from
 | Adamantine | 60 | 64 | 35.8 |
 | Orichalcum | 80 | 256 | 51.6 |
 
-**Signature parts.** Each metal makes one named part. A Smithing action makes a batch of 10 from 1 bar at every tier, so the metal's ore cost does the scaling. Parts need whole bars.
+**Signature parts.** Each metal makes one named part. A Smithing action turns 1 bar into a batch, and the batch gets smaller at each tier (changed 2026-11-30: it was 10 at every tier, which made the Kitchen 2 steel bars). Buildings keep their part counts, so they cost more bars in later ages. Tool and tackle upgrades scale their part counts by the batch size, so their bar and ore cost is unchanged. Parts need whole bars.
 
 | Metal | Part | Bars per batch | Ore per part | Used for |
 |---|---|---|---|---|
 | Bronze | Rivets | 1 (makes 10) | 0.1 | Furnace and Anvil fittings, Satchel and Backpack straps, first tools |
-| Iron | Nails | 1 (makes 10) | 0.2 | Plot, Dock, plank frames |
+| Iron | Nails | 1 (makes 8) | 0.25 | Plot, Dock, plank frames |
 | Iron | Pipes | 1 (makes 4) | 0.5 | Still |
-| Steel | Hinges | 1 (makes 10) | 0.5 | Kitchen, Bench and Bunkhouse doors, Pack Frames |
-| Titanium | Gears | 1 (makes 10) | 1.25 | Handcart, Still and Bench mechanisms, Workshop levels |
-| Cobalt | Bearings | 1 (makes 10) | 3.1 | Ox cart axles, Roads |
-| Mithril | Springs | 1 (makes 10) | 7.8 | Mithril tool upgrades, the Mistmere outpost and its Smokehouse; later Wagon couplings and Storehouse hoists |
-| Adamantine | Plates | 1 (makes 10) | 19.5 | Adamantine tool upgrades, the Ashen Steps outpost, its Bathhouse and the Gorge Bridge; later Wagon armor and the Caravan frame |
-| Orichalcum | Sigils | 1 (makes 10) | 122 | Caravan fittings, last Workshop and Inn levels |
+| Steel | Hinges | 1 (makes 5) | 1 | Kitchen, Bench and Bunkhouse doors, Pack Frames |
+| Titanium | Gears | 1 (makes 4) | 3.1 | Handcart, Still and Bench mechanisms, Workshop levels |
+| Cobalt | Bearings | 1 (makes 3) | 10 | Ox cart axles, Roads |
+| Mithril | Springs | 1 (makes 3) | 26 | Mithril tool upgrades, the Mistmere outpost and its Smokehouse; later Wagon couplings and Storehouse hoists |
+| Adamantine | Plates | 1 (makes 2) | 98 | Adamantine tool upgrades, the Ashen Steps outpost, its Bathhouse and the Gorge Bridge; later Wagon armor and the Caravan frame |
+| Orichalcum | Sigils | 1 (makes 2) | 611 | Caravan fittings, last Workshop and Inn levels |
 
-Building costs in parts: Plot 50 nails (5 iron bars), Dock 80 nails (8 bars), Still 20 pipes (5 bars), Kitchen 16 hinges (2 steel bars), Bunkhouse 24 hinges (3 steel bars).
+Building costs in parts: Plot 50 nails (7 iron bars), Dock 80 nails (10 bars), Still 20 pipes (5 bars), Kitchen 16 hinges (4 steel bars), Bunkhouse 24 hinges (5 steel bars).
 
 **Vehicles.** Packs come from Crafting, but vehicles are built with Construction and need Smithing parts. Their metal is cheap next to gear; the planks are the long pole. **In v0.0.1 vehicles add a little carry and mostly cut travel time**, because shorter trips are what keeps far areas efficient: the Handcart carries 100 and makes trips 15% shorter. Each Handcart you build goes to you first, then to your hirelings in order, which is where most of its value is (a hireling with a cart gathers about 25 to 30% more in areas 3 and 4). The carry figures in the table below are the original draft and should be revisited the same way for later vehicles.
 
@@ -229,7 +229,11 @@ Building costs in parts: Plot 50 nails (5 iron bars), Dock 80 nails (8 bars), St
 | Wagon | 60 | 10 chain, 4 plates, 24 mythical planks | 1,500 | 0.84 |
 | Caravan | 80 | 6 sigils, 6 plates, 4 chain, 40 mythical planks | 4,000 | 7.0 |
 
-**Tools.** A new pickaxe or axe costs 4 bars at every tier, and a fishing tool costs 2. What grows is the ore in each bar. +n upgrades are paid in the metal's signature part, `ceil(40 × 1.2^n ÷ 2^(rung − 1))` parts, so their ore cost stays about the same at every tier (growing 1.25× per tier) without long flat stretches at 1 bar.
+**Tools.** A new pickaxe or axe costs 4 bars at every tier, and a fishing tool costs 2. What grows is the ore in each bar. +n upgrades are paid in the metal's signature part, `ceil(40 × 1.2^n ÷ 2^(rung − 1) × perBar ÷ 10)` parts, where perBar is the metal's batch size, so their ore cost stays about the same at every tier (growing 1.25× per tier) without long flat stretches at 1 bar.
+
+**Carry-over (added 2026-11-30).** A newly forged pickaxe or axe starts at the lowest + that is at least as fast as the one it replaces, so forging the next metal never slows you down on the spots you already work. Before this, a new tool started at +0 and was slower than an old one at +6 or more (each metal is 1.15×, each + about 2.75%). It usually keeps 5 or 6 fewer: an old +10 becomes a new +5, an old +20 a new +14. The Forge row shows the + it will start at.
+
+**Tackle (added 2026-11-30).** One upgrade track for every fishing tool, shown as a single row on the tool belt. Two levels per metal, 16 in all: levels 1 and 2 are paid in rivets, 3 and 4 in nails, then hinges, gears, bearings, springs, plates and sigils. Level L costs what a +L pickaxe upgrade in that metal would (`ceil(40 × 1.2^(L−1) ÷ 2^(rung − 1))` parts), plus 6 cord (Bronze to Titanium) or 6 rope (Cobalt on). A level's price never changes, so a new age never makes old levels cost a new metal. You can't buy past the levels of the best metal you can smith (Smithing at that metal's level). Each level makes every fishing tool 3% faster (+48% at 16), a bit below the pickaxe's +n because it speeds up every spot at once. A tool made later starts with the tackle you already have.
 
 | Metal | Pickaxe or axe, bars | Ore needed | Ore hours | Fishing tool, bars |
 |---|---|---|---|---|
@@ -269,7 +273,7 @@ Hireling rates of 25/28/30% correspond to roughly Leadership 30 to 50 plus Mento
 
 Crafting makes packs, cut gems and jewelry at the Bench. Its actions take 15 s × 1.2^(rung − 1).
 
-**The Bench comes in the Iron age** (4 iron bars, 30 planks, Construction 5), moved from Steel because the simulation showed packs arriving too late to pay back before Titanium. Crafting trains on silver jewelry from level 1 (1 silver bar each, at 4 actions' XP), so it isn't limited by how fast flax grows; cord can be spun at the Bench or the Plot. Silver (Mining 14, 2 ore + 1 charcoal a bar) and Gold (Mining 38, on the Saltreach, 2 ore + 2 coal a bar) are smelted at the Furnace. Sapphires drop on 1 in 40 actions at tier-3+ mining nodes from Mining 26, guaranteed by the 80th (pity counter), and are cut at Crafting 30. In v0.0.1 the Hauler's, Wayfarer's and Prospector's rings exist; Ruby and Diamond rings come with their gems.
+**The Bench comes in the Iron age** (4 iron bars, 30 planks, Construction 5), moved from Steel because the simulation showed packs arriving too late to pay back before Titanium. Crafting trains on silver jewelry from level 1 (1 silver bar each, at 4 actions' XP), so it isn't limited by how fast flax grows; cord can be spun at the Bench or the Plot. Silver (Mining 14, 2 ore + 1 charcoal a bar) and Gold (Mining 38, on the Saltreach, 2 ore + 2 coal a bar) are smelted at the Furnace. Sapphires drop on 1 in 400 actions at tier-3+ mining nodes from Mining 26, guaranteed by the 800th (pity counter; changed 2026-11-30 from 1 in 40, which gave about 10 an hour against about 21 needed before the Cobalt age), and are cut at Crafting 30. In v0.0.1 the Hauler's, Wayfarer's and Prospector's rings exist; Ruby and Diamond rings come with their gems.
 
 **Packs.**
 
@@ -322,7 +326,7 @@ The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds t
 | 5 | Bluewater Isle | By the Ferry: the black-rock cobalt seam, the teak forest, the tuna grounds, reef lurkers |
 | 6 | Mistmere | Over the High Pass from the valley head (added 2026-11-29): the mithril lode, the yew wood, lake char, wild cloudberries when foraging, fell bears (boss Old Greyfoot, drop fell bear pelts). Fog sometimes lies on the lake (a town event, only once the pass is open). |
 
-| 7 | The Ashen Steps | Up the Ash Road from Mistmere (added 2026-11-29): black terraces of old ash, warm underfoot, with steam vents, hot springs and obsidian. The adamantine seam, the **cinder seam** (Mining 60, added 2026-11-29: the same coal as the Cinder Pits, 3 a swing at tier-7 XP, because late-game coal at the tier-3 pits paid a tenth of the age's Mining XP), diamonds (Mining 64, 1 in 40 actions there, cut at Crafting 60), hot-spring crayfish, wild starfennel when foraging, magma elementals (drop magma crystals) and their boss, the Ash Wyrm, a different creature. No new wood. Salamanders are a secret, seen only while foraging there at Night (1 stretch in 150, then 1 in 30); after that, dishes burn 2 points less. Ashfall is a town event once the Ash Road is built: mining on the Steps 10% faster, trips there 10% longer. |
+| 7 | The Ashen Steps | Up the Ash Road from Mistmere (added 2026-11-29): black terraces of old ash, warm underfoot, with steam vents, hot springs and obsidian. The adamantine seam, the **cinder seam** (Mining 60, added 2026-11-29: the same coal as the Cinder Pits, 3 a swing at tier-7 XP, because late-game coal at the tier-3 pits paid a tenth of the age's Mining XP), diamonds (Mining 64, 1 in 400 actions there, cut at Crafting 60), hot-spring crayfish, wild starfennel when foraging, magma elementals (drop magma crystals) and their boss, the Ash Wyrm, a different creature. No new wood. Salamanders are a secret, seen only while foraging there at Night (1 stretch in 150, then 1 in 30); after that, dishes burn 2 points less. Ashfall is a town event once the Ash Road is built: mining on the Steps 10% faster, trips there 10% longer. |
 
 **Magma crystals** work like bonemeal for the furnace: with the toggle on, a smelt that starts with the furnace cold sets one in the fire, and the next 16 smelting actions are 1.5× as fast. **The Ashen Steps outpost** costs 14,000 crowns, 80 yew planks, 60 plates, 60 springs and 100 firebricks at Construction 55, with a crew at 80 crowns a day; its building, the Bathhouse, pays 20 crowns a day a level toward the crew, and from level 3 you come back whole from every fighting trip on the Steps. **The Ashen Steps diary:** 500 adamantine ore, 100 crayfish, the Ash Wyrm, and seeing salamanders; its boon makes every smelt 2% faster.
 
@@ -373,7 +377,7 @@ The fifth tier, unlocked by the Titanium trial at level 40, on Bluewater Isle (a
 - **Gear:** a Cobalt set (24 bars plus 25% of the Titanium bars per piece) needs **one cut sapphire per piece**, or three rough sapphires and 1.5× the Cobalt bars if you haven't trained Crafting (soft gates). The full set is the Cobalt trial, which is the last tier in this version.
 - **Teak:** the Teak grove at Woodcutting 45 needs a Cobalt axe. Teak saws into teak planks at 0.512 a log (Construction 35).
 - **Tuna:** the Tuna banks at Fishing 40 need a **Cobalt Drift Net** (2 cobalt bars and 20 rope). Rope is twisted from **hemp** (Farming 35) at the Bench at 0.8 a hemp (Crafting 25). Tuna Croquettes, Tuna Flatbread and Tomato-Seared Tuna are Cooking 40.
-- **Rubies:** 1 in 40 actions at tier-5 mining nodes from Mining 47, guaranteed by the 80th. They're cut at Crafting 50 and set into the **Warrior's Ring** (Crafting 52: 3 gold bars and a cut ruby, +4% melee damage). Combat area 5 drops rubies instead of sapphires.
+- **Rubies:** 1 in 400 actions at tier-5 mining nodes from Mining 47, guaranteed by the 800th. They're cut at Crafting 50 and set into the **Warrior's Ring** (Crafting 52: 3 gold bars and a cut ruby, +4% melee damage). Combat area 5 drops rubies instead of sapphires.
 - **Combat area 5:** the Reef lurker (level 45, 70 HP, hits up to 7). Its boss is The Pale Lurker. Its signature drop, the **lurker scale**, can be set into an enchant to make it 50% stronger. The Magic tab shows that switch once you've found a scale.
 - **Roads:** a levelled town build from the Titanium trial and Construction 25. Each level cuts every trip leg by 1% for you and your hirelings, up to 25 levels (−25%). Level n + 1 costs 300 × 1.1^n crowns, 5 + n bearings and 50 stone, about 29,500 crowns for all 25. This is the late crown sink.
 - **Bunkhouse extension:** a town project after the Bunkhouse and the Titanium trial. It costs 6,000 crowns, 30 teak planks, 30 bearings, 40 firebricks and 60 hardwood planks, at Construction 25, and opens hireling slot 4. Slot 4 used to need Journeyman (five skills at 50) and "Bunkhouse level 2", which never existed, so it could never open. It now needs the Cobalt trial, Leadership 50, the extension and the 12,000-crown fee. In the sim, Leadership 50 lands around hours 105–115 but teak (Woodcutting 45) only at hours 199–208, so slot 4 comes just after hour 200.
@@ -566,7 +570,7 @@ Construction levels from sawing planks at the Sawpit (its repeatable action, 12 
 **Tools.** Each gather skill has one tool slot. See the tool rule under Gathering ladders: same tier is full speed, one tier below is ×4 time, two below can't gather.
 
 ```latex
-toolPower(t,n) = 1.15^{t-1} \times (1 + 0.02n) \times 1.0075^n \qquad upgradeCost(n) = \left\lceil 40 \times 1.2^n \div 2^{t-1} \right\rceil \text{ signature parts of tier } t
+toolPower(t,n) = 1.15^{t-1} \times (1 + 0.02n) \times 1.0075^n \qquad upgradeCost(n) = \left\lceil 40 \times 1.2^n \div 2^{t-1} \times \tfrac{perBar}{10} \right\rceil \text{ signature parts of tier } t
 ```
 
 At n = 40 a tool is about ×2.4 its base power, so the exponential part only shows late.

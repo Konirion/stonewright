@@ -107,7 +107,7 @@ export function renderHirelings(): string {
     const list = [...gates, fee].map((g) => `<li class="${g.met ? 'met' : ''}">${g.met ? '✓' : '○'} ${g.label}</li>`).join('');
     return `<div class="row"><div><div class="name">Slot ${i + 1}</div><ul class="gates">${list}</ul></div></div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">Hirelings take one job each, use your tools, and are paid each Morning.</p>
+  return `<div class="rows"><p class="hint">Hirelings take one job each, use your tools, and are paid each morning.</p>
     ${applicant}${crew ? `<div class="section-label">Your hirelings</div>${crew}` : ''}${slots ? `<div class="section-label">Next hireling</div>${slots}` : ''}</div>`;
 }
 
@@ -148,7 +148,7 @@ export function jobNote(j: NonNullable<GameState['job']>): string {
   if (j.kind === 'cook') return 'Feeds the crew';
   if (j.kind === 'farm') return 'Plants and harvests your plots';
   if (j.kind === 'chain') return j.chain === 'make' ? 'Gathers and makes everything it needs' : CHAINS.find((c) => c.id === j.chain)!.desc;
-  if (j.kind === 'trade') return 'Works a market stall each Morning';
+  if (j.kind === 'trade') return 'Works a market stall each morning';
   return '';
 }
 

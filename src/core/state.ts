@@ -26,14 +26,14 @@ export type Job =
 /** A farm bed: its chosen crop, when it was planted (game seconds) and how many items are left to harvest. */
 export interface Bed { crop: ItemId; plantedAt: number | null; left: number; /** A hireling's plot: only they tend it, and they pick its crop. */ owner?: number }
 
-export interface Commission { id: number; item: ItemId; qty: number; reward: number; /** Market Hall rush order: 1.5× reward, gone at Evening. */ rush?: boolean }
+export interface Commission { id: number; item: ItemId; qty: number; reward: number; /** Market Hall rush order: 1.5× reward, gone at evening. */ rush?: boolean }
 
 export interface Hireling {
   /** Hours of work done (their own level comes from this; Hirelings: experience). */
   workHours?: number;
   /** Hours of work by kind (mining, smithing, trading...), for their title. */
   jobHours?: Record<string, number>;
-  /** The highest job tier they worked today; their wage is billed at it each Morning. */
+  /** The highest job tier they worked today; their wage is billed at it each morning. */
   dayTier?: number;
   id: number; name: string; story: string;
   job: Job | null; pack: Partial<Record<ItemId, number>>;
@@ -82,6 +82,8 @@ export interface GameState {
   buildings: Partial<Record<BuildingId, boolean>>;
   beds: Bed[];
   fishTools: FishToolId[];
+  /** Tackle level (Tools): every fishing tool's upgrade, two levels per metal. */
+  tackle: number;
   /** The farm's clock: like `time`, but it keeps running past the offline limit, so crops grow while you're away. */
   farmTime: number;
   /** Rings you've made (with their +n) and the one you wear. */
@@ -227,6 +229,7 @@ export function newGame(now = Date.now()): GameState {
     buildings: {},
     beds: [],
     fishTools: [],
+    tackle: 0,
     cookRolls: 0,
     rings: {},
     ringOn: null,

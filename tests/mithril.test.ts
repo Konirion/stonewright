@@ -89,7 +89,7 @@ describe('Mithril', () => {
   });
 
   it('springs, yew planks and the harpoon are on the ladder', () => {
-    expect(recipeById('forge-springs').outputs).toEqual({ springs: 10 });
+    expect(recipeById('forge-springs').outputs).toEqual({ springs: 3 });
     expect(recipeById('saw-yew').outputs.yewPlanks).toBeCloseTo(0.8 ** 4, 9);
     expect(ITEMS.springs.name).toBe('Mithril springs');
   });

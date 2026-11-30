@@ -322,12 +322,13 @@ export const CROPS: CropDef[] = [
   { id: 'dragonroot', name: 'Dragonroot', level: 80, rung: 9, use: 'Potions' },
 ];
 
-/** Gems: a sapphire drops on 1 in 40 actions at tier-3+ mining nodes from Mining 26, guaranteed by the 80th (pity). */
-export const SAPPHIRE = { mining: 26, minRung: 3, chance: 1 / 40, pity: 80 };
-/** Rubies: 1 in 40 actions at tier-5 mining nodes from Mining 47, guaranteed by the 80th (Gem cutting). */
-export const RUBY = { mining: 47, minRung: 5, chance: 1 / 40, pity: 80 };
-/** Diamonds: 1 in 40 actions at tier-7 mining nodes from Mining 64, guaranteed by the 80th. Cut at Crafting 60. */
-export const DIAMOND = { mining: 64, minRung: 7, chance: 1 / 40, pity: 80 };
+/** Gems: a sapphire drops on 1 in 400 actions at tier-3+ mining nodes from Mining 26, guaranteed by the 800th (pity).
+ *  Was 1 in 40 until 2026-11-30, which gave about 10 an hour against about 21 needed before the Cobalt age. */
+export const SAPPHIRE = { mining: 26, minRung: 3, chance: 1 / 400, pity: 800 };
+/** Rubies: 1 in 400 actions at tier-5 mining nodes from Mining 47, guaranteed by the 800th (Gem cutting). */
+export const RUBY = { mining: 47, minRung: 5, chance: 1 / 400, pity: 800 };
+/** Diamonds: 1 in 400 actions at tier-7 mining nodes from Mining 64, guaranteed by the 800th. Cut at Crafting 60. */
+export const DIAMOND = { mining: 64, minRung: 7, chance: 1 / 400, pity: 800 };
 /** A bed yields 12 items. Planting takes 30 s. */
 export const BED_YIELD = 12;
 /** Food crops (potato, wheat, tomato) give 3 per pick; Farming XP is per pick, so it doesn't change (pacing review 2026-11-28). */
@@ -383,18 +384,19 @@ export const METALS: MetalDef[] = [
   { id: 'orichalcum', name: 'Orichalcum', rung: 9, ore: 'orichalcumOre', bar: 'orichalcumBar', level: 80 },
 ];
 
-/** Signature parts: 1 bar makes a batch of 10. */
+/** Signature parts (changed 2026-11-30): 1 bar makes fewer parts at each tier, so buildings priced in parts cost more bars later. */
 export interface PartDef { id: ItemId; metal: MetalDef['id']; perBar: number }
 export const PARTS: PartDef[] = [
   { id: 'rivets', metal: 'bronze', perBar: 10 },
-  { id: 'nails', metal: 'iron', perBar: 10 },
-  { id: 'hinges', metal: 'steel', perBar: 10 },
-  { id: 'gears', metal: 'titanium', perBar: 10 },
-  { id: 'bearings', metal: 'cobalt', perBar: 10 },
-  { id: 'springs', metal: 'mithril', perBar: 10 },
-  { id: 'plates', metal: 'adamantine', perBar: 10 },
-  { id: 'sigils', metal: 'orichalcum', perBar: 10 },
+  { id: 'nails', metal: 'iron', perBar: 8 },
+  { id: 'hinges', metal: 'steel', perBar: 5 },
+  { id: 'gears', metal: 'titanium', perBar: 4 },
+  { id: 'bearings', metal: 'cobalt', perBar: 3 },
+  { id: 'springs', metal: 'mithril', perBar: 3 },
+  { id: 'plates', metal: 'adamantine', perBar: 2 },
+  { id: 'sigils', metal: 'orichalcum', perBar: 2 },
 ];
+const perBar = (id: ItemId): number => PARTS.find((p) => p.id === id)!.perBar;
 
 export const TOOL_NAMES: Record<ToolSlot, string> = { pickaxe: 'Pickaxe', axe: 'Axe' };
 /** Tool tier → metal. 0 is the Worn starter tool (review #1). */
@@ -503,7 +505,7 @@ export const RECIPES: RecipeDef[] = [
   { id: 'smelt-iron', name: 'Smelt Iron bar', skill: 'smithing', station: 'furnace', level: 10, rung: 2, base: 12, inputs: { ironOre: 1, charcoal: 1 }, outputs: { ironBar: 0.5 }, trial: 'bronze' },
   // The kiln burns a batch of 5 logs into 5 charcoal: the Bronze and Iron ages' fuel (1 per Bronze bar, 2 per Iron bar).
   { id: 'charcoal', name: 'Burn charcoal', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 12, inputs: { softwood: 5 }, outputs: { charcoal: 5 }, note: 'Fuel for Bronze and Iron.' },
-  { id: 'forge-rivets', name: 'Forge Bronze rivets', skill: 'smithing', station: 'anvil', level: 1, rung: 1, base: 12, inputs: { bronzeBar: 1 }, outputs: { rivets: 10 } },
+  { id: 'forge-rivets', name: 'Forge Bronze rivets', skill: 'smithing', station: 'anvil', level: 1, rung: 1, base: 12, inputs: { bronzeBar: 1 }, outputs: { rivets: perBar('rivets') } },
   { id: 'smelt-steel', name: 'Smelt Steel bar', skill: 'smithing', station: 'furnace', level: 20, rung: 3, base: 12, inputs: { ironOre: 1.25, coal: 2 }, outputs: { steelBar: 0.25 }, trial: 'iron' },
   // Tiers: Titanium is 8 slices of 12.5/8 ore and 16/8 coal, 20.7 s each.
   { id: 'smelt-titanium', name: 'Smelt Titanium bar', skill: 'smithing', station: 'furnace', level: 30, rung: 4, base: 12, inputs: { titaniumOre: 1.5625, coal: 2 }, outputs: { titaniumBar: 0.125 }, trial: 'steel' },
@@ -515,17 +517,17 @@ export const RECIPES: RecipeDef[] = [
   { id: 'smelt-adamantine', name: 'Smelt Adamantine bar', skill: 'smithing', station: 'furnace', level: 60, rung: 7, base: 12, inputs: { adamantineOre: 3.0517578125, coal: 4 }, outputs: { adamantineBar: 0.015625 }, trial: 'mithril' },
   // Tiers: Orichalcum is 256 slices of 1,220.7/256 scrap and 1,280/256 coal, 51.6 s each (about 3.7 hours a bar).
   { id: 'smelt-orichalcum', name: 'Smelt Orichalcum bar', skill: 'smithing', station: 'furnace', level: 80, rung: 9, base: 12, inputs: { orichalcumOre: 4.76837158203125, coal: 5 }, outputs: { orichalcumBar: 0.00390625 }, trial: 'adamantine' },
-  { id: 'forge-sigils', name: 'Forge Orichalcum sigils', skill: 'smithing', station: 'anvil', level: 80, rung: 9, base: 12, inputs: { orichalcumBar: 1 }, outputs: { sigils: 10 }, trial: 'adamantine' },
-  { id: 'forge-plates', name: 'Forge Adamantine plates', skill: 'smithing', station: 'anvil', level: 60, rung: 7, base: 12, inputs: { adamantineBar: 1 }, outputs: { plates: 10 }, trial: 'mithril' },
-  { id: 'forge-springs', name: 'Forge Mithril springs', skill: 'smithing', station: 'anvil', level: 50, rung: 6, base: 12, inputs: { mithrilBar: 1 }, outputs: { springs: 10 }, trial: 'cobalt' },
-  { id: 'forge-bearings', name: 'Forge Cobalt bearings', skill: 'smithing', station: 'anvil', level: 40, rung: 5, base: 12, inputs: { cobaltBar: 1 }, outputs: { bearings: 10 }, trial: 'titanium' },
-  { id: 'forge-gears', name: 'Forge Titanium gears', skill: 'smithing', station: 'anvil', level: 30, rung: 4, base: 12, inputs: { titaniumBar: 1 }, outputs: { gears: 10 }, trial: 'steel' },
+  { id: 'forge-sigils', name: 'Forge Orichalcum sigils', skill: 'smithing', station: 'anvil', level: 80, rung: 9, base: 12, inputs: { orichalcumBar: 1 }, outputs: { sigils: perBar('sigils') }, trial: 'adamantine' },
+  { id: 'forge-plates', name: 'Forge Adamantine plates', skill: 'smithing', station: 'anvil', level: 60, rung: 7, base: 12, inputs: { adamantineBar: 1 }, outputs: { plates: perBar('plates') }, trial: 'mithril' },
+  { id: 'forge-springs', name: 'Forge Mithril springs', skill: 'smithing', station: 'anvil', level: 50, rung: 6, base: 12, inputs: { mithrilBar: 1 }, outputs: { springs: perBar('springs') }, trial: 'cobalt' },
+  { id: 'forge-bearings', name: 'Forge Cobalt bearings', skill: 'smithing', station: 'anvil', level: 40, rung: 5, base: 12, inputs: { cobaltBar: 1 }, outputs: { bearings: perBar('bearings') }, trial: 'titanium' },
+  { id: 'forge-gears', name: 'Forge Titanium gears', skill: 'smithing', station: 'anvil', level: 30, rung: 4, base: 12, inputs: { titaniumBar: 1 }, outputs: { gears: perBar('gears') }, trial: 'steel' },
   // Clay recipes, fired in the Smithing furnace.
   { id: 'bake-bricks', name: 'Bake bricks', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 12, inputs: { clay: 2, charcoal: 1 }, outputs: { bricks: 1 } },
   { id: 'mix-fireclay', name: 'Mix fire clay', skill: 'smithing', station: 'furnace', level: 30, rung: 4, base: 12, inputs: { clay: 4, titaniumOre: 1 }, outputs: { fireClay: 4 }, trial: 'steel' },
   { id: 'fire-firebricks', name: 'Fire firebricks', skill: 'smithing', station: 'furnace', level: 30, rung: 4, base: 12, inputs: { fireClay: 2, coal: 1 }, outputs: { firebricks: 1 }, trial: 'steel' },
-  { id: 'forge-hinges', name: 'Forge Steel hinges', skill: 'smithing', station: 'anvil', level: 20, rung: 3, base: 12, inputs: { steelBar: 1 }, outputs: { hinges: 10 }, trial: 'iron' },
-  { id: 'forge-nails', name: 'Forge Iron nails', skill: 'smithing', station: 'anvil', level: 10, rung: 2, base: 12, inputs: { ironBar: 1 }, outputs: { nails: 10 }, trial: 'bronze' },
+  { id: 'forge-hinges', name: 'Forge Steel hinges', skill: 'smithing', station: 'anvil', level: 20, rung: 3, base: 12, inputs: { steelBar: 1 }, outputs: { hinges: perBar('hinges') }, trial: 'iron' },
+  { id: 'forge-nails', name: 'Forge Iron nails', skill: 'smithing', station: 'anvil', level: 10, rung: 2, base: 12, inputs: { ironBar: 1 }, outputs: { nails: perBar('nails') }, trial: 'bronze' },
   { id: 'saw-softwood', name: 'Saw Softwood planks', skill: 'construction', station: 'sawpit', level: 1, rung: 1, base: 12, inputs: { softwood: 1 }, outputs: { planks: 1 } },
   // Woodcutting: the plank ratio is 0.8 per rung after rung 2.
   { id: 'saw-hardwood', name: 'Saw Hardwood planks', skill: 'construction', station: 'sawpit', level: 15, rung: 3, base: 12, inputs: { hardwood: 1 }, outputs: { hardPlanks: 0.8 } },
@@ -600,7 +602,7 @@ export const PROJECTS: ProjectDef[] = [
   // Hirelings: with a foreman, a hireling told to make something gathers and makes everything it needs.
   { id: 'foreman', name: "The Foreman's Office", desc: 'A foreman plans the work. A hireling told to make something now gathers and makes everything it needs, up to the stock you set.', crowns: 600, items: { planks: 60, bricks: 40, rivets: 40 }, construction: 5, leadership: 10 },
   { id: 'trophyHall', name: 'Trophy Hall', desc: 'Display each full gear set you forge.', crowns: 1000, items: { planks: 40, stone: 80, bricks: 20 }, construction: 5 },
-  { id: 'marketHall', name: 'Market Hall', desc: 'Every Morning one commission is a rush order: 1.5× reward, gone at Evening.', crowns: 1500, items: { planks: 60, stone: 100, nails: 30, bricks: 40 }, construction: 10 },
+  { id: 'marketHall', name: 'Market Hall', desc: 'Every morning one commission is a rush order: 1.5× reward, gone at evening.', crowns: 1500, items: { planks: 60, stone: 100, nails: 30, bricks: 40 }, construction: 10 },
   // Age projects: each age opens with a big build from the current metal's bars and part (design doc: Tiers, Age projects).
   { id: 'smithy', name: 'The Smithy', desc: 'A proper forge with a chimney, hot enough for iron. Opens the Iron age.', crowns: 0, items: { bronzeBar: 30, rivets: 40, planks: 60, bricks: 40, stone: 100 }, construction: 1, smithing: 8, gate: 'bronze' },
   { id: 'blastFurnace', name: 'The Blast Furnace', desc: 'A tall coal-fired furnace for steel. Opens the Steel age.', crowns: 400, items: { ironBar: 40, nails: 80, planks: 60, bricks: 60 }, construction: 10, smithing: 18, gate: 'iron' },

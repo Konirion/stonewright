@@ -158,7 +158,7 @@ function forage(s: GameState, area: number, roll: () => number): void {
     addToStorehouse(s, 'cloudberries', n);
     s.tally.wildCloudberries = (s.tally.wildCloudberries ?? 0) + n;
   }
-  // The Ashen Steps: wild starfennel on the warm slopes, and at Night, now and then, salamanders in the hot springs.
+  // The Ashen Steps: wild starfennel on the warm slopes, and at night, now and then, salamanders in the hot springs.
   if (area === 7) {
     if (roll() < FORAGE.berryChance) {
       if (!(s.tally.wildStarfennel ?? 0)) hint(s, 'Starfennel grows wild on the warm slopes of the Ashen Steps.');

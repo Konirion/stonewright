@@ -452,3 +452,8 @@ body.sheet-open { overflow: hidden; }
 /* The job sheet's footer: Stop working and What now? side by side. */
 .job-foot { display: flex; gap: 8px; }
 .job-foot button { flex: 1; }
+/* Tackle: one segment per level, a small gap between metals. */
+.tackle-dots { display: flex; gap: 2px; margin: 4px 0 2px; }
+.tackle-dots i { width: 10px; height: 4px; border-radius: 2px; background: var(--line); }
+.tackle-dots i.gap { margin-left: 4px; }
+.tackle-dots i.on { background: var(--good); }

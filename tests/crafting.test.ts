@@ -56,13 +56,14 @@ describe('Crafting', () => {
     expect(ringUpgradeCost(0)).toBe(2);
   });
 
-  it('sapphires drop while mining tier-3 nodes from Mining 26, guaranteed by the 80th action', () => {
+  it('sapphires drop while mining tier-3 nodes from Mining 26, guaranteed by the 800th action', () => {
     const s = crafter();
+    s.sapphirePity = 790; // 10 swings short of the guarantee
     s.tools.pickaxe = { tier: 3, plus: 0 };
     s.packId = 'packFrame';
     s.storehouse.ore = 30;
     setJob(s, { kind: 'gather', node: 'coal', phase: 'out', t: 0 });
-    tick(s, 85 * gatherTime(s, nodeById('coal')) + 400);
+    tick(s, 15 * gatherTime(s, nodeById('coal')) + 400);
     expect(have(s, 'sapphire')).toBeGreaterThanOrEqual(1);
   });
 });

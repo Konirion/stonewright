@@ -3,12 +3,12 @@ import { projectRef, PROJECTS, DIAMOND, MAGMA, OXCART, TROLL_FAT } from './data'
 import {
   ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RingId,
   BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
-  WorkshopTrack, ringUpgradeCost, workshopCost, Cost, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
+  WorkshopTrack, ringUpgradeCost, workshopCost, Cost, MetalDef, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
   itemName,
 } from './data';
 import {
-  BASE_ACTION, earlyXpBoost, TOOL_MAX_PLUS, actionTime, burnChance, foodPerFish, growthHours, levelCost, levelFromXp, rungForLevel, storageCap, toolPower, toolUpgradeCost,
+  BASE_ACTION, earlyXpBoost, TOOL_MAX_PLUS, TACKLE_PER_METAL, tackleMult, actionTime, burnChance, foodPerFish, growthHours, levelCost, levelFromXp, rungForLevel, storageCap, toolPower, toolUpgradeCost,
   tripTime, VALLEY_AREAS, FIREPIT_BURN, FIREPIT_BURN_CAP, workbenchSpeed, xpPerAction, yieldBonus,
 } from './formulas';
 import { GameState, Job } from './state';
@@ -150,7 +150,7 @@ export const biting = (s: GameState, n: NodeDef): boolean => !!n.bite && dayPhas
 export function gatherTime(s: GameState, n: NodeDef): number {
   if (isFishTool(n.tool)) {
     const ft = FISH_TOOLS.find((t) => t.id === n.tool)!;
-    return actionTime(BASE_ACTION.gather, n.rung) / toolPower(ft.tier, 0) / speedFor(s, n.skill) / (biting(s, n) ? BITE_SPEED : 1);
+    return actionTime(BASE_ACTION.gather, n.rung) / (toolPower(ft.tier, 0) * tackleMult(s.tackle)) / speedFor(s, n.skill) / (biting(s, n) ? BITE_SPEED : 1);
   }
   const tool = s.tools[n.tool];
   const penalty = tiersShort(s, n) === 1 ? UNDER_TIER_PENALTY : 1;
@@ -463,7 +463,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
   let guard = 0;
   while (dt > 1e-9 && w.job && guard++ < 1_000_000) {
     const j = w.job;
-    if (j.kind === 'trade' || j.kind === 'chain') break; // traders work at Morning; chains run through runChain
+    if (j.kind === 'trade' || j.kind === 'chain') break; // traders work at morning; chains run through runChain
     if (j.kind === 'fight') {
       if (!rules.player) { stop(s, w, rules, "Hirelings don't fight yet."); break; }
       dt = runFight(s, dt);
@@ -967,6 +967,28 @@ export function craftFishTool(s: GameState, id: FishToolId): string | null {
   return null;
 }
 
+/** Tackle: the next level's metal, cost and lock (Tools). Line is cord up to Titanium, rope after. */
+export function tackleInfo(s: GameState): { metal: MetalDef | null; cost: Cost; lock: string | null } {
+  const max = METALS.length * TACKLE_PER_METAL;
+  if (s.tackle >= max) return { metal: null, cost: {}, lock: 'Maxed' };
+  const m = METALS[Math.floor(s.tackle / TACKLE_PER_METAL)];
+  const part = PARTS.find((p) => p.metal === m.id)!;
+  const cost: Cost = { [part.id]: toolUpgradeCost(m.rung, s.tackle, part.perBar), ...(m.rung <= 4 ? { cord: 6 } : { rope: 6 }) };
+  const lock = !s.fishTools.length ? 'Needs a fishing tool' : !s.buildings.anvil ? 'Needs the Anvil'
+    : level(s, 'smithing') < m.level ? `Needs Smithing ${m.level}` : null;
+  return { metal: m, cost, lock };
+}
+
+export function upgradeTackle(s: GameState): string | null {
+  const { cost, lock } = tackleInfo(s);
+  if (lock) return lock;
+  if (!canAfford(s, cost)) return 'Not enough materials';
+  pay(s, cost);
+  s.tackle += 1;
+  log(s, `Upgraded your tackle to +${s.tackle}.`);
+  return null;
+}
+
 // ---------- Cooking ----------
 
 export const dishById = (id: ItemId): DishDef => DISHES.find((d) => d.id === id)!;
@@ -1361,10 +1383,23 @@ export function craftTool(s: GameState, slot: ToolSlot, tier: number): string | 
   const cost = toolCraftCost(tier);
   if (!canAfford(s, cost)) return fail('Not enough bars');
   pay(s, cost);
-  s.tools[slot] = { tier, plus: 0 };
+  const plus = carriedPlus(s, slot, tier);
+  s.tools[slot] = { tier, plus };
   addXp(s, 'smithing', TOOL_BARS * xpPerAction(METALS[tier - 1].rung));
-  log(s, `Forged a ${TOOL_TIERS[tier]} ${TOOL_NAMES[slot].toLowerCase()}.`);
+  log(s, `Forged a ${TOOL_TIERS[tier]} ${TOOL_NAMES[slot].toLowerCase()}${plus ? ` +${plus}, as fast as your old one` : ''}.`);
   return null;
+}
+
+/**
+ * Carry-over (Tools, added 2026-11-30): a newly forged tool starts at the lowest + that is at least as fast as the
+ * one it replaces, so forging the next metal never slows you down. Usually about 5 or 6 below the old +.
+ */
+export function carriedPlus(s: GameState, slot: ToolSlot, tier: number): number {
+  const old = s.tools[slot];
+  if (old.tier === 0 || old.plus === 0) return 0;
+  const was = toolPower(toolRung(old.tier), old.plus);
+  for (let p = 0; p < TOOL_MAX_PLUS; p++) if (toolPower(toolRung(tier), p) >= was - 1e-9) return p;
+  return TOOL_MAX_PLUS;
 }
 
 export function toolUpgradeInfo(s: GameState, slot: ToolSlot): { cost: Cost; lock: string | null } {
@@ -1373,7 +1408,7 @@ export function toolUpgradeInfo(s: GameState, slot: ToolSlot): { cost: Cost; loc
   if (t.plus >= TOOL_MAX_PLUS) return { cost: {}, lock: 'Maxed' };
   const m = METALS[t.tier - 1];
   const part = PARTS.find((p) => p.metal === m.id)!;
-  const cost = { [part.id]: toolUpgradeCost(m.rung, t.plus) };
+  const cost = { [part.id]: toolUpgradeCost(m.rung, t.plus, part.perBar) };
   return { cost, lock: s.buildings.anvil ? null : 'Needs the Anvil' };
 }
 
@@ -1385,7 +1420,7 @@ export function upgradeTool(s: GameState, slot: ToolSlot): string | null {
   const t = s.tools[slot];
   t.plus++;
   const parts = Object.values(cost)[0] ?? 0;
-  addXp(s, 'smithing', (parts / 10) * xpPerAction(METALS[t.tier - 1].rung));
+  addXp(s, 'smithing', (parts / PARTS.find((p) => p.metal === METALS[t.tier - 1].id)!.perBar) * xpPerAction(METALS[t.tier - 1].rung));
   log(s, `${TOOL_TIERS[t.tier]} ${TOOL_NAMES[slot].toLowerCase()} is now +${t.plus}.`);
   return null;
 }

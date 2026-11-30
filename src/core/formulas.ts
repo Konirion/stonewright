@@ -83,12 +83,22 @@ export function toolPower(t: number, n: number): number {
   return 1.15 ** (t - 1) * (1 + 0.02 * n) * 1.0075 ** n;
 }
 
-/** upgradeCost(n) = ceil(40 × 1.2^n ÷ 2^(t−1)) signature parts of tier t (review #11). */
-export const toolUpgradeCost = (t: number, n: number): number => Math.ceil((40 * 1.2 ** n) / 2 ** (t - 1));
+/** upgradeCost(n) = ceil(40 × 1.2^n ÷ 2^(t−1) × perBar ÷ 10) signature parts of tier t (review #11). The perBar factor
+ *  (added 2026-11-30, when parts per bar began to fall by tier) keeps each upgrade's bar and ore cost where it was. */
+export const toolUpgradeCost = (t: number, n: number, perBar = 10): number => Math.ceil(((40 * 1.2 ** n) / 2 ** (t - 1)) * (perBar / 10));
 
 /** Camps: Workbench gives +1.5% action speed per level. Returns the speed multiplier. */
 export const workbenchSpeed = (n: number): number => 1 + 0.015 * n;
 export const TOOL_MAX_PLUS = 40;
+
+/**
+ * Tackle (Tools, added 2026-11-30): one upgrade track for every fishing tool. Two levels per metal, each paid in
+ * that metal's part on the pickaxe's +n cost curve (level L costs as a +L upgrade would), so level 3 is always iron.
+ * Each level makes every fishing tool 3% faster, kept below the pickaxe's +n since it speeds up every spot at once.
+ */
+export const TACKLE_PER_METAL = 2;
+export const TACKLE_STEP = 0.03;
+export const tackleMult = (level: number): number => 1 + TACKLE_STEP * level;
 
 /** Farming: growthHours(t) = 2 × 1.25^(t−1). */
 export const growthHours = (t: number): number => 2 * 1.25 ** (t - 1);

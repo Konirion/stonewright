@@ -247,7 +247,7 @@ export const EVENTS: EventDef[] = [
 export const EVENT_CHANCE = 0.2; // per in-game day
 export const eventOn = (s: GameState, id: string): boolean => s.event?.id === id && s.time < s.event.until;
 
-/** Each Morning: maybe start a town event, and very rarely, something stranger. */
+/** Each morning: maybe start a town event, and very rarely, something stranger. */
 export function rollMorning(s: GameState, r: () => number): void {
   if (s.event && s.time >= s.event.until) s.event = null;
   // Once you've read the Almanac, the turn of a season is worth a line.

@@ -75,13 +75,14 @@ describe('Adamantine', () => {
     expect(RECIPES.find((r) => r.id === 'gear-adamantine-weapon')!.inputs).toEqual({ adamantineBar: 10, mithrilBar: 2.5, cutDiamond: 1 });
     expect(RECIPES.find((r) => r.id === 'gear-adamantine-weapon-rough')!.inputs).toEqual({ adamantineBar: 15, mithrilBar: 2.5, diamond: 3 });
     expect(recipeById('cut-diamond').level).toBe(60);
-    expect(recipeById('forge-plates').outputs).toEqual({ plates: 10 });
+    expect(recipeById('forge-plates').outputs).toEqual({ plates: 2 });
   });
 
   it('diamonds turn up mining adamantine from Mining 64', () => {
     const s = upTheAshRoad();
     s.discovered.push('adamantineOre');
     s.dropMode = true; // mine without hauling
+    s.diamondPity = 790; // 1 in 400 now, so start near the guarantee
     setJob(s, { kind: 'gather', node: 'adamantineOre', phase: 'gather', t: 0 });
     tick(s, 3600);
     expect(have(s, 'diamond')).toBeGreaterThan(0);

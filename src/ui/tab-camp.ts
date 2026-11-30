@@ -1,8 +1,8 @@
 // The Camp tab: buildings, tools and packs, vehicles and the Workshop.
 import { gi } from './icons';
 import { HANDCART, WORKSHOP_MAX, WORKSHOP_TRACKS, workshopCost, BUILDINGS, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, storehouseCost, workbenchCost, OXCART } from '../core/data';
-import { cartLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, buildingLock, canAfford, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, workbenchLock, oxcartLock, nextOxHolder, toolRung } from '../core/engine';
-import { storageCap, toolPower, workbenchSpeed } from '../core/formulas';
+import { cartLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, workbenchLock, oxcartLock, nextOxHolder, toolRung, carriedPlus } from '../core/engine';
+import { storageCap, tackleMult, toolPower, workbenchSpeed, TACKLE_PER_METAL } from '../core/formulas';
 import { AREAS, areaPlace } from '../core/explore';
 import { btn, costHtml, fmt, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, section } from './helpers';
 import { campBenches, campBuildings, campCart, campPools, heldAll, nc, nt } from './reveals';
@@ -25,8 +25,9 @@ export function renderTools(): string {
     else if (next <= METALS.length) {
       const lock = toolCraftLock(state, slot, next);
       const cost = toolCraftCost(next);
-      forge.push([next, `<div class="row"><div><div class="name">Forge a ${TOOL_TIERS[next]} ${TOOL_NAMES[slot].toLowerCase()}</div>
-        <div class="meta">Power ×${toolPower(toolRung(next), 0).toFixed(3)}${slot === 'pickaxe' && toolRung(next) <= AREAS.length ? ` · full speed ${areaPlace(toolRung(next))}` : ''}</div>
+      const carry = carriedPlus(state, slot, next); // starts as fast as the one it replaces
+      forge.push([next, `<div class="row"><div><div class="name">Forge a ${TOOL_TIERS[next]} ${TOOL_NAMES[slot].toLowerCase()}${carry ? ` +${carry}` : ''}</div>
+        <div class="meta">Power ×${toolPower(toolRung(next), carry).toFixed(3)}${carry ? ` · as fast as your +${t.plus}` : ''}${slot === 'pickaxe' && toolRung(next) <= AREAS.length ? ` · full speed ${areaPlace(toolRung(next))}` : ''}</div>
         <div class="meta"><span class="cost">${costHtml(cost)}</span></div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
         ${btn(`tool:${slot}:${next}`, 'Forge', { disabled: !!lock || !canAfford(state, cost), primary: !lock && canAfford(state, cost) })}</div>`]);
     }
@@ -42,9 +43,23 @@ export function renderTools(): string {
       ${btn(`pack:${p.id}`, 'Make', { disabled: !!lock || !canAfford(state, p.cost!), primary: !lock && canAfford(state, p.cost!) })}</div>`;
   }).join('');
   let fishGated = false;
-  const fishTools = FISH_TOOLS.map((t) => {
+  // Tackle: one row for every fishing tool you own, two levels per metal (Tools).
+  const belt = FISH_TOOLS.filter((t) => state.fishTools.includes(t.id));
+  let tackle = '';
+  if (belt.length) {
+    const tk = tackleInfo(state);
+    const max = METALS.length * TACKLE_PER_METAL;
+    const dots = Array.from({ length: max }, (_, i) => `<i class="${i < state.tackle ? 'on' : ''}${i % TACKLE_PER_METAL === 0 && i ? ' gap' : ''}"></i>`).join('');
+    tackle = `<div class="row"><div><div class="name">${gi('rod')} Tackle${state.tackle ? ` +${state.tackle}` : ''}</div>
+      <div class="meta">Fishing speed ×${tackleMult(state.tackle).toFixed(2)}${tk.metal ? `, next ×${tackleMult(state.tackle + 1).toFixed(2)}` : ''} · ${belt.map((t) => t.name).join(', ')}</div>
+      <div class="tackle-dots" aria-hidden="true">${dots}</div>
+      ${tk.metal && !tk.lock ? `<div class="meta"><span class="cost">${costHtml(tk.cost)}</span></div>` : ''}
+      ${tk.lock && tk.lock !== 'Maxed' ? `<div class="lock">${tk.metal ? `${tk.metal.name} tackle: ` : ''}${tk.lock}</div>` : ''}</div>
+      ${tk.metal ? btn('tackle', `Upgrade to +${state.tackle + 1}`, { disabled: !!tk.lock || !canAfford(state, tk.cost) }) : ''}</div>`;
+  }
+  const fishTools = tackle + FISH_TOOLS.map((t) => {
     const lock = fishToolLock(state, t.id);
-    if (lock === 'Owned') return `<div class="row done"><div><div class="name">${gi('rod')} ${t.name}</div><div class="meta">On your tool belt.</div></div></div>`;
+    if (lock === 'Owned') return '';
     const gate = lock ? moreToLearn([['smithing', t.smithing]]) : null;
     if (gate) { if (fishGated) return ''; fishGated = true; return gate; } // only the nearest one
     const ok = !lock && canAfford(state, t.cost);

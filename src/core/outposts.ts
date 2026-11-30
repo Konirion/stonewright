@@ -13,7 +13,7 @@ export interface OutpostDef {
   crowns: number; items: Partial<Record<ItemId, number>>; construction: number;
   /** The town project that reaches the area. */
   requires: ProjectId;
-  /** Crowns a game day (20 minutes) for the crew, paid each Morning, about a skilled hireling's wage. Unpaid, they stop carrying. */
+  /** Crowns a game day (20 minutes) for the crew, paid each morning, about a skilled hireling's wage. Unpaid, they stop carrying. */
   upkeep: number;
   /** Items the crew carries home an hour. */
   haulPerHour: number;
@@ -39,7 +39,7 @@ export const OUTPOSTS: OutpostDef[] = [
     crowns: 9000, items: { yewPlanks: 60, springs: 60, bearings: 60, firebricks: 80 }, construction: 45,
     requires: 'highPass', upkeep: 50, haulPerHour: 300, levelItems: { yewPlanks: 15, springs: 10, bearings: 10 },
     building: { name: 'The Smokehouse', desc: 'Traders over the pass buy smoked char.', perLevel: 12, crowns: 1000, items: { yewPlanks: 12, springs: 8 }, construction: 45,
-      extra: 'From level 3, the smokers send some lake char home each Morning.' } },
+      extra: 'From level 3, the smokers send some lake char home each morning.' } },
   // The Ashen Steps (plan: Adamantine): built from the high country's yew and the age's plates.
   { area: 7, name: 'Ashen Steps outpost', desc: 'Stone huts on the warm ground of the Ashen Steps, with a mule track down the Ash Road.',
     crowns: 14000, items: { yewPlanks: 80, plates: 60, springs: 60, firebricks: 100 }, construction: 55,
@@ -50,12 +50,12 @@ export const OUTPOSTS: OutpostDef[] = [
     crowns: 20000, items: { ironwoodPlanks: 60, plates: 80, springs: 60, firebricks: 120 }, construction: 62,
     requires: 'gorgeBridge', upkeep: 110, haulPerHour: 300, levelItems: { ironwoodPlanks: 15, plates: 15, springs: 10 },
     building: { name: "The Woodsmen's Lodge", desc: 'Woodsmen from over the gorge lodge here and sell their work.', perLevel: 28, crowns: 2500, items: { ironwoodPlanks: 12, plates: 10 }, construction: 62,
-      extra: 'From level 3, the woodsmen send some ironwood logs home each Morning.' } },
+      extra: 'From level 3, the woodsmen send some ironwood logs home each morning.' } },
   { area: 9, name: 'Emberfall outpost', desc: 'A camp in the old harbour master\'s house, the only roof left whole at Emberfall.',
     crowns: 30000, items: { ironwoodPlanks: 100, plates: 100, firebricks: 160 }, construction: 72,
     requires: 'oldWay', upkeep: 150, haulPerHour: 300, levelItems: { ironwoodPlanks: 20, plates: 20 },
     building: { name: 'The Coal Wharf', desc: 'Colliers bring coal round by sea and pay to unload at the old wharf.', perLevel: 40, crowns: 4000, items: { ironwoodPlanks: 15, plates: 15 }, construction: 72,
-      extra: 'From level 3, the colliers leave coal for you each Morning.' } },
+      extra: 'From level 3, the colliers leave coal for you each morning.' } },
 ];
 
 export const outpostDef = (area: number): OutpostDef | undefined => OUTPOSTS.find((o) => o.area === area);
@@ -184,7 +184,7 @@ export function haulOutposts(s: GameState, dt: number): void {
 
 export const BUILDING_MAX = 5;
 export const buildingLevel = (s: GameState, area: number): number => s.outposts?.[area]?.building ?? 0;
-/** What the building pays toward the crew each Morning: its level's share, never more than 80% of the crew's wage (it helps, it doesn't make transit free). */
+/** What the building pays toward the crew each morning: its level's share, never more than 80% of the crew's wage (it helps, it doesn't make transit free). */
 export const OFFSET_CAP = 0.8;
 export const crewOffset = (s: GameState, o: OutpostDef): number => Math.min(Math.floor(OFFSET_CAP * upkeepFor(s, o)), o.building.perLevel * buildingLevel(s, o.area));
 export function buildingCost(s: GameState, area: number): { crowns: number; items: Partial<Record<ItemId, number>>; construction: number } {
@@ -215,7 +215,7 @@ export function upgradeBuilding(s: GameState, area: number): string | null {
 }
 /** The Harbour's extra: one more commission on the board from level 3. */
 export const harbourSlots = (s: GameState): number => (buildingLevel(s, 4) >= 3 ? 1 : 0);
-/** The Dive Crew's extra, each Morning: a sapphire about 1 day in 2 at level 1 (+1 in 8 a level), and from level 3 a ruby 1 day in 10 (+1 in 20 a level). */
+/** The Dive Crew's extra, each morning: a sapphire about 1 day in 2 at level 1 (+1 in 8 a level), and from level 3 a ruby 1 day in 10 (+1 in 20 a level). */
 function diveFinds(s: GameState, roll: () => number): void {
   const lv = buildingLevel(s, 5);
   if (!lv || s.outposts[5]?.unpaid) return;
@@ -223,7 +223,7 @@ function diveFinds(s: GameState, roll: () => number): void {
   if (lv >= 3 && roll() < 0.1 + 0.05 * (lv - 3)) { s.bank.ruby = have(s, 'ruby') + 1; tally(s, 'gem:ruby:dive'); hint(s, 'The divers bring up a ruby.'); }
 }
 
-/** The Smokehouse's extra, each Morning from level 3: 4 lake char, and 2 more a level past 3. */
+/** The Smokehouse's extra, each morning from level 3: 4 lake char, and 2 more a level past 3. */
 function smokeFinds(s: GameState): void {
   const lv = buildingLevel(s, 6);
   if (lv < 3 || s.outposts[6]?.unpaid) return;
@@ -232,7 +232,7 @@ function smokeFinds(s: GameState): void {
   s.bank.lakeChar = Math.min(cap, have(s, 'lakeChar') + n);
 }
 
-/** Each Morning: pay the crews (less what the outpost's building brings in). Unpaid, a crew stops carrying until the next Morning you can pay. */
+/** Each morning: pay the crews (less what the outpost's building brings in). Unpaid, a crew stops carrying until the next morning you can pay. */
 export function payOutposts(s: GameState, roll: () => number = Math.random): void {
   for (const [a, op] of Object.entries(s.outposts ?? {})) {
     const o = outpostDef(Number(a));
@@ -252,7 +252,7 @@ export function payOutposts(s: GameState, roll: () => number = Math.random): voi
   morningDelivery(s, 8, 'ironwood', (lv) => 6 + 3 * (lv - 3));
   morningDelivery(s, 9, 'coal', (lv) => 100 + 50 * (lv - 3));
 }
-/** The Woodsmen's Lodge and the Coal Wharf from level 3: a delivery each Morning, as the Storehouse has room. */
+/** The Woodsmen's Lodge and the Coal Wharf from level 3: a delivery each morning, as the Storehouse has room. */
 function morningDelivery(s: GameState, area: number, item: ItemId, amount: (lv: number) => number): void {
   const lv = buildingLevel(s, area);
   if (lv < 3 || s.outposts[area]?.unpaid) return;

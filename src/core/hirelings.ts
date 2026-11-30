@@ -125,7 +125,7 @@ export function checkApplicant(s: GameState, refreshIdx: number): void {
   remindApplicant(s);
 }
 
-/** Once, when you have the crowns to hire the person waiting at the Inn (on arrival or a later Morning). */
+/** Once, when you have the crowns to hire the person waiting at the Inn (on arrival or a later morning). */
 export function remindApplicant(s: GameState): void {
   const a = s.applicant;
   if (!a || a.told || hireLock(s)) return;
@@ -159,7 +159,7 @@ export function hire(s: GameState): string | null {
   return null;
 }
 
-/** Turn an applicant away. Another comes at the next Morning. */
+/** Turn an applicant away. Another comes at the next morning. */
 export function turnAway(s: GameState, refreshIdx: number): void {
   if (!s.applicant) return;
   log(s, `You turned ${s.applicant.name} away.`);
@@ -254,7 +254,7 @@ export function mealFor(s: GameState, last?: ItemId): ItemId | null {
 /** A meal that differs from the hireling's previous one adds this many points of rate. */
 export const VARIETY_BONUS = 0.02;
 
-/** Pay every hireling's wage for one day, each Morning: each eats one of your dishes if there is one. */
+/** Pay every hireling's wage for one day, each morning: each eats one of your dishes if there is one. */
 export function payWages(s: GameState): void {
   let hungry = 0;
   for (const h of s.hirelings) {

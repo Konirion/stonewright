@@ -201,7 +201,11 @@ export function renderMobileTop(): string {
   const name = r?.item ? ITEMS[r.item].name : '';
   const runway = !r ? '' : r.seconds === 0 ? `<span class="short">${name} is full</span>` : r.kind === 'full' ? `${name} full in ${hrs(r.seconds!)}` : r.kind === 'out' ? `<span class="short">Runs out in ${hrs(r.seconds!)}</span>` : 'Runs for a day or more';
   const extra = j?.kind === 'fight' ? `HP ${Math.max(0, Math.round(state.hp))}/${maxHp(state)} · ${fmt(foodIn(state.pack))} food` : j?.kind === 'gather' ? `pack ${fmt(packCount(state))}/${packCapacity(state)}` : '';
-  const sub = goal ? `<span class="good">Next</span> ${goal}` : [runway, extra].filter(Boolean).join(' · ') || phase;
+  // On the road, the leg's time left comes first (filled in every frame by main.ts).
+  const walking = (j?.kind === 'gather' || j?.kind === 'fight') && (j.phase === 'out' || j.phase === 'back');
+  const leg = walking ? `${j!.phase === 'out' ? 'Heading out' : 'Returning'} <span data-leg></span>` : '';
+  const pack = j?.kind === 'gather' && j.phase === 'out' ? '' : extra; // the pack is empty on the way out
+  const sub = goal ? `<span class="good">Next</span> ${goal}` : [leg, runway, pack].filter(Boolean).join(' · ') || phase;
   return `<div class="mtop-row"><button class="mtop-job${j ? '' : ' idle'}" data-act="mypick" aria-label="${j ? `${title}. Change job` : 'Pick a job'}"><span class="mtop-title">${j ? title : 'Pick a job'}</span><span class="caret" aria-hidden="true">▾</span></button>${home}</div>
     <div class="mtop-sub">${sub}</div>${j ? '<span class="bar"><i data-step></i></span>' : ''}`;
 }
