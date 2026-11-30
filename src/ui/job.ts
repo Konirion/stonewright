@@ -98,9 +98,11 @@ export function jobTitle(): { title: string; phase: string } {
   }
   if (j.kind === 'trade') return { title: 'Trading', phase: 'At the market stall' };
   if (j.kind === 'farm') {
-    const what = j.task === 'harvest' && j.bed !== undefined ? `Harvesting ${ITEMS[state.beds[j.bed].crop].name.toLowerCase()} (plot ${j.bed + 1})`
-      : j.task === 'plant' && j.bed !== undefined ? `Planting ${ITEMS[state.beds[j.bed].crop].name.toLowerCase()} (plot ${j.bed + 1})` : 'Looking over the plots';
-    return { title: 'Tending the farm', phase: what };
+    // Name the step, crop and plot in the title, since the phone bar shows only the title and one line.
+    const b = j.bed !== undefined ? state.beds[j.bed] : undefined;
+    if (!b || !j.task) return { title: 'Tending the farm', phase: 'Looking over the plots' };
+    const crop = j.task === 'plant' && b.owner === undefined ? b.next ?? b.crop : b.crop; // a plot sows its next crop
+    return { title: `${j.task === 'harvest' ? 'Harvesting' : 'Planting'} ${ITEMS[crop].name.toLowerCase()} · plot ${j.bed! + 1}`, phase: 'Tending the farm' };
   }
   if (j.kind === 'cook') return { title: `Cooking ${ITEMS[j.dish].name}`, phase: 'At the kitchen' };
   if (j.kind === 'chain') return { title: 'Chain', phase: '' };
