@@ -800,7 +800,13 @@ const craftStep = (recipe: string, item: ItemId, qty: number): Step => ({ job: {
 export function chooseChainStep(s: GameState, job: Extract<Job, { kind: 'chain' }>, stockTarget?: number, owner?: number): Step | null {
   if (chainLock(s, job.chain)) return null;
   // No stop value means keep going until something runs out (changed 2026-11-30: hirelings are meant to be left alone).
-  if (job.chain === 'make') return job.item ? planMake(s, job.item, stockTarget ?? Infinity, 0, owner) : null;
+  if (job.chain === 'make') {
+    if (!job.item) return null;
+    const target = stockTarget ?? Infinity;
+    // Waiting on something that grows (or drops): rather than stand idle, stock up the raw things it's made from
+    // that can be gathered, until their store is full (2026-11-30).
+    return planMake(s, job.item, target, 0, owner) ?? (have(s, job.item) < target ? stockUp(s, job.item) : null);
+  }
   // Kitchen hand: crops, then fish, then whichever dish is lowest.
   const target = kitchenTarget(s);
   const dishes = DISHES.filter((d) => d.station !== 'firepit' && !cookLock(s, d)); // meals: grilled fish isn't one
@@ -817,6 +823,29 @@ export function chooseChainStep(s: GameState, job: Extract<Job, { kind: 'chain' 
     return n ? gatherStep(n) : null;
   }
   return null;
+}
+
+/** The gatherable raw items `item` is made from (fish and fuel for a dish, ore and logs for bars). */
+function rawInputs(s: GameState, item: ItemId, depth = 0): ItemId[] {
+  if (depth > 6) return [];
+  if (bestNode(s, item)) return [item];
+  const dish = DISHES.find((d) => d.id === item);
+  if (dish) return [dish.fish, 'softwood'];
+  const r = makerRecipe(s, item);
+  return r ? [...new Set((Object.keys(r.inputs) as ItemId[]).flatMap((k) => rawInputs(s, k, depth + 1)))] : [];
+}
+
+/**
+ * Waiting on crops or drops: a gathering step for the raw input of `item` that is emptiest as a share of its store,
+ * so every input stays topped up instead of one filling before the next starts. Null when they're all full.
+ */
+function stockUp(s: GameState, item: ItemId): Step | null {
+  const share = (x: ItemId) => have(s, x) / (itemCap(s, x) ?? Infinity);
+  const k = rawInputs(s, item)
+    .filter((x) => have(s, x) < (itemCap(s, x) ?? Infinity) - 1)
+    .sort((a, b) => share(a) - share(b))[0];
+  const n = k ? bestNode(s, k) : null;
+  return n ? gatherStep(n) : null;
 }
 
 /** Run a chained hireling for dt seconds of their own time, switching steps as each one finishes. */

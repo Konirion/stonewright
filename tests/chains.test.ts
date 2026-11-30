@@ -172,6 +172,37 @@ describe('Plots for hirelings', () => {
     return s;
   }
 
+  it('waiting on crops, a cook stocks up shrimp and logs instead of standing idle', async () => {
+    const { setPlots, growthSeconds } = await import('../src/core/engine');
+    const s = farm();
+    s.xp.farming = 1e5; s.xp.cooking = 1e5; s.xp.fishing = 1e5;
+    s.buildings = { ...s.buildings, dock: true, kitchen: true };
+    s.fishTools = ['net'];
+    s.bank = { shrimp: 5, softwood: 5 }; // no potatoes
+    expect(assign(s, 1, 'chain:make:shrimpHash')).toBeNull();
+    setPlots(s, 1, 2);
+    for (const i of [2, 3]) s.beds[i] = { crop: 'potato', plantedAt: s.farmTime, left: 12, owner: 1 }; // just sown
+    expect(growthSeconds('potato')).toBeGreaterThan(HOUR);
+    advance(s, HOUR);
+    expect(have(s, 'shrimp') + have(s, 'softwood')).toBeGreaterThan(30);
+  });
+
+  it('while waiting, a cook tops up the emptiest input first', async () => {
+    const { setPlots, itemCap } = await import('../src/core/engine');
+    const s = farm();
+    s.xp.farming = 1e5; s.xp.cooking = 1e5; s.xp.fishing = 1e5; s.xp.woodcutting = 1e5;
+    s.buildings = { ...s.buildings, dock: true, kitchen: true };
+    s.fishTools = ['net'];
+    const fishCap = itemCap(s, 'shrimp')!;
+    s.bank = { shrimp: fishCap - 20, softwood: 2 }; // fish nearly full, logs nearly out, no potatoes
+    expect(assign(s, 1, 'chain:make:shrimpHash')).toBeNull();
+    setPlots(s, 1, 2);
+    for (const i of [2, 3]) s.beds[i] = { crop: 'potato', plantedAt: s.farmTime, left: 12, owner: 1 };
+    advance(s, 20 * 60);
+    expect(have(s, 'softwood')).toBeGreaterThan(10); // went for logs, not the nearly full fish
+    expect(have(s, 'shrimp')).toBe(fishCap - 20);
+  });
+
   it('a cook breaks off cooking to reap and sow as soon as a plot is ready', async () => {
     const { setPlots } = await import('../src/core/engine');
     const s = farm();
