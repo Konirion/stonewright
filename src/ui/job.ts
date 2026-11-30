@@ -195,9 +195,15 @@ export function renderMobileTop(): string {
   const j = state.job;
   const { title, phase } = jobTitle();
   const goal = !j ? nextGoal() : null;
-  const btns = j ? `${btn('mypick', 'Change')}${(j.kind === 'gather' || j.kind === 'fight') && j.phase !== 'back' ? btn('home', 'Home') : ''}${btn('stop', 'Stop')}` : btn('mypick', 'Pick a job', { primary: true });
-  return `<div class="mtop-row"><span class="mtop-title${j ? '' : ' idle'}">${title}</span><span class="mtop-btns">${btns}<button class="help-q" data-act="help" aria-label="What now?">?</button></span></div>
-    <div class="mtop-sub">${goal ? `<span class="good">Next</span> ${goal}` : phase}${j?.kind === 'fight' ? ` · HP ${Math.max(0, Math.round(state.hp))}/${maxHp(state)} · ${fmt(foodIn(state.pack))} food` : j?.kind === 'gather' ? ` · pack ${fmt(packCount(state))}/${packCapacity(state)}` : ''}${runwayHtml(true)}</div>${j ? '<span class="bar"><i data-step></i></span>' : ''}`;
+  // The job's name is the button that changes it; Stop and What now? live in the job sheet, so the bar stays readable.
+  const home = j && (j.kind === 'gather' || j.kind === 'fight') && j.phase !== 'back' ? btn('home', 'Home') : '';
+  const r = j ? currentRunway() : null;
+  const name = r?.item ? ITEMS[r.item].name : '';
+  const runway = !r ? '' : r.seconds === 0 ? `<span class="short">${name} is full</span>` : r.kind === 'full' ? `${name} full in ${hrs(r.seconds!)}` : r.kind === 'out' ? `<span class="short">Runs out in ${hrs(r.seconds!)}</span>` : 'Runs for a day or more';
+  const extra = j?.kind === 'fight' ? `HP ${Math.max(0, Math.round(state.hp))}/${maxHp(state)} · ${fmt(foodIn(state.pack))} food` : j?.kind === 'gather' ? `pack ${fmt(packCount(state))}/${packCapacity(state)}` : '';
+  const sub = goal ? `<span class="good">Next</span> ${goal}` : [runway, extra].filter(Boolean).join(' · ') || phase;
+  return `<div class="mtop-row"><button class="mtop-job${j ? '' : ' idle'}" data-act="mypick" aria-label="${j ? `${title}. Change job` : 'Pick a job'}"><span class="mtop-title">${j ? title : 'Pick a job'}</span><span class="caret" aria-hidden="true">▾</span></button>${home}</div>
+    <div class="mtop-sub">${sub}</div>${j ? '<span class="bar"><i data-step></i></span>' : ''}`;
 }
 
 // ---------- Your own job picker ----------
@@ -217,6 +223,7 @@ export function renderMyPicker(): string {
       <div class="sheet-head"><span class="grip" aria-hidden="true"></span><h3>Pick a job</h3><button class="x" data-act="pickclose" aria-label="Close">✕</button></div>
       <div class="sheet-tabs">${tabs}</div>
       <div class="sheet-list">${rows || '<p class="empty">Nothing here yet.</p>'}</div>
+      <div class="sheet-foot job-foot">${state.job ? '<button data-act="pickstop">Stop working</button>' : ''}<button data-act="help">What now?</button></div>
     </div>`;
 }
 

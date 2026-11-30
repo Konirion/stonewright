@@ -201,6 +201,7 @@ function act(a: string): void {
     case 'paynow': err = payNow(state, Number(x)); break;
     case 'bench': err = upgradeWorkbench(state, x as WorkbenchSkill); break;
     case 'stop': setJob(state, null); break;
+    case 'pickstop': closePicker(); setJob(state, null); break;
     case 'home': headHome(state); break;
     case 'build': err = build(state, x as BuildingId); break;
     case 'tool': err = craftTool(state, x as ToolSlot, Number(y)); break;
