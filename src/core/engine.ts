@@ -1,5 +1,5 @@
 // Game rules that change state. No DOM.
-import { projectRef, PROJECTS, DIAMOND, MAGMA, OXCART, TROLL_FAT } from './data';
+import { AREA_BUILD_SPEED, projectRef, PROJECTS, DIAMOND, MAGMA, OXCART, TROLL_FAT } from './data';
 import {
   ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, buffTier, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RingId,
   BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
@@ -16,7 +16,7 @@ import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFigh
 import { cellarsBonus, goodSoil, checkMastery, heirloomLevel, yardBase, legacyBonus, legacyStorage, legacyXp, masteryXpMult, oldSmithsMult } from './legacy';
 import { areaTo, eatRation, expedition, exploreLock, exploreSeconds, finishStretch } from './explore';
 import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
-import { areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
+import { areaBuilt, areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
 
 const LOG_MAX = 60;
 
@@ -150,14 +150,16 @@ export const biting = (s: GameState, n: NodeDef): boolean => !!n.bite && dayPhas
 export function gatherTime(s: GameState, n: NodeDef): number {
   if (isFishTool(n.tool)) {
     const ft = FISH_TOOLS.find((t) => t.id === n.tool)!;
-    return actionTime(BASE_ACTION.gather, n.rung) / (toolPower(ft.tier, 0) * tackleMult(s.tackle)) / speedFor(s, n.skill) / (biting(s, n) ? BITE_SPEED : 1);
+    return actionTime(BASE_ACTION.gather, n.rung) / (toolPower(ft.tier, 0) * tackleMult(s.tackle)) / speedFor(s, n.skill) / (biting(s, n) ? BITE_SPEED : 1) / areaSpeed(s, n);
   }
   const tool = s.tools[n.tool];
   const penalty = tiersShort(s, n) === 1 ? UNDER_TIER_PENALTY : 1;
   const enchanted = 1 + enchantBonus(s, `tool:${n.tool}` as EnchantTarget);
   const ash = n.rung === 7 && n.skill === 'mining' && eventOn(s, 'ashfall') ? 1.1 : 1; // ashfall loosens the seams on the Steps
-  return (actionTime(BASE_ACTION.gather, n.rung) * penalty) / (toolPower(toolRung(tool.tier), tool.plus) * enchanted * ash) / speedFor(s, n.skill);
+  return (actionTime(BASE_ACTION.gather, n.rung) * penalty) / (toolPower(toolRung(tool.tier), tool.plus) * enchanted * ash) / speedFor(s, n.skill) / areaSpeed(s, n);
 }
+/** An area build makes gathering in its area 10% faster (Town: Area builds). A node's rung is its area. */
+const areaSpeed = (s: GameState, n: NodeDef): number => 1 + (areaBuilt(s, n.rung) ? AREA_BUILD_SPEED : 0);
 
 export const gatherYield = (s: GameState, n: NodeDef): number =>
   (1 + yieldBonus(level(s, n.skill)) + ringEffect(s, 'gather yield') + buffEffect(s, 'harvest')) * areaYieldMult(s, n);

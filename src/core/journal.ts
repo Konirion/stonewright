@@ -1,6 +1,6 @@
 // The Journal (design doc: Journal): tier quests, area diaries, research, seasons, town events and secrets. No DOM.
 // Every bonus here is small and additive, and most stay hidden until you've earned the knowledge to see them.
-import { ItemId, METALS, MetalDef, NodeDef, ProjectId, SkillId } from './data';
+import { AREA_BUILD_TRIP, ItemId, METALS, MetalDef, NodeDef, ProjectId, SkillId, areaBuild } from './data';
 import { GameState } from './state';
 import { addXp, canAfford, hint, leadershipLevel, level, log, pay } from './engine';
 import { xpPerAction } from './formulas';
@@ -311,7 +311,9 @@ export const secretChance = (s: GameState, id: string, first: number, again: num
 // ---------- Area bonuses from diaries and research, for the engine ----------
 
 // Diary boons are account-wide (small, and kept through retirement); research adds to them.
-export const areaTripMult = (s: GameState, area: number): number => 1 - researchAmount(s, 'trips') - (diaryDone(s, 1) ? 0.02 : 0) + (area === 7 && eventOn(s, 'ashfall') ? 0.1 : 0);
+/** Is this area's area build built? */
+export const areaBuilt = (s: GameState, area: number): boolean => { const p = areaBuild(area); return !!p && s.projects.includes(p.id); };
+export const areaTripMult = (s: GameState, area: number): number => 1 - researchAmount(s, 'trips') - (diaryDone(s, 1) ? 0.02 : 0) - (areaBuilt(s, area) ? AREA_BUILD_TRIP : 0) + (area === 7 && eventOn(s, 'ashfall') ? 0.1 : 0);
 /** The Ashen Steps diary's boon: every smelt is 2% faster. */
 export const diarySmeltMult = (s: GameState): number => (diaryDone(s, 7) ? 1.02 : 1);
 /** The Hollowcrown diary's boon: planks 2% bigger. The Emberfall diary's: Smithing XP 3% higher. */

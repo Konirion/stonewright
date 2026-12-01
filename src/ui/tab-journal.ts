@@ -11,6 +11,7 @@ import { renderLog } from './tab-store';
 
 import { state, ui } from './store';
 import { renderSettings } from './settings';
+import { bestiaryKnown, renderBestiary } from './bestiary';
 export const stepRow = (st: Step): string => {
   const [cur, goal] = st.progress(state);
   const done = cur >= goal;
@@ -53,6 +54,7 @@ export function renderJournal(): string {
   if (open.length || studied.length) tabs.push(['research', 'Research', newOf('study:')]);
   if (retirementKnown()) tabs.push(['legacy', 'Legacy', false]);
   if (ACHIEVEMENTS.some(achievementShown) || state.secrets.length) tabs.push(['achievements', 'Achievements', newOf('ach:')]);
+  if (bestiaryKnown()) tabs.push(['bestiary', 'Bestiary', false]);
   if (phone) tabs.push(['log', 'Log', false]);
   tabs.push(['settings', 'Settings', false]); // the gear menu's old contents
   const t = tabs.some(([id]) => id === ui.journalTab) ? ui.journalTab : 'quest';
@@ -63,6 +65,7 @@ export function renderJournal(): string {
     : t === 'achievements' ? `${ACHIEVEMENTS.some(achievementShown) ? `<div class="section-label">Achievements (${state.achievements.length} done)</div>${renderAchievements()}` : ''}${secrets}`
     : t === 'log' ? `<div class="journal-log">${renderLog().replace('<h2>Log</h2>', '')}</div>`
     : t === 'settings' ? renderSettings()
+    : t === 'bestiary' ? renderBestiary()
     : `${quest}${done}`;
   return `${strip}<div class="rows">${body}</div>`;
 }

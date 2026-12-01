@@ -29,7 +29,7 @@ export type ItemId =
   | 'exotic' | 'exoticPlanks' | 'tuna' | 'hemp' | 'rope' | 'ruby' | 'cutRuby' | 'lurkerScale'
   | 'tunaCroquettes' | 'tunaFlatbread' | 'tunaTomato' | 'lures' | 'moonpearl'
   | 'stone' | 'clay' | 'coal' | 'bronzeOre' | 'ironOre' | 'softwood' | 'hardwood' | 'charcoal'
-  | 'steelBar' | 'hinges' | 'hardPlanks'
+  | 'steelBar' | 'hinges' | 'hardPlanks' | 'cutStone'
   | 'steelWeapon' | 'steelBody' | 'steelShield' | 'steelHelm'
   | 'titaniumOre' | 'titaniumBar' | 'gears' | 'bricks' | 'fireClay' | 'firebricks'
   | 'titaniumWeapon' | 'titaniumBody' | 'titaniumShield' | 'titaniumHelm'
@@ -84,6 +84,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   rivets: { id: 'rivets', name: 'Bronze rivets', tab: 'smithing', icon: '🔩' },
   nails: { id: 'nails', name: 'Iron nails', tab: 'smithing', icon: '📌' },
   planks: { id: 'planks', name: 'Softwood planks', tab: 'construction', icon: '🟨' },
+  cutStone: { id: 'cutStone', name: 'Cut stone', tab: 'construction', icon: '🧊' },
   bronzeWeapon: { id: 'bronzeWeapon', name: 'Bronze sword', tab: 'smithing', icon: '🗡️' },
   bronzeBody: { id: 'bronzeBody', name: 'Bronze platebody', tab: 'smithing', icon: '🧥' },
   bronzeShield: { id: 'bronzeShield', name: 'Bronze shield', tab: 'smithing', icon: '🛡️' },
@@ -216,7 +217,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
  */
 const ONE: Partial<Record<ItemId, string>> = {
   potato: 'Potato', tomato: 'Tomato', berries: 'Wild berry', softwood: 'Softwood log', hardwood: 'Hardwood log', exotic: 'Teak log',
-  planks: 'Softwood plank', hardPlanks: 'Hardwood plank', exoticPlanks: 'Teak plank', bricks: 'Brick', firebricks: 'Firebrick',
+  planks: 'Softwood plank', hardPlanks: 'Hardwood plank', exoticPlanks: 'Teak plank', bricks: 'Brick', firebricks: 'Firebrick', cutStone: 'Cut stone block',
   rivets: 'Bronze rivet', nails: 'Iron nail', hinges: 'Steel hinge', gears: 'Titanium gear', bearings: 'Cobalt bearing', pipes: 'Iron pipe',
   lures: 'Silver lure', doses: 'Potion dose', bones: 'Bone', tunaCroquettes: 'Tuna Croquette',
   yew: 'Yew log', yewPlanks: 'Yew plank', cloudberries: 'Cloudberry', springs: 'Mithril spring', plates: 'Adamantine plate', crayfishPasty: 'Crayfish Pasty',
@@ -426,7 +427,7 @@ export const TOOL_BARS = 4; // a new pickaxe or axe costs 4 bars at every tier
 
 export type Cost = Partial<Record<ItemId, number>>;
 
-export type BuildingId = 'furnace' | 'anvil' | 'sawpit' | 'plot' | 'dock' | 'firepit' | 'kitchen' | 'bench' | 'workshop' | 'still' | 'sanctum' | 'yard';
+export type BuildingId = 'furnace' | 'anvil' | 'sawpit' | 'plot' | 'dock' | 'firepit' | 'kitchen' | 'bench' | 'workshop' | 'still' | 'sanctum' | 'yard' | 'masons';
 export interface BuildingDef {
   id: BuildingId; name: string; desc: string; cost: Cost; requires?: BuildingId;
   /** Skill levels needed to build it (Skills and unlocks). */
@@ -451,6 +452,8 @@ export const BUILDINGS: BuildingDef[] = [
   { id: 'sanctum', name: 'Sanctum', desc: "Opens Magic: enchant rings, tools and packs with surplus raw materials. Uses up a Hauler's Ring.", cost: { firebricks: 30, gears: 20, cutSapphire: 1 }, skills: { crafting: 30, construction: 20 } },
   // Titanium age (Skills and unlocks): the Training Yard (titanium bars, firebricks, Cooking 10, a weapon). Opens combat.
   { id: 'yard', name: 'Training Yard', desc: 'Opens the deeper hunting grounds (area 3 on), and its cots halve the time you need to rest between fights.', cost: { titaniumBar: 6, firebricks: 20, hardPlanks: 30 }, skills: { cooking: 5 }, requires: 'kitchen' },
+  // Mason's yard (2026-12-01): cuts quarry stone into blocks, the stone for the area builds and the later projects.
+  { id: 'masons', name: "Mason's yard", desc: 'Cut quarry stone into square blocks. Slow work, but the blocks keep, and the later builds need them.', cost: { stone: 60, planks: 30, bronzeBar: 4 }, skills: { construction: 12 }, requires: 'sawpit' },
   // Workshop: global hireling upgrades (Tool Racks, Harnesses, Mentors).
   { id: 'workshop', name: 'Workshop', desc: 'Upgrades for every hireling: Tool Racks (speed), Harnesses (carry), Mentors (rate).', cost: { hardPlanks: 40, hinges: 20, bricks: 40 }, skills: { construction: 15 } },
 ];
@@ -558,6 +561,8 @@ export const RECIPES: RecipeDef[] = [
   { id: 'forge-nails', name: 'Forge Iron nails', skill: 'smithing', station: 'anvil', level: 10, rung: 2, base: 12, inputs: { ironBar: 1 }, outputs: { nails: perBar('nails') }, trial: 'bronze' },
   // Sawing (changed 2026-11-30): whole logs and planks. A saw of n logs takes n log-times and gives n logs' XP,
   // close to the doc's 0.8-per-rung plank ratio (hardwood exact, teak and yew 2% dearer, ironwood 5%).
+  // Cut stone (2026-12-01): 4 quarry stone a block, slow. Construction trains here too.
+  { id: 'cut-stone', name: 'Cut stone blocks', skill: 'construction', station: 'masons', level: 12, rung: 3, base: 24, inputs: { stone: 4 }, outputs: { cutStone: 1 }, xpMult: 2 },
   { id: 'saw-softwood', name: 'Saw Softwood planks', skill: 'construction', station: 'sawpit', level: 1, rung: 1, base: 12, inputs: { softwood: 1 }, outputs: { planks: 1 } },
   // Woodcutting: the plank ratio is 0.8 per rung after rung 2.
   { id: 'saw-hardwood', name: 'Saw Hardwood planks', skill: 'construction', station: 'sawpit', level: 15, rung: 3, base: 60, inputs: { hardwood: 5 }, outputs: { hardPlanks: 4 }, xpMult: 5 },
@@ -624,8 +629,10 @@ export const SELLABLE: ItemId[] = [
 ];
 
 /** Town projects: one-time builds paid in crowns and materials (Town: town projects). */
-export type ProjectId = 'masterwork' | 'foreman' | 'trophyHall' | 'marketHall' | 'smithy' | 'blastFurnace' | 'bridge' | 'bunkhouse' | 'bunkhouse2' | 'ferry' | 'highPass' | 'ashRoad' | 'gorgeBridge' | 'bunkhouse3' | 'oldWay' | 'oldForge';
-export interface ProjectDef { id: ProjectId; name: string; desc: string; crowns: number; items: Cost; construction: number; /** Another project that must come first. */ requires?: ProjectId; /** A tier trial that must be done first. */ trial?: MetalDef['id']; /** Something you must find by exploring first. */ discovery?: string; /** Leadership needed. */ leadership?: number; /** An age gate: building it finishes that metal's quest and opens the next age (design doc: Tiers, Age projects). */ gate?: MetalDef['id'] | 'lastSeam'; /** Smithing needed. */ smithing?: number; /** Outside the valley, an age project appears only once this area's outpost is built (2026-11-29). */ outpost?: number }
+export type ProjectId = 'masterwork' | 'foreman' | 'trophyHall' | 'marketHall' | 'smithy' | 'blastFurnace' | 'bridge' | 'bunkhouse' | 'bunkhouse2' | 'ferry' | 'highPass' | 'ashRoad' | 'gorgeBridge' | 'bunkhouse3' | 'oldWay' | 'oldForge'
+  | 'quarrySteps' | 'hillTrack' | 'coalChute' | 'cliffHoist' | 'slipway' | 'lakeJetty' | 'ventCovers' | 'ropeWalks' | 'harbourCrane' | 'shaftProps';
+export interface ProjectDef { id: ProjectId; name: string; desc: string; crowns: number; items: Cost; construction: number; /** Another project that must come first. */ requires?: ProjectId; /** A tier trial that must be done first. */ trial?: MetalDef['id']; /** Something you must find by exploring first. */ discovery?: string; /** Leadership needed. */ leadership?: number; /** An age gate: building it finishes that metal's quest and opens the next age (design doc: Tiers, Age projects). */ gate?: MetalDef['id'] | 'lastSeam'; /** Smithing needed. */ smithing?: number; /** Outside the valley, an age project appears only once this area's outpost is built (2026-11-29). */ outpost?: number;
+  /** An area build (2026-12-01): gathering in this area is AREA_BUILD_SPEED faster and trips there AREA_BUILD_TRIP shorter. */ area?: number }
 export const PROJECTS: ProjectDef[] = [
   // Hirelings: with a foreman, a hireling told to make something gathers and makes everything it needs.
   { id: 'foreman', name: "The foreman's office", desc: 'A foreman plans the work. A hireling told to make something now gathers and makes everything it needs, up to the stock you set.', crowns: 600, items: { planks: 60, bricks: 40, rivets: 40 }, construction: 5, leadership: 10 },
@@ -659,6 +666,28 @@ export const PROJECTS: ProjectDef[] = [
   { id: 'bunkhouse3', name: 'Bunkhouse yew wing', desc: 'A long wing of yew bunks with a stove at each end. Opens hireling slot 5.', crowns: 12000, items: { yewPlanks: 60, springs: 30, firebricks: 60, exoticPlanks: 40 }, construction: 45, requires: 'bunkhouse2', trial: 'cobalt' },
   { id: 'bunkhouse2', name: 'Bunkhouse extension', desc: 'More bunks, built from teak. Opens hireling slot 4.', crowns: 6000, items: { exoticPlanks: 30, bearings: 30, firebricks: 40, hardPlanks: 60 }, construction: 25, requires: 'bunkhouse', trial: 'titanium' },
 ];
+/** Area builds (design doc: Town, Area builds): small and additive, like every other bonus. */
+export const AREA_BUILD_SPEED = 0.1;
+export const AREA_BUILD_TRIP = 0.1;
+const AREA_EFFECT = 'Gathering here is 10% faster, and trips here 10% shorter.';
+/**
+ * Area builds (2026-12-01): one smaller build in each area, about a quarter of that age's project. Each appears once
+ * you've found the area's main resource. Cut stone comes in from Valley Head, once the Mason's yard is open.
+ */
+PROJECTS.push(...([
+  { id: 'quarrySteps', area: 1, name: 'Quarry steps', desc: `Cut steps and a ramp down into the quarry in Kettle Hollow. ${AREA_EFFECT}`, crowns: 50, items: { planks: 30, nails: 30, stone: 40 }, construction: 3, discovery: 'stone' },
+  { id: 'hillTrack', area: 2, name: 'The hill track', desc: `A gravel track up into Greyback Hills, with a bronze-shod gate. ${AREA_EFFECT}`, crowns: 150, items: { bronzeBar: 8, planks: 40, nails: 20, stone: 60 }, construction: 8, discovery: 'ironOre' },
+  { id: 'coalChute', area: 3, name: 'The coal chute', desc: `A stone-lined chute down from the coal seam at Valley Head. ${AREA_EFFECT}`, crowns: 500, items: { ironBar: 12, nails: 40, cutStone: 30, planks: 40 }, construction: 15, discovery: 'coal' },
+  { id: 'cliffHoist', area: 4, name: 'The cliff hoist', desc: `A hoist and a stone landing at the foot of the sea cliffs on the Saltreach. ${AREA_EFFECT}`, crowns: 800, items: { steelBar: 12, cord: 20, cutStone: 40, hardPlanks: 30 }, construction: 20, discovery: 'titaniumOre' },
+  { id: 'slipway', area: 5, name: 'The teak slipway', desc: `A stone slipway on Bluewater Isle, for dragging logs and catches down to the boats. ${AREA_EFFECT}`, crowns: 1500, items: { titaniumBar: 12, exoticPlanks: 40, cutStone: 50, gears: 20 }, construction: 28, discovery: 'cobaltOre' },
+  { id: 'lakeJetty', area: 6, name: 'The lake jetty', desc: `A jetty and a stone path round the shore of Mistmere. ${AREA_EFFECT}`, crowns: 3000, items: { cobaltBar: 12, yewPlanks: 40, cutStone: 60, bearings: 20 }, construction: 40, discovery: 'mithrilOre' },
+  { id: 'ventCovers', area: 7, name: 'Vent covers', desc: `Stone covers over the worst steam vents on the Ashen Steps, and a path between them. ${AREA_EFFECT}`, crowns: 5000, items: { mithrilBar: 12, firebricks: 40, cutStone: 80, springs: 20 }, construction: 50, discovery: 'adamantineOre' },
+  { id: 'ropeWalks', area: 8, name: 'Rope walks', desc: `Rope bridges between the big trunks of Hollowcrown, above the roots. ${AREA_EFFECT}`, crowns: 7000, items: { adamantineBar: 8, ironwoodPlanks: 40, cord: 60, plates: 20 }, construction: 60, discovery: 'ironwood' },
+  { id: 'harbourCrane', area: 9, name: 'The harbour crane', desc: `A crane on the old stone quay at Emberfall, rebuilt to lift scrap and catches. ${AREA_EFFECT}`, crowns: 10000, items: { adamantineBar: 10, cutStone: 120, plates: 30, ironwoodPlanks: 40 }, construction: 70, discovery: 'orichalcumOre' },
+  { id: 'shaftProps', area: 10, name: 'Shaft props', desc: `Ironwood props and stone footings down the Last Seam's shaft. ${AREA_EFFECT}`, crowns: 20000, items: { orichalcumBar: 2, ironwoodPlanks: 80, cutStone: 150, sigils: 10 }, construction: 80, discovery: 'seamOre' },
+] as ProjectDef[]));
+/** The area build for an area, if any. */
+export const areaBuild = (area: number): ProjectDef | undefined => PROJECTS.find((p) => p.area === area);
 /** The age project that opens the age after `metal` (its "trial"), for lock text: "Needs the blast furnace". */
 export const ageProjectName = (metal: string): string => { const p = PROJECTS.find((x) => x.gate === metal); return p ? projectRef(p) : `the ${metal} age project`; };
 /** A project's name inside a sentence: "the smithy", "the river bridge", "the high pass stabilised". */

@@ -359,6 +359,8 @@ export function renderSawing(): string {
     const lock = buildingLock(state, 'sawpit');
     return `<div class="rows"><p class="hint">Build a Sawpit to start sawing planks${lock && lock !== 'Built' ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
-  const saw = learnLast(nextLockedOnly(RECIPES.filter((r) => r.skill === 'construction'), (r) => !!recipeLock(state, r)).map(recipeRow));
-  return `<div class="rows"><p class="hint">Saw logs into planks. Building and upgrading in Camp and Town trains Construction too.</p>${section('saw', 'Sawpit', saw)}</div>`;
+  const rows = (station: string) => learnLast(nextLockedOnly(RECIPES.filter((r) => r.skill === 'construction' && r.station === station), (r) => !!recipeLock(state, r)).map(recipeRow));
+  // The Mason's yard (2026-12-01): cut stone, once it's built.
+  const masons = state.buildings.masons ? section('masons', "Mason's yard", rows('masons')) : '';
+  return `<div class="rows"><p class="hint">Saw logs into planks${state.buildings.masons ? ' and cut stone into blocks' : ''}. Building and upgrading in Camp and Town trains Construction too.</p>${section('saw', 'Sawpit', rows('sawpit'))}${masons}</div>`;
 }

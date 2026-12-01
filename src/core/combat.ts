@@ -194,9 +194,23 @@ function packFood(s: GameState): void {
 }
 
 /** Raw items of the area's tier: ore, logs, fish and crops. */
-export const areaLoot = (area: number): ItemId[] => [
-  ...new Set([...NODES.filter((n) => n.rung === area).map((n) => n.item), ...CROPS.filter((c) => c.rung === area).map((c) => c.id)]),
-];
+/**
+ * What a kill drops besides its signature drop: one of a short list that suits the creature (2026-12-01; it used to be
+ * anything gathered in the area, so rats dropped clay and logs). Only items the game already has.
+ */
+export const ENEMY_LOOT: Record<number, ItemId[]> = {
+  1: ['berries', 'potato', 'flax'], // quarry rats raid the stores
+  2: ['potato', 'wheat', 'berries', 'bones'], // hill boars root up the fields
+  3: ['bones', 'salmon'], // pit wolves
+  4: ['goldOre', 'titaniumOre', 'tomato', 'cord', 'bones'], // dune goblins hoard what they find
+  5: ['tuna', 'shrimp', 'bones'], // reef lurkers
+  6: ['lakeChar', 'cloudberries', 'bones'], // fell bears
+  7: ['coal', 'adamantineOre'], // magma elementals
+  8: ['ironwood', 'bones'], // moss trolls
+  9: ['orichalcumOre', 'coal'], // ruin guardians
+  10: ['seamOre', 'coal'], // seam crawlers
+};
+export const areaLoot = (area: number): ItemId[] => ENEMY_LOOT[area] ?? [];
 
 // ---------- Areas and the fight job ----------
 
@@ -296,6 +310,7 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
   const loot = areaLoot(j.area);
   const item = loot[Math.floor(rand01(s) * loot.length)];
   s.pack[item] = (s.pack[item] ?? 0) + 1;
+  tally(s, `loot:${j.area}:${item}`); // the bestiary lists what each enemy has dropped
   // A few crowns, about a quarter of what commissions pay for the same time (1 in 4 kills drops the area's number).
   if (rand01(s) < CROWN_CHANCE) s.crowns += j.area;
   if (j.area >= COMBAT_GEM.minArea) {
@@ -304,6 +319,7 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
       s.combatGemPity = 0;
       const gem = combatGem(j.area); // Combat: rubies from area 5, diamonds from area 7
       s.bank[gem] = have(s, gem) + 1;
+      tally(s, `loot:${j.area}:${gem}`);
       log(s, `The ${e.name.toLowerCase()} dropped a ${ITEMS[gem].name.toLowerCase()}!`);
     }
   }

@@ -30,7 +30,7 @@ const ICON: Partial<Record<ItemId, [string, string]>> = {
   planks: ['planks', WOOD.soft], hardPlanks: ['planks', WOOD.hard], exoticPlanks: ['planks', WOOD.teak],
   rivets: ['bolt-drop', METAL.bronze], nails: ['nails', METAL.iron], pipes: ['pipes', METAL.iron],
   hinges: ['door-handle', METAL.steel], gears: ['gears', METAL.titanium], bearings: ['stone-sphere', METAL.cobalt],
-  bricks: ['brick-pile', '#b4543a'], fireClay: ['stone-sphere', '#cf4a2c'], firebricks: ['clay-brick', '#e2763a'],
+  bricks: ['brick-pile', '#b4543a'], cutStone: ['brick-pile', '#b9b6ad'], fireClay: ['stone-sphere', '#cf4a2c'], firebricks: ['clay-brick', '#e2763a'],
   potato: ['potato', '#c69c62'], flax: ['flax', '#7f9fd8'], wheat: ['wheat', '#dfbf5c'], tomato: ['tomato', '#d6463a'],
   hemp: ['hemp', '#6aa84f'], glimmerleaf: ['leaf-swirl', '#5fcfb8'], emberthyme: ['flamed-leaf', '#e2793a'],
   berries: ['berries-bowl', '#6a5fd0'], cord: ['sewing-string', '#cdbb8e'], rope: ['rope-coil', '#bf9d6b'],

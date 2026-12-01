@@ -46,7 +46,8 @@ export const STORE_GROUPS: StoreGroup[] = [
     rows: [
       chain('Clay', 'clay', 'bricks'),
       chain('Fire clay', 'fireClay', 'firebricks'),
-      tiles(['stone', 'coal']),
+      chain('Stone', 'stone', 'cutStone'),
+      tiles(['coal']),
     ],
   },
   {

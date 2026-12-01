@@ -288,3 +288,15 @@ describe('Gear goes on by itself', () => {
     expect(s.bank.bronzeBody).toBe(1); // the old one goes back to the Storehouse
   });
 });
+
+it("each enemy drops things that suit it: no clay, stone or logs from rats", async () => {
+  const { areaLoot, ENEMY_LOOT } = await import('../src/core/combat');
+  const { ENEMIES, ITEMS } = await import('../src/core/data');
+  expect(areaLoot(1)).toEqual(['berries', 'potato', 'flax']);
+  for (const bad of ['stone', 'clay', 'softwood', 'bronzeOre']) expect(areaLoot(1)).not.toContain(bad);
+  for (const e of ENEMIES) {
+    expect(ENEMY_LOOT[e.area]?.length).toBeGreaterThan(0);
+    for (const k of ENEMY_LOOT[e.area]) expect(ITEMS[k]).toBeDefined();
+    if (![1, 7, 9, 10].includes(e.area)) expect(ENEMY_LOOT[e.area]).toContain('bones'); // living creatures leave bones
+  }
+});

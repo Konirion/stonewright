@@ -117,6 +117,8 @@ The Storehouse holds everything you own: one tab per skill, item icons with coun
 - Fire clay: 4 clay + 1 titanium ore gives 4 fire clay, so it needs Mining 30.
 - Firebrick: 2 fire clay + 1 coal gives 1 firebrick.
 
+**Cut stone (added 2026-12-01), cut at the Mason's yard.** The Mason's yard is a Camp building (60 stone, 30 planks, 4 bronze bars; Construction 12, after the Sawpit). Cutting stone is a Construction recipe at level 12: 4 quarry stone give 1 block, at tier-3 speed with a 24-second base (slow) and double XP. Cut stone has no cap, so it is also the way to bank quarry stone. It goes into the area builds from Valley Head on.
+
 Kitchen, Still and Bench use bricks. Training Yard and Bunkhouse use firebricks. High Workshop and Inn levels use firebricks plus gold bars.
 
 ## Gathering ladders and tools
@@ -621,7 +623,7 @@ Each level is paid in items of tier T(n) and of every lower tier, with the lower
 
 **Paying in installments (added 2026-12-01).** Every town project (the smithy, the blast furnace, the river bridge and the rest) and every outpost has a **Put in** button, which turns into **Build** once everything is in (the row gets a gold trim when it can be built, and building it plays a short gold burst). Put in hands over the crowns and materials you have toward what's still needed, never more than the build asks for, and works before the build is unlocked, so you can build up toward the next age. What's put in is committed: it leaves the Storehouse, so commissions and other builds can't take it, and while a build is being paid into, new commissions don't ask for anything it still needs. The cost line shows progress ("40/60 planks"). Retiring clears it, like everything else.
 
-**Town projects.** The main crown sink between the Steel and Titanium ages: large, one-time builds paid in crowns and materials, each adding something permanent to the town. They never add a percentage bonus.
+**Town projects.** The main crown sink between the Steel and Titanium ages: large, one-time builds paid in crowns and materials, each adding something permanent to the town. They never add a percentage bonus, except the area builds below (decided 2026-12-01).
 
 | Project | Cost | Construction | What it gives |
 |---|---|---|---|
@@ -629,6 +631,21 @@ Each level is paid in items of tier T(n) and of every lower tier, with the lower
 | Market Hall | 1,500 crowns, 60 planks, 100 stone, 30 nails, 40 bricks | 10 | Every Morning one extra commission is posted as a rush order: 1.5× reward, gone at Evening. |
 | River Bridge | 2,000 crowns, 60 hardwood planks, 30 hinges, 60 nails, 150 stone | 15 | Opens the Saltreach (area 4 and beyond), where Titanium ore is. Mining 30 is still needed. |
 | Bunkhouse | 3,000 crowns, 40 hardwood planks, 24 hinges, 30 firebricks, 100 stone | 20 | Lodges hirelings 3 to 5 (level 1 opens slot 3; levels 2 and 3 come later). |
+
+**Area builds (added 2026-12-01).** One smaller build in each area, on the Town tab with the other projects, about a quarter of that age's project. Each shows once you've found the area's main resource. Every one does the same small thing: **gathering in that area is 10% faster and trips there are 10% shorter**, for you and your hirelings (the trip cut adds to research, the diary and roads). Cut stone comes in from Valley Head on.
+
+| Area | Build | Cost | Construction |
+|---|---|---|---|
+| Kettle Hollow | Quarry steps | 50 crowns, 30 planks, 30 nails, 40 stone | 3 |
+| Greyback Hills | The hill track | 150 crowns, 8 bronze bars, 40 planks, 20 nails, 60 stone | 8 |
+| Valley Head | The coal chute | 500 crowns, 12 iron bars, 40 nails, 30 cut stone, 40 planks | 15 |
+| The Saltreach | The cliff hoist | 800 crowns, 12 steel bars, 20 cord, 40 cut stone, 30 hardwood planks | 20 |
+| Bluewater Isle | The teak slipway | 1,500 crowns, 12 titanium bars, 40 teak planks, 50 cut stone, 20 gears | 28 |
+| Mistmere | The lake jetty | 3,000 crowns, 12 cobalt bars, 40 yew planks, 60 cut stone, 20 bearings | 40 |
+| The Ashen Steps | Vent covers | 5,000 crowns, 12 mithril bars, 40 firebricks, 80 cut stone, 20 springs | 50 |
+| Hollowcrown | Rope walks | 7,000 crowns, 8 adamantine bars, 40 ironwood planks, 60 cord, 20 plates | 60 |
+| Emberfall | The harbour crane | 10,000 crowns, 10 adamantine bars, 120 cut stone, 30 plates, 40 ironwood planks | 70 |
+| The Last Seam | Shaft props | 20,000 crowns, 2 orichalcum bars, 80 ironwood planks, 150 cut stone, 10 sigils | 80 |
 
 - **Inn levels past 6** keep adding taproom income and offline time, but no more board slots.
 - Simulated through Titanium with charcoal and coal fuels (`tests/hireling-sim.test.ts`, 200 hours, five runs): Woodcutting 20 at hour 36 to 40, Mining 30 at 63 to 83, the Bridge at 69 to 89, the Titanium trial at 94 to 117, the Bunkhouse at 102 to 146 and the third hireling at 111 to 193. Players spend 7,500 to 11,500 crowns on projects and trophies. The first draft's costs (2,500, 4,000 and 5,000 crowns, and a 5,000 fee for slot 3) held the Bridge back to hour 128 or later; charcoal then cut early income about 20%, so the Bridge went to 2,000 and the Bunkhouse to 3,000.
@@ -639,7 +656,7 @@ Each level is paid in items of tier T(n) and of every lower tier, with the lower
 - **The Inn:** board slots and offline time, as above.
 - **Town projects,** as above.
 - **Later:** land deeds for farm beds (on top of their materials), Waystation fees, more cosmetics and titles.
-- **Never:** materials, items, XP, or speed multipliers.
+- **Never:** materials, items, XP, or speed multipliers. The one exception is the area builds (decided 2026-12-01): their crowns pay for the work, and each gives its own area a small speed and trip bonus.
 
 Commissions are also where surplus gear goes, which keeps the Bronze swords from training Smithing from piling up.
 
@@ -919,7 +936,7 @@ Kills and food an hour include walking and eating, at 85% efficiency, with a 50-
 
 **Loot.** Each kill drops one item into your pack:
 
-- Mostly raw items of that area's tier (ore, logs, fish, crops and herb seeds), which go into the capped pools. Overflow goes to the altar as usual.
+- Mostly one of a short list that suits the creature (changed 2026-12-01; it was any raw item of the area, so rats dropped clay and logs): quarry rats berries, potatoes and flax; hill boars potatoes, wheat, berries and bones; pit wolves bones and salmon; dune goblins gold ore, titanium ore, tomatoes, cord and bones; reef lurkers tuna, shrimp and bones; fell bears lake char, cloudberries and bones; magma elementals coal and adamantine ore; moss trolls ironwood logs and bones; ruin guardians orichalcum scrap and coal; seam crawlers seam ore and coal. Every living creature can drop bones; the rats' bones are their signature drop, and the elementals, guardians and crawlers have none. Raw ones go into the capped pools; overflow goes to the altar as usual. The Journal's Bestiary lists what each has dropped for you.
 - Crowns: 1 kill in 4 drops the area's number of crowns, about a quarter of what commissions pay for the same time.
 - Gems as rare drops: sapphire from area 3, ruby from area 5, with a pity counter like Mining's.
 
@@ -1174,13 +1191,13 @@ Added 2026-11-30 as an idea for later. Now and then a posting brings a **special
 - [x] Is 926 hours for the ten non-combat skills (57 hours for a gathering skill) the right size? Decided 2026-11-30: yes, keep it.
 - [x] Should ascension keep camps, or reset them too? Decided 2026-11-30: retirement clears almost everything, camps included (as built). Only Legacy and what Legacy buys, diaries, secrets, achievements, trophies, masteries, the Strongroom and kept books carry over.
 - [x] Decimal bars or whole-bar batches when smelting? Decimal (slices), as the Smelting section describes.
-- [ ] Should hirelings auto-haul stash to the storehouse once you own a cart?
-- [ ] Whether levels 70 and 90 should ever get a new metal.
-- [ ] Combat: areas 5 to 10 and their enemies (with Cobalt and later), bosses, hireling guards and ranged.
+- [x] Should hirelings auto-haul stash to the storehouse once you own a cart? Decided 2026-12-01: hirelings walk their own loads home; a cart assigned to one is an upgrade to that walk (as built).
+- [x] Whether levels 70 and 90 should ever get a new metal. Decided 2026-12-01: no.
+- [x] Combat: areas 5 to 10 and their enemies (with Cobalt and later), bosses, hireling guards and ranged. Decided 2026-12-01: areas and bosses are built; no ranged and no hireling guards, so combat stays your own job.
 - [ ] Should crafted goods have any sink besides tier trials, enchanting and Workshop levels?
-- [ ] Should crafted goods (bars, food, potions) also show x/y caps in the Storehouse, or stay uncapped?
-- [ ] Should buffs switch off at 0 doses, or fade instead?
+- [x] Should crafted goods (bars, food, potions) also show x/y caps in the Storehouse, or stay uncapped? Decided 2026-12-01: they stay uncapped (a settled rule: four capped raw pools, uncapped crafted goods).
+- [x] Should buffs switch off at 0 doses, or fade instead? Decided 2026-12-01: they switch off (as built).
 
 - [x] Under ironman rules crowns have no source. Decided: crowns come only from the commission board, and pay only for services (hireling wages, the Inn, later land and access). Camps, plots and Workshop levels cost materials only.
-- [ ] Is a top Orichalcum set at about 411 hours on paper, 74 with likely bonuses and hirelings and 49 after 5 ascensions, the right ceiling, or should the base gear sizes shrink?
-- [ ] Should Strength and Agility soften at the top so Handcarts stay necessary?
+- [x] Is a top Orichalcum set at about 411 hours on paper, 74 with likely bonuses and hirelings and 49 after 5 ascensions, the right ceiling, or should the base gear sizes shrink? Decided 2026-12-01: 411 hours is fine.
+- [x] Should Strength and Agility soften at the top so Handcarts stay necessary? Decided 2026-12-01: they stay as they are.

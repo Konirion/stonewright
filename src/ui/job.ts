@@ -5,7 +5,7 @@ import type { GameState } from '../core/state';
 import { jobRunway, type Runway } from '../core/forecast';
 import { outpostAt } from '../core/outposts';
 import { ENCHANT_TARGETS, BUILDINGS, Cost, ITEMS, itemName, ItemId, SKILLS } from '../core/data';
-import { gatherTime, gatherYield, have, tripFor, level, nodeById, packCapacity, packCount, recipeById } from '../core/engine';
+import { gatherTime, gatherYield, have, itemCap, tripFor, level, nodeById, packCapacity, packCount, recipeById } from '../core/engine';
 import { calendar, catchUp, itemValueSeconds, offlineLimit } from '../core/town';
 import { SEASON_TEXT, researched, season } from '../core/journal';
 import { areaPlace, areaTo, discovered, exploredCount, foraging } from '../core/explore';
@@ -52,8 +52,24 @@ export function nextGoal(): string | null {
   if (!state.trials.includes('orichalcum')) return !discovered(state, 'orichalcumOre') ? 'Go down the old way and explore the ruins of Emberfall.' : state.outposts?.[9] ? 'Relight the old forge.' : 'Dig orichalcum scrap in the ruins and build the Emberfall outpost.';
   return null;
 }
+/**
+ * What you hold of each item for the away recap: the Storehouse plus what's in your pack and your hirelings' packs,
+ * as far as the Storehouse has room for it (a pack still on its way home counts as gained).
+ */
+function holdings(): Partial<Record<ItemId, number>> {
+  const out: Partial<Record<ItemId, number>> = { ...state.bank };
+  const carried: Partial<Record<ItemId, number>> = {};
+  for (const p of [state.pack, ...state.hirelings.map((h) => h.pack)]) {
+    for (const [k, v] of Object.entries(p ?? {}) as [ItemId, number][]) carried[k] = (carried[k] ?? 0) + v;
+  }
+  for (const [k, v] of Object.entries(carried) as [ItemId, number][]) {
+    const cap = itemCap(state, k) ?? Infinity;
+    out[k] = Math.max(out[k] ?? 0, Math.min(cap, (out[k] ?? 0) + v));
+  }
+  return out;
+}
 export function offlineCatchUp(now = Date.now()): void {
-  const before = { crowns: state.crowns, altar: state.altarItems, bank: { ...state.bank }, lost: { ...(state.stats.lostByItem ?? {}) }, lv: Object.fromEntries(SKILLS.map((s) => [s.id, level(state, s.id)])) };
+  const before = { crowns: state.crowns, altar: state.altarItems, bank: holdings(), lost: { ...(state.stats.lostByItem ?? {}) }, lv: Object.fromEntries(SKILLS.map((s) => [s.id, level(state, s.id)])) };
   const awayS = (now - state.lastTick) / 1000;
   const sim = catchUp(state, now);
   if (sim < 60) return;
@@ -67,8 +83,9 @@ const worth = (k: ItemId): number => { try { return itemValueSeconds(k); } catch
 
 /** The "While you were away" banner: levels, the most valuable things made, crowns, what ran out and what didn't fit. */
 export function awaySummary(before: { crowns: number; altar: number; bank: Partial<Record<ItemId, number>>; lost: Partial<Record<ItemId, number>>; lv: Record<string, number> }, awayS: number, sim: number): string {
+  const now = holdings();
   const changes = (Object.keys(ITEMS) as ItemId[])
-    .map((k) => [k, have(state, k) - (before.bank[k] ?? 0)] as const)
+    .map((k) => [k, (now[k] ?? 0) - (before.bank[k] ?? 0)] as const)
     .filter(([, d]) => Math.abs(d) >= 1);
   const count = (k: ItemId, d: number) => `${fmt(Math.abs(d))} ${itemName(k, Math.abs(Math.floor(d))).toLowerCase()}`;
   const made = changes.filter(([, d]) => d > 0).sort((a, b) => b[1] * worth(b[0]) - a[1] * worth(a[0]));
