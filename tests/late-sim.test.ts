@@ -1,5 +1,5 @@
-// The late-game pacing sim (2026-11-29): a scripted player from just after the High Pass through the Mithril and
-// Adamantine ages, on the real engine, until the Old Way opens Orichalcum. The 200-hour sim (hireling-sim.test.ts)
+// The late-game pacing sim (2026-11-29): a scripted player from just after the high pass through the Mithril and
+// Adamantine ages, on the real engine, until the old way opens Orichalcum. The 200-hour sim (hireling-sim.test.ts)
 // covers Bronze to Cobalt; this one starts from a state like the end of that run (about hour 220), so it measures
 // the new ages on their own. Run it with LATE_SIM=1 (it takes a minute or two).
 import { expect, it } from 'vitest';
@@ -182,14 +182,14 @@ function playLate(seed: number, maxExtraHours = 420) {
     mark('Woodcutting 55', level(s, 'woodcutting') >= 55);
     mark('Construction 45', level(s, 'construction') >= 45);
     mark('Mistmere outpost', !!s.outposts[6]);
-    mark('Ash Road (Adamantine age)', s.projects.includes('ashRoad'));
+    mark('ash road (Adamantine age)', s.projects.includes('ashRoad'));
     mark('Adamantine found', discovered(s, 'adamantineOre'));
     mark('Adamantine pickaxe', s.tools.pickaxe.tier >= 7);
     mark('Ashen Steps outpost', !!s.outposts[7]);
     mark('Gorge Bridge', s.projects.includes('gorgeBridge'));
     mark('Woodcutting 70', level(s, 'woodcutting') >= 70);
     mark('Hollowcrown outpost', !!s.outposts[8]);
-    mark('Old Way (Orichalcum age)', s.projects.includes('oldWay'));
+    mark('old way (Orichalcum age)', s.projects.includes('oldWay'));
   }
   const end = `seed ${seed} at hour ${H(s)}: Mining ${level(s, 'mining')} Smithing ${level(s, 'smithing')} Woodcutting ${level(s, 'woodcutting')} Construction ${level(s, 'construction')} · crowns ${Math.round(s.crowns)} · outposts ${Object.keys(s.outposts).join(',')} · projects ${s.projects.slice(-4).join(',')}`;
   return { seed, times, end };
@@ -199,6 +199,6 @@ it.skipIf(!(globalThis as { process?: { env: Record<string, string | undefined> 
   const seeds = ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.LATE_SEEDS ?? '11,22,33').split(',').map(Number);
   const results = seeds.map((seed) => playLate(seed));
   const keys = [...new Set(results.flatMap((r) => Object.keys(r.times)))];
-  console.log(`\nLate game, hours of play (starting at hour 220, just after the High Pass)\n${keys.map((k) => `${k.padEnd(28)} ${results.map((r) => String(r.times[k] ?? '—').padStart(7)).join('')}`).join('\n')}\n\n${results.map((r) => r.end).join('\n')}`);
-  for (const r of results) expect(r.times['Ash Road (Adamantine age)']).toBeDefined();
+  console.log(`\nLate game, hours of play (starting at hour 220, just after the high pass)\n${keys.map((k) => `${k.padEnd(28)} ${results.map((r) => String(r.times[k] ?? '—').padStart(7)).join('')}`).join('\n')}\n\n${results.map((r) => r.end).join('\n')}`);
+  for (const r of results) expect(r.times['ash road (Adamantine age)']).toBeDefined();
 }, 600_000);

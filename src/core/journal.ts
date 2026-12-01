@@ -55,8 +55,8 @@ export const QUESTS: QuestDef[] = [
   { metal: 'cobalt', name: 'Into the Deep', crowns: 1200,
     intro: 'Every piece of cobalt gear needs a cut gem set into it. Traders on the isle talk about an old track over the mountains above Valley Head.',
     outro: 'The high pass is safe for carts again. It leads up to a lake called Mistmere, but no one from the valley has been yet.',
-    steps: [made('Forge 40 cobalt bearings', ['bearings'], 40), { label: 'Forge a Cobalt pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 5 ? 1 : 0, 1] }, outpost(5, 'Bluewater outpost'), gate('highPass', 'Stabilise the High Pass')] },
-  // The Mithril age (plan: Quest 6). Its project, the Ash Road, leads to the Adamantine age.
+    steps: [made('Forge 40 cobalt bearings', ['bearings'], 40), { label: 'Forge a Cobalt pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 5 ? 1 : 0, 1] }, outpost(5, 'Bluewater outpost'), gate('highPass', 'Stabilise the high pass')] },
+  // The Mithril age (plan: Quest 6). Its project, the ash road, leads to the Adamantine age.
   { metal: 'mithril', name: 'Over the Pass', crowns: 3000,
     intro: 'Traders from over the mountains talk about a lake called Mistmere, with a pale metal in the rocks above it. Every piece of mithril gear needs a cut ruby set into it.',
     outro: 'Past Mistmere the track climbs onto black terraces of old ash. The traders call them the Ashen Steps.',
@@ -65,11 +65,11 @@ export const QUESTS: QuestDef[] = [
       made('Mine 300 mithril ore', ['mithrilOre'], 300),
       { label: 'Forge a Mithril pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 6 ? 1 : 0, 1] },
       outpost(6, 'Mistmere outpost'),
-      gate('ashRoad', 'the Ash Road'),
+      gate('ashRoad', 'the ash road'),
     ] },
   // The Adamantine age (plan: Quest 7): two areas, since level 70 has no new metal. The Ashen Steps, then Hollowcrown.
   { metal: 'adamantine', name: 'The Ashen Steps', crowns: 6000,
-    intro: 'Up the Ash Road the ground is warm and black, and the obsidian holds a hard green metal. Every piece of adamantine gear needs a cut diamond set into it. Past the gorge at the top, the traders say, is an old forest.',
+    intro: 'Up the ash road the ground is warm and black, and the obsidian holds a hard green metal. Every piece of adamantine gear needs a cut diamond set into it. Past the gorge at the top, the traders say, is an old forest.',
     outro: 'Under the roots of Hollowcrown the old road runs downhill for miles, to a ruined city on a dark sea. The traders call it Emberfall. The old smiths lived there.',
     steps: [
       { label: 'Explore the Ashen Steps for adamantine', progress: (s) => [s.discovered.includes('adamantineOre') ? 1 : 0, 1] },
@@ -79,7 +79,7 @@ export const QUESTS: QuestDef[] = [
       { label: 'Build the gorge bridge', progress: (s) => [s.projects.includes('gorgeBridge') ? 1 : 0, 1] },
       made('Chop 200 ironwood logs in Hollowcrown', ['ironwood'], 200),
       outpost(8, 'Hollowcrown outpost'),
-      gate('oldWay', 'Clear the Old Way'),
+      gate('oldWay', 'Clear the old way'),
     ] },
   // The Orichalcum age (plan: Quest 8). Its project opens the Last Seam.
   { metal: 'orichalcum', name: 'The Old Smiths', crowns: 10000,
@@ -90,7 +90,7 @@ export const QUESTS: QuestDef[] = [
       made('Dig 500 orichalcum scrap', ['orichalcumOre'], 500),
       { label: 'Forge an Orichalcum pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 8 ? 1 : 0, 1] },
       outpost(9, 'Emberfall outpost'),
-      gate('oldForge', 'Relight the Old Forge'),
+      gate('oldForge', 'Relight the old forge'),
     ] },
   // The last age (plan: docs/PLAN_LAST_SEAM.md). No new metal: the ending is the Masterwork.
   { metal: 'lastSeam', name: 'The Last Seam', crowns: 0,
@@ -255,9 +255,9 @@ export const EVENTS: EventDef[] = [
   { id: 'tinker', weight: 2, label: 'A tinker in town', msg: 'A travelling tinker is in town, sharpening tools.' },
   { id: 'storm', weight: 2, label: 'Stormy', msg: 'A storm rolls in off the hills. The fish go deep.' },
   { id: 'warmRain', weight: 2, label: 'Warm rain', msg: 'Warm rain overnight. The crops look heavy this morning.' },
-  // Mistmere's weather, only once the High Pass is open (the Mistmere diary asks for a char caught in it).
+  // Mistmere's weather, only once the high pass is open (the Mistmere diary asks for a char caught in it).
   { id: 'fog', weight: 1, label: 'Fog on Mistmere', msg: 'Fog lies thick on Mistmere today.' },
-  // The Ashen Steps' weather, once the Ash Road is built: mining there is faster, the walk there slower.
+  // The Ashen Steps' weather, once the ash road is built: mining there is faster, the walk there slower.
   { id: 'ashfall', weight: 1, label: 'Ashfall', msg: 'Grey ash drifts down over the valley today. Up on the Steps, the seams crack open in the heat.' },
   { id: 'ghostLight', weight: 0, label: 'The ghost light', msg: '' }, // a secret's return, never rolled
 ];

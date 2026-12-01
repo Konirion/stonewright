@@ -671,3 +671,5 @@ button.chip { cursor: pointer; }
   .row.comm button { min-height: 36px; padding: 4px 12px; }
 }
 .equip-grid + .meta { margin-top: 8px; }
+#top-meta:empty { display: none; } /* no chips: the clock's right edge lines up with the crowns below */
+@media (max-width: 640px) { .top-meta:not(:has(.fx-fold)) { display: none; } } /* phones: crowns live in the row below, so with no effects there's nothing here */

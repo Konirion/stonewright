@@ -37,7 +37,7 @@ export function pointers(): Pointer[] {
   const goal = nextGoal();
   if (goal) {
     const tab = /Furnace|Sawpit|Anvil|the Farm/.test(goal) && !/blast furnace/.test(goal) ? ['atab:build', 'Camp']
-      : /smithy|blast furnace|bridge|ferry|outpost|High Pass|Ash Road|Old Way|Old Forge|commission|the Inn/.test(goal) ? ['atab:town', 'Town'] : null;
+      : /smithy|blast furnace|bridge|ferry|outpost|high pass|ash road|old way|old forge|commission|the Inn/i.test(goal) ? ['atab:town', 'Town'] : null;
     out.push(tab ? { text: goal, act: tab[0], label: tab[1] } : { text: goal });
   }
   return out.slice(0, 3);

@@ -325,7 +325,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
         gatherTo(s, 'softwood', 1e9, 2400);
         craft(s, 'saw-softwood', () => have(s, 'softwood') < 30, 3600); // spare logs become planks and Construction XP
       } else gatherTo(s, 'hardwood', 1e9, 1800);
-      const wantC = s.trials.includes('titanium') ? 30 : s.projects.includes('bridge') ? 20 : 15; // 30 for the High Pass
+      const wantC = s.trials.includes('titanium') ? 30 : s.projects.includes('bridge') ? 20 : 15; // 30 for the high pass
       if (level(s, 'construction') < wantC) {
         gatherTo(s, 'softwood', 1e9, 1800); // logs for the saw, not the kiln
         craft(s, 'saw-softwood', () => level(s, 'construction') >= wantC || have(s, 'softwood') < 1, 3600);
@@ -366,7 +366,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       if (s.tools.pickaxe.tier >= 5) {
         if (s.tools.axe.tier < 5) craftTool(s, 'axe', 5);
         if (level(s, 'smithing') >= 45 && level(s, 'construction') >= 30) buildAge(s, 'cobalt');
-        if (s.trials.includes('cobalt')) { // the set once the pass is done: bars go to the High Pass first
+        if (s.trials.includes('cobalt')) { // the set once the pass is done: bars go to the high pass first
           if (!ROUGH_ONLY && have(s, 'cutSapphire') < 4) craft(s, 'cut-sapphire', () => have(s, 'cutSapphire') >= 4 || have(s, 'sapphire') < 1, 900);
           forgeSet(s, 'cobalt');
         }
@@ -389,7 +389,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       buildProject(s, 'bunkhouse2');
     }
     // Roads: spend spare crowns on paving (keep a reserve for wages).
-    const reserve = s.trials.includes('cobalt') ? 1500 : 9500; // save for the High Pass before paving
+    const reserve = s.trials.includes('cobalt') ? 1500 : 9500; // save for the high pass before paving
     for (let g = 0; g < 25 && !roadLock(s) && s.crowns > roadCost(s.roads).crowns + reserve; g++) {
       if (have(s, 'bearings') < roadCost(s.roads).items.bearings!) {
         if (have(s, 'cobaltBar') >= 1) craft(s, 'forge-bearings', () => have(s, 'bearings') >= 40, 300); else break;

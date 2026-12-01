@@ -1,5 +1,5 @@
 // Hollowcrown (area 8) and the Orichalcum age (Emberfall, area 9): ironwood and troll fat, the tool ladder past
-// rung 7, orichalcum scrap from the old smiths' ruins, sharks, dragonroot, ruin guardians, the Old Forge, and the
+// rung 7, orichalcum scrap from the old smiths' ruins, sharks, dragonroot, ruin guardians, the old forge, and the
 // Ox cart, Bunkhouse yew wing and retirement changes that came with them.
 import { describe, expect, it } from 'vitest';
 import { DISHES, ItemId, METALS, NODES, OXCART, RECIPES, SELLABLE } from '../src/core/data';
@@ -14,7 +14,7 @@ import { newGame } from '../src/core/state';
 import { buildProject, itemValueSeconds, projectLock } from '../src/core/town';
 import { dishHeal, enemyByArea } from '../src/core/combat';
 
-/** Down the Old Way: every age to Adamantine open, high skills, and the buildings. */
+/** Down the old way: every age to Adamantine open, high skills, and the buildings. */
 function atEmberfall() {
   const s = newGame(0);
   s.trials.push('bronze', 'iron', 'steel', 'titanium', 'cobalt', 'mithril', 'adamantine');
@@ -97,7 +97,7 @@ describe('Emberfall and orichalcum', () => {
     for (const k of SELLABLE) expect(Number.isFinite(itemValueSeconds(k))).toBe(true);
   });
 
-  it('ruin guardians drop the cores the Old Forge needs; relighting it opens the Last Seam', () => {
+  it('ruin guardians drop the cores the old forge needs; relighting it opens the Last Seam', () => {
     const e = enemyByArea(9);
     expect([e.name, e.level, e.hp, e.maxHit, e.drop, e.boss]).toEqual(['Ruin guardian', 85, 321, 13, 'guardianCore', 'The Last Warden']);
     const s = atEmberfall();

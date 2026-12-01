@@ -39,16 +39,16 @@ export function nextGoal(): string | null {
   if (!state.trials.includes('steel')) return discovered(state, 'crossing') ? 'Build the river bridge to leave the valley.' : 'Explore the Saltreach for a way across the river.';
   if (!state.projects.includes('bridge')) return 'The Saltreach is across the river. The town needs a bridge.';
   if (!state.trials.includes('titanium')) return state.outposts?.[4] ? 'Build the island ferry to open the Cobalt age.' : (discovered(state, 'island') ? 'Build the Saltreach outpost. The island ferry comes after it.' : 'Build the Saltreach outpost, and keep exploring the coast.');
-  if (!state.trials.includes('cobalt')) return !state.projects.includes('ferry') ? 'Explore the Saltreach: sailors say there is an island out past the reef.' : state.outposts?.[5] ? 'Stabilise the High Pass.' : 'Mine cobalt on Bluewater Isle and build the Bluewater outpost.';
-  if (!state.trials.includes('mithril')) return !discovered(state, 'mithrilOre') ? 'Cross the High Pass and explore Mistmere. Bring food: it is a long way.' : state.outposts?.[6] ? 'Build the Ash Road.' : 'Mine mithril at Mistmere and build the Mistmere outpost.';
+  if (!state.trials.includes('cobalt')) return !state.projects.includes('ferry') ? 'Explore the Saltreach: sailors say there is an island out past the reef.' : state.outposts?.[5] ? 'Stabilise the high pass.' : 'Mine cobalt on Bluewater Isle and build the Bluewater outpost.';
+  if (!state.trials.includes('mithril')) return !discovered(state, 'mithrilOre') ? 'Cross the high pass and explore Mistmere. Bring food: it is a long way.' : state.outposts?.[6] ? 'Build the ash road.' : 'Mine mithril at Mistmere and build the Mistmere outpost.';
   if (!state.trials.includes('adamantine')) {
-    if (!discovered(state, 'adamantineOre')) return 'Climb the Ash Road and explore the Ashen Steps. Bring plenty of food.';
+    if (!discovered(state, 'adamantineOre')) return 'Climb the ash road and explore the Ashen Steps. Bring plenty of food.';
     if (!state.outposts?.[7]) return 'Mine adamantine on the Ashen Steps and build the Ashen Steps outpost.';
     if (!state.projects.includes('gorgeBridge')) return 'Build the gorge bridge across to Hollowcrown.';
     if (!state.outposts?.[8]) return 'Explore Hollowcrown, chop ironwood and build the Hollowcrown outpost.';
-    return 'Clear the Old Way down to Emberfall.';
+    return 'Clear the old way down to Emberfall.';
   }
-  if (!state.trials.includes('orichalcum')) return !discovered(state, 'orichalcumOre') ? 'Go down the Old Way and explore the ruins of Emberfall.' : state.outposts?.[9] ? 'Relight the Old Forge.' : 'Dig orichalcum scrap in the ruins and build the Emberfall outpost.';
+  if (!state.trials.includes('orichalcum')) return !discovered(state, 'orichalcumOre') ? 'Go down the old way and explore the ruins of Emberfall.' : state.outposts?.[9] ? 'Relight the old forge.' : 'Dig orichalcum scrap in the ruins and build the Emberfall outpost.';
   return null;
 }
 export function offlineCatchUp(now = Date.now()): void {

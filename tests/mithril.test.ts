@@ -1,4 +1,4 @@
-// The Mithril age (docs/PLAN_TRAVEL_AND_MITHRIL.md): Mistmere over the High Pass, mithril and its gear, yew,
+// The Mithril age (docs/PLAN_TRAVEL_AND_MITHRIL.md): Mistmere over the high pass, mithril and its gear, yew,
 // lake char and cloudberries, the fell bear, the last quest in this version, the Mistmere diary and outpost.
 import { describe, expect, it } from 'vitest';
 import { DISHES, ITEMS, ItemId, NODES, RECIPES, SELLABLE } from '../src/core/data';
@@ -12,7 +12,7 @@ import { newGame } from '../src/core/state';
 import { advance, DAY_S, itemValueSeconds } from '../src/core/town';
 import { enemyByArea, fightLock } from '../src/core/combat';
 
-/** Just over the High Pass: every age to Cobalt open, the skills for Mistmere, and the buildings to use it. */
+/** Just over the high pass: every age to Cobalt open, the skills for Mistmere, and the buildings to use it. */
 function overThePass() {
   const s = newGame(0);
   s.trials.push('bronze', 'iron', 'steel', 'titanium', 'cobalt');
@@ -27,7 +27,7 @@ function overThePass() {
 }
 
 describe('Mistmere', () => {
-  it('opens with the High Pass, not from the isle, and is an expedition', () => {
+  it('opens with the high pass, not from the isle, and is an expedition', () => {
     const s = overThePass();
     expect(AREAS.find((a) => a.rung === 6)?.name).toBe('Mistmere');
     expect(knownAreas(s)).toContain(6);
@@ -36,7 +36,7 @@ describe('Mistmere', () => {
     s.bank = {};
     expect(exploreLock(s, 6)).toMatch(/Bring food/);
     s.projects = s.projects.filter((p) => p !== 'highPass');
-    expect(exploreLock(s, 6)).toMatch(/High Pass/);
+    expect(exploreLock(s, 6)).toMatch(/high pass/);
     expect(tripTime(6)).toBeCloseTo(285.1, 1); // 4.8 minutes each way and back
   });
 
@@ -75,7 +75,7 @@ describe('Mithril', () => {
     s.buildings.furnace = true;
     s.xp.smithing = xpForLevel(50);
     s.trials.push('bronze', 'iron', 'steel', 'titanium');
-    expect(recipeLock(s, r)).toMatch(/High Pass/);
+    expect(recipeLock(s, r)).toMatch(/high pass/);
   });
 
   it('gear takes a cut ruby a piece, or three rough rubies and a heavier setting', () => {
@@ -113,7 +113,7 @@ describe('Food from Mistmere', () => {
 });
 
 describe('The fell bear', () => {
-  it('lives at Mistmere behind the High Pass', () => {
+  it('lives at Mistmere behind the high pass', () => {
     const s = overThePass();
     const e = enemyByArea(6);
     expect([e.name, e.level, e.hp, e.maxHit, e.boss, e.drop]).toEqual(['Fell bear', 55, 104, 9, 'Old Greyfoot', 'bearPelt']);
@@ -125,7 +125,7 @@ describe('The fell bear', () => {
 });
 
 describe('Over the Pass', () => {
-  it('ends with the Ash Road, which only appears once the Mistmere outpost is built', async () => {
+  it('ends with the ash road, which only appears once the Mistmere outpost is built', async () => {
     const { buildProject, projectLock } = await import('../src/core/town');
     const s = overThePass();
     expect(currentQuest(s)?.metal).toBe('mithril');
@@ -149,7 +149,7 @@ describe('Over the Pass', () => {
     checkQuests(s);
   });
 
-  it('the Ferry and the High Pass wait for their outposts too', async () => {
+  it('the Ferry and the high pass wait for their outposts too', async () => {
     const { projectLock } = await import('../src/core/town');
     const s = newGame(0);
     s.trials.push('bronze', 'iron', 'steel');
@@ -167,7 +167,7 @@ describe('Over the Pass', () => {
 });
 
 describe('Fog on Mistmere', () => {
-  it('only rolls once the High Pass is open', () => {
+  it('only rolls once the high pass is open', () => {
     expect(EVENTS.some((e) => e.id === 'fog')).toBe(true);
     const seen = (pass: boolean) => {
       const s = overThePass();

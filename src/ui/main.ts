@@ -93,7 +93,8 @@ function render(): void {
   if (steps.length && state.job) {
     const d = stepDuration(state, state.job);
     steps.forEach((el) => { el.style.width = `${Math.min(100, (state.job!.t / d) * 100)}%`; });
-    document.querySelectorAll<HTMLElement>('[data-step-label]').forEach((lbl) => { lbl.textContent = `${Math.max(0, d - state.job!.t).toFixed(1)} s left`; });
+    const stepLeft = d - state.job.t; // nothing to count down (waiting on a fight): show no timer rather than "0.0 s left"
+    document.querySelectorAll<HTMLElement>('[data-step-label]').forEach((lbl) => { lbl.textContent = stepLeft > 0.05 ? `${stepLeft.toFixed(1)} s left` : ''; });
     const left = Math.ceil(Math.max(0, d - state.job.t)); // the phone bar's walking leg, as m:ss
     document.querySelectorAll<HTMLElement>('[data-leg]').forEach((leg) => { leg.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; });
   }

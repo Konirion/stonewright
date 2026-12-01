@@ -151,7 +151,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   tunaTomato: { id: 'tunaTomato', name: 'Tomato-Seared Tuna', tab: 'cooking', icon: '🍅' },
   lures: { id: 'lures', name: 'Silver lures', tab: 'crafting', icon: '🪝' },
   moonpearl: { id: 'moonpearl', name: 'Moonpearl', tab: 'fishing', icon: '🌕' },
-  // The Mithril age (rung 6, level 50): Mistmere, over the High Pass (docs/PLAN_TRAVEL_AND_MITHRIL.md).
+  // The Mithril age (rung 6, level 50): Mistmere, over the high pass (docs/PLAN_TRAVEL_AND_MITHRIL.md).
   mithrilOre: { id: 'mithrilOre', name: 'Mithril ore', pool: 'ore', tab: 'mining', icon: '⚪' },
   mithrilBar: { id: 'mithrilBar', name: 'Mithril bar', tab: 'smithing', icon: '⬜' },
   springs: { id: 'springs', name: 'Mithril springs', tab: 'smithing', icon: '🌀' },
@@ -168,7 +168,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   charPie: { id: 'charPie', name: 'Lakeside Char Pie', tab: 'cooking', icon: '🥧' },
   charCloudberry: { id: 'charCloudberry', name: 'Cloudberry-Glazed Char', tab: 'cooking', icon: '🍊' },
   bearPelt: { id: 'bearPelt', name: 'Fell bear pelt', tab: 'attack', icon: '🐻' },
-  // The Adamantine age (rung 7, level 60): the Ashen Steps, up the Ash Road (docs/PLAN_TRAVEL_AND_MITHRIL.md).
+  // The Adamantine age (rung 7, level 60): the Ashen Steps, up the ash road (docs/PLAN_TRAVEL_AND_MITHRIL.md).
   adamantineOre: { id: 'adamantineOre', name: 'Adamantine ore', pool: 'ore', tab: 'mining', icon: '🟢' },
   adamantineBar: { id: 'adamantineBar', name: 'Adamantine bar', tab: 'smithing', icon: '🟩' },
   plates: { id: 'plates', name: 'Adamantine plates', tab: 'smithing', icon: '🔲' },
@@ -288,10 +288,10 @@ export const NODES: NodeDef[] = [
   // The Cobalt age: Bluewater Isle (area 5), reached by the ferry. Rubies drop while mining tier-5 nodes from Mining 47.
   { id: 'cobaltOre', name: 'Black-rock cobalt seam', skill: 'mining', item: 'cobaltOre', level: 40, rung: 5, tool: 'pickaxe', project: 'ferry' },
   { id: 'exotic', name: 'Teak forest', skill: 'woodcutting', item: 'exotic', level: 45, rung: 5, tool: 'axe', project: 'ferry' },
-  // The Mithril age: Mistmere (area 6), over the High Pass.
+  // The Mithril age: Mistmere (area 6), over the high pass.
   { id: 'mithrilOre', name: 'Mithril lode', skill: 'mining', item: 'mithrilOre', level: 50, rung: 6, tool: 'pickaxe', project: 'highPass' },
   { id: 'yew', name: 'Yew wood', skill: 'woodcutting', item: 'yew', level: 55, rung: 6, tool: 'axe', project: 'highPass' },
-  // The Adamantine age: the Ashen Steps (area 7), up the Ash Road. No new wood: ironwood waits for Hollowcrown.
+  // The Adamantine age: the Ashen Steps (area 7), up the ash road. No new wood: ironwood waits for Hollowcrown.
   // Hollowcrown (area 8): ironwood at Woodcutting 70. The Adamantine axe is its axe (no new metal at 70).
   { id: 'ironwood', name: 'Ironwood stand', skill: 'woodcutting', item: 'ironwood', level: 70, rung: 8, tool: 'axe', project: 'gorgeBridge' },
   // Emberfall (area 9): orichalcum scrap dug out of the old smiths' ruins.
@@ -640,15 +640,15 @@ export const PROJECTS: ProjectDef[] = [
   { id: 'bunkhouse', name: 'Bunkhouse', desc: 'Lodges hirelings 3 to 5. Opens hireling slot 3.', crowns: 3000, items: { hardPlanks: 40, hinges: 24, firebricks: 30, stone: 100 }, construction: 20 },
   // Cobalt age: the bunkhouse extension (teak planks and bearings) opens hireling slot 4.
   // Cobalt age: the way over the mountains to Mistmere, which opens the Mithril age.
-  { id: 'highPass', name: 'Stabilise the High Pass', desc: 'Shore up the old track over the mountains above Valley Head, the way to Mistmere and a blue-silver vein that shines by the lake.', crowns: 8000, items: { cobaltBar: 40, bearings: 60, hardPlanks: 120, firebricks: 60 }, construction: 30, smithing: 45, gate: 'cobalt', outpost: 5 },
+  { id: 'highPass', name: 'Stabilise the high pass', desc: 'Shore up the old track over the mountains above Valley Head, the way to Mistmere and a blue-silver vein that shines by the lake.', crowns: 8000, items: { cobaltBar: 40, bearings: 60, hardPlanks: 120, firebricks: 60 }, construction: 30, smithing: 45, gate: 'cobalt', outpost: 5 },
   // Mithril age: the way up from Mistmere to the Ashen Steps.
-  { id: 'ashRoad', name: 'The Ash Road', desc: 'Cut a cart road up the black ash terraces above Mistmere, toward the Ashen Steps, where a dark green ore turns blades.', crowns: 15000, items: { mithrilBar: 40, springs: 60, yewPlanks: 120, firebricks: 80 }, construction: 45, smithing: 55, gate: 'mithril', outpost: 6 },
+  { id: 'ashRoad', name: 'The ash road', desc: 'Cut a cart road up the black ash terraces above Mistmere, toward the Ashen Steps, where a dark green ore turns blades.', crowns: 15000, items: { mithrilBar: 40, springs: 60, yewPlanks: 120, firebricks: 80 }, construction: 45, smithing: 55, gate: 'mithril', outpost: 6 },
   // Adamantine age, mid-way: the bridge over the ash gorge to Hollowcrown (area 8), a step of the age's quest.
   { id: 'gorgeBridge', name: 'The gorge bridge', desc: 'A bridge of adamantine plates and yew over the ash gorge at the top of the Steps, the way on to Hollowcrown.', crowns: 25000, items: { adamantineBar: 40, plates: 60, yewPlanks: 160, firebricks: 100 }, construction: 55, smithing: 65, requires: 'ashRoad', trial: 'mithril', outpost: 7 },
   // Adamantine age's project: the old road through Hollowcrown, down to the ruins of Emberfall. Opens the Orichalcum age.
-  { id: 'oldWay', name: 'Clear the Old Way', desc: 'Dig out the old paved road under the roots of Hollowcrown, down to the ruins of Emberfall by the sea, where the old smiths mined a brassy gold ore.', crowns: 40000, items: { adamantineBar: 40, plates: 80, ironwoodPlanks: 120, firebricks: 120 }, construction: 65, smithing: 70, gate: 'adamantine', outpost: 8 },
+  { id: 'oldWay', name: 'Clear the old way', desc: 'Dig out the old paved road under the roots of Hollowcrown, down to the ruins of Emberfall by the sea, where the old smiths mined a brassy gold ore.', crowns: 40000, items: { adamantineBar: 40, plates: 80, ironwoodPlanks: 120, firebricks: 120 }, construction: 65, smithing: 70, gate: 'adamantine', outpost: 8 },
   // Orichalcum age: its project. The old smiths' great forge, lit again.
-  { id: 'oldForge', name: 'Relight the Old Forge', desc: 'Clear the great forge hall at Emberfall and light its furnace for the first time in a thousand years.', crowns: 60000, items: { orichalcumBar: 8, sigils: 40, guardianCore: 20, ironwoodPlanks: 200, firebricks: 200 }, construction: 75, smithing: 80, gate: 'orichalcum', outpost: 9 },
+  { id: 'oldForge', name: 'Relight the old forge', desc: 'Clear the great forge hall at Emberfall and light its furnace for the first time in a thousand years.', crowns: 60000, items: { orichalcumBar: 8, sigils: 40, guardianCore: 20, ironwoodPlanks: 200, firebricks: 200 }, construction: 75, smithing: 80, gate: 'orichalcum', outpost: 9 },
   // The Last Seam (plan: docs/PLAN_LAST_SEAM.md): the ending. A bit of every age, the top of three skills, and every
   // gear set in the Trophy Hall and the Last Seam diary first (projectLock). Building it finishes the last quest.
   { id: 'masterwork', name: 'The Masterwork', desc: 'Forge the thing the old smiths never finished, from every metal there is.', crowns: 100000,
@@ -661,8 +661,8 @@ export const PROJECTS: ProjectDef[] = [
 ];
 /** The age project that opens the age after `metal` (its "trial"), for lock text: "Needs the blast furnace". */
 export const ageProjectName = (metal: string): string => { const p = PROJECTS.find((x) => x.gate === metal); return p ? projectRef(p) : `the ${metal} age project`; };
-/** A project's name inside a sentence: "the smithy", "the river bridge", "the High Pass stabilised". */
-export const projectRef = (p: ProjectDef): string => (p.id === 'highPass' ? 'the High Pass stabilised' : p.id === 'oldWay' ? 'the Old Way cleared' : p.id === 'oldForge' ? 'the Old Forge relit' : p.id === 'masterwork' ? 'the Masterwork' : `the ${['ashRoad'].includes(p.id) ? p.name.slice(4) : lcFirstName(p.name.replace(/^The /, ''))}`);
+/** A project's name inside a sentence: "the smithy", "the river bridge", "the high pass stabilised". */
+export const projectRef = (p: ProjectDef): string => (p.id === 'highPass' ? 'the high pass stabilised' : p.id === 'oldWay' ? 'the old way cleared' : p.id === 'oldForge' ? 'the old forge relit' : p.id === 'masterwork' ? 'the Masterwork' : `the ${['ashRoad'].includes(p.id) ? p.name.slice(4) : lcFirstName(p.name.replace(/^The /, ''))}`);
 const lcFirstName = (n: string): string => n[0].toLowerCase() + n.slice(1);
 /** Displaying a set in the trophy hall costs this many crowns, plus one of each piece. */
 export const TROPHY_CROWNS = 1000;
@@ -834,7 +834,7 @@ export const ENEMIES: EnemyDef[] = [
   // The Ashen Steps (the Combat table's area 7). The boss is a different creature: a serpent that sleeps under the terraces.
   // Hollowcrown (the Combat table's area 8). Troll fat keeps a dish from burning.
   { area: 8, name: 'Moss troll', level: 75, hp: 187, maxHit: 11, accuracy: 5, defence: 75, project: 'gorgeBridge', drop: 'trollFat', boss: 'Old Mossback' },
-  // Emberfall (area 9): the old smiths' guardians, still on watch in their halls. The Old Forge needs their cores.
+  // Emberfall (area 9): the old smiths' guardians, still on watch in their halls. The old forge needs their cores.
   { area: 9, name: 'Ruin guardian', level: 85, hp: 321, maxHit: 13, accuracy: 5, defence: 85, project: 'oldWay', drop: 'guardianCore', boss: 'The Last Warden', bossArrives: 'Something huge unfolds from the rubble. The Last Warden is still on watch.' },
   // The Last Seam (area 10): blind things in the deep shaft, and the Heart of the Mountain at the bottom.
   { area: 10, name: 'Seam crawler', level: 95, hp: 550, maxHit: 15, accuracy: 5, defence: 95, project: 'oldForge', drop: 'heartstone', boss: 'The Heart of the Mountain', bossArrives: 'The rock at the bottom of the shaft starts to move. The Heart of the Mountain has woken.' },

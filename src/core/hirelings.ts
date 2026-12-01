@@ -22,7 +22,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'trustedName', name: 'Trusted Name', desc: 'Deliver 250 commissions', xp: 3000, progress: (s) => [s.stats.commissions, 250] },
   ...METALS.map((m) => ({
     // The last metal has no next age: its achievement is for finishing its quest.
-    id: `trial-${m.id}`, name: METALS[METALS.indexOf(m) + 1] ? `${METALS[METALS.indexOf(m) + 1].name} age` : 'The Old Forge', desc: METALS[METALS.indexOf(m) + 1] ? `Open the ${METALS[METALS.indexOf(m) + 1].name} age` : `Finish the ${m.name} quest`, xp: 100 * 2 ** (m.rung - 1),
+    id: `trial-${m.id}`, name: METALS[METALS.indexOf(m) + 1] ? `${METALS[METALS.indexOf(m) + 1].name} age` : 'The old forge', desc: METALS[METALS.indexOf(m) + 1] ? `Open the ${METALS[METALS.indexOf(m) + 1].name} age` : `Finish the ${m.name} quest`, xp: 100 * 2 ** (m.rung - 1),
     progress: (s: GameState): [number, number] => [s.trials.includes(m.id) ? 1 : 0, 1],
   })),
   // The ending (plan: The Last Seam).
@@ -63,11 +63,12 @@ export interface SlotDef { achievement: string; achievementName: string; leaders
 /** Every slot needs an achievement, a Leadership level and a fee: crowns bind first, Leadership in the middle, achievements last. */
 export const SLOTS: SlotDef[] = [
   { achievement: 'firstDeal', achievementName: 'First Deal', leadership: 2, fee: 400, inn: 1 },
-  { achievement: 'trial-iron', achievementName: 'Steel age', leadership: 12, fee: 1000, inn: 3 },
-  { achievement: 'trial-titanium', achievementName: 'Cobalt age', leadership: 30, fee: 3000, bunkhouse: 1 },
+  // Each gate names the project that opens the age, not the age (2026-11-30): it's what you actually build.
+  { achievement: 'trial-iron', achievementName: 'Build the blast furnace', leadership: 12, fee: 1000, inn: 3 },
+  { achievement: 'trial-titanium', achievementName: 'Build the island ferry', leadership: 30, fee: 3000, bunkhouse: 1 },
   // Slot 4 (balance review 2026-11-28): the Cobalt trial and the bunkhouse extension, instead of Journeyman and a Bunkhouse level that didn't exist.
-  { achievement: 'trial-cobalt', achievementName: 'Mithril age', leadership: 50, fee: 12000, bunkhouse: 2 },
-  { achievement: 'trial-mithril', achievementName: 'Adamantine age', leadership: 70, fee: 25000, bunkhouse: 3 },
+  { achievement: 'trial-cobalt', achievementName: 'Stabilise the high pass', leadership: 50, fee: 12000, bunkhouse: 2 },
+  { achievement: 'trial-mithril', achievementName: 'Build the ash road', leadership: 70, fee: 25000, bunkhouse: 3 },
 ];
 
 export interface Gate { label: string; met: boolean }

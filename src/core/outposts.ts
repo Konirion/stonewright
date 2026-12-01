@@ -34,14 +34,14 @@ export const OUTPOSTS: OutpostDef[] = [
     requires: 'ferry', upkeep: 30, haulPerHour: 300, levelItems: { exoticPlanks: 20, bearings: 10, gears: 10 },
     building: { name: 'The Dive Crew', desc: 'Island divers sell what they bring up from the reef.', perLevel: 8, crowns: 600, items: { exoticPlanks: 15, bearings: 8 }, construction: 30,
       extra: 'The divers bring up a sapphire now and then, and from level 3 a ruby too.' } },
-  // Mistmere (plan: Outposts, the Mithril age): reached over the High Pass, built from the high country's own wood.
+  // Mistmere (plan: Outposts, the Mithril age): reached over the high pass, built from the high country's own wood.
   { area: 6, name: 'Mistmere outpost', desc: 'Log huts and a mule track on the shore of Mistmere.',
     crowns: 9000, items: { yewPlanks: 60, springs: 60, bearings: 60, firebricks: 80 }, construction: 45,
     requires: 'highPass', upkeep: 50, haulPerHour: 300, levelItems: { yewPlanks: 15, springs: 10, bearings: 10 },
     building: { name: 'The Smokehouse', desc: 'Traders over the pass buy smoked char.', perLevel: 12, crowns: 1000, items: { yewPlanks: 12, springs: 8 }, construction: 45,
       extra: 'From level 3, the smokers send some lake char home each morning.' } },
   // The Ashen Steps (plan: Adamantine): built from the high country's yew and the age's plates.
-  { area: 7, name: 'Ashen Steps outpost', desc: 'Stone huts on the warm ground of the Ashen Steps, with a mule track down the Ash Road.',
+  { area: 7, name: 'Ashen Steps outpost', desc: 'Stone huts on the warm ground of the Ashen Steps, with a mule track down the ash road.',
     crowns: 14000, items: { yewPlanks: 80, plates: 60, springs: 60, firebricks: 100 }, construction: 55,
     requires: 'ashRoad', upkeep: 80, haulPerHour: 300, levelItems: { yewPlanks: 20, plates: 10, springs: 10 },
     building: { name: 'The Bathhouse', desc: 'Built over a hot spring. Travellers pay to bathe.', perLevel: 20, crowns: 1500, items: { yewPlanks: 15, plates: 8 }, construction: 55,
@@ -56,8 +56,8 @@ export const OUTPOSTS: OutpostDef[] = [
     requires: 'oldWay', upkeep: 150, haulPerHour: 300, levelItems: { ironwoodPlanks: 20, plates: 20 },
     building: { name: 'The Coal Wharf', desc: 'Colliers bring coal round by sea and pay to unload at the old wharf.', perLevel: 40, crowns: 4000, items: { ironwoodPlanks: 15, plates: 15 }, construction: 72,
       extra: 'From level 3, the colliers leave coal for you each morning.' } },
-  // The Last Seam (plan: docs/PLAN_LAST_SEAM.md): a camp at the top of the shaft behind the Old Forge.
-  { area: 10, name: 'Seam Camp', desc: 'Tents and a winch at the top of the shaft behind the Old Forge.',
+  // The Last Seam (plan: docs/PLAN_LAST_SEAM.md): a camp at the top of the shaft behind the old forge.
+  { area: 10, name: 'Seam Camp', desc: 'Tents and a winch at the top of the shaft behind the old forge.',
     crowns: 45000, items: { orichalcumBar: 8, sigils: 20, ironwoodPlanks: 200, firebricks: 200 }, construction: 85,
     requires: 'oldForge', upkeep: 200, haulPerHour: 300, levelItems: { ironwoodPlanks: 25, sigils: 6 },
     building: { name: 'The Lift', desc: 'A cage on a chain up the shaft. Miners from Emberfall pay to ride it.', perLevel: 55, crowns: 6000, items: { ironwoodPlanks: 20, sigils: 6 }, construction: 85,
@@ -143,7 +143,7 @@ export function outpostLock(s: GameState, area: number): string | null {
   const o = outpostDef(area);
   if (!o) return 'No outpost here';
   if (outpostAt(s, area)) return 'Built';
-  if (!s.projects.includes(o.requires)) return o.requires === 'ferry' ? 'Needs the island ferry' : o.requires === 'highPass' ? 'Needs the High Pass stabilised' : o.requires === 'ashRoad' ? 'Needs the Ash Road' : o.requires === 'gorgeBridge' ? 'Needs the gorge bridge' : o.requires === 'oldWay' ? 'Needs the Old Way cleared' : 'Needs the river bridge';
+  if (!s.projects.includes(o.requires)) return o.requires === 'ferry' ? 'Needs the island ferry' : o.requires === 'highPass' ? 'Needs the high pass stabilised' : o.requires === 'ashRoad' ? 'Needs the ash road' : o.requires === 'gorgeBridge' ? 'Needs the gorge bridge' : o.requires === 'oldWay' ? 'Needs the old way cleared' : 'Needs the river bridge';
   if (level(s, 'construction') < o.construction) return `Needs Construction ${o.construction}`;
   return null;
 }

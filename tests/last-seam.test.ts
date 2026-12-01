@@ -1,4 +1,4 @@
-// The Last Seam (plan: docs/PLAN_LAST_SEAM.md): area 10 behind the Old Forge, seam ore, the Heart of the Mountain,
+// The Last Seam (plan: docs/PLAN_LAST_SEAM.md): area 10 behind the old forge, seam ore, the Heart of the Mountain,
 // the Seam Camp, the diary, and the Masterwork that ends the game.
 import { describe, expect, it } from 'vitest';
 import { ItemId, METALS, NODES, PROJECTS } from '../src/core/data';
@@ -12,7 +12,7 @@ import { newGame } from '../src/core/state';
 import { DAY_S, advance, buildProject, projectLock } from '../src/core/town';
 import { enemyByArea } from '../src/core/combat';
 
-/** Every age open through Orichalcum, the Old Forge relit, high skills and the buildings. */
+/** Every age open through Orichalcum, the old forge relit, high skills and the buildings. */
 function atTheSeam() {
   const s = newGame(0);
   s.trials.push(...METALS.map((m) => m.id));
@@ -26,14 +26,14 @@ function atTheSeam() {
 }
 
 describe('The Last Seam', () => {
-  it('opens once the Old Forge is relit, with seam ore at Mining 90 and the last quest', () => {
+  it('opens once the old forge is relit, with seam ore at Mining 90 and the last quest', () => {
     const s = atTheSeam();
     expect(currentQuest(s)?.metal).toBe('lastSeam');
     const seam = NODES.find((n) => n.id === 'seamOre')!;
     expect([seam.rung, seam.level]).toEqual([10, 90]);
     expect(nodeLock(s, seam)).toBeNull();
     s.projects = s.projects.filter((p) => p !== 'oldForge');
-    expect(exploreLock(s, 10)).toBe('Needs the Old Forge relit');
+    expect(exploreLock(s, 10)).toBe('Needs the old forge relit');
   });
 
   it('seam ore smelts into ordinary orichalcum bars at 200 ore a bar in 64 heats, not 1,200 scrap in 256', () => {

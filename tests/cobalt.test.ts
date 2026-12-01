@@ -44,7 +44,7 @@ describe('Cobalt age', () => {
       setJob(s, null);
     }
     expect(trialProgress(s, 'cobalt')).toBe(4);
-    expect(s.trials).not.toContain('cobalt'); // the High Pass does that now
+    expect(s.trials).not.toContain('cobalt'); // the high pass does that now
     expect(have(s, 'cutSapphire')).toBe(12 - 4);
   });
 

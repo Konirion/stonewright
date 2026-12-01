@@ -1,4 +1,4 @@
-// The Adamantine age (docs/PLAN_TRAVEL_AND_MITHRIL.md): the Ashen Steps up the Ash Road, adamantine and diamonds,
+// The Adamantine age (docs/PLAN_TRAVEL_AND_MITHRIL.md): the Ashen Steps up the ash road, adamantine and diamonds,
 // crayfish and starfennel, magma elementals and their crystals, the Ash Wyrm, salamanders, ashfall, the Bathhouse,
 // and the Gorge Bridge, the last age project in this version.
 import { describe, expect, it } from 'vitest';
@@ -13,7 +13,7 @@ import { newGame } from '../src/core/state';
 import { buildProject, itemValueSeconds, projectLock } from '../src/core/town';
 import { dishHeal, enemyByArea, fightLock } from '../src/core/combat';
 
-/** Up the Ash Road: every age to Mithril open, the skills for the Steps, and the buildings to use them. */
+/** Up the ash road: every age to Mithril open, the skills for the Steps, and the buildings to use them. */
 function upTheAshRoad() {
   const s = newGame(0);
   s.trials.push('bronze', 'iron', 'steel', 'titanium', 'cobalt', 'mithril');
@@ -27,14 +27,14 @@ function upTheAshRoad() {
 }
 
 describe('The Ashen Steps', () => {
-  it('open with the Ash Road and are a long expedition', () => {
+  it('open with the ash road and are a long expedition', () => {
     const s = upTheAshRoad();
     expect(AREAS.find((a) => a.rung === 7)?.name).toBe('The Ashen Steps');
     expect(knownAreas(s)).toContain(7);
     s.bank.grilledChar = 3;
     expect(exploreLock(s, 7)).toBeNull();
     s.projects = s.projects.filter((p) => p !== 'ashRoad');
-    expect(exploreLock(s, 7)).toMatch(/Ash Road/);
+    expect(exploreLock(s, 7)).toMatch(/ash road/);
     expect(tripTime(7) / 60).toBeCloseTo(8.55, 1);
   });
 
@@ -127,7 +127,7 @@ describe('Creatures of the Ashen Steps', () => {
 });
 
 describe('Ashfall', () => {
-  it('only after the Ash Road: faster mining on the Steps, a longer walk there', () => {
+  it('only after the ash road: faster mining on the Steps, a longer walk there', () => {
     expect(EVENTS.some((e) => e.id === 'ashfall')).toBe(true);
     const s = upTheAshRoad();
     s.discovered.push('adamantineOre');
@@ -160,7 +160,7 @@ describe('Food from the Steps', () => {
 });
 
 describe('The Ashen Steps quest, outpost and the Gorge Bridge', () => {
-  it('the Bridge appears after the outpost and opens Hollowcrown; the Old Way, after its outpost, opens Orichalcum', () => {
+  it('the Bridge appears after the outpost and opens Hollowcrown; the old way, after its outpost, opens Orichalcum', () => {
     const s = upTheAshRoad();
     expect(currentQuest(s)?.metal).toBe('adamantine');
     s.discovered.push('adamantineOre');
@@ -184,7 +184,7 @@ describe('The Ashen Steps quest, outpost and the Gorge Bridge', () => {
     expect(currentQuest(s)?.metal).toBe('orichalcum');
     expect(s.log.some((l) => /^Quest complete: The Ashen Steps\. .*old smiths lived there\. Orichalcum is unlocked\.$/.test(l.msg))).toBe(true);
     expect(ACHIEVEMENTS.find((x) => x.id === 'trial-adamantine')!.name).toBe('Orichalcum age');
-    expect(ACHIEVEMENTS.find((x) => x.id === 'trial-orichalcum')!.name).toBe('The Old Forge');
+    expect(ACHIEVEMENTS.find((x) => x.id === 'trial-orichalcum')!.name).toBe('The old forge');
   });
 
   it('the Bathhouse at level 3 sends you out whole after every fight on the Steps', () => {

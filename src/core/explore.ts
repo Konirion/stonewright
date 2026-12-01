@@ -16,12 +16,12 @@ export const AREAS: AreaDef[] = [
   { rung: 3, name: 'Valley Head', short: 'Valley Head', place: 'at Valley Head' },
   { rung: 4, name: 'The Saltreach', short: 'Saltreach', place: 'on the Saltreach' },
   { rung: 5, name: 'Bluewater Isle', short: 'Bluewater Isle', place: 'on Bluewater Isle' },
-  // The high country, over the High Pass from the valley head.
+  // The high country, over the high pass from the valley head.
   { rung: 6, name: 'Mistmere', short: 'Mistmere', place: 'at Mistmere' },
   { rung: 7, name: 'The Ashen Steps', short: 'Ashen Steps', place: 'on the Ashen Steps' },
   { rung: 8, name: 'Hollowcrown', short: 'Hollowcrown', place: 'in Hollowcrown' },
   { rung: 9, name: 'Emberfall', short: 'Emberfall', place: 'at Emberfall' },
-  // The last age (plan: docs/PLAN_LAST_SEAM.md): the shaft behind the Old Forge at Emberfall.
+  // The last age (plan: docs/PLAN_LAST_SEAM.md): the shaft behind the old forge at Emberfall.
   { rung: 10, name: 'The Last Seam', short: 'Last Seam', place: 'in the Last Seam' },
 ];
 export const areaName = (rung: number): string => AREAS.find((a) => a.rung === rung)?.name ?? `Area ${rung}`;
@@ -93,7 +93,7 @@ export const canFind = (s: GameState, id: string): boolean => {
 };
 /** Further areas open once you've found something of your own in the one before (copper and tin, in Kettle Hollow). */
 const openedFrom = (s: GameState, area: number): boolean =>
-  // Mistmere is reached over the High Pass from the valley head, not from the isle: the pass is what opens it.
+  // Mistmere is reached over the high pass from the valley head, not from the isle: the pass is what opens it.
   area === 6 ? s.projects.includes('highPass') : area === 7 ? s.projects.includes('ashRoad') : area === 8 ? s.projects.includes('gorgeBridge') : area === 9 ? s.projects.includes('oldWay') : area === 10 ? s.projects.includes('oldForge')
     : (DISCOVERIES[area - 1] ?? []).some((d) => !STARTING_DISCOVERIES.includes(d.id) && discovered(s, d.id));
 /** What exploring this area could find next, or null. */
@@ -101,11 +101,11 @@ export function nextDiscovery(s: GameState, area: number): Discovery | null {
   return (DISCOVERIES[area] ?? []).find((d) => !discovered(s, d.id) && reachable(s, area, d)) ?? null;
 }
 export function exploreLock(s: GameState, area: number): string | null {
-  if (area === 6 && !s.projects.includes('highPass')) return 'Needs the High Pass stabilised';
-  if (area === 7 && !s.projects.includes('ashRoad')) return 'Needs the Ash Road';
+  if (area === 6 && !s.projects.includes('highPass')) return 'Needs the high pass stabilised';
+  if (area === 7 && !s.projects.includes('ashRoad')) return 'Needs the ash road';
   if (area === 8 && !s.projects.includes('gorgeBridge')) return 'Needs the gorge bridge';
-  if (area === 9 && !s.projects.includes('oldWay')) return 'Needs the Old Way cleared';
-  if (area === 10 && !s.projects.includes('oldForge')) return 'Needs the Old Forge relit';
+  if (area === 9 && !s.projects.includes('oldWay')) return 'Needs the old way cleared';
+  if (area === 10 && !s.projects.includes('oldForge')) return 'Needs the old forge relit';
   if (area > 1 && !openedFrom(s, area)) return 'Explore closer to home first';
   if (area === 5 && !s.projects.includes('ferry')) return 'Needs the island ferry';
   if (!nextDiscovery(s, area) && area === 4 && !s.projects.includes('bridge')) return 'Build the river bridge to explore further';

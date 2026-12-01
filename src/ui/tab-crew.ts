@@ -114,7 +114,10 @@ export function renderHirelings(): string {
     if (i !== state.hirelings.length) return ''; // only the next slot
     const gates = slotGates(state, i);
     const fee = { label: `${fmt(d.fee)} crowns (you have ${fmt(state.crowns)})`, met: state.crowns >= d.fee };
-    const list = [...gates, fee].map((g) => `<li class="${g.met ? 'met' : ''}">${g.met ? '✓' : '○'} ${g.label}</li>`).join('');
+    // Until its project is built (the first gate), only that shows; the rest appear once it's done.
+    const shown = gates[0].met ? [...gates, fee] : [gates[0]];
+    const list = shown.map((g) => `<li class="${g.met ? 'met' : ''}">${g.met ? '✓' : '○'} ${g.label}</li>`).join('')
+      + (gates[0].met ? '' : "<li class=\"meta\">More once that's done</li>");
     return `<div class="row"><div><div class="name">Slot ${i + 1}</div><ul class="gates">${list}</ul></div></div>`;
   }).join('');
   return `<div class="rows"><p class="hint">Hirelings take one job each, use your tools, and are paid each morning.</p>
