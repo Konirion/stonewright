@@ -606,23 +606,23 @@ export const PROJECTS: ProjectDef[] = [
   // Hirelings: with a foreman, a hireling told to make something gathers and makes everything it needs.
   { id: 'foreman', name: "The foreman's office", desc: 'A foreman plans the work. A hireling told to make something now gathers and makes everything it needs, up to the stock you set.', crowns: 600, items: { planks: 60, bricks: 40, rivets: 40 }, construction: 5, leadership: 10 },
   { id: 'trophyHall', name: 'Trophy hall', desc: 'Display each full gear set you forge.', crowns: 1000, items: { planks: 40, stone: 80, bricks: 20 }, construction: 5 },
-  { id: 'marketHall', name: 'Market hall', desc: 'Every morning one commission is a rush order: 1.5× reward, gone at evening.', crowns: 1500, items: { planks: 60, stone: 100, nails: 30, bricks: 40 }, construction: 10 },
+  { id: 'marketHall', name: 'Market hall', desc: 'Every morning one extra commission is posted as a rush order: 1.5× reward, gone at evening.', crowns: 1500, items: { planks: 60, stone: 100, nails: 30, bricks: 40 }, construction: 10 },
   // Age projects: each age opens with a big build from the current metal's bars and part (design doc: Tiers, Age projects).
-  { id: 'smithy', name: 'The smithy', desc: 'A proper forge with a chimney, hot enough for iron. Opens the Iron age.', crowns: 0, items: { bronzeBar: 30, rivets: 40, planks: 60, bricks: 40, stone: 100 }, construction: 1, smithing: 8, gate: 'bronze' },
-  { id: 'blastFurnace', name: 'The blast furnace', desc: 'A tall coal-fired furnace for steel. Opens the Steel age.', crowns: 400, items: { ironBar: 40, nails: 80, planks: 60, bricks: 60 }, construction: 10, smithing: 18, gate: 'iron' },
-  { id: 'bridge', name: 'River bridge', desc: 'Crosses the river and leaves the valley for the Saltreach, where titanium is. Opens the Titanium age.', crowns: 2000, items: { steelBar: 40, hinges: 60, hardPlanks: 80, stone: 200 }, construction: 15, smithing: 28, discovery: 'crossing', gate: 'steel' },
+  { id: 'smithy', name: 'The smithy', desc: 'A proper forge with a chimney, hot enough for the rust-red ore in the hills.', crowns: 0, items: { bronzeBar: 30, rivets: 40, planks: 60, bricks: 40, stone: 100 }, construction: 1, smithing: 8, gate: 'bronze' },
+  { id: 'blastFurnace', name: 'The blast furnace', desc: 'A tall furnace that burns coal, hot enough to work iron into something harder.', crowns: 400, items: { ironBar: 40, nails: 80, planks: 60, bricks: 60 }, construction: 10, smithing: 18, gate: 'iron' },
+  { id: 'bridge', name: 'River bridge', desc: 'Crosses the river and leaves the valley for the Saltreach, where the black sand under the sea cliffs is heavy with ore.', crowns: 2000, items: { steelBar: 40, hinges: 60, hardPlanks: 80, stone: 200 }, construction: 15, smithing: 28, discovery: 'crossing', gate: 'steel' },
   // Bluewater Isle: built from what the mainland has (no cobalt or teak, which are on the island).
-  { id: 'ferry', name: 'The island ferry', desc: 'A boat and a jetty on the Saltreach, out to Bluewater Isle, where cobalt is. Opens the Cobalt age.', crowns: 3000, items: { titaniumBar: 40, gears: 60, hardPlanks: 100, firebricks: 40 }, construction: 20, smithing: 38, discovery: 'island', gate: 'titanium', outpost: 4 },
+  { id: 'ferry', name: 'The island ferry', desc: 'A boat and a jetty on the Saltreach, out to Bluewater Isle, where the rocks are streaked with blue.', crowns: 3000, items: { titaniumBar: 40, gears: 60, hardPlanks: 100, firebricks: 40 }, construction: 20, smithing: 38, discovery: 'island', gate: 'titanium', outpost: 4 },
   { id: 'bunkhouse', name: 'Bunkhouse', desc: 'Lodges hirelings 3 to 5. Opens hireling slot 3.', crowns: 3000, items: { hardPlanks: 40, hinges: 24, firebricks: 30, stone: 100 }, construction: 20 },
   // Cobalt age: the bunkhouse extension (teak planks and bearings) opens hireling slot 4.
   // Cobalt age: the way over the mountains to Mistmere, which opens the Mithril age.
-  { id: 'highPass', name: 'Stabilise the High Pass', desc: 'Shore up the old track over the mountains above the valley head, the way to Mistmere.', crowns: 8000, items: { cobaltBar: 40, bearings: 60, hardPlanks: 120, firebricks: 60 }, construction: 30, smithing: 45, gate: 'cobalt', outpost: 5 },
+  { id: 'highPass', name: 'Stabilise the High Pass', desc: 'Shore up the old track over the mountains above Valley Head, the way to Mistmere and a blue-silver vein that shines by the lake.', crowns: 8000, items: { cobaltBar: 40, bearings: 60, hardPlanks: 120, firebricks: 60 }, construction: 30, smithing: 45, gate: 'cobalt', outpost: 5 },
   // Mithril age: the way up from Mistmere to the Ashen Steps. The Adamantine age itself comes in a later version.
-  { id: 'ashRoad', name: 'The Ash Road', desc: 'Cut a cart road up the black ash terraces above Mistmere, toward the Ashen Steps.', crowns: 15000, items: { mithrilBar: 40, springs: 60, yewPlanks: 120, firebricks: 80 }, construction: 45, smithing: 55, gate: 'mithril', outpost: 6 },
+  { id: 'ashRoad', name: 'The Ash Road', desc: 'Cut a cart road up the black ash terraces above Mistmere, toward the Ashen Steps, where a dark green ore turns blades.', crowns: 15000, items: { mithrilBar: 40, springs: 60, yewPlanks: 120, firebricks: 80 }, construction: 45, smithing: 55, gate: 'mithril', outpost: 6 },
   // Adamantine age, mid-way: the bridge over the ash gorge to Hollowcrown (area 8), a step of the age's quest.
   { id: 'gorgeBridge', name: 'The gorge bridge', desc: 'A bridge of adamantine plates and yew over the ash gorge at the top of the Steps, the way on to Hollowcrown.', crowns: 25000, items: { adamantineBar: 40, plates: 60, yewPlanks: 160, firebricks: 100 }, construction: 55, smithing: 65, requires: 'ashRoad', trial: 'mithril', outpost: 7 },
   // Adamantine age's project: the old road through Hollowcrown, down to the ruins of Emberfall. Opens the Orichalcum age.
-  { id: 'oldWay', name: 'Clear the Old Way', desc: 'Dig out the old paved road under the roots of Hollowcrown, down to the ruins of Emberfall by the sea.', crowns: 40000, items: { adamantineBar: 40, plates: 80, ironwoodPlanks: 120, firebricks: 120 }, construction: 65, smithing: 70, gate: 'adamantine', outpost: 8 },
+  { id: 'oldWay', name: 'Clear the Old Way', desc: 'Dig out the old paved road under the roots of Hollowcrown, down to the ruins of Emberfall by the sea, where the old smiths mined a brassy gold ore.', crowns: 40000, items: { adamantineBar: 40, plates: 80, ironwoodPlanks: 120, firebricks: 120 }, construction: 65, smithing: 70, gate: 'adamantine', outpost: 8 },
   // Orichalcum age: the last project in this version. The old smiths' great forge, lit again.
   { id: 'oldForge', name: 'Relight the Old Forge', desc: 'Clear the great forge hall at Emberfall and light its furnace for the first time in a thousand years.', crowns: 60000, items: { orichalcumBar: 8, sigils: 40, guardianCore: 20, ironwoodPlanks: 200, firebricks: 200 }, construction: 75, smithing: 80, gate: 'orichalcum', outpost: 9 },
   // Mithril age: the bunkhouse's yew wing opens hireling slot 5 (with the Adamantine age and Leadership 70).
@@ -752,7 +752,7 @@ export function workshopCost(n: number): Cost {
   return c;
 }
 
-/** Herblore buffs: a toggle drains potion doses every minute; at 0 doses every buff switches off. */
+/** Herblore buffs: a toggle uses potion doses while it's on; at 0 doses every buff switches off. */
 export type BuffId = 'learning' | 'harvest' | 'haste' | 'burden' | 'fury';
 export const BUFFS: { id: BuffId; name: string; effect: string }[] = [
   { id: 'learning', name: 'Learning', effect: 'XP' },
@@ -762,14 +762,19 @@ export const BUFFS: { id: BuffId; name: string; effect: string }[] = [
   // Fury: steeped with goblin ears. It drains doses like the others and one goblin ear every 5 minutes.
   { id: 'fury', name: 'Fury', effect: 'accuracy and max hit in combat; uses goblin ears' },
 ];
-/** Buff tiers I to V: Herblore level, effect, and doses drained per minute. */
+/**
+ * Buff tiers I to IV, one per herb's Herblore level: effect, and doses used per hour (changed 2026-11-30 from five
+ * tiers draining 1 to 6.6 doses a minute, which cost 33 to 94 minutes of your work an hour for +1% to +5%).
+ * Now a buff costs about a quarter to a half of what it gives: tier I is about half a minute of work an hour.
+ */
 export const BUFF_TIERS = [
-  { herblore: 1, effect: 0.01, drain: 1.0 },
-  { herblore: 20, effect: 0.02, drain: 1.6 },
-  { herblore: 40, effect: 0.03, drain: 2.6 },
-  { herblore: 60, effect: 0.04, drain: 4.1 },
-  { herblore: 80, effect: 0.05, drain: 6.6 },
+  { herblore: 1, effect: 0.02, perHour: 1 },
+  { herblore: 30, effect: 0.03, perHour: 2 },
+  { herblore: 50, effect: 0.04, perHour: 3 },
+  { herblore: 70, effect: 0.05, perHour: 4 },
 ];
+/** A saved tier from before 2026-11-30 (up to V) counts as the top tier now. */
+export const buffTier = (t: number) => BUFF_TIERS[Math.min(t, BUFF_TIERS.length - 1)];
 
 /** Storehouse levels per pool. Review #3: materials only, no crowns. */
 export function storehouseCost(pool: PoolId, n: number): Cost {

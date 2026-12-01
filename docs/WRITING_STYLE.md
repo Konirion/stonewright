@@ -25,7 +25,7 @@ Applies to everything a player reads: log lines, hints, quest text, descriptions
 | Log, event | What happened. | You find wild berries in Kettle Hollow. |
 | Log, first find | What it is. Who uses it. | You pull a fang from the wolf. Herbalists use these in brews. |
 | Hireling line | Name, then what they did or how they reacted. | Mara sighs at the same dish again. |
-| Quest intro | Who wants what, and where to start. | The hill farmers will buy nails, and there's iron in the Greyback Hills. |
+| Quest intro | Who wants what, and where to start. | The hill farmers will buy nails, and there's iron in Greyback Hills. |
 | Quest outro | What happened, then the next lead. | Sailors talk about an island past the reef with blue rock in its cliffs. |
 | Research, diary | What it is. The effect. | A merchant's ledger. Commissions pay 3% more. |
 | Help text | Instruction, then the one fact you need. | Hirelings take one job each and are paid each morning. |

@@ -14,7 +14,7 @@ describe('Exploration', () => {
     expect(exploreLock(s, 2)).toMatch(/closer to home/);
     expect(nextDiscovery(s, 1)?.id).toBe('bronzeOre');
     s.xp.mining = xpForLevel(20);
-    expect(nodeLock(s, nodeById('ironOre'))).toMatch(/Not found yet: explore the Greyback Hills/);
+    expect(nodeLock(s, nodeById('ironOre'))).toMatch(/Not found yet: explore Greyback Hills/);
   });
 
   it('stretches are short in the valley and long outside it, finds the next spot 1 time in 4, and always by the 6th', () => {

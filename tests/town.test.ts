@@ -53,7 +53,7 @@ describe('Commission board', () => {
     setJob(s, null);
     advance(s, 600 - (s.time % 600) - 1); // just before evening: same board
     expect(s.board.list.map((c) => c.id)).toEqual(first);
-    advance(s, 2); // evening: new board
+    advance(s, 2 + 4 * 600); // four postings on: the order has lapsed and a new one is up
     expect(s.board.list.map((c) => c.id)).not.toEqual(first);
 
     const c = s.board.list[0];
@@ -95,6 +95,30 @@ describe('Inn', () => {
     expect(upgradeInn(s)).toBeNull();
     expect(s.crowns).toBe(100 - Math.ceil(40 * 1.15));
   });
+});
+
+it('commissions stay up one to two days, so each posting changes only part of the board', async () => {
+  const { refreshBoard } = await import('../src/core/town');
+  const s = newGame(0);
+  s.board.unlocked = true;
+  s.made = ['planks', 'bronzeWeapon', 'bronzeHelm', 'nails', 'hinges', 'rivets', 'bronzeShield'];
+  s.inn = 3;
+  refreshBoard(s, 0);
+  const first = new Set(s.board.list.map((c) => c.id));
+  const life = new Map<number, number>();
+  let kept = 0, posts = 0;
+  for (let idx = 1; idx < 200; idx++) {
+    const before = new Set(s.board.list.map((c) => c.id));
+    refreshBoard(s, idx);
+    const now = s.board.list.map((c) => c.id);
+    kept += now.filter((id) => before.has(id)).length / now.length;
+    posts++;
+    for (const id of now) if (!first.has(id)) life.set(id, (life.get(id) ?? 0) + 1);
+    expect(now.length).toBeGreaterThanOrEqual(4);
+  }
+  for (const n of [...life.values()].slice(0, -10)) { expect(n).toBeGreaterThanOrEqual(2); expect(n).toBeLessThanOrEqual(4); }
+  expect(kept / posts).toBeGreaterThan(0.4); // most postings keep a good part of the board
+  expect(kept / posts).toBeLessThan(0.85);
 });
 
 it('the board never lists the same item twice: a repeat becomes a bigger order', async () => {

@@ -1,7 +1,7 @@
 // Game rules that change state. No DOM.
 import { projectRef, PROJECTS, DIAMOND, MAGMA, OXCART, TROLL_FAT } from './data';
 import {
-  ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RingId,
+  ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, buffTier, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RingId,
   BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
   WorkshopTrack, ringUpgradeCost, workshopCost, Cost, MetalDef, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
@@ -91,7 +91,7 @@ export function enchantBonus(s: GameState, target: EnchantTarget): number {
 export function buffEffect(s: GameState, id: BuffId): number {
   const tier = s.buffs[id];
   if (tier === undefined || have(s, 'doses') <= 0) return 0;
-  return BUFF_TIERS[tier].effect;
+  return buffTier(tier).effect;
 }
 
 // ---------- Gathering ----------
@@ -192,6 +192,16 @@ export function recipeTime(s: GameState, r: RecipeDef): number {
   return actionTime(r.base, r.rung) / speedFor(s, r.skill) / smelt;
 }
 
+/**
+ * What a recipe takes right now: with the coal toggle on, coal stands in for charcoal one for one (Fuel by era:
+ * a coal costs about the same work as a charcoal, so this is a convenience, not a bonus).
+ */
+export function inputsOf(s: GameState, r: RecipeDef): Cost {
+  if (!s.coalFuel || r.inputs.charcoal === undefined || r.id === 'charcoal') return r.inputs;
+  const { charcoal, ...rest } = r.inputs;
+  return { ...rest, coal: (rest.coal ?? 0) + charcoal! };
+}
+
 /** Why a recipe can't run at all (station or level), or null. Missing inputs are checked separately. */
 /** Have you ever found this item? Uses of combat drops stay hidden until then. */
 export const found = (s: GameState, item: ItemId): boolean => s.found.includes(item);
@@ -213,7 +223,7 @@ export function trialProgress(s: GameState, metal: string): number {
 
 /** Why the next action can't start for lack of inputs or room, or null. */
 export function recipeShort(s: GameState, r: RecipeDef): string | null {
-  if (!canAfford(s, r.inputs)) return 'Not enough materials';
+  if (!canAfford(s, inputsOf(s, r))) return 'Not enough materials';
   for (const [k, v] of Object.entries(r.outputs) as [ItemId, number][]) {
     const cap = itemCap(s, k);
     if (cap !== null && have(s, k) + v > cap + 1e-9) return `${ITEMS[k].name} storehouse is full`;
@@ -584,8 +594,8 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         // Hirelings have no levels, so no yield bonus and no skill XP (Hirelings: what they do).
         const extra = floorMult(gatherRaw(s, n, j)); // past the 2 s floor, speed becomes yield
         const got = (rules.player ? gatherYield(s, n) : 1) * extra * (n.perSwing ?? 1);
-        // Drop as you go (you only): no hauling, so no trips home, just XP.
-        if (!(rules.player && s.dropMode)) w.pack[n.item] = (w.pack[n.item] ?? 0) + got;
+        // Drop as you go (you only): no hauling, so no trips home, just XP. A full pack waiting for room drops the rest too.
+        if (!(rules.player && (s.dropMode || j.dropping))) w.pack[n.item] = (w.pack[n.item] ?? 0) + got;
         tally(s, n.item, got);
         if (n.skill === 'mining' && n.rung === 2 && eventOn(s, 'tinker')) tally(s, 'tinker:hills');
         if (n.id === 'lakeChar' && eventOn(s, 'fog')) tally(s, 'fog:lakeChar'); // the Mistmere diary
@@ -646,7 +656,22 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
           addXp(s, n.skill, xpPerAction(n.rung) * extra);
           addStrength(s, 0.1 * xpPerAction(n.rung) * extra); // Strength: 10% of every gathering action's XP
         }
-        if (packCount(w) >= rules.carry) { j.phase = 'back'; j.short = undefined; }
+        // Room at home for less than a full pack: once the pack holds all that room (if it's at least half a pack),
+        // take it home rather than carry more than fits.
+        const room = rules.player ? (itemCap(s, n.item) ?? Infinity) - have(s, n.item) : Infinity;
+        const altarTakes = !!altarReady(s) && rawRung(n.item) >= 1 && rawRung(n.item) <= magicTier(s);
+        if (rules.player && !altarTakes && !j.dropping && room >= rules.carry / 2 && (w.pack[n.item] ?? 0) >= room - 1e-9 && packCount(w) < rules.carry) {
+          j.phase = 'back'; j.short = undefined;
+        } else if (packCount(w) >= rules.carry) {
+          // Pack full but no room at home for it (and the overflow altar can't take it): you keep the pack, keep
+          // working and drop what you gather, and head home once a hireling has used enough that the pack fits.
+          const fits = !rules.player || altarTakes || (w.pack[n.item] ?? 0) <= room + 1e-9;
+          if (fits) { j.phase = 'back'; j.short = undefined; j.dropping = undefined; }
+          else if (!j.dropping) {
+            j.dropping = true;
+            hint(s, `No room at home for a pack of ${ITEMS[n.item].name.toLowerCase()}: dropping as you go until there's room.`);
+          }
+        }
       } else {
         deposit(s, w, rules, n.rung);
         if (rules.player) addAgility(s, AGILITY_ACTIONS_PER_TRIP * xpPerAction(n.rung));
@@ -667,9 +692,9 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       dt -= need;
       j.t = 0;
       // Past the 2 s floor one action works a bigger batch, as far as the materials go.
-      const afford = Math.min(...(Object.entries(r.inputs) as [ItemId, number][]).map(([k, v]) => (v > 0 ? have(s, k) / v : Infinity)));
+      const afford = Math.min(...(Object.entries(inputsOf(s, r)) as [ItemId, number][]).map(([k, v]) => (v > 0 ? have(s, k) / v : Infinity)));
       const batch = Math.max(1, Math.min(floorMult(recipeTime(s, r)), afford));
-      pay(s, Object.fromEntries((Object.entries(r.inputs) as [ItemId, number][]).map(([k, v]) => [k, v * batch])));
+      pay(s, Object.fromEntries((Object.entries(inputsOf(s, r)) as [ItemId, number][]).map(([k, v]) => [k, v * batch])));
       const one = r.brewTier
         ? { doses: (0.5 + 0.01 * level(s, 'herblore')) * 1.2 ** (r.brewTier - 1) * (r.brewMult ?? 1) * (1 + researchAmount(s, 'doses')) }
         : r.outputs;
@@ -767,12 +792,12 @@ export function planMake(s: GameState, item: ItemId, target: number, depth = 0, 
     if (cookLock(s, dish)) return null;
     if (have(s, dish.fish) < 1) { const n = bestNode(s, dish.fish); return n ? gatherStep(n) : null; }
     if (dish.crop && have(s, dish.crop) < 1) { const f = pickFarmTask(s, owner); return f ? { job: { kind: 'farm', t: 0 }, goal: null } : null; }
-    if (cookShort(s, dish)) { const n = bestNode(s, 'softwood'); return n ? gatherStep(n) : null; }
+    if (cookShort(s, dish)) { const n = bestNode(s, fuelToCut(s)); return n ? gatherStep(n) : null; }
     return { job: { kind: 'cook', dish: dish.id, t: 0 }, goal: { item, qty: target } };
   }
   const r = makerRecipe(s, item);
   if (r) {
-    for (const [k, v] of Object.entries(r.inputs) as [ItemId, number][]) {
+    for (const [k, v] of Object.entries(inputsOf(s, r)) as [ItemId, number][]) {
       if (have(s, k) + 1e-9 >= v) continue;
       const cap = itemCap(s, k) ?? Infinity;
       return planMake(s, k, Math.min(cap, have(s, k) + v * MAKE_BATCH), depth + 1, owner);
@@ -818,8 +843,8 @@ export function chooseChainStep(s: GameState, job: Extract<Job, { kind: 'chain' 
   if (fishLow && !cookable.length) return gatherStep(bestNode(s, fishLow)!);
   if (cookable.length) return { job: { kind: 'cook', dish: cookable[0].id, t: 0 }, goal: { item: cookable[0].id, qty: target } };
   if (fishLow) return gatherStep(bestNode(s, fishLow)!);
-  if (have(s, 'softwood') < 1) {
-    const n = bestNode(s, 'softwood');
+  if (!FUEL_LOGS.some((k) => have(s, k) >= 1 / cooksPerLog(k) - 1e-9)) {
+    const n = bestNode(s, fuelToCut(s));
     return n ? gatherStep(n) : null;
   }
   return null;
@@ -830,9 +855,9 @@ function rawInputs(s: GameState, item: ItemId, depth = 0): ItemId[] {
   if (depth > 6) return [];
   if (bestNode(s, item)) return [item];
   const dish = DISHES.find((d) => d.id === item);
-  if (dish) return [dish.fish, 'softwood'];
+  if (dish) return [dish.fish, fuelToCut(s)];
   const r = makerRecipe(s, item);
-  return r ? [...new Set((Object.keys(r.inputs) as ItemId[]).flatMap((k) => rawInputs(s, k, depth + 1)))] : [];
+  return r ? [...new Set((Object.keys(inputsOf(s, r)) as ItemId[]).flatMap((k) => rawInputs(s, k, depth + 1)))] : [];
 }
 
 /**
@@ -1046,11 +1071,26 @@ export function cookTime(s: GameState, d: DishDef): number {
   return actionTime(BASE_ACTION.cooking, rungForLevel(d.level)) / speedFor(s, 'cooking');
 }
 
-/** One fish serving (1 ÷ food per fish), one crop and one log of fuel: Hardwood burns for 2 cooks, Softwood for 1. */
+/** Cooking: Fuel. A log burns for ceil(rung ÷ 2) cooks: softwood 1, hardwood 2, teak and yew 3, ironwood 4. */
+const FUEL_LOGS: ItemId[] = ['softwood', 'hardwood', 'exotic', 'yew', 'ironwood'];
+export const cooksPerLog = (log: ItemId): number => Math.ceil(NODES.find((n) => n.item === log)!.rung / 2);
+/**
+ * The log the next cook burns: the one whose store is fullest (as a share of its cap), so a full woodpile is used up
+ * and scarce wood is saved for planks; ties go to the log that burns longest.
+ */
+export function fuelLog(s: GameState): ItemId {
+  const share = (k: ItemId) => have(s, k) / (itemCap(s, k) ?? Infinity);
+  return FUEL_LOGS.filter((k) => have(s, k) >= 1 / cooksPerLog(k) - 1e-9)
+    .sort((a, b) => share(b) - share(a) || cooksPerLog(b) - cooksPerLog(a))[0] ?? 'softwood';
+}
+/** The log a cook cuts for fuel: the best one they can cut, for the most cooks per trip. */
+export const fuelToCut = (s: GameState): ItemId => [...FUEL_LOGS].reverse().find((k) => bestNode(s, k)) ?? 'softwood';
+
+/** One fish serving (1 ÷ food per fish), one crop and a share of a log of fuel. */
 export function cookInputs(s: GameState, d: DishDef): Cost {
   const c: Cost = { [d.fish]: 1 / foodPerFish(fishNode(d.fish).rung), ...(d.crop ? { [d.crop]: 1 } : {}) };
-  if (have(s, 'hardwood') >= 0.5) c.hardwood = 0.5;
-  else c.softwood = 1;
+  const log = fuelLog(s);
+  c[log] = 1 / cooksPerLog(log);
   return c;
 }
 
@@ -1204,9 +1244,9 @@ export function tick(s: GameState, dt: number): void {
 
 // ---------- Herblore buffs ----------
 
-/** Doses drained per minute by every buff that's on. */
+/** Doses used per hour by every buff that's on. */
 export const buffDrain = (s: GameState): number =>
-  (Object.values(s.buffs) as number[]).reduce((a, t) => a + BUFF_TIERS[t].drain, 0);
+  (Object.values(s.buffs) as number[]).reduce((a, t) => a + buffTier(t).perHour, 0);
 
 function drainBuffs(s: GameState, dt: number): void {
   const drain = buffDrain(s);
@@ -1216,7 +1256,7 @@ function drainBuffs(s: GameState, dt: number): void {
     if (ears > 0) s.bank.goblinEar = ears;
     else { s.bank.goblinEar = 0; delete s.buffs.fury; log(s, 'Out of goblin ears: Fury wore off.'); }
   }
-  const left = have(s, 'doses') - (drain * dt) / 60;
+  const left = have(s, 'doses') - (drain * dt) / 3600;
   if (left > 0) { s.bank.doses = left; return; }
   s.bank.doses = 0;
   s.buffs = {};
@@ -1225,6 +1265,7 @@ function drainBuffs(s: GameState, dt: number): void {
 
 export function buffLock(s: GameState, id: BuffId, tier: number): string | null {
   if (!s.buildings.still) return 'Needs the Still';
+  if (!BUFF_TIERS[tier]) return 'No such tier';
   if (level(s, 'herblore') < BUFF_TIERS[tier].herblore) return `Needs Herblore ${BUFF_TIERS[tier].herblore}`;
   if (have(s, 'doses') <= 0) return 'No potion doses';
   if (id === 'fury' && !found(s, 'goblinEar')) return 'Not discovered yet';

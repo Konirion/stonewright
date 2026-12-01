@@ -1,7 +1,7 @@
 // Small pieces every panel uses: number formats, buttons, sections, costs and recipe rows.
 import { ic, gi } from './icons';
 import { BuildingId, Cost, ITEMS, itemName, ItemId, PoolId, RECIPES, RecipeDef, SKILLS, SkillId } from '../core/data';
-import { have, level, recipeLock, recipeShort, recipeTime } from '../core/engine';
+import { have, inputsOf, level, recipeLock, recipeShort, recipeTime } from '../core/engine';
 import { xpPerAction } from '../core/formulas';
 import { Phase } from '../core/town';
 import { GearSlot } from '../core/combat';
@@ -81,7 +81,7 @@ export const amounts = (c: Cost) => ordered(c)
 export function shortOf(r: RecipeDef): string | null {
   const why = recipeShort(state, r);
   if (!why) return null;
-  const missing = (Object.entries(r.inputs) as [ItemId, number][]).filter(([k, v]) => have(state, k) < v - 1e-9).map(([k]) => ITEMS[k].name.toLowerCase());
+  const missing = (Object.entries(inputsOf(state, r)) as [ItemId, number][]).filter(([k, v]) => have(state, k) < v - 1e-9).map(([k]) => ITEMS[k].name.toLowerCase());
   return missing.length ? `short of ${missing.join(', ')}` : why;
 }
 
@@ -121,7 +121,7 @@ export function recipeRow(r: RecipeDef): string {
   const xp = xpPerAction(r.rung) * (r.xpMult ?? 1);
   const altLine = alt ? `<div class="meta">or ${amounts(alt.inputs)}${use === alt ? ' <span class="good">(using rough)</span>' : ''}</div>` : '';
   return `<div class="row${active ? ' active' : ''}${nc(`recipe:${r.id}`)}" title="Lv ${r.level} · ${xp.toFixed(1)} XP each"><div><div class="name">${ic(Object.keys(r.outputs)[0] as ItemId)} ${r.name}${nt(`recipe:${r.id}`)}</div>
-    <div class="meta">${r.heats ? `${amounts(times(r.inputs, r.heats))} → ${amounts(times(r.outputs, r.heats))} · ${r.heats} heats of ${recipeTime(state, r).toFixed(1)} s` : `${amounts(r.inputs)} → ${amounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s`}</div>${altLine}
+    <div class="meta">${r.heats ? `${amounts(times(inputsOf(state, r), r.heats))} → ${amounts(times(r.outputs, r.heats))} · ${r.heats} heats of ${recipeTime(state, r).toFixed(1)} s` : `${amounts(inputsOf(state, r))} → ${amounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s`}</div>${altLine}
     ${short ? `<div class="meta short">${short[0].toUpperCase()}${short.slice(1)}</div>` : ''}
     ${r.note ? `<div class="meta">${r.note}</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
     ${active ? '<span class="meta">Working</span>' : btn(`craft:${use.id}`, 'Start', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;

@@ -32,7 +32,8 @@ describe('Agility and shortcuts', () => {
     setJob(s, { kind: 'gather', node: 'stone', phase: 'out', t: 0 });
     const trips = 2000;
     const fill = 10 * gatherTime(s, nodeById('stone'));
-    tick(s, trips * (fill + tripTime(1) * 0.755));
+    // Keep room at home, so every trip is a real haul (a full Storehouse would switch you to dropping as you go).
+    for (let i = 0; i < 100; i++) { s.bank.stone = 0; tick(s, (trips / 100) * (fill + tripTime(1) * 0.755)); }
     const done = s.stats.trips;
     const walked = trips * (fill + tripTime(1) * 0.755) - done * fill;
     const perTrip = walked / done;

@@ -74,13 +74,15 @@ describe('Hints from the real save', () => {
     expect(s.log.filter((l) => l.msg.startsWith('Pim Haddow is still')).length).toBe(1);
   });
 
-  it('names what the Storehouse had no room for', async () => {
+  it('with no room at home, you drop as you go and say so', async () => {
     const { setJob, itemCap } = await import('../src/core/engine');
     const s = load();
     s.hirelings = [];
     s.bank.ironOre = itemCap(s, 'ironOre')!;
+    const lost = s.lostToCap;
     setJob(s, { kind: 'gather', node: 'ironOre', phase: 'out', t: 0 });
     tick(s, 1800);
-    expect(s.log.some((l) => l.msg === 'The Storehouse has no room for more iron ore. You leave the rest on the ground.')).toBe(true);
+    expect(s.log.some((l) => l.msg === "No room at home for a pack of iron ore: dropping as you go until there's room.")).toBe(true);
+    expect(s.lostToCap).toBe(lost); // nothing carried home only to be left on the ground
   });
 });

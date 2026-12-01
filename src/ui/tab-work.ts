@@ -47,10 +47,13 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
         <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : slow}</div>
         ${active ? '<span class="meta">Working</span>' : btn(`gather:${n.id}`, 'Gather', { disabled: !!lock, primary: !lock })}</div>`;
     }).join('');
-  // Training trade-off: drop as you go (more XP, no items) or haul home.
-  const drop = `<div class="row${state.dropMode ? ' active' : ''}"><div><div class="name">${state.dropMode ? `${gi('drop')} Dropping as you go` : `${gi('pack')} Hauling home`}</div>
-      <div class="meta">${state.dropMode ? 'You drop what you gather and never walk home: more XP, but nothing to keep.' : 'You fill your pack and carry it home.'}</div></div>${btn('dropmode', state.dropMode ? 'Haul instead' : 'Drop instead')}</div>`;
-  return `<div class="rows">${drop}${group()}</div>`;
+  // Training trade-off: drop as you go (more XP, no items) or haul home. A small switch at the foot of the list.
+  const j = state.job;
+  const auto = !state.dropMode && j?.kind === 'gather' && !!j.dropping && NODES.find((n) => n.id === j.node)?.skill === skill;
+  const seg = (on: boolean, label: string, tip: string) => `<button class="seg${on ? ' on' : ''}" data-act="${on ? 'noop' : 'dropmode'}" title="${tip}">${label}</button>`;
+  const drop = `<div class="pack-mode"><span class="segs">${seg(!state.dropMode, `${gi('pack')} Haul home`, 'Fill your pack and carry it home.')}${seg(state.dropMode, `${gi('drop')} Drop as you go`, 'Drop what you gather and never walk home: more XP, nothing to keep.')}</span>
+    ${auto ? "<span class=\"meta\">Pack full, no room at home: dropping until there's room</span>" : state.dropMode ? '<span class="meta">More XP, nothing to keep</span>' : ''}</div>`;
+  return `<div class="rows">${group()}${drop}</div>`;
 }
 
 export function renderFarming(): string {
@@ -61,7 +64,8 @@ export function renderFarming(): string {
   const fl = level(state, 'farming');
   const beds = state.beds.map((b, i) => {
     const crop = cropById(b.crop);
-    const opts = CROPS.map((c) => ({ value: c.id, label: c.name, icon: ic(c.id), note: c.use, locked: fl < c.level ? `Needs Farming ${c.level}` : undefined }));
+    // Only crops you can grow now (and whatever is in the plot), so the list doesn't show what's ahead.
+    const opts = CROPS.filter((c) => fl >= c.level || c.id === b.crop || c.id === b.next).map((c) => ({ value: c.id, label: c.name, icon: ic(c.id), note: c.use }));
     const ready = bedReadyAt(b);
     const status = b.plantedAt === null ? '<span class="meta">Empty</span>'
       : state.farmTime >= ready! ? `<span class="good">Ready: ${b.left} to harvest</span>`
@@ -152,7 +156,11 @@ export function renderSmithing(): string {
   const crystals = found(state, 'magmaCrystal')
     ? `<div class="row"><div><div class="name">${ic('magmaCrystal')} Use magma crystals when smelting</div><div class="meta">${fmt(have(state, 'magmaCrystal'))} left · one keeps the furnace hot for ${MAGMA.smelts} smelts, 1.5× as fast${state.crystalHeat > 0 ? ` · ${state.crystalHeat} smelts left on this one` : ''}</div></div>${btn('crystals', state.useCrystals ? 'On' : 'Off', { primary: state.useCrystals })}</div>`
     : '';
-  return `<div class="rows">${crystals}${at('furnace', 'Furnace')}${at('anvil', 'Anvil')}
+  // Once you've mined coal: burn it in the Bronze and Iron age recipes too, so there's one fuel to keep stocked.
+  const coal = (state.tally.coal ?? 0) > 0 || have(state, 'coal') > 0
+    ? `<div class="row"><div><div class="name">${ic('coal')} Burn coal instead of charcoal</div><div class="meta">For Bronze, Iron and silver bars and bricks: one coal in place of each charcoal</div></div>${btn('coalfuel', state.coalFuel ? 'On' : 'Off', { primary: !!state.coalFuel })}</div>`
+    : '';
+  return `<div class="rows">${crystals}${coal}${at('furnace', 'Furnace')}${at('anvil', 'Anvil')}
     ${gear}</div>`;
 }
 
@@ -269,13 +277,14 @@ export function renderHerblore(): string {
   const brews = learnLast(RECIPES.filter((r) => r.skill === 'herblore' && (!r.needsFound || found(state, r.needsFound))).sort((a, b) => a.level - b.level).map(recipeRow));
   const buffs = BUFFS.filter((b) => b.id !== 'fury' || found(state, 'goblinEar')).map((b) => {
     const cur = state.buffs[b.id];
-    const opts = [{ value: '', label: 'Off' }, ...BUFF_TIERS.map((t, i) => ({ value: String(i), label: `Tier ${'I II III IV V'.split(' ')[i]}: +${t.effect * 100}%`, note: `${t.drain} doses a minute`, locked: hl < t.herblore ? `Needs Herblore ${t.herblore}` : undefined }))];
+    const opts = [{ value: '', label: 'Off' }, ...BUFF_TIERS.map((t, i) => ({ value: String(i), label: `Tier ${'I II III IV'.split(' ')[i]}: +${t.effect * 100}%`, note: `${t.perHour} dose${t.perHour > 1 ? 's' : ''} an hour`, ok: hl >= t.herblore || i === cur }))
+      .filter((o) => o.ok).map(({ ok: _ok, ...o }) => o)]; // only tiers your Herblore can brew
     return `<div class="row${cur !== undefined ? ' active' : ''}"><div><div class="name">${gi('potion')} ${b.name}</div><div class="meta">${b.effect}</div>
       <div class="assign">Tier ${choice(`buff:${b.id}`, `${b.name} buff`, cur === undefined ? '' : String(cur), opts, (v) => { const err = setBuff(state, b.id, v === '' ? null : Number(v)); if (err) log(state, err, Date.now()); })}</div></div></div>`;
   }).join('');
   const drain = buffDrain(state);
   return `<div class="rows"><p class="hint">Brew herbs into potion doses. Buffs use them up while they're on.</p>
-    <div class="board-head"><span>${gi('potion')} ${fmt(have(state, 'doses'), 1)} doses</span><span class="meta">${drain ? `draining ${drain.toFixed(1)} a minute` : 'no buffs on'}</span></div>
+    <div class="board-head"><span>${gi('potion')} ${fmt(have(state, 'doses'), 1)} doses</span><span class="meta">${drain ? `using ${fmt(drain)} an hour` : 'no buffs on'}</span></div>
     ${brews}<div class="section-label">Buffs</div>${buffs}</div>`;
 }
 

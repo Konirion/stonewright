@@ -1,7 +1,7 @@
 // The Camp tab: buildings, tools and packs, vehicles and the Workshop.
 import { gi } from './icons';
-import { HANDCART, WORKSHOP_MAX, WORKSHOP_TRACKS, workshopCost, BUILDINGS, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, storehouseCost, workbenchCost, OXCART } from '../core/data';
-import { level, cartLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, workbenchLock, oxcartLock, nextOxHolder, toolRung, carriedPlus } from '../core/engine';
+import { HANDCART, NODES, RECIPES, WORKSHOP_TRACKS, workshopCost, BUILDINGS, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, storehouseCost, workbenchCost, OXCART } from '../core/data';
+import { level, cartLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, workbenchLock, oxcartLock, nextOxHolder, toolRung, carriedPlus } from '../core/engine';
 import { storageCap, tackleMult, toolPower, workbenchSpeed, TACKLE_PER_METAL } from '../core/formulas';
 import { AREAS, areaPlace } from '../core/explore';
 import { btn, costHtml, fmt, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, section } from './helpers';
@@ -104,11 +104,14 @@ export function renderConstruction(): string {
   // The next building whose materials you haven't held yet: a nudge, not a plan.
   const nextHidden = BUILDINGS.find((x) => !state.buildings[x.id] && !state.revealed.includes(`bld:${x.id}`) && (!x.requires || state.buildings[x.requires]));
   const missing = nextHidden ? (Object.keys(nextHidden.cost) as ItemId[]).filter((k) => !heldAll({ [k]: 1 })).map((k) => ITEMS[k].name.toLowerCase()) : [];
-  const teaser = !b && missing.length
+  // Only when you could get every missing item now: a teaser listing things you can't make yet is no use.
+  const gettable = (k: ItemId) => have(state, k) > 0 || RECIPES.some((r) => (r.outputs[k] ?? 0) > 0 && !recipeLock(state, r)) || NODES.some((n) => n.item === k && !nodeLock(state, n));
+  const reach = nextHidden ? (Object.keys(nextHidden.cost) as ItemId[]).every((k) => heldAll({ [k]: 1 }) || gettable(k)) : false;
+  const teaser = !b && missing.length && reach
     ? `<div class="row unknown"><div><div class="name">${gi('unknown')} Something to build</div><div class="meta">Gather ${missing.join(', ')} and plans will come to you.</div></div></div>` : '';
   return `<div class="rows">${b ? section('build', 'Buildings', b) : teaser}
-    ${storehouse ? section('storehouse', 'Storehouse capacity', storehouse) : ''}${nBench ? section('benches', `Skill camps (${nBench})`, benchRows, false) : ''}${vehicles}${renderWorkshop()}
-    ${renderTools()}
+    ${storehouse ? section('storehouse', 'Storehouse capacity', storehouse) : ''}${nBench ? section('benches', `Skill camps (${nBench})`, benchRows, false) : ''}${vehicles}
+    ${renderTools()}${renderWorkshop()}
     ${built ? section('built', `Completed (${BUILDINGS.filter((x) => state.buildings[x.id]).length})`, built, false) : ''}</div>`;
 }
 
@@ -150,9 +153,9 @@ export function renderWorkshop(): string {
     const lock = workshopLock(state, t.id);
     const cost = workshopCost(n);
     const now = t.id === 'mentors' ? `+${(n * 0.25).toFixed(2)} points` : `+${(n * 0.25).toFixed(2)}%`;
-    return `<div class="row"><div><div class="name">${t.name} · level ${n} of ${WORKSHOP_MAX}</div>
+    return `<div class="row"><div><div class="name">${t.name} · level ${n}</div>
       <div class="meta">${t.effect}: ${now}, +0.25 per level</div>${lock === 'Maxed' ? '' : `<div class="cost">${costHtml(cost)}</div>`}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${btn(`workshop:${t.id}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
   }).join('');
-  return `<div class="section-label">Workshop (every hireling)</div>${rows}`;
+  return `<div class="section-label">Workshop</div>${rows}`;
 }

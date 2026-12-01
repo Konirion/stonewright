@@ -107,46 +107,56 @@ export function makeCommission(item: ItemId, roll: number, id: number): Commissi
   return { id, item, qty, reward };
 }
 
-/** Replace the board with fresh commissions for things you've made before. */
+/** A commission stays up for 2 to 4 postings (one to two days), so the board changes a little at each posting. */
+export const COMMISSION_POSTINGS: [number, number] = [2, 4];
+
+/**
+ * A posting (start of morning or evening): commissions that have been up long enough lapse, and every empty slot
+ * gets a new one for something you've made before. Orders you're working toward stay up until they lapse.
+ */
 export function refreshBoard(s: GameState, idx: number): void {
   s.board.refreshIdx = idx;
   if (!s.board.unlocked || s.made.length === 0) { s.board.list = []; return; }
   const r = rng(s.seed ^ (idx * 2654435761));
+  const list = s.board.list.filter((c) => (c.until ?? 0) > idx);
+  const fresh: Commission[] = [];
   // Gear first: weight the newest items a little higher so the board follows your progress.
   const pool = s.made;
-  const list: Commission[] = [];
-  for (let i = 0; i < boardSlots(s); i++) {
+  const [lo, hi] = COMMISSION_POSTINGS;
+  for (let i = list.length; i < boardSlots(s); i++) {
     let pick = pool[Math.min(pool.length - 1, Math.floor(Math.sqrt(r()) * pool.length))];
-    // Prefer something not already on the board; with few things made, a repeat becomes a bigger order instead.
-    for (let g = 0; g < 6 && list.some((c) => c.item === pick); g++) pick = pool[Math.floor(r() * pool.length)];
+    // Prefer something not already on the board. With few things made, a repeat of a new order becomes a bigger
+    // order instead; a repeat of one already up leaves the slot empty until a later posting.
+    for (let g = 0; g < 6 && [...list, ...fresh].some((c) => c.item === pick); g++) pick = pool[Math.floor(r() * pool.length)];
     const c = makeCommission(pick, r(), s.board.nextId++);
-    const same = list.find((x) => x.item === pick);
-    if (same) { same.qty += c.qty; same.reward += c.reward; } else list.push(c);
+    c.until = idx + lo + Math.floor(r() * (hi - lo + 1));
+    const same = fresh.find((x) => x.item === pick);
+    if (same) { same.qty += c.qty; same.reward += c.reward; } else if (!list.some((x) => x.item === pick)) fresh.push(c);
   }
-  // market hall: the morning posting carries one rush order.
-  if (s.projects.includes('marketHall') && idx % 2 === 0 && list.length) {
-    const c = list[Math.floor(r() * list.length)];
-    c.rush = true;
-    c.reward = Math.round(c.reward * RUSH_MULT);
+  // Market hall: each morning posting adds one rush order on top of the slots, gone at evening.
+  if (s.projects.includes('marketHall') && idx % 2 === 0) {
+    const onBoard = [...list, ...fresh];
+    let pick = pool[Math.floor(r() * pool.length)];
+    for (let g = 0; g < 6 && onBoard.some((c) => c.item === pick); g++) pick = pool[Math.floor(r() * pool.length)];
+    if (!onBoard.some((c) => c.item === pick)) {
+      const c = makeCommission(pick, r(), s.board.nextId++);
+      c.rush = true;
+      c.reward = Math.round(c.reward * RUSH_MULT);
+      c.until = idx + 1;
+      fresh.push(c);
+    }
   }
-  s.board.list = list;
+  s.board.list = [...list, ...fresh];
 }
 
 export const RUSH_MULT = 1.5;
-/** Rerolling a commission costs 10% of its reward. */
-export const rerollCost = (c: Commission): number => Math.max(1, Math.ceil(c.reward * 0.1));
 
-export function reroll(s: GameState, id: number): string | null {
-  const i = s.board.list.findIndex((x) => x.id === id);
-  if (i < 0) return 'That commission is gone';
-  const cost = rerollCost(s.board.list[i]);
-  if (s.crowns < cost) return `Needs ${cost} crowns`;
-  s.crowns -= cost;
-  const r = rng(s.seed ^ Math.imul(s.board.nextId, 40503));
-  const pool = s.made;
-  const pick = pool[Math.min(pool.length - 1, Math.floor(Math.sqrt(r()) * pool.length))];
-  s.board.list[i] = makeCommission(pick, r(), s.board.nextId++);
-  return null;
+/** When a commission comes down, for the board: "this evening", "tomorrow morning", "morning in 2 days". */
+export function commissionUntil(s: GameState, c: Commission): string {
+  const u = c.until ?? refreshIndex(s.time) + 1;
+  const d = Math.floor(u / 2) - Math.floor(refreshIndex(s.time) / 2);
+  const ph = u % 2 ? 'evening' : 'morning';
+  return d <= 0 ? `this ${ph}` : d === 1 ? `tomorrow ${ph}` : `${ph} in ${d} days`;
 }
 
 /** Commissions train Leadership: 0.75 XP per crown earned (tuned by tests/hireling-sim.test.ts). */

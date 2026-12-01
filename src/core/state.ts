@@ -4,7 +4,7 @@ import { BuffId, BuildingId, EnchantTarget, MetalDef, ChainId, FishToolId, ItemI
 
 export type Job =
   /** Gathering: walk out (half the round trip), gather until the pack is full, walk back and deposit. */
-  | { kind: 'gather'; node: string; phase: 'out' | 'gather' | 'back'; t: number; then?: Job | null; /** This leg found a shortcut (half time); undefined until rolled. */ short?: boolean; /** Fishing: the fish were biting on the last catch. */ biting?: boolean; /** Fishing: catches left in a frenzy. */ frenzy?: number; /** Hirelings: waiting at home because the Storehouse is full of this item. */ resting?: boolean }
+  | { kind: 'gather'; node: string; phase: 'out' | 'gather' | 'back'; t: number; then?: Job | null; /** This leg found a shortcut (half time); undefined until rolled. */ short?: boolean; /** Fishing: the fish were biting on the last catch. */ biting?: boolean; /** Fishing: catches left in a frenzy. */ frenzy?: number; /** Hirelings: waiting at home because the Storehouse is full of this item. */ resting?: boolean; /** You: your pack is full and there's no room at home for it, so you drop as you go until there is. */ dropping?: boolean }
   /** A repeatable action at a station (smelt, forge, saw, charcoal). */
   | { kind: 'craft'; recipe: string; t: number }
   /** Hirelings only: sell goods from your sell list at a market stall. */
@@ -26,7 +26,7 @@ export type Job =
 /** A farm bed: its chosen crop, when it was planted (game seconds) and how many items are left to harvest. */
 export interface Bed { crop: ItemId; plantedAt: number | null; left: number; /** The crop to sow next, picked while this one grows. */ next?: ItemId; /** A hireling's plot: only they tend it, and they pick its crop. */ owner?: number }
 
-export interface Commission { id: number; item: ItemId; qty: number; reward: number; /** Market hall rush order: 1.5× reward, gone at evening. */ rush?: boolean }
+export interface Commission { id: number; item: ItemId; qty: number; reward: number; /** Market hall rush order: 1.5× reward, gone at evening. */ rush?: boolean; /** The posting (refresh index) that takes it down. Missing on old saves: gone at the next posting. */ until?: number }
 
 export interface Hireling {
   /** Hours of work done (their own level comes from this; Hirelings: experience). */
@@ -180,6 +180,8 @@ export interface GameState {
   crystalHeat: number;
   /** Set a magma crystal in the furnace when a smelt starts (like bonemeal when planting). */
   useCrystals: boolean;
+  /** Burn coal instead of charcoal in Bronze and Iron age recipes (a Furnace toggle once you've mined coal). */
+  coalFuel?: boolean;
   /** Cooks left on the troll fat in the pan (0: none), and whether to use it. */
   fatLeft: number;
   useFat: boolean;

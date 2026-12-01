@@ -4,7 +4,7 @@ import { ic, gi } from './icons';
 import { OUTPOSTS, PELT_MAX, PELT_STEP, buildingCost, buildingLevel, buildingLock as outpostBuildingLock, crewOffset, haulRate, outpostLevel, outpostLock, outpostStock, outpostUpgradeCost, outpostVisible, peltCost, peltLevel, peltLock, upgradeLock, upkeepFor } from '../core/outposts';
 import { roadCost, INN_MAX_SLOT_LEVELS, ITEMS, itemName, TROPHY_CROWNS, innCost, METALS, ItemId } from '../core/data';
 import { canAfford, have } from '../core/engine';
-import { roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, rerollCost, trophyLock, calendar, deliverLock, innLock, offlineLimit, secondsToRefresh, toggleSell } from '../core/town';
+import { roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, trophyLock, calendar, deliverLock, innLock, offlineLimit, secondsToRefresh, toggleSell } from '../core/town';
 
 import { areaPlace } from '../core/explore';
 import { hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
@@ -42,10 +42,9 @@ export function renderCommissions(): string {
   const list = state.board.list.length
     ? state.board.list.map((c) => {
       const lock = deliverLock(state, c);
-      const rc = rerollCost(c);
       return `<div class="row${c.rush ? ' rush' : ''}"><div><div class="name">${c.rush ? '<span class="badge">Rush · until evening</span> ' : ''}${ic(c.item)} ${c.qty} ${itemName(c.item, c.qty).toLowerCase()}</div>
-        <div class="meta">Pays ${fmt(c.reward)} crowns<span class="have-sep"> · </span><span class="have">you have ${fmt(have(state, c.item))}</span></div></div>
-        <div class="job-btns">${btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock })}${btn(`reroll:${c.id}`, `Reroll (${rc})`, { disabled: state.crowns < rc })}</div></div>`;
+        <div class="meta">Pays ${fmt(c.reward)} crowns${c.rush ? '' : ` · up until ${commissionUntil(state, c)}`}<span class="have-sep"> · </span><span class="have">you have ${fmt(have(state, c.item))}</span></div></div>
+        <div class="job-btns">${btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock })}</div></div>`;
     }).join('')
     : '<p class="empty">The board is empty. New commissions are posted every morning and evening.</p>';
   const c = innCostView();

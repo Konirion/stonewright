@@ -4,7 +4,7 @@ import { coalPerBar, orePerBar, smeltActionTime } from '../src/core/formulas';
 import { slotGates } from '../src/core/hirelings';
 import { GameState, newGame as freshGame } from '../src/core/state';
 import {
-  DAY_S, RUSH_MULT, advance, buildProject, displayTrophy, reroll, rerollCost, trophyLock,
+  DAY_S, RUSH_MULT, advance, buildProject, displayTrophy, trophyLock,
 } from '../src/core/town';
 import { ALL_DISCOVERIES } from '../src/core/explore';
 /** These tests aren't about exploring: start with every spot already found. */
@@ -53,10 +53,10 @@ describe('Town projects', () => {
     expect(slotGates(s, 2).find((g) => g.label.startsWith('Bunkhouse'))!.met).toBe(true);
   });
 
-  it('the Market Hall makes one Morning commission a 1.5× rush order, gone at Evening', () => {
+  it('the Market Hall posts one extra 1.5× rush order each morning, gone at evening', () => {
     const s = rich();
     s.board.unlocked = true;
-    s.made = ['planks', 'bricks'];
+    s.made = ['planks', 'bricks', 'nails', 'rivets'];
     buildProject(s, 'marketHall');
     advance(s, DAY_S - (s.time % DAY_S) + 1); // Morning posting
     const rush = s.board.list.filter((c) => c.rush);
@@ -64,21 +64,6 @@ describe('Town projects', () => {
     advance(s, DAY_S / 2); // Evening posting
     expect(s.board.list.some((c) => c.rush)).toBe(false);
     expect(RUSH_MULT).toBe(1.5);
-  });
-
-  it('rerolling costs 10% of the reward and replaces the commission', () => {
-    const s = rich();
-    s.board.unlocked = true;
-    s.made = ['planks', 'bricks'];
-    advance(s, 1);
-    const c = s.board.list[0];
-    const cost = rerollCost(c);
-    expect(cost).toBe(Math.ceil(c.reward * 0.1));
-    const crowns = s.crowns;
-    expect(reroll(s, c.id)).toBeNull();
-    expect(s.crowns).toBe(crowns - cost);
-    expect(s.board.list.some((x) => x.id === c.id)).toBe(false);
-    expect(s.board.list).toHaveLength(2);
   });
 
   it('the Trophy Hall takes a full set and 1,000 crowns per metal', () => {

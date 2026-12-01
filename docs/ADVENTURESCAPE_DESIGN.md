@@ -63,7 +63,7 @@ Rungs 8 and 10 (levels 70 and 90) have no new metal; treat them as rows that reu
 **Making top tiers hard.** Beyond the cost curve, every piece of gear and every tool upgrade adds these:
 
 - Fuel per bar is `ceil(rung / 2)` × 2^(rung − 1), so 1 at Bronze, 8 at Steel and 1,280 at Orichalcum.
-- **Fuel by era.** Bronze and Iron burn charcoal, made from logs at the Furnace's kiln (5 logs make 5 charcoal per action). Coal is the Steel age's new resource, mined from Mining 20 in area 3, and every bar from Steel on burns coal; charcoal no longer works there. There is no coke.
+- **Fuel by era.** Bronze and Iron burn charcoal, made from logs at the Furnace's kiln (5 logs make 5 charcoal per action). Coal is the Steel age's new resource, mined from Mining 20 in area 3, and every bar from Steel on burns coal; charcoal no longer works there. There is no coke. Once you've mined coal, a Furnace toggle (added 2026-11-30) burns coal in place of charcoal, one for one, in the Bronze and Iron age recipes (bars, silver, bricks), so there's one fuel to keep stocked; hirelings on those make jobs then mine coal instead of burning logs. A coal costs about the same work as a charcoal, so it's a convenience, not a bonus.
 - **Steel has no ore of its own.** A Steel bar is iron ore and coal (5 iron ore and 8 coal, as in the table), so iron ore stays in demand through the Steel age, the way copper and tin share one Bronze ore.
 - Each piece also costs 25% of the previous tier's bars for the same piece (not every lower tier), which keeps old metals in demand.
 - From Cobalt up, one gem per piece (Sapphire, Ruby, then Diamond at the top), with a pity counter.
@@ -320,11 +320,11 @@ The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds t
 | Rung | Area | What's there |
 |---|---|---|
 | 1 | Kettle Hollow | The quarry, clay bank, copper and tin, pine stand, shrimp shallows, quarry rats |
-| 2 | The Greyback Hills | Iron and silver, hill boars |
-| 3 | The Valley Head | The Cinder Pits coal seam, the deep iron vein, the oak grove, the salmon run, pit wolves |
+| 2 | Greyback Hills | Iron and silver, hill boars |
+| 3 | Valley Head | The Cinder Pits coal seam, the deep iron vein, the oak grove, the salmon run, pit wolves |
 | 4 | The Saltreach | The river mouth, across the River Bridge and out of the valley: titanium in the sea cliffs, gold sands, dune goblins |
 | 5 | Bluewater Isle | By the Ferry: the black-rock cobalt seam, the teak forest, the tuna grounds, reef lurkers |
-| 6 | Mistmere | Over the High Pass from the valley head (added 2026-11-29): the mithril lode, the yew wood, lake char, wild cloudberries when foraging, fell bears (boss Old Greyfoot, drop fell bear pelts). Fog sometimes lies on the lake (a town event, only once the pass is open). |
+| 6 | Mistmere | Over the High Pass from Valley Head (added 2026-11-29): the mithril lode, the yew wood, lake char, wild cloudberries when foraging, fell bears (boss Old Greyfoot, drop fell bear pelts). Fog sometimes lies on the lake (a town event, only once the pass is open). |
 
 | 7 | The Ashen Steps | Up the Ash Road from Mistmere (added 2026-11-29): black terraces of old ash, warm underfoot, with steam vents, hot springs and obsidian. The adamantine seam, the **cinder seam** (Mining 60, added 2026-11-29: the same coal as the Cinder Pits, 3 a swing at tier-7 XP, because late-game coal at the tier-3 pits paid a tenth of the age's Mining XP), diamonds (Mining 64, 1 in 400 actions there, cut at Crafting 60), hot-spring crayfish, wild starfennel when foraging, magma elementals (drop magma crystals) and their boss, the Ash Wyrm, a different creature. No new wood. Salamanders are a secret, seen only while foraging there at Night (1 stretch in 150, then 1 in 30); after that, dishes burn 2 points less. Ashfall is a town event once the Ash Road is built: mining on the Steps 10% faster, trips there 10% longer. |
 
@@ -345,11 +345,11 @@ The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds t
 
 Reserved for later ages: the Last Seam (rung 10).
 
-**Three bands (2026-11-29).** Areas 1 to 3 are **the valley**: home, on foot, short trips. Areas 4 and 5 are **the way out**, downriver to the sea: across the River Bridge to the Saltreach, then the Ferry to Bluewater Isle. Areas 6 and on are **the high country**, back up past the valley head into the mountains, starting with Mistmere. The Cinder Pits became the Valley Head (its coal seam keeps the name) and the Far Bank became the Saltreach, the river mouth, so an island past the reef makes sense.
+**Three bands (2026-11-29).** Areas 1 to 3 are **the valley**: home, on foot, short trips. Areas 4 and 5 are **the way out**, downriver to the sea: across the River Bridge to the Saltreach, then the Ferry to Bluewater Isle. Areas 6 and on are **the high country**, back up past Valley Head into the mountains, starting with Mistmere. The Cinder Pits became Valley Head (its coal seam keeps the name) and the Far Bank became the Saltreach, the river mouth, so an island past the reef makes sense.
 
-**Exploration.** At the start you know only the quarry, the clay bank and the pine stand in Kettle Hollow. Copper and tin are the first find (the First Forge quest's first step), and they always turn up on your first stretch. Explore is a job, opened from Agility in the skills list (or a gathering tab's "Something more…" row). Each stretch takes 1 minute in Kettle Hollow, 1.5 in the Greyback Hills and 2 at the valley head. Outside the valley it's 5 minutes on the Saltreach and 1.8× longer each area after (9 minutes on the Isle, 16 at Mistmere). Each stretch finds the next thing in that area 1 time in 4, and the 6th stretch always does. It gives 10 trips' worth of Agility XP, so exploring is how Agility is mainly trained.
+**Exploration.** At the start you know only the quarry, the clay bank and the pine stand in Kettle Hollow. Copper and tin are the first find (the First Forge quest's first step), and they always turn up on your first stretch. Explore is a job, opened from Agility in the skills list (or a gathering tab's "Something more…" row). Each stretch takes 1 minute in Kettle Hollow, 1.5 in Greyback Hills and 2 at Valley Head. Outside the valley it's 5 minutes on the Saltreach and 1.8× longer each area after (9 minutes on the Isle, 16 at Mistmere). Each stretch finds the next thing in that area 1 time in 4, and the 6th stretch always does. It gives 10 trips' worth of Agility XP, so exploring is how Agility is mainly trained.
 - **Discoveries come in order:** each area's spots, its hunting ground, and two crossings. The Saltreach's first find is "a place to cross the river", which makes the River Bridge project appear. Its last is "an island on the horizon", which makes the Ferry appear.
-- **You only find what you could use (added 2026-11-28):** a spot once you have its level and building (the shrimp shallows after the Dock, iron at Mining 15), hunting grounds once you can fight there (the Yard from the valley head on), the crossing after the Steel trial and the island after Titanium. A further area opens once you've found something of your own in the one before. "Something more…" rows with an Explore button show only when there's something you could find; otherwise the row just says the level it needs.
+- **You only find what you could use (added 2026-11-28):** a spot once you have its level and building (the shrimp shallows after the Dock, iron at Mining 15), hunting grounds once you can fight there (the Yard from Valley Head on), the crossing after the Steel trial and the island after Titanium. A further area opens once you've found something of your own in the one before. "Something more…" rows with an Explore button show only when there's something you could find; otherwise the row just says the level it needs.
 - **Finding a spot doesn't unlock it.** Level, tool and project requirements still apply ("Coal seam · Needs Mining 20"), so exploring ahead lets you plan.
 - **The Ferry:** 2,500 crowns, 80 hardwood planks, 40 hinges, 30 titanium gears and 100 stone, at Construction 20. It uses no cobalt or teak, since those are on the island.
 - **Foraging (added 2026-11-29):** once an area has nothing new you could find, Explore there becomes Forage, and the job keeps going instead of stopping. Each stretch gives a fifth of a discovery stretch's Agility (2 actions' worth instead of 10, so it doesn't replace trips). In Kettle Hollow, 1 stretch in 2 turns up 2 to 4 wild berries, about 90 an hour, and 4% more per Agility level past 1, topping out at Agility 25 (about 125 an hour at Agility 10 and 180 from Agility 25 on, added 2026-11-29). Past that, cooking is the food source. In every area, 1 stretch in 3 turns up 1 to 3 of an item from a spot you've found there, about 40 an hour, far below gathering. Finds go straight to the Storehouse and count against its caps.
@@ -469,7 +469,7 @@ You gather into a pack, and when it is full you walk to the storehouse and back.
 efficiency = \frac{fillTime}{fillTime + tripTime} \qquad fillTime = capacity \times 6 \times 1.2^{t-1} \qquad tripTime = \begin{cases} 20 \times 1.3^{t-1} & t \le 3 \\ 88 \times 1.8^{t-4} & t \ge 4 \end{cases}\ \text{seconds}
 ```
 
-Trips are short in the valley (×1.3 an area) and jump when you leave it: the Saltreach is 2.6× the valley head, then ×1.8 an area (changed 2026-11-29 from ×1.55 everywhere). The valley is up to 30% quicker than before, and each age outside it needs the next vehicle.
+Trips are short in the valley (×1.3 an area) and jump when you leave it: the Saltreach is 2.6× Valley Head, then ×1.8 an area (changed 2026-11-29 from ×1.55 everywhere). The valley is up to 30% quicker than before, and each age outside it needs the next vehicle.
 
 | Area (tier) | Trip | Satchel 20 | Backpack 40 | Pack frame 80 | Handcart 150 | Ox cart 500 | Wagon 1,500 |
 |---|---|---|---|---|---|---|---|
@@ -482,7 +482,7 @@ Trips are short in the valley (×1.3 an area) and jump when you leave it: the Sa
 | 10 | 50 min | 17% | 29% | 45% | 61% | 84% | 94% |
 
 - A satchel or backpack covers the valley. The Saltreach needs a backpack, Bluewater Isle a pack frame, Mistmere a Handcart, and the high country an Ox cart or an Outpost.
-- **Outposts (added 2026-11-29):** an expensive camp in an area outside the valley. Once built, trips there end at the Outpost (the valley head's 34 s walk) for you, your hirelings and your fights, and packs are left there. A paid crew carries the stock home, about 300 items an hour, as the Storehouse has room. The crew is paid each Morning, about a skilled hireling's wage (15 crowns a game day at the Saltreach, 30 on the Isle), and stops carrying if you can't pay. The Saltreach outpost costs 1,500 crowns, 120 hardwood planks, 60 hinges, 30 titanium bars and 40 firebricks at Construction 20; the Bluewater outpost costs 3,500 crowns, 120 hardwood planks, 60 bearings, 60 gears and 60 firebricks at Construction 30 (lowered twice: from 6,000 and 12,000 crowns, then again on 2026-11-29 when outposts became part of each age's gate). **Levels (added 2026-11-29):** up to 5, each making the crew carry 50% more and the walk 10% shorter, with upkeep up by half the base each level. Level n costs a quarter of the build's crowns × 1.5^(n − 1), plus the area's own materials × n (hardwood planks, hinges and titanium bars on the Saltreach; teak planks, bearings and gears on the Isle), at the build's Construction + 2n. **Mistmere outpost and pelts (added 2026-11-29):** the Mistmere outpost costs 9,000 crowns, 60 yew planks, 60 mithril springs, 60 bearings and 80 firebricks at Construction 45, with a crew at 50 crowns a day; its building, the Smokehouse, pays 12 crowns a day a level toward the crew and from level 3 sends 4 lake char home each Morning (2 more a level). Any outpost's tents can be lined with fell bear pelts: 5 levels, each making the crew carry 10% more, level n costing 4n pelts and 5n rope. The Mistmere diary's boon adds another 10% to every crew.
+- **Outposts (added 2026-11-29):** an expensive camp in an area outside the valley. Once built, trips there end at the Outpost (Valley Head's 34 s walk) for you, your hirelings and your fights, and packs are left there. A paid crew carries the stock home, about 300 items an hour, as the Storehouse has room. The crew is paid each Morning, about a skilled hireling's wage (15 crowns a game day at the Saltreach, 30 on the Isle), and stops carrying if you can't pay. The Saltreach outpost costs 1,500 crowns, 120 hardwood planks, 60 hinges, 30 titanium bars and 40 firebricks at Construction 20; the Bluewater outpost costs 3,500 crowns, 120 hardwood planks, 60 bearings, 60 gears and 60 firebricks at Construction 30 (lowered twice: from 6,000 and 12,000 crowns, then again on 2026-11-29 when outposts became part of each age's gate). **Levels (added 2026-11-29):** up to 5, each making the crew carry 50% more and the walk 10% shorter, with upkeep up by half the base each level. Level n costs a quarter of the build's crowns × 1.5^(n − 1), plus the area's own materials × n (hardwood planks, hinges and titanium bars on the Saltreach; teak planks, bearings and gears on the Isle), at the build's Construction + 2n. **Mistmere outpost and pelts (added 2026-11-29):** the Mistmere outpost costs 9,000 crowns, 60 yew planks, 60 mithril springs, 60 bearings and 80 firebricks at Construction 45, with a crew at 50 crowns a day; its building, the Smokehouse, pays 12 crowns a day a level toward the crew and from level 3 sends 4 lake char home each Morning (2 more a level). Any outpost's tents can be lined with fell bear pelts: 5 levels, each making the crew carry 10% more, level n costing 4n pelts and 5n rope. The Mistmere diary's boon adds another 10% to every crew.
 - **Outpost buildings (added 2026-11-29):** each outpost has a building of its own, up to level 5, that pays toward its crew's wage, never more than 80% of it, so transit gets cheaper but is never free, and never pays for your hirelings. **The Harbour** (Saltreach): boats pay to tie up, 4 crowns a game day per level; from level 3, coastal traders post one more commission on the board. **The Dive Crew** (Bluewater Isle): 8 crowns a game day per level; divers bring up a sapphire about 1 day in 2 at level 1 (to about 1 a day at level 5), and from level 3 a ruby 1 day in 10 (1 in 5 at level 5). Level n costs 300 (Harbour) or 600 (Dive Crew) crowns × 1.5^(n − 1), plus hardwood planks and hinges or teak planks and bearings × n.
 - **Sim check (200 hours, with the new trips, expeditions and berry foraging):** the Titanium trial lands at hours 68 to 99, the Ferry at 94 to 138 and the Cobalt trial at 149 to 206, about where they were (150 to 208). The quicker valley pays for the longer trips outside it. The scripted player doesn't build Outposts yet.
 - Ox carts, wagons and caravans (4,000) are for hirelings and streaming income, where 94%+ efficiency is the goal.
@@ -589,7 +589,7 @@ Each level is paid in items of tier T(n) and of every lower tier, with the lower
 
 **Calendar.** One in-game day is 20 real minutes, split into Morning, Day, Evening and Night (5 minutes each), and every 365 days is a year (about 122 real hours). A clock in the corner of the screen shows the phase, the day and the year. Offline catch-up advances the clock too, up to the offline limit.
 
-**Commission board.** The board opens the first time you forge a piece of gear (a trader in town notices it). Twice a day, at the start of Morning and of Evening, it replaces every open commission with new ones.
+**Commission board.** The board opens the first time you forge a piece of gear (a trader in town notices it). Twice a day, at the start of Morning and of Evening, it posts new commissions. Each commission stays up for 2 to 4 postings (one to two days) and then lapses; each posting takes down the ones whose time is up and fills every empty slot, so the board changes a little at each posting and an order you're working toward doesn't vanish at once. The board shows when each one comes down. There is no reroll (removed 2026-11-30): an order you won't fill simply lapses.
 
 - Commissions only ask for finished goods you've already made at least once: planks, parts and gear. Raw items and bars are never sold. Newer items are a little more likely.
 - Each commission asks for about 10 to 30 minutes of work and pays a 25% premium over the items' value.
@@ -612,11 +612,10 @@ Each level is paid in items of tier T(n) and of every lower tier, with the lower
 | Project | Cost | Construction | What it gives |
 |---|---|---|---|
 | Trophy Hall | 1,000 crowns, 40 planks, 80 stone, 20 bricks | 5 | Display each metal's full gear set (1,000 crowns and the four pieces per set). Cosmetic: a record of what you've earned. |
-| Market Hall | 1,500 crowns, 60 planks, 100 stone, 30 nails, 40 bricks | 10 | Every Morning one commission is a rush order: 1.5× reward, gone at Evening. |
+| Market Hall | 1,500 crowns, 60 planks, 100 stone, 30 nails, 40 bricks | 10 | Every Morning one extra commission is posted as a rush order: 1.5× reward, gone at Evening. |
 | River Bridge | 2,000 crowns, 60 hardwood planks, 30 hinges, 60 nails, 150 stone | 15 | Opens the Saltreach (area 4 and beyond), where Titanium ore is. Mining 30 is still needed. |
 | Bunkhouse | 3,000 crowns, 40 hardwood planks, 24 hinges, 30 firebricks, 100 stone | 20 | Lodges hirelings 3 to 5 (level 1 opens slot 3; levels 2 and 3 come later). |
 
-- **Rerolling a commission** costs 10% of its reward and replaces it with a new one.
 - **Inn levels past 6** keep adding taproom income and offline time, but no more board slots.
 - Simulated through Titanium with charcoal and coal fuels (`tests/hireling-sim.test.ts`, 200 hours, five runs): Woodcutting 20 at hour 36 to 40, Mining 30 at 63 to 83, the Bridge at 69 to 89, the Titanium trial at 94 to 117, the Bunkhouse at 102 to 146 and the third hireling at 111 to 193. Players spend 7,500 to 11,500 crowns on projects and trophies. The first draft's costs (2,500, 4,000 and 5,000 crowns, and a 5,000 fee for slot 3) held the Bridge back to hour 128 or later; charcoal then cut early income about 20%, so the Bridge went to 2,000 and the Bunkhouse to 3,000.
 
@@ -624,7 +623,7 @@ Each level is paid in items of tier T(n) and of every lower tier, with the lower
 
 - **Hireling wages (the main sink).** A hiring fee per hireling and a daily wage; see Hirelings, Leadership and achievements.
 - **The Inn:** board slots and offline time, as above.
-- **Town projects and rerolls,** as above.
+- **Town projects,** as above.
 - **Later:** land deeds for farm beds (on top of their materials), Waystation fees, more cosmetics and titles.
 - **Never:** materials, items, XP, or speed multipliers.
 
@@ -769,21 +768,22 @@ Growth runs from 2 h (tier 1) through 4.9 h (tier 5) to 14.9 h (tier 10). Total 
 | 8 | 96 | 48 | 32 | 24 |
 | 12 | 144 | 72 | 48 | 36 |
 
-**Herblore and potions.** Farming level 10 unlocks herb seeds and Herblore, and you build a cheap Still (in v0.0.1: 20 iron pipes, 30 planks, 30 stone; pipes are forged 4 per iron bar). Glimmerleaf (Farming 10) and Emberthyme (Farming 30) grow on the farm beds. Haste speeds your own actions only, not hirelings'; Learning applies to your skills, not Leadership. Herbs become doses in one shared Potions pool. A buff is a toggle that drains doses every minute, and when the pool hits 0 every buff switches off. Farming level raises herb yield, and Herblore level raises how many doses each herb gives.
+**Herblore and potions.** Farming level 10 unlocks herb seeds and Herblore, and you build a cheap Still (in v0.0.1: 20 iron pipes, 30 planks, 30 stone; pipes are forged 4 per iron bar). Glimmerleaf (Farming 10) and Emberthyme (Farming 30) grow on the farm beds. Haste speeds your own actions only, not hirelings'; Learning applies to your skills, not Leadership. Herbs become doses in one shared Potions pool. A buff is a toggle that uses doses while it's on (counted per hour), and when the pool hits 0 every buff switches off. Farming level raises herb yield, and Herblore level raises how many doses each herb gives.
 
 ```latex
 dosesPerHerb = (0.5 + 0.01 \times herbloreLevel) \times 1.2^{herbTier-1}
 ```
 
-| Buff tier | Needs Herblore | Effect | Drain per minute |
+| Buff tier | Needs Herblore | Effect | Doses per hour |
 |---|---|---|---|
-| I | 1 | +1% | 1.0 |
-| II | 20 | +2% | 1.6 |
-| III | 40 | +3% | 2.6 |
-| IV | 60 | +4% | 4.1 |
-| V | 80 | +5% | 6.6 |
+| I | 1 | +2% | 1 |
+| II | 30 | +3% | 2 |
+| III | 50 | +4% | 3 |
+| IV | 70 | +5% | 4 |
 
-The buff families are Learning (XP), Harvest (yield), Haste (action speed), Burden (pack size) and, from combat, Fury (accuracy and max hit, which also uses goblin ears). Several can run at once and their drains add. Twelve plots of one herb make about 1 to 1.5 doses per minute at mid Herblore, which sustains one tier I buff, so higher tiers run part of the time. Herbs compete with food crops for plots.
+Four tiers, one per herb's brewing level (changed 2026-11-30 from five tiers at +1% to +5% that drained 1 to 6.6 doses a **minute**). The old drain cost 33 to 94 minutes of your own work an hour and 17 to 70 herb plots to keep one buff on, so no buff was worth running. Now a buff costs roughly a quarter to a half of what it gives: about half a minute of work an hour at tier I and a minute at tier IV, and one or two herb plots each (`tests/crafting.test.ts`).
+
+The buff families are Learning (XP), Harvest (yield), Haste (action speed), Burden (pack size) and, from combat, Fury (accuracy and max hit, which also uses goblin ears). Several can run at once and their doses add up. Herbs compete with food crops for plots, but only a plot or two per buff.
 
 **Cooking.** The Kitchen unlocks Cooking. A dish is one fish serving plus one crop (food crops give 3 per pick at harvest), and any fish tier mixes with any crop tier. Dish level is the higher of the fish's and the crop's levels, and XP per action is `levelCost(dish level) ÷ 80`. Food heals HP and feeds hirelings.
 
@@ -817,7 +817,7 @@ Food heals a whole number of HP (2026-11-29): the formula is rounded up, so a be
 | Shark Pie | Shark + Wheat | 80 | 20 |
 | Cloudberry-Glazed Shark | Shark + Cloudberries | 80 | 23 |
 
-**Fuel.** Every cook attempt burns one log of any wood. Softwood burns for 1 cook, Hardwood 2, Exotic 3 and Mythical 4, so old wood stays useful and new wood is a little better per log. A burnt dish still uses its fuel. The Kitchen's Specialty can save fuel as well as cutting burn. Training Cooking to 100 takes about 14,000 attempts once burns are counted, which is about 7,000 logs if you burn the best wood you can cut. Woodcutting produces about 11,000 logs training to 100, so fuel is a real second sink next to planks without outgrowing supply.
+**Fuel.** Every cook attempt burns a share of a log of any wood. Softwood burns for 1 cook, Hardwood 2, Exotic (teak) and yew 3 and Mythical (ironwood) 4 (`ceil(rung ÷ 2)`), so old wood stays useful and new wood is a little better per log. A cook burns whichever wood's store is fullest (as a share of its cap), so a full woodpile gets used and scarce wood is saved for planks; a cook who has to cut fuel cuts the best wood they can (until 2026-11-30 only softwood and hardwood counted). A burnt dish still uses its fuel. The Kitchen's Specialty can save fuel as well as cutting burn. Training Cooking to 100 takes about 14,000 attempts once burns are counted, which is about 7,000 logs if you burn the best wood you can cut. Woodcutting produces about 11,000 logs training to 100, so fuel is a real second sink next to planks without outgrowing supply.
 
 **Burning.** Every cook can burn and lose the dish. Burn chance starts at 50% and never goes worse. A burnt dish gives 10% XP and is discarded, with its ingredients lost.
 
@@ -1031,7 +1031,7 @@ Steps stay on the main line (soft gates). In the sim the quests cost a little ti
 Each goblin-mail stash is worth 2% of the crowns you've earned from commissions this run (at least 25), so it stays a decent chunk at any stage without being silly.
 | Goblin mail | 1 dune goblin kill in 3,000: a badly spelled letter to a stash | 1 in 300: another letter |
 
-**Training trade-off: drop as you go.** Each gathering tab has a Haul / Drop toggle. Dropping means you never fill your pack and never walk home, so all your time goes into gathering. You get more XP an hour, especially in far areas where trips are long, but nothing to keep. Your gathering still counts for quests and diaries, and gems still drop. This is the RuneScape "power-mining" choice. Other trade-offs already in the game:
+**Training trade-off: drop as you go.** Each gathering tab has a Haul / Drop toggle. Dropping means you never fill your pack and never walk home, so all your time goes into gathering. You get more XP an hour, especially in far areas where trips are long, but nothing to keep. Your gathering still counts for quests and diaries, and gems still drop. This is the RuneScape "power-mining" choice. When your pack is full and the Storehouse has no room for it (and the overflow altar can't take it), you keep the pack, keep working and drop what you gather (added 2026-11-30), and head home once there's room for the pack (a hireling used some). The switch is a small two-way control under the gathering list. Other trade-offs already in the game:
 - The deep iron vein (tier-3 XP, slower ore) against the iron vein.
 - Lures (better Crafting XP, and useful) against silver jewelry.
 - Gear (Smithing XP and commission crowns) against parts (cheaper and useful).

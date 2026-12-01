@@ -127,14 +127,14 @@ describe('Cooking', () => {
     return s;
   }
 
-  it('cooks fish + crop over a log; hardwood lasts 2 cooks; burns about half the time at the dish level', () => {
+  it('cooks fish + crop over a log; burns about half the time at the dish level', () => {
     const s = kitchen();
     setJob(s, { kind: 'cook', dish: 'shrimpHash', t: 0 });
     advance(s, 10 * 200 + 1);
     const tries = 200;
     expect(have(s, 'shrimp')).toBe(500 - tries);
-    expect(have(s, 'hardwood')).toBe(0); // 20 cooks on 10 hardwood
-    expect(have(s, 'softwood')).toBe(500 - (tries - 20));
+    expect(have(s, 'softwood')).toBe(500 - tries); // the fuller woodpile burns first
+    expect(have(s, 'hardwood')).toBe(10); // the scarce wood is saved
     const made = have(s, 'shrimpHash');
     expect(made).toBeGreaterThan(70); // burn starts at 50% and improves with levels
     expect(made).toBeLessThan(170);
@@ -296,4 +296,18 @@ describe('The Firepit', () => {
     s.buildings.kitchen = true;
     expect(mealFor(s)).toBeNull(); // grilled fish is not a meal
   });
+});
+
+it('better logs burn for more cooks: softwood 1, hardwood 2, teak and yew 3, ironwood 4', async () => {
+  const { cooksPerLog, cookInputs, fuelLog } = await import('../src/core/engine');
+  const { DISHES } = await import('../src/core/data');
+  const { newGame } = await import('../src/core/state');
+  expect(['softwood', 'hardwood', 'exotic', 'yew', 'ironwood'].map((k) => cooksPerLog(k as never))).toEqual([1, 2, 3, 3, 4]);
+  const s = newGame(0);
+  const d = DISHES.find((x) => x.id === 'shrimpHash')!;
+  s.bank = { hardwood: 10 };
+  expect(cookInputs(s, d).hardwood).toBe(0.5);
+  s.bank = { softwood: 5, ironwood: 100 }; // ironwood's store is fuller here
+  expect(fuelLog(s)).toBe('ironwood');
+  expect(cookInputs(s, d).ironwood).toBe(0.25);
 });

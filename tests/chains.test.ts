@@ -249,3 +249,30 @@ describe('Plots for hirelings', () => {
     expect(have(s, 'cord')).toBeGreaterThan(0);
   });
 });
+
+describe('Coal instead of charcoal', () => {
+  it('with the toggle on, Bronze bars burn coal and a make job mines coal instead of burning logs', async () => {
+    const { inputsOf, recipeById, tick, setJob } = await import('../src/core/engine');
+    const { xpForLevel } = await import('../src/core/formulas');
+    const s = base();
+    s.xp.mining = xpForLevel(25);
+    s.tools.pickaxe = { tier: 3, plus: 0 };
+    const r = recipeById('smelt-bronze');
+    expect(inputsOf(s, r)).toEqual({ bronzeOre: 1, charcoal: 1 });
+    s.coalFuel = true;
+    expect(inputsOf(s, r)).toEqual({ bronzeOre: 1, coal: 1 });
+    expect(inputsOf(s, recipeById('charcoal'))).toEqual({ softwood: 5 }); // the kiln itself still burns logs
+    s.bank = { bronzeOre: 5, coal: 5 };
+    setJob(s, { kind: 'craft', recipe: 'smelt-bronze', t: 0 });
+    tick(s, 60);
+    expect(have(s, 'bronzeBar')).toBeGreaterThan(0);
+    expect(have(s, 'coal')).toBeLessThan(5);
+    setJob(s, null);
+    s.bank = {};
+    expect(assign(s, 1, 'chain:make:bronzeBar')).toBeNull();
+    advance(s, HOUR);
+    expect(have(s, 'bronzeBar')).toBeGreaterThan(5);
+    expect(have(s, 'charcoal')).toBe(0);
+    expect(have(s, 'softwood')).toBe(0);
+  });
+});

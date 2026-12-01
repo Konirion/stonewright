@@ -105,20 +105,20 @@ describe('Herblore', () => {
     const s = herbalist();
     s.bank.doses = 3;
     expect(setBuff(s, 'learning', 0)).toBeNull();
-    expect(setBuff(s, 'haste', 1)).toMatch(/Herblore 20/);
+    expect(setBuff(s, 'haste', 1)).toMatch(/Herblore 30/);
     s.xp.herblore = 1e6;
     expect(setBuff(s, 'haste', 1)).toBeNull();
     const job = { kind: 'craft' as const, recipe: 'saw-softwood', t: 0 };
-    expect(stepDuration(s, job)).toBeCloseTo(12 / 1.02, 6);
+    expect(stepDuration(s, job)).toBeCloseTo(12 / 1.03, 6);
     const xp0 = s.xp.mining;
     s.xp.mining = 0;
     s.bank.stone = 0;
     s.job = { kind: 'gather', node: 'stone', phase: 'gather', t: 0 }; // already at the node
     tick(s, gatherTime(s, nodeById('stone')) + 0.01);
-    expect(s.xp.mining).toBeCloseTo(xpPerAction(1) * 1.01 * earlyXpBoost(1), 9); // level 1: the early boost doubles it
+    expect(s.xp.mining).toBeCloseTo(xpPerAction(1) * 1.02 * earlyXpBoost(1), 9); // level 1: the early boost doubles it
     s.xp.mining = xp0;
     setJob(s, null);
-    tick(s, 2 * 60); // 2.6 doses a minute
+    tick(s, 3600); // 3 doses an hour
     expect(have(s, 'doses')).toBe(0);
     expect(s.buffs).toEqual({});
   });
@@ -136,5 +136,23 @@ describe('Chain targets', () => {
     for (let i = 0; i < 60 * 6; i++) tick(s, 60);
     expect(have(s, 'planks')).toBeGreaterThanOrEqual(25);
     expect(have(s, 'planks')).toBeLessThan(27);
+  });
+});
+
+describe('Herblore buffs are worth running', () => {
+  it('each tier costs well under half of what it gives, brewing the herb its level opens', async () => {
+    const { BUFF_TIERS, CROPS, RECIPES, PLANT_SECONDS, BED_YIELD } = await import('../src/core/data');
+    const { actionTime, BASE_ACTION } = await import('../src/core/formulas');
+    for (const t of BUFF_TIERS) {
+      // The best plain brew at this tier's level (glimmerleaf needs Farming 10, so tier I is checked at Herblore 10).
+      const lv = Math.max(10, t.herblore);
+      const r = RECIPES.filter((x) => x.brewTier && !x.brewMult && x.level <= lv).sort((a, b) => b.brewTier! - a.brewTier!)[0];
+      const herb = Object.keys(r.inputs)[0];
+      const crop = CROPS.find((c) => c.id === herb)!;
+      const perHerb = actionTime(BASE_ACTION.gather, crop.rung) + PLANT_SECONDS / BED_YIELD + actionTime(r.base, r.rung);
+      const dosesPerHerb = (0.5 + 0.01 * lv) * 1.2 ** (r.brewTier! - 1);
+      const share = (t.perHour * perHerb / dosesPerHerb) / 3600; // share of an hour spent keeping it running
+      expect(share).toBeLessThan(t.effect / 2);
+    }
   });
 });

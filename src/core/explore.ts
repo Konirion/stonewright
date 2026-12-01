@@ -12,8 +12,8 @@ export interface AreaDef { rung: number; name: string; short: string; place: str
 /** The valley, from the village outwards. `place` reads in a sentence: "in Kettle Hollow", "on the Saltreach". */
 export const AREAS: AreaDef[] = [
   { rung: 1, name: 'Kettle Hollow', short: 'Kettle Hollow', place: 'in Kettle Hollow' },
-  { rung: 2, name: 'The Greyback Hills', short: 'Greyback Hills', place: 'in the Greyback Hills' },
-  { rung: 3, name: 'The Valley Head', short: 'Valley Head', place: 'at the valley head' },
+  { rung: 2, name: 'Greyback Hills', short: 'Greyback Hills', place: 'in Greyback Hills' },
+  { rung: 3, name: 'Valley Head', short: 'Valley Head', place: 'at Valley Head' },
   { rung: 4, name: 'The Saltreach', short: 'Saltreach', place: 'on the Saltreach' },
   { rung: 5, name: 'Bluewater Isle', short: 'Bluewater Isle', place: 'on Bluewater Isle' },
   // The high country, over the High Pass from the valley head.
@@ -25,7 +25,7 @@ export const AREAS: AreaDef[] = [
 ];
 export const areaName = (rung: number): string => AREAS.find((a) => a.rung === rung)?.name ?? `Area ${rung}`;
 export const areaPlace = (rung: number): string => AREAS.find((a) => a.rung === rung)?.place ?? `in area ${rung}`;
-/** "walking out to the Greyback Hills" / "to Kettle Hollow". */
+/** "walking out to Greyback Hills" / "to Kettle Hollow". */
 export const areaTo = (rung: number): string => {
   const n = areaName(rung);
   return n.startsWith('The ') ? `the ${n.slice(4)}` : n;

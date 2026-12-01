@@ -565,7 +565,7 @@ it('hireling slots unlock at a sensible pace, with crowns binding first', () => 
     // unchanged (119 h before, 120 h after), so one seed now lands at 132.
     expect(r.times['Titanium trial']).toBeLessThan(135);
     expect(r.times['Hired #3']).toBeDefined();
-    expect(r.times['Hired #3']).toBeGreaterThan(r.times['Titanium trial']);
+    expect(r.times['Hired #3']).toBeGreaterThanOrEqual(r.times['Titanium trial']); // can land in the same loop
   }
   // Food runs feed their hirelings.
   for (const r of results.filter((x) => x.food)) {

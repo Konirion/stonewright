@@ -9,7 +9,7 @@ import { type AttrId } from '../core/skillinfo';
 import { RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SKILLS, SkillId, ToolSlot, WorkbenchSkill } from '../core/data';
 import { assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, upgradeWorkbench, buildOxcart, upgradeTackle } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
-import { buildRoad, DAY_S, advance, toggleSell, buildProject, displayTrophy, reroll, deliver, secondsToRefresh, upgradeInn } from '../core/town';
+import { buildRoad, DAY_S, advance, toggleSell, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn } from '../core/town';
 import { assign, hire, payNow, turnAway } from '../core/hirelings';
 import { GameState, clearLocal, deserialize, newGame, saveLocal, serialize } from '../core/state';
 import { doResearch } from '../core/journal';
@@ -159,6 +159,7 @@ function act(a: string): void {
     case 'seenend': state.seenEnd = 'orichalcum'; setBanner(''); break;
     case 'fat': state.useFat = !state.useFat; break;
     case 'crystals': state.useCrystals = !state.useCrystals; break;
+    case 'coalfuel': state.coalFuel = !state.coalFuel; break;
     case 'cart': err = buildCart(state); break;
     case 'oxcart': err = buildOxcart(state); break;
     case 'cartme': err = assignCart(state, 'you', x === 'give'); break;
@@ -195,7 +196,6 @@ function act(a: string): void {
     case 'deliver': err = deliver(state, Number(x)); break;
     case 'inn': err = upgradeInn(state); break;
     case 'hire': err = hire(state); break;
-    case 'reroll': err = reroll(state, Number(x)); break;
     case 'project': err = buildProject(state, x as ProjectId); break;
     case 'outpost': err = buildOutpost(state, Number(x)); break;
     case 'outpostup': err = upgradeOutpost(state, Number(x)); break;

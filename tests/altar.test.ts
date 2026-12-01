@@ -29,11 +29,12 @@ it('the overflow altar turns items past the cap into enchantment at half the han
   expect(s.log.some((l) => l.hint && l.msg.includes('The altar takes'))).toBe(true);
 });
 
-it('without a target, or past your Magic tier, overflow is still lost', () => {
+it('without a target, or past your Magic tier, overflow has nowhere to go, so you drop as you go instead', () => {
   const s = full(false);
   setJob(s, { kind: 'gather', node: 'stone', phase: 'out', t: 0 });
   tick(s, 1800);
-  expect(s.lostToCap).toBeGreaterThan(0);
+  expect(s.job?.kind === 'gather' && s.job.dropping).toBe(true);
+  expect(s.lostToCap).toBe(0);
   expect(s.altarItems).toBe(0);
 
   const t = full(true);
@@ -41,7 +42,7 @@ it('without a target, or past your Magic tier, overflow is still lost', () => {
   setJob(t, { kind: 'gather', node: 'stone', phase: 'out', t: 0 });
   tick(t, 1800);
   expect(t.altarItems).toBe(0);
-  expect(t.lostToCap).toBeGreaterThan(0);
+  expect(t.job?.kind === 'gather' && t.job.dropping).toBe(true);
 });
 
 it('attuning the altar needs Magic 10 per level and lifts overflow from 50% to 75% of the hand rate', () => {
