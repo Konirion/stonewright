@@ -2,7 +2,7 @@
 import { choice } from './choice';
 import { ic, gi } from './icons';
 import { OUTPOSTS, PELT_MAX, PELT_STEP, buildingCost, buildingLevel, buildingLock as outpostBuildingLock, crewOffset, haulRate, outpostLevel, outpostLock, outpostStock, outpostUpgradeCost, outpostVisible, peltCost, peltLevel, peltLock, upgradeLock, upkeepFor } from '../core/outposts';
-import { type Cost, itemName, roadCost, INN_MAX_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, innCost, METALS, ItemId } from '../core/data';
+import { type Cost, itemName, roadCost, INN_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, innCost, METALS, ItemId } from '../core/data';
 import { canAfford, have } from '../core/engine';
 import { roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, refreshIndex, REFRESH_S, trophyLock, calendar, deliverLock, innLock, offlineLimit, secondsToRefresh, toggleSell } from '../core/town';
 
@@ -82,7 +82,7 @@ export function innCostView(): string {
   const lock = innLock(state);
   const ok = !lock && canAfford(state, cost.items) && state.crowns >= cost.crowns;
   const crowns = cost.crowns ? `, <span class="${state.crowns < cost.crowns ? 'short' : ''}">${fmt(cost.crowns)} crowns</span>` : '';
-  const slotGain = n < INN_MAX_SLOT_LEVELS ? '+1 commission slot, ' : '';
+  const slotGain = INN_SLOT_LEVELS.includes(n + 1) ? '+1 commission slot, ' : '';
   return `<div class="row"><div><div class="name">${n === 0 ? 'Build the Inn' : `Inn · level ${n}`}</div>
     <div class="meta">Taproom: ${taproomIncome(state)} crowns a day${n ? '' : ' once built'} · next level: ${slotGain}+6 min offline time (now ${dur(offlineLimit(state))}), +${TAPROOM_PER_LEVEL} crowns a day</div>
     <div class="cost">${costHtml(cost.items)}${crowns}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>

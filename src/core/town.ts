@@ -1,6 +1,6 @@
 // Calendar, item values, the commission board and the Inn. No DOM.
 // Design doc: "Town: calendar, commissions and crowns".
-import { ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, INN_MAX_SLOT_LEVELS, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
+import { ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
 import { addLeadership, addXp, canAfford, have, hirelingRate, hirelingRateFor, leadershipLevel, level, log, pay, rand01, tick } from './engine';
 import { harbourSlots, haulOutposts, payOutposts, OUTPOSTS } from './outposts';
 import { checkAchievements, checkApplicant, payWages, remindApplicant } from './hirelings';
@@ -97,7 +97,7 @@ function rng(seed: number): () => number {
   };
 }
 
-export const boardSlots = (s: GameState): number => 2 + Math.min(s.inn, INN_MAX_SLOT_LEVELS) + harbourSlots(s);
+export const boardSlots = (s: GameState): number => 2 + innSlots(s.inn) + harbourSlots(s);
 
 /** Each commission asks for about 10 to 30 minutes of work. */
 export function makeCommission(item: ItemId, roll: number, id: number): Commission {

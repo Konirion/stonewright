@@ -264,8 +264,10 @@ export function renderCombat(): string {
     if (lock) return `<div class="row unknown"><div><div class="name">${gi('unknown')} ${e.project ? 'Something across the river' : 'Something deeper in the wilds'}</div><div class="lock">${lock}</div></div></div>`;
     const active = isActive('fight', String(e.area));
     const tip = `You hit ${Math.round(hitChance(state, e) * 100)}% of the time; they hit you ${Math.round(theirHitChance(state, e) * 100)}% of the time`;
-    return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${gi('combat')} ${e.name}</div><div class="meta">Lv ${e.level} · ${areaName(e.area)} · hits up to ${e.maxHit}${state.bosses[e.area] ? ` · beat ${e.boss}${state.bosses[e.area] > 1 ? ` ×${state.bosses[e.area]}` : ''}` : ''}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
-      ${active ? '<span class="meta">Fighting</span>' : btn(`fight:${e.area}`, 'Fight', { disabled: !!lock || !armed, primary: !lock && armed })}</div>`;
+    // Slim like the other rows: the boss is a short tag, its name in the tooltip.
+    const boss = state.bosses[e.area] ? ` · <span class="good" title="Beat ${e.boss}${state.bosses[e.area] > 1 ? ` ×${state.bosses[e.area]}` : ''}">boss beaten</span>` : '';
+    return `<div class="row slim${active ? ' active' : ''}" title="${tip}"><div><div class="name">${gi('combat')} ${e.name}</div><div class="meta io">Lv ${e.level} · ${areaName(e.area)} · hits up to ${e.maxHit}${boss}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+      ${active ? btn('stop', 'Stop') : btn(`fight:${e.area}`, 'Fight', { disabled: !!lock || !armed, primary: !lock && armed })}</div>`;
   }).join('');
   return `<div class="rows"><p class="hint">Walk out with food, fight until it runs out or your pack is full of spoils, then come home. Better food heals more for each pack slot.</p>
     <div class="board-head"><span>${gi('combat')} Combat level ${combatLevel(state)} · HP ${Math.round(state.hp)}/${hpMax}${armed ? ` · max hit ${maxHit(state)}` : ''}</span></div>

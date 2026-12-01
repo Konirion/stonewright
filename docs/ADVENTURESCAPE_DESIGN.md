@@ -609,7 +609,7 @@ Each level is paid in items of tier T(n) and of every lower tier, with the lower
 - Delivering is instant from the Storehouse. An empty slot stays empty until the next posting.
 - The board starts with 2 slots.
 
-**The Inn** (Construction) is where the board is upgraded. Each Inn level adds one commission slot (up to 8 slots at level 6) and 6 minutes of offline time (as in Storage and offline). Building it costs 25 planks and 25 stone and no crowns; level n after that costs `ceil(25 × 1.15^n)` planks and stone, nails from level 2, `ceil(40 × 1.15^n)` crowns, and needs Construction `1 + 4n`.
+**The Inn** (Construction) is where the board is upgraded. Inn levels 1, 3, 6 and 10 each add a commission slot (changed 2026-12-01 from every level to 6, which gave 7 slots by the Steel age: now 3, 4, 5 and 6 slots, plus 1 from the Harbour) and 6 minutes of offline time (as in Storage and offline). Building it costs 25 planks and 25 stone and no crowns; level n after that costs `ceil(25 × 1.15^n)` planks and stone, nails from level 2, `ceil(40 × 1.15^n)` crowns, and needs Construction `1 + 4n`.
 
 **Passive income.** Two small sources, both earned and both capped by the offline limit like everything else:
 

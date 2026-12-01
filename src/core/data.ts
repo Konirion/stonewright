@@ -668,7 +668,10 @@ const lcFirstName = (n: string): string => n[0].toLowerCase() + n.slice(1);
 export const TROPHY_CROWNS = 1000;
 
 /** Inn: each level adds a commission slot (up to +6) and 6 minutes of offline time. */
-export const INN_MAX_SLOT_LEVELS = 6;
+/** Inn levels that add a commission slot (2026-12-01; was every level to 6, which gave 7 slots by the Steel age). */
+export const INN_SLOT_LEVELS = [1, 3, 6, 10];
+export const INN_MAX_SLOT_LEVELS = INN_SLOT_LEVELS[INN_SLOT_LEVELS.length - 1];
+export const innSlots = (inn: number): number => INN_SLOT_LEVELS.filter((l) => inn >= l).length;
 export function innCost(n: number): { items: Cost; crowns: number; construction: number } {
   const g = (b: number) => Math.ceil(b * 1.15 ** n);
   const items: Cost = { planks: g(25), stone: g(25) };

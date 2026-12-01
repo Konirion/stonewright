@@ -103,7 +103,7 @@ it('commissions stay up one to two days, so each posting changes only part of th
   const s = newGame(0);
   s.board.unlocked = true;
   s.made = ['planks', 'bronzeWeapon', 'bronzeHelm', 'nails', 'hinges', 'rivets', 'bronzeShield'];
-  s.inn = 3;
+  s.inn = 10; // 6 slots
   refreshBoard(s, 0);
   const first = new Set(s.board.list.map((c) => c.id));
   const life = new Map<number, number>();
