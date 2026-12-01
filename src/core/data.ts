@@ -342,15 +342,17 @@ export function bedCost(n: number): Cost {
 }
 
 /** Cooking: a dish is one fish serving plus one crop; dish level is the higher of the two. Firepit dishes are fish alone. */
-export interface DishDef { id: ItemId; fish: ItemId; crop?: ItemId; level: number; /** Grilled over the Firepit: no crop, burns more, heals less. */ station?: 'firepit' }
+export interface DishDef { id: ItemId; fish: ItemId; crop?: ItemId; level: number; /** Grilled over the Firepit: no crop, burns more, heals less. */ station?: 'firepit'; /** XP per cook × this (default 1). */ xpMult?: number }
 export const DISHES: DishDef[] = [
-  { id: 'grilledShrimp', fish: 'shrimp', level: 1, station: 'firepit' },
+  { id: 'grilledShrimp', fish: 'shrimp', level: 1, station: 'firepit', xpMult: 1.25 }, // 25% more XP (2026-11-30): it carries you to Cooking 5
   { id: 'grilledSalmon', fish: 'salmon', level: 20, station: 'firepit' },
   { id: 'grilledTuna', fish: 'tuna', level: 40, station: 'firepit' },
   { id: 'grilledChar', fish: 'lakeChar', level: 50, station: 'firepit' },
   { id: 'grilledCrayfish', fish: 'crayfish', level: 60, station: 'firepit' },
   { id: 'grilledShark', fish: 'shark', level: 80, station: 'firepit' },
-  { id: 'shrimpHash', fish: 'shrimp', crop: 'potato', level: 1 },
+  // Level 5 (changed 2026-11-30 from 1) with 25% more XP: grilled shrimp takes you to 5, so Cooking 1 to 15 isn't
+  // one level-1 dish all the way (5.2 h of cooking before, 3.7 h now).
+  { id: 'shrimpHash', fish: 'shrimp', crop: 'potato', level: 5, xpMult: 1.25 },
   { id: 'shrimpDumplings', fish: 'shrimp', crop: 'wheat', level: 15 },
   { id: 'shrimpPomodoro', fish: 'shrimp', crop: 'tomato', level: 30 },
   { id: 'salmonHash', fish: 'salmon', crop: 'potato', level: 20 },

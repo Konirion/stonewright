@@ -56,7 +56,7 @@ describe('Hollowcrown', () => {
 
   it('troll fat keeps the next 10 cooks from burning', () => {
     const s = atEmberfall();
-    s.xp.cooking = xpForLevel(1); // burns half the time without it
+    s.xp.cooking = xpForLevel(5); // hash's own level: burns half the time without it
     s.bank = { trollFat: 1, shrimp: 100, potato: 100, softwood: 100 };
     setJob(s, { kind: 'cook', dish: 'shrimpHash', t: 0 });
     tick(s, 60);

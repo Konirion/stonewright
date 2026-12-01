@@ -81,6 +81,11 @@ describe('Farm alert', () => {
     expect(n.title).toBe('2 plots are ready');
     expect(n.at).toBe(1200 * 1000);
     expect(n.tag).toBe('farm');
+    s.beds[1] = { ...s.beds[1], owner: 1 } as never; // a hireling's plot: no alert for it
+    expect(farmNote(s, 0)!.title).toBe('A plot is ready');
+    s.beds = s.beds.map((b) => ({ ...b, owner: 1 })) as never;
+    expect(farmNote(s, 0)).toBeNull(); // only hirelings' plots growing
+    s.beds = s.beds.map((b) => ({ ...b, owner: undefined })) as never;
     s.job = { kind: 'farm', t: 0 }; // you're tending it: no alert
     expect(farmNote(s, 0)).toBeNull();
   });

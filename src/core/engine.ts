@@ -572,7 +572,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         if (!s.made.includes(d.id)) s.made.push(d.id);
       }
       // XP per attempt is levelCost(dish level) / 80; a burnt dish gives 10%.
-      if (rules.player) addXp(s, 'cooking', (levelCost(d.level) / 80) * (burnt ? 0.1 : 1));
+      if (rules.player) addXp(s, 'cooking', (levelCost(d.level) / 80) * (d.xpMult ?? 1) * (burnt ? 0.1 : 1));
       continue;
     }
     if (j.kind === 'gather') {

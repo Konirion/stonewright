@@ -417,6 +417,8 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
         if (s.buildings.dock && !s.fishTools.includes('net')) craftFishTool(s, 'net');
         if (!cookHand && s.fishTools.includes('net') && have(s, 'shrimp') < want) gatherTo(s, 'shrimp', 2 * want, 900);
         if (!s.buildings.kitchen) build(s, 'kitchen');
+        // Shrimp hash needs Cooking 5: grill shrimp until then (the Kitchen grills too).
+        if (s.buildings.kitchen && level(s, 'cooking') < 5) cook(s, 'grilledShrimp', () => level(s, 'cooking') >= 5 || have(s, 'shrimp') < 1, 1800);
         if (!cookHand && s.buildings.kitchen && have(s, 'shrimpHash') < want / 4) cook(s, 'shrimpHash', () => have(s, 'shrimpHash') >= want / 2, 900);
         if (!cookHand && s.buildings.kitchen && wheat && have(s, 'shrimpDumplings') < want / 4) cook(s, 'shrimpDumplings', () => have(s, 'shrimpDumplings') >= want / 2, 900);
       }

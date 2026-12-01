@@ -35,13 +35,16 @@ const FARM_GROUP_S = 15 * 60;
 
 /**
  * One note for the farm: when the next bed is ready to harvest, counting any that finish soon after it.
- * Crops keep growing past the offline limit, so this can be later than the other notes. None when someone
+ * Crops keep growing past the offline limit, so this can be later than the other notes. Only your own plots,
+ * not a hireling's. None when someone
  * is already tending the farm (you, a farmhand or the kitchen hand), since they'll harvest it.
  */
 export function farmNote(s: GameState, now: number): AwayNote | null {
   const tending = s.job?.kind === 'farm' || s.hirelings.some((h) => !h.unpaid && (h.job?.kind === 'farm' || (h.job?.kind === 'chain' && h.job.chain === 'kitchen')));
   if (tending) return null;
+  // Only your own plots: a hireling's plots are theirs to reap.
   const growing = s.beds
+    .filter((b) => b.owner === undefined)
     .map((b) => ({ crop: b.crop, at: bedReadyAt(b) }))
     .filter((b): b is { crop: ItemId; at: number } => b.at !== null && b.at > s.farmTime)
     .sort((a, b) => a.at - b.at);

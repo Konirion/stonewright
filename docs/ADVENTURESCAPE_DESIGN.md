@@ -733,7 +733,7 @@ Each level adds +0.1 points to every hireling's rate (+9.8 at 99), and Leadershi
 
 **Names (2026-11-29):** in the game the Plot building is called **the Farm**, and its beds are **plots** ("Plot 4", "Dig a new plot"). This doc still says Plot and beds in older notes.
 
-**The Firepit (2026-11-29).** Fishing used to arrive an age before Cooking (the Dock in the Iron age, the Kitchen in the Steel age), so early fish had no use. The **Firepit** (30 stone, 10 clay, 20 softwood logs, after the Dock) opens Cooking with **grilled fish**: one fish serving and a log, no crop. It's plainer than a dish: it heals the fish part only (4 for grilled shrimp against 6 for crispy shrimp hash; whole numbers, see Cooking), and burns 15 points more often than a kitchen (capped at 60%). Its XP per attempt is the same as a kitchen dish of its level (it was half at first, which with the extra burns left early Cooking at about a fifth of a gathering skill's XP an hour). Hirelings don't count it as a meal. Grilled shrimp is Cooking 1, grilled salmon 20 and grilled tuna 40. The Kitchen then adds proper dishes.
+**The Firepit (2026-11-29).** Fishing used to arrive an age before Cooking (the Dock in the Iron age, the Kitchen in the Steel age), so early fish had no use. The **Firepit** (30 stone, 10 clay, 20 softwood logs, after the Dock) opens Cooking with **grilled fish**: one fish serving and a log, no crop. It's plainer than a dish: it heals the fish part only (4 for grilled shrimp against 6 for crispy shrimp hash; whole numbers, see Cooking), and burns 15 points more often than a kitchen (capped at 60%). Its XP per attempt is the same as a kitchen dish of its level (it was half at first, which with the extra burns left early Cooking at about a fifth of a gathering skill's XP an hour). Hirelings don't count it as a meal. Grilled shrimp is Cooking 1, grilled salmon 20 and grilled tuna 40. The Kitchen can grill too, then adds proper dishes. **Shrimp hash is Cooking 5 with 25% more XP (changed 2026-11-30 from Cooking 1)**: before, hash was the only dish from 1 to 15 and its fixed XP made that stretch 5.2 hours of cooking; grilling to 5 and then hash makes it about 3.7 (grilled shrimp also gives 25% more XP, so 1 to 5 takes under an hour). Until you reach Cooking 5, a kitchen hand can't make hash either, so the crew eats at the Inn.
 
 **Plots for hirelings (2026-11-29).** On a hireling's card you can give them some of the Farm's plots. They tend only those, and plant whatever their job needs (potatoes for crispy shrimp hash, flax for cord, the lowest dish crop for the Kitchen hand), so a cook grows their own crop between fishing and cooking instead of someone standing by the farm. Unassigned plots are yours: you choose their crop, and "Tend the farm" and anyone without plots look after them. Splitting the farm is just a number per hireling: 3 plots to the cook, the rest left for your flax.
 
@@ -795,7 +795,7 @@ Food heals a whole number of HP (2026-11-29): the formula is rounded up, so a be
 
 | Dish | Made from | Cooking level | Heals |
 |---|---|---|---|
-| Crispy Shrimp Hash | Shrimp + Potato | 1 | 6 |
+| Crispy Shrimp Hash | Shrimp + Potato | 5 | 6 |
 | Shrimp Dumplings | Shrimp + Wheat | 15 | 7 |
 | Shrimp Pomodoro | Shrimp + Tomato | 30 | 8 |
 | Smoked Salmon Hash | Salmon + Potato | 20 | 8 |

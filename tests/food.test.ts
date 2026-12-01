@@ -123,6 +123,7 @@ describe('Cooking', () => {
     const s = withPlot();
     s.buildings.dock = true;
     s.buildings.kitchen = true;
+    s.xp.cooking = xpForLevel(5); // shrimp hash is a level 5 dish
     s.bank = { shrimp: 500, potato: 500, softwood: 500, hardwood: 10 };
     return s;
   }

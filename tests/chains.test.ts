@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { xpForLevel } from '../src/core/formulas';
 import { chainLock, have } from '../src/core/engine';
 import { assign, hirelingJobs } from '../src/core/hirelings';
 import { GameState, Job, deserialize, newGame as freshGame, serialize } from '../src/core/state';
@@ -96,6 +97,7 @@ describe('Make jobs', () => {
   it('Kitchen hand: keeps the farm, fish and dishes going toward a day of meals', () => {
     const s = base();
     s.xp.fishing = 0;
+    s.xp.cooking = xpForLevel(5); // shrimp hash is a level 5 dish
     s.buildings = { ...s.buildings, plot: true, dock: true, kitchen: true };
     s.beds = [0, 1, 2].map(() => ({ crop: 'potato', plantedAt: null, left: 0 }));
     s.fishTools = ['net'];
@@ -253,7 +255,7 @@ describe('Plots for hirelings', () => {
 describe('Coal instead of charcoal', () => {
   it('with the toggle on, Bronze bars burn coal and a make job mines coal instead of burning logs', async () => {
     const { inputsOf, recipeById, tick, setJob } = await import('../src/core/engine');
-    const { xpForLevel } = await import('../src/core/formulas');
+
     const s = base();
     s.xp.mining = xpForLevel(25);
     s.tools.pickaxe = { tier: 3, plus: 0 };
