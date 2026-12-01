@@ -92,10 +92,9 @@ function render(): void {
   if (steps.length && state.job) {
     const d = stepDuration(state, state.job);
     steps.forEach((el) => { el.style.width = `${Math.min(100, (state.job!.t / d) * 100)}%`; });
-    const lbl = document.querySelector<HTMLElement>('[data-step-label]');
-    if (lbl) lbl.textContent = `${Math.max(0, d - state.job.t).toFixed(1)} s left`;
-    const leg = document.querySelector<HTMLElement>('[data-leg]'); // the phone bar's walking leg, as m:ss
-    if (leg) { const left = Math.ceil(Math.max(0, d - state.job.t)); leg.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
+    document.querySelectorAll<HTMLElement>('[data-step-label]').forEach((lbl) => { lbl.textContent = `${Math.max(0, d - state.job!.t).toFixed(1)} s left`; });
+    const left = Math.ceil(Math.max(0, d - state.job.t)); // the phone bar's walking leg, as m:ss
+    document.querySelectorAll<HTMLElement>('[data-leg]').forEach((leg) => { leg.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; });
   }
 }
 

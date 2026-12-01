@@ -11,6 +11,7 @@ import { SEASON_TEXT, researched, season } from '../core/journal';
 import { areaPlace, areaTo, discovered, exploredCount, foraging } from '../core/explore';
 import { canFight, foeOf, enemyByArea, foodIn, maxHp } from '../core/combat';
 import { activeEffects } from './effects';
+import { currentTraining, trainingFor } from './skills';
 import { PHASE_ICON, POOL_ROWS, btn, dur, fmt, hrs, ordered } from './helpers';
 
 import { POOL_NAMES, setBanner, state, ui } from './store';
@@ -226,7 +227,8 @@ export function renderJob(): string {
   // The Next line opens What now? (so there's no separate button for it).
   const next = goal ? `<button class="next-goal" data-act="help" title="What now?"><span>Next</span> ${goal}</button>`
     : '<div class="help-link"><button class="ghost-btn" data-act="help">What now?</button></div>';
-  return `<h2>Current job</h2><div class="job-head"><span class="job-title${j ? '' : ' idle'}">${title}</span><span class="job-phase">${phase}</span></div>${runwayHtml()}${body}
+  const train = trainingLine();
+  return `<h2>Current job</h2><div class="job-head"><span class="job-title${j ? '' : ' idle'}">${title}</span><span class="job-phase">${phase}</span></div>${train ? `<div class="job-train">${train}</div>` : ''}${runwayHtml()}${body}
     ${next}${strip}`;
 }
 
@@ -244,24 +246,52 @@ export function renderClock(): string {
     <span class="clock-dial" aria-hidden="true"><i data-dayhand></i></span>`;
 }
 
-/** Phones only: the current job pinned at the top, with its progress and the buttons to stop or head home. */
+/** The skill your job is training, its level and the time to the next one ("Woodcutting 33 · ↑ 24 min"). */
+export function trainingLine(): string {
+  const tr = state.job ? currentTraining() : null;
+  if (!tr?.skill) return '';
+  const t = trainingFor(tr.skill);
+  return `${SKILLS.find((x) => x.id === tr.skill)!.name} ${level(state, tr.skill)}${t ? ` · ↑ ${hrs(t)}` : ''}`;
+}
+
+/** What the job is doing this moment, short: "Walking out", "Gathering · pack 6/10", "Dropping · pack 10/10". */
+function activityLine(): string {
+  const j = state.job;
+  if (!j) return '';
+  const pack = `pack ${fmt(packCount(state))}/${packCapacity(state)}`;
+  if (j.kind === 'gather') {
+    if (j.phase === 'out') return 'Walking out';
+    if (j.phase === 'back') return 'Walking home';
+    return `${state.dropMode || j.dropping ? 'Dropping' : 'Gathering'}${j.frenzy ? ' · frenzy' : ''} · ${pack}`;
+  }
+  if (j.kind === 'fight') {
+    const hp = `HP ${Math.max(0, Math.round(state.hp))}/${maxHp(state)} · ${fmt(foodIn(state.pack))} food`;
+    return j.phase === 'out' ? 'Walking out' : j.phase === 'back' ? 'Walking home' : j.phase === 'rest' ? 'Resting at home' : `Fighting · ${hp}`;
+  }
+  return jobTitle().phase;
+}
+
+/**
+ * Phones only: the current job pinned at the top. The title opens the job sheet; a small square stops working.
+ * Then what's happening now (with the action's time left), the skill it trains, and a warning line when there is one.
+ */
 export function renderMobileTop(): string {
   const j = state.job;
-  const { title, phase } = jobTitle();
-  const goal = !j ? nextGoal() : null;
-  // The job's name is the button that changes it; Stop and What now? live in the job sheet, so the bar stays readable.
-  const home = j && (j.kind === 'gather' || j.kind === 'fight') && j.phase !== 'back' ? btn('home', 'Home') : '';
-  const r = j ? currentRunway() : null;
-  const name = r?.item ? ITEMS[r.item].name : '';
-  const runway = !r ? '' : r.seconds === 0 ? `<span class="short">No room for more ${name.toLowerCase()}</span>` : r.kind === 'full' ? `${name} full in ${hrs(r.seconds!)}` : r.kind === 'out' ? `<span class="short">Runs out in ${hrs(r.seconds!)}</span>` : 'Runs for a day or more';
-  const extra = j?.kind === 'fight' ? `HP ${Math.max(0, Math.round(state.hp))}/${maxHp(state)} · ${fmt(foodIn(state.pack))} food` : j?.kind === 'gather' ? `pack ${fmt(packCount(state))}/${packCapacity(state)}` : '';
-  // On the road, the leg's time left comes first (filled in every frame by main.ts).
-  const walking = (j?.kind === 'gather' || j?.kind === 'fight') && (j.phase === 'out' || j.phase === 'back');
-  const leg = walking ? `${j!.phase === 'out' ? 'Heading out' : 'Returning'} <span data-leg></span>` : '';
-  const pack = j?.kind === 'gather' && j.phase === 'out' ? '' : extra; // the pack is empty on the way out
-  const sub = goal ? `<span class="good">Next</span> ${goal}` : [leg, runway, pack].filter(Boolean).join(' · ') || phase;
-  return `<div class="mtop-row"><button class="mtop-job${j ? '' : ' idle'}" data-act="mypick" aria-label="${j ? `${title}. Change job` : 'Pick a job'}"><span class="mtop-title">${j ? title : 'Pick a job'}</span><span class="caret" aria-hidden="true">▾</span></button>${home}</div>
-    <div class="mtop-sub">${sub}</div>${j ? '<span class="bar"><i data-step></i></span>' : ''}`;
+  const { title } = jobTitle();
+  if (!j) {
+    const goal = nextGoal();
+    return `<div class="mtop-row"><button class="mtop-job idle" data-act="mypick" aria-label="Pick a job"><span class="mtop-title">Pick a job</span><span class="caret" aria-hidden="true">▾</span></button></div>
+      ${goal ? `<div class="mtop-sub"><span class="good">Next</span> ${goal}</div>` : ''}`;
+  }
+  const r = currentRunway();
+  const name = r?.item ? ITEMS[r.item].name.toLowerCase() : '';
+  const warn = !r ? '' : r.seconds === 0 ? `No room for more ${name}` : r.kind === 'out' ? `Runs out in ${hrs(r.seconds!)}` : '';
+  const walking = (j.kind === 'gather' || j.kind === 'fight') && (j.phase === 'out' || j.phase === 'back');
+  const stop = '<button class="mtop-stop" data-act="stop" aria-label="Stop working" title="Stop working"><i aria-hidden="true"></i></button>';
+  return `<div class="mtop-row"><button class="mtop-job" data-act="mypick" aria-label="${title}. Change job"><span class="mtop-title">${title}</span><span class="caret" aria-hidden="true">▾</span></button>${stop}</div>
+    <div class="mtop-line"><span>${activityLine()}</span><span class="mtop-time">${walking ? '<span data-leg></span>' : '<span data-step-label></span>'}</span></div>
+    <div class="mtop-line"><span class="mtop-skill">${trainingLine()}</span>${warn ? `<span class="short">${warn}</span>` : r && r.kind === 'full' ? `<span>${ITEMS[r.item!].name} full in ${hrs(r.seconds!)}</span>` : ''}</div>
+    <span class="bar"><i data-step></i></span>`;
 }
 
 // ---------- Your own job picker ----------
