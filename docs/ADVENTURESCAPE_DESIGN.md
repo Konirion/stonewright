@@ -1087,14 +1087,20 @@ speed = 3.2\% \times \sqrt{held} \quad storage = 2\% \times \sqrt{held} \quad XP
 
 It applies after every other bonus. Held points also add 10 minutes of offline time per 10 held, up to the 24-hour cap.
 
-**Spending Legacy (heirlooms).** Points you spend are gone, so your bonus drops. Every heirloom is a trade: a better start, or a faster middle and end.
-- A starting Satchel: 2 points.
-- One extra starting farm bed: 2 points.
-- Start knowing the Almanac: 2 points.
-- **Keep a book of research for good:** the price triples each research tier: 2, 6, 18 and 54 points. Tier 1 books (the Almanac, Whetstones, Better Bellows) cost 2, and tier 4 (Storehouse Shelving, Deep-Mine Charts) cost 54, which is two or three full runs of Legacy (a full first run earns about 22). You must have studied it this run. A kept book is known at the start of every future run, so over several retirements you build up a library and start each run further along.
-- Your first hireling's fee waived: 3 points.
-- Keep one hireling through retirement, with their level: 8 points. (Hirelings now level up as they work; see Hirelings.)
-- **The Strongroom deed:** 5 points. See below.
+**Spending Legacy (heirlooms).** Points you spend are gone, so your bonus drops. Every heirloom is a trade: a better start, or a faster middle and end. Each heirloom is a ladder bought one level at a time, at a rising price (levelled 2026-12-01):
+- **A good bag** (2, 5, 10, 20): start every run with a Satchel, then a Backpack, then a Pack Frame, then a Handcart as well.
+- **A family plot** (2, 4, 8, 16): one, two, then three more farm plots; level 4 is good soil, every plot gives 2 more at harvest (farming has enough speed already).
+- **A word at the Inn** (3, 6, 12, 24, 48): the first one, two, three or four hirelings of each run come without a fee; level 5 waives every fee.
+- **A loyal hand** (8, 30): your best hireling stays through retirement with their level; level 2 keeps your two best.
+- **The Strongroom deed** (15, was 5, so a first retirement can't easily buy it). See below.
+- **Deep cellars** (5, 12, 25, 50): every store holds 10% more a level.
+- **A bigger yard** (4, 10, 20): every store's base size is 25, 50, then 100 bigger.
+- **Masons' marks** (8, 20, 40): Strongroom upgrades take 20% fewer materials a level.
+- **The family map** (4, 12): start with the valley explored (Kettle Hollow, Greyback Hills, Valley Head) and the Agility XP that exploring would have given; level 2 adds the coast (the Saltreach and Bluewater Isle).
+- **An inheritance** (3, 8, 20): start with 500, 2,000, then 6,000 crowns.
+- **A name over the door** (10): your forge takes a family name ("Ashgrove's Forge"), shown in the header and the log.
+- **A statue in the square** (25): cosmetic; the Town page shows it with your retirements and Legacy earned.
+- **Keep a book of research for good:** the price triples each research tier: 2, 6, 18 and 54 points. Tier 1 books (the Almanac, Whetstones, Better Bellows) cost 2, and tier 4 (Storehouse Shelving, Deep-Mine Charts) cost 54. You must have studied it this run. A kept book is known at the start of every future run, so over several retirements you build up a library and start each run further along.
 
 **Carrying stock forward: the Strongroom.** With the deed, you can build a Strongroom in each new run. Anything you put in it before you retire is waiting in the next run. This is meant to be real work:
 - **It stands through retirement:** you build it once and enlarge it over several runs. Only what's inside changes hands.

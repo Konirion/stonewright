@@ -7,6 +7,8 @@ import { RESEARCH, researched } from './journal';
 import { canAfford, hint, log, pay } from './engine';
 import { levelFromXp } from './formulas';
 import { itemValueSeconds } from './town';
+import { DISCOVERIES, EXPLORE } from './explore';
+import { xpPerAction } from './formulas';
 
 // ---------- Legacy points ----------
 
@@ -50,15 +52,54 @@ export function checkMastery(s: GameState, skill: SkillId): void {
 
 // ---------- Heirlooms ----------
 
-export interface HeirloomDef { id: string; name: string; desc: string; cost: number }
+/**
+ * Heirlooms (levelled 2026-12-01): each is a ladder, bought one level at a time at a rising price. `levels[i]` says
+ * what level i+1 gives. Bought with Legacy held, so every level lowers the bonus a little.
+ */
+export interface HeirloomDef { id: string; name: string; costs: number[]; levels: string[] }
 export const HEIRLOOMS: HeirloomDef[] = [
-  { id: 'satchel', name: 'A good satchel', desc: 'Start every run with a Satchel.', cost: 2 },
-  { id: 'extraBed', name: 'A family plot', desc: 'The Farm comes with one more plot.', cost: 2 },
-  { id: 'freeHire', name: 'A word at the Inn', desc: 'Your first hireling of each run waives the fee.', cost: 3 },
-  { id: 'keepHireling', name: 'A loyal hand', desc: 'Your best hireling stays with you through each retirement, level and all.', cost: 8 },
-  { id: 'strongroom', name: 'The Strongroom deed', desc: 'You may build a Strongroom. What it holds when you retire is waiting next time.', cost: 5 },
+  { id: 'satchel', name: 'A good bag', costs: [2, 5, 10, 20],
+    levels: ['Start every run with a Satchel.', 'Start with a Backpack.', 'Start with a Pack Frame.', 'Start with a Handcart as well.'] },
+  { id: 'extraBed', name: 'A family plot', costs: [2, 4, 8, 16],
+    levels: ['The Farm comes with one more plot.', 'Two more plots.', 'Three more plots.', 'Good soil: every plot gives 2 more at harvest.'] },
+  { id: 'freeHire', name: 'A word at the Inn', costs: [3, 6, 12, 24, 48],
+    levels: ['Your first hireling of each run waives the fee.', 'The first two hirelings.', 'The first three.', 'The first four.', 'Every hireling.'] },
+  { id: 'keepHireling', name: 'A loyal hand', costs: [8, 30],
+    levels: ['Your best hireling stays with you through each retirement, level and all.', 'Your two best hirelings stay.'] },
+  // 15 (was 5): not something a first retirement can easily buy.
+  { id: 'strongroom', name: 'The Strongroom deed', costs: [15],
+    levels: ['You may build a Strongroom. What it holds when you retire is waiting next time.'] },
+  // Added 2026-12-01: a better start that isn't more speed.
+  { id: 'cellars', name: 'Deep cellars', costs: [5, 12, 25, 50],
+    levels: ['Every store holds 10% more.', '20% more.', '30% more.', '40% more.'] },
+  { id: 'yard', name: 'A bigger yard', costs: [4, 10, 20],
+    levels: ['Every store starts 25 bigger.', '50 bigger.', '100 bigger.'] },
+  { id: 'masons', name: "Masons' marks", costs: [8, 20, 40],
+    levels: ['Strongroom upgrades take 20% fewer materials.', '40% fewer.', '60% fewer.'] },
+  { id: 'familyMap', name: 'The family map', costs: [4, 12],
+    levels: ['Start every run with the valley explored (Kettle Hollow, Greyback Hills, Valley Head), and the Agility that took.', 'The coast too (the Saltreach and Bluewater Isle).'] },
+  { id: 'inheritance', name: 'An inheritance', costs: [3, 8, 20],
+    levels: ['Start every run with 500 crowns.', '2,000 crowns.', '6,000 crowns.'] },
+  { id: 'name', name: 'A name over the door', costs: [10],
+    levels: ['Your forge takes a family name, shown in the header and the log.'] },
+  { id: 'statue', name: 'A statue in the square', costs: [25],
+    levels: ['The town puts up a statue of you, and remembers every retirement since.'] },
 ];
-export const hasHeirloom = (s: GameState, id: string): boolean => s.legacy.heirlooms.includes(id);
+/** Deep cellars: +10% to every store a level. */
+export const cellarsBonus = (s: GameState): number => 0.1 * heirloomLevel(s, 'cellars');
+/** A bigger yard: every store's base size is 25, 50 or 100 bigger. */
+export const yardBase = (s: GameState): number => [0, 25, 50, 100][heirloomLevel(s, 'yard')] ?? 100;
+/** Masons' marks: Strongroom upgrades take 20% fewer materials a level. */
+export const masonsCut = (s: GameState): number => 0.2 * heirloomLevel(s, 'masons');
+/** The forge's family name, once bought ("Ashgrove's Forge"), or null. */
+export const forgeName = (s: GameState): string | null => (hasHeirloom(s, 'name') && s.legacy.forgeName ? s.legacy.forgeName : null);
+/** An heirloom's level (0: not bought). Older saves kept a list of ids, which count as level 1. */
+export const heirloomLevel = (s: GameState, id: string): number => s.legacy.heirloomLevels?.[id] ?? (s.legacy.heirlooms.includes(id) ? 1 : 0);
+export const hasHeirloom = (s: GameState, id: string): boolean => heirloomLevel(s, id) > 0;
+/** The price of the next level, or null if it's at the top. */
+export const heirloomNextCost = (s: GameState, id: string): number | null => HEIRLOOMS.find((h) => h.id === id)!.costs[heirloomLevel(s, id)] ?? null;
+/** A family plot, level 4: good soil, every plot gives 2 more at harvest (2026-12-01; was faster growth). */
+export const goodSoil = (s: GameState): number => (heirloomLevel(s, 'extraBed') >= 4 ? 2 : 0);
 
 /** Research tiers set the price of keeping a book for good, tripling each tier: 2, 6, 18, 54 points. */
 export const RESEARCH_TIER: Record<string, number> = {
@@ -72,11 +113,14 @@ export const keepBookCost = (id: string): number => 2 * 3 ** ((RESEARCH_TIER[id]
 
 export function buyHeirloom(s: GameState, id: string): string | null {
   const h = HEIRLOOMS.find((x) => x.id === id)!;
-  if (hasHeirloom(s, id)) return 'Already yours';
-  if (s.legacy.held < h.cost) return `Needs ${h.cost} Legacy`;
-  s.legacy.held -= h.cost;
-  s.legacy.heirlooms.push(id);
-  log(s, `Heirloom: ${h.name}.`);
+  const lv = heirloomLevel(s, id);
+  const cost = h.costs[lv];
+  if (cost === undefined) return 'As good as it gets';
+  if (s.legacy.held < cost) return `Needs ${cost} Legacy`;
+  s.legacy.held -= cost;
+  s.legacy.heirloomLevels = { ...(s.legacy.heirloomLevels ?? {}), [id]: lv + 1 };
+  if (!s.legacy.heirlooms.includes(id)) s.legacy.heirlooms.push(id);
+  log(s, `Heirloom: ${h.name}${h.costs.length > 1 ? ` (level ${lv + 1})` : ''}. ${h.levels[lv]}`);
   return null;
 }
 
@@ -97,11 +141,14 @@ export function keepBook(s: GameState, id: string): string | null {
 export const STRONGROOM_MAX = 10;
 /** It starts small (50 items) and grows 1.4x a level, to about 1,000 at level 10. */
 export const strongroomCap = (level: number): number => (level <= 0 ? 0 : Math.floor(50 * 1.4 ** (level - 1)));
-export const strongroomCost = (n: number): { crowns: number; items: Partial<Record<ItemId, number>> } => ({
-  // Expensive on purpose: each level doubles the crowns and costs 1.8x the parts and planks.
-  crowns: Math.round(10000 * 2 ** n),
-  items: { bearings: Math.ceil(40 * 1.8 ** n), exoticPlanks: Math.ceil(40 * 1.8 ** n), firebricks: Math.ceil(60 * 1.5 ** n) },
-});
+export const strongroomCost = (n: number, s?: GameState): { crowns: number; items: Partial<Record<ItemId, number>> } => {
+  // Expensive on purpose: each level doubles the crowns and costs 1.8x the parts and planks. Masons' marks cut the materials.
+  const m = 1 - (s ? masonsCut(s) : 0);
+  return {
+    crowns: Math.round(10000 * 2 ** n),
+    items: { bearings: Math.ceil(40 * 1.8 ** n * m), exoticPlanks: Math.ceil(40 * 1.8 ** n * m), firebricks: Math.ceil(60 * 1.5 ** n * m) },
+  };
+};
 export function strongroomLock(s: GameState): string | null {
   if (!hasHeirloom(s, 'strongroom')) return 'Needs the Strongroom deed (Legacy)';
   if (!s.trials.includes('titanium')) return 'Needs the island ferry';
@@ -111,7 +158,7 @@ export function strongroomLock(s: GameState): string | null {
 export function buildStrongroom(s: GameState): string | null {
   const lock = strongroomLock(s);
   if (lock) return lock;
-  const c = strongroomCost(s.strongroom);
+  const c = strongroomCost(s.strongroom, s);
   if (s.crowns < c.crowns || !canAfford(s, c.items)) return 'Not enough crowns or materials';
   s.crowns -= c.crowns;
   pay(s, c.items);
@@ -177,12 +224,26 @@ export function retire(s: GameState, now = Date.now()): GameState {
   next.tally = Object.fromEntries(Object.entries(s.tally).filter(([k]) => k.startsWith('secret:')));
   // Heirlooms.
   next.research = [...s.legacy.keptResearch];
-  if (hasHeirloom(next, 'satchel')) next.packId = 'satchel';
-  if (hasHeirloom(next, 'keepHireling') && s.hirelings.length) {
-    const best = [...s.hirelings].sort((a, b) => (b.workHours ?? 0) - (a.workHours ?? 0))[0];
-    const kept: Hireling = { id: 1, name: best.name, story: best.story, job: null, pack: {}, unpaid: false, workHours: best.workHours, jobHours: best.jobHours };
-    next.hirelings = [kept];
-    next.nextHirelingId = 2;
+  // A good bag: a Satchel, Backpack or Pack Frame to start, and from level 4 a Handcart too.
+  const bag = heirloomLevel(next, 'satchel');
+  if (bag) next.packId = (['satchel', 'backpack', 'packFrame', 'packFrame'] as const)[bag - 1];
+  if (bag >= 4) { next.carts = 1; next.cartHolders = ['you']; }
+  // The family map: start with the valley (and at level 2 the coast) explored, with the Agility that exploring gives.
+  const map = heirloomLevel(next, 'familyMap');
+  if (map) {
+    const areas = map >= 2 ? [1, 2, 3, 4, 5] : [1, 2, 3];
+    const found = areas.flatMap((a) => (DISCOVERIES[a] ?? []).map((d) => ({ a, id: d.id }))).filter((d) => !next.discovered.includes(d.id));
+    next.discovered.push(...found.map((d) => d.id));
+    for (const d of found) next.agility += EXPLORE.agilityActions * xpPerAction(Math.max(1, d.a));
+  }
+  // An inheritance: crowns to start.
+  next.crowns += [0, 500, 2000, 6000][heirloomLevel(next, 'inheritance')] ?? 6000;
+  // A loyal hand: your best hireling (two at level 2) stays, level and all.
+  const loyal = heirloomLevel(next, 'keepHireling');
+  if (loyal && s.hirelings.length) {
+    const best = [...s.hirelings].sort((a, b) => (b.workHours ?? 0) - (a.workHours ?? 0)).slice(0, loyal);
+    next.hirelings = best.map((b, i): Hireling => ({ id: i + 1, name: b.name, story: b.story, job: null, pack: {}, unpaid: false, workHours: b.workHours, jobHours: b.jobHours }));
+    next.nextHirelingId = next.hirelings.length + 1;
   }
   // The Strongroom stands through retirement (the building and its size); only what's inside changes hands.
   next.strongroom = s.strongroom;
@@ -190,6 +251,6 @@ export function retire(s: GameState, now = Date.now()): GameState {
     const kept = strongroomKeeps(s);
     for (const [k, v] of Object.entries(kept) as [ItemId, number][]) next.bank[k] = (next.bank[k] ?? 0) + v;
   }
-  next.log = [{ at: now, msg: `You hand the forge to an apprentice and start again. Legacy +${pts.total} (${next.legacy.held} held).` }];
+  next.log = [{ at: now, msg: `You hand ${forgeName(next) ?? 'the forge'} to an apprentice and start again. Legacy +${pts.total} (${next.legacy.held} held).` }];
   return next;
 }

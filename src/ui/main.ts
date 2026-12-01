@@ -25,6 +25,7 @@ import { builtFx, toggleFx, trackFx } from './fx';
 import { closePicker, openPicker, renderPicker } from './tab-crew';
 import { renderActions, renderBank, renderLog, renderMobileNav } from './tab-store';
 import { putIn } from '../core/funding';
+import { forgeName } from '../core/legacy';
 offlineCatchUp();
 autoEquip(state); // saves from before gear went on by itself
 
@@ -62,6 +63,7 @@ function render(): void {
   put('top-meta', renderTop());
   put('clock', renderClock());
   put('top-sub', renderTopSub());
+  put('forge-name', forgeName(state) ?? '');
   // The ending: once, after the Masterwork is forged (the Last Seam's quest).
   if (!banner && state.trials.includes('lastSeam') && state.seenEnd !== 'lastSeam') {
     setBanner(`<div class="banner"><div><h3>You've finished Stonewright</h3><p>The Masterwork stands, and the old smiths' work is done. Everything keeps running: finish your levels, earn masteries, and start a new run whenever you like.</p></div><button data-act="seenend">OK</button></div>`);
@@ -146,7 +148,15 @@ function act(a: string): void {
     case 'altarup': err = upgradeAltar(state); break;
     case 'strap': err = addStrap(state); break;
     case 'study': err = doResearch(state, x); break;
-    case 'heir': err = buyHeirloom(state, x); break;
+    case 'heir': {
+      err = buyHeirloom(state, x);
+      if (!err && x === 'name') { // A name over the door: ask for the family name
+        const raw = (prompt('Your family name, for the sign over the forge:') ?? '').replace(/[<>&"]/g, '').trim().slice(0, 20);
+        state.legacy.forgeName = `${raw || 'Stonewright'}'s Forge`;
+        log(state, `The sign over the door reads ${state.legacy.forgeName}.`, Date.now());
+      }
+      break;
+    }
     case 'keepbook': err = keepBook(state, x); break;
     case 'strongroom': err = buildStrongroom(state); break;
     case 'retire': {

@@ -13,7 +13,7 @@ import {
 } from './formulas';
 import { GameState, Job } from './state';
 import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel } from './combat';
-import { checkMastery, hasHeirloom, legacyBonus, legacyStorage, legacyXp, masteryXpMult, oldSmithsMult } from './legacy';
+import { cellarsBonus, goodSoil, checkMastery, heirloomLevel, yardBase, legacyBonus, legacyStorage, legacyXp, masteryXpMult, oldSmithsMult } from './legacy';
 import { areaTo, eatRation, expedition, exploreLock, exploreSeconds, finishStretch } from './explore';
 import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
 import { areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
@@ -60,7 +60,7 @@ export function pay(s: GameState, cost: Cost): void {
 
 export const itemCap = (s: GameState, item: ItemId): number | null => {
   const pool = ITEMS[item].pool;
-  return pool ? Math.floor(storageCap(s.storehouse[pool]) * (1 + researchAmount(s, 'storage') + legacyStorage(s))) : null;
+  return pool ? Math.floor((storageCap(s.storehouse[pool]) + yardBase(s)) * (1 + researchAmount(s, 'storage') + legacyStorage(s) + cellarsBonus(s))) : null;
 };
 
 export const packCapacity = (s: GameState): number =>
@@ -515,7 +515,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         delete bed.next;
         if (want && want !== bed.crop && level(s, 'farming') >= cropById(want).level) { bed.crop = want; crop = cropById(want); }
         bed.plantedAt = s.farmTime;
-        bed.left = BED_YIELD + (season(s) === 'Spring' ? 1 : 0); // Seasons: beds planted in spring give one more
+        bed.left = BED_YIELD + (season(s) === 'Spring' ? 1 : 0) + goodSoil(s); // Seasons: spring gives one more; good soil (an heirloom) two
         if (season(s) === 'Spring') bed.plantedAt! -= 0.1 * growthSeconds(crop.id); // ...and grow 10% faster
         if (s.useBonemeal && have(s, 'bonemeal') >= 1) { s.bank.bonemeal = have(s, 'bonemeal') - 1; bed.left += BONEMEAL_EXTRA; }
         if (rules.player) addXp(s, 'farming', 12 * xpPerAction(crop.rung));
@@ -1463,7 +1463,7 @@ export function build(s: GameState, id: BuildingId): string | null {
   pay(s, b.cost);
   if (id === 'sanctum') { delete s.rings.hauler; if (s.ringOn === 'hauler') s.ringOn = null; }
   s.buildings[id] = true;
-  if (id === 'plot') s.beds = Array.from({ length: 3 + (hasHeirloom(s, 'extraBed') ? 1 : 0) }, () => ({ crop: 'potato' as ItemId, plantedAt: null, left: 0 }));
+  if (id === 'plot') s.beds = Array.from({ length: 3 + Math.min(3, heirloomLevel(s, 'extraBed')) }, () => ({ crop: 'potato' as ItemId, plantedAt: null, left: 0 }));
   addXp(s, 'construction', 20 * xpPerAction(1));
   log(s, `Built the ${b.name}.`);
   return null;

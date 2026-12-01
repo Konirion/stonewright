@@ -2,7 +2,7 @@
 import { DISHES, ITEMS, ItemId, METALS, NODES, RECIPES, SKILLS } from './data';
 import { addLeadership, chainLock, hint, cookLock, fedBonusFor, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob } from './engine';
 import { GameState, Hireling, Job } from './state';
-import { hasHeirloom } from './legacy';
+import { hasHeirloom, heirloomLevel } from './legacy';
 
 // ---------- Achievements ----------
 
@@ -145,14 +145,16 @@ export function hireLock(s: GameState): string | null {
 }
 
 /** The fee for the applicant waiting now: waived once a run with the "A word at the Inn" heirloom. */
-export const hireFee = (s: GameState): number => (!s.applicant ? 0 : hasHeirloom(s, 'freeHire') && !s.freeHireUsed ? 0 : SLOTS[s.applicant.slot].fee);
+/** A word at the Inn: the first n hirelings of a run come without a fee (n is its level; level 5 is every one). */
+const freeHiresLeft = (s: GameState): number => { const lv = heirloomLevel(s, 'freeHire'); return lv >= 5 ? Infinity : lv - (s.freeHires ?? (s.freeHireUsed ? 1 : 0)); };
+export const hireFee = (s: GameState): number => (!s.applicant ? 0 : freeHiresLeft(s) > 0 ? 0 : SLOTS[s.applicant.slot].fee);
 
 export function hire(s: GameState): string | null {
   const lock = hireLock(s);
   if (lock) return lock;
   const a = s.applicant!;
   const fee = hireFee(s);
-  if (fee === 0 && hasHeirloom(s, 'freeHire')) s.freeHireUsed = true;
+  if (fee === 0 && hasHeirloom(s, 'freeHire')) { s.freeHireUsed = true; s.freeHires = (s.freeHires ?? 0) + 1; }
   s.crowns -= fee;
   const h: Hireling = { id: s.nextHirelingId++, name: a.name, story: a.story, job: null, pack: {}, unpaid: false };
   s.hirelings.push(h);

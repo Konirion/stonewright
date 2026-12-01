@@ -203,7 +203,11 @@ export interface GameState {
   dropMode: boolean;
   /** Retirement (account-wide): Legacy points held and earned, heirlooms, kept books, masteries. */
   legacy: {
-    held: number; earned: number; retirements: number; heirlooms: string[]; keptResearch: string[]; masteries: SkillId[];
+    held: number; earned: number; retirements: number; heirlooms: string[];
+    /** Heirloom levels (2026-12-01); an id only in `heirlooms` counts as level 1. */
+    heirloomLevels?: Record<string, number>;
+    /** A name over the door: the forge's family name ("Ashgrove's Forge"). */
+    forgeName?: string; keptResearch: string[]; masteries: SkillId[];
     /** Diaries and achievements already paid out, so a retirement only pays for new ones. */
     diariesCounted: number;
     /** The Legacy of the Old Smiths: the last quest finished once. Kept through retirement. */
@@ -215,6 +219,8 @@ export interface GameState {
   strongroom: number;
   /** This run's free first hire has been used (heirloom). */
   freeHireUsed: boolean;
+  /** Hirelings hired free this run (A word at the Inn waives the fee for the first n). */
+  freeHires?: number;
   /** Exploration: nodes, hunting grounds and crossings you've found; stretches since the last find, per area. */
   discovered: string[];
   explorePity: Record<number, number>;

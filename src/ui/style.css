@@ -680,3 +680,8 @@ button.chip { cursor: pointer; }
 .row.ready { border-color: #d9b44a; box-shadow: 0 0 0 1px #d9b44a inset; }
 .fx-built .fx-ring { border-color: #e2b22e; }
 .fx-built .fx-card { border-color: #e2b22e; }
+
+/* A name over the door (an heirloom): beside the logo on wide screens; on phones it's in the date row instead. */
+.forge-name { color: var(--muted); font-size: 13px; font-style: italic; }
+.forge-name:empty { display: none; }
+@media (max-width: 640px) { .forge-name { display: none; } }

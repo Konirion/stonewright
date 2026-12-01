@@ -7,7 +7,7 @@ import { canAfford, have } from '../core/engine';
 import { roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, refreshIndex, REFRESH_S, trophyLock, calendar, deliverLock, innLock, offlineLimit, secondsToRefresh, toggleSell } from '../core/town';
 
 import { areaPlace } from '../core/explore';
-import { hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
+import { forgeName, hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
 import { hrs, btn, costHtml, dur, fmt, ordered, section } from './helpers';
 import { nc, nt, townProjects } from './reveals';
 import { state } from './store';
@@ -95,11 +95,12 @@ export function innCostView(): string {
  */
 function fundedCost(key: string, crowns: number, items: Cost): string {
   const f = fundOf(state, key);
+  // Anything fully put in drops off the line; what's partly in shows how far it's got.
   const part = (label: string, total: number, inn: number, haveNow: number, decimals = 0) =>
-    `<span class="${haveNow + 1e-9 < total - inn ? 'short' : ''}">${inn > 1e-9 ? `${fmt(inn, decimals)}/` : ''}${fmt(total, decimals)} ${label}</span>`;
+    inn + 1e-9 >= total ? '' : `<span class="${haveNow + 1e-9 < total - inn ? 'short' : ''}">${inn > 1e-9 ? `${fmt(inn, decimals)}/` : ''}${fmt(total, decimals)} ${label}</span>`;
   const c = crowns ? part('crowns', crowns, f.crowns, state.crowns) : '';
   const its = ordered(items).map(([k, v]) => part(itemName(k, v), v, f.items[k] ?? 0, have(state, k), Number.isInteger(v) ? 0 : 2));
-  return [c, ...its].filter(Boolean).join(', ');
+  return [c, ...its].filter(Boolean).join(', ') || '<span class="good">Everything is in</span>';
 }
 /** Everything's been put in: the build only waits on its lock (a level, the age before). */
 const funded = (key: string, crowns: number, items: Cost): boolean => {
@@ -128,7 +129,11 @@ export function renderTown(): string {
       <div class="cost">${fundedCost(key, p.crowns, p.items)}</div>
       ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${fundButtons(key, p.crowns, p.items, lock, `project:${p.id}`)}</div>`;
   }).join('');
-  let trophies = '';
+  // A statue in the square (an heirloom): it remembers every retirement.
+  const L = state.legacy;
+  const statue = hasHeirloom(state, 'statue')
+    ? `<div class="row done"><div><div class="name">${gi('trophy')} Your statue in the square</div><div class="meta">${forgeName(state) ? `${forgeName(state)}: ` : ''}${L.retirements} retirement${L.retirements === 1 ? '' : 's'} and ${fmt(L.earned)} Legacy earned, cut into the plinth. Someone keeps fresh flowers at its feet.</div></div></div>` : '';
+  let trophies = statue;
   if (state.projects.includes('trophyHall')) {
     trophies = '<div class="section-label">Trophy hall</div>' + METALS.map((m) => {
       if (state.trophies.includes(m.id)) return `<div class="row done"><div><div class="name">${gi('trophy')} ${m.name} set</div><div class="meta">On display.</div></div></div>`;
@@ -165,7 +170,7 @@ export function renderTown(): string {
   }).join('');
   const outpostHtml = outposts ? `<div class="section-label">Outposts</div>${outposts}` : '';
   const sl = strongroomLock(state);
-  const sc = strongroomCost(state.strongroom);
+  const sc = strongroomCost(state.strongroom, state);
   const strong = hasHeirloom(state, 'strongroom')
     ? `<div class="section-label">Strongroom</div><div class="row"><div><div class="name">${gi('strongroom')} Strongroom${state.strongroom ? ` (level ${state.strongroom}, holds ${fmt(strongroomCap(state.strongroom))})` : ''}</div>
       <div class="meta">When you retire, it keeps bars and parts first, then raw items, most valuable first. No gear, tools or crowns.</div>${sl === 'As big as it gets' ? '' : `<div class="cost">${gi('crown')} ${fmt(sc.crowns)} · ${costHtml(sc.items)}</div>`}${sl && sl !== 'As big as it gets' ? `<div class="lock">${sl}</div>` : ''}</div>

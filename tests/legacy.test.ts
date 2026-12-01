@@ -110,7 +110,7 @@ describe('Retirement', () => {
 
   it('the Strongroom keeps bars and parts first, then raw items, but never gear', () => {
     const s = midRun();
-    s.legacy.held = 10;
+    s.legacy.held = 20; // the deed is 15
     buyHeirloom(s, 'strongroom');
     s.trials.push('steel', 'titanium');
     s.crowns = 1e6;
@@ -142,5 +142,71 @@ describe('Retirement', () => {
     const bonus = 1 + legacyXp(n); // held Legacy's small XP bonus
     expect((n.xp.mining - m0) / bonus).toBeCloseTo(100 * 1.1 * 1.005, 6);
     expect((n.xp.smithing - s0) / bonus).toBeCloseTo(100 * 1.005, 6);
+  });
+});
+
+describe('Heirloom levels', () => {
+  it('each level costs more and does more: a better bag, more plots then good soil, free hires, two loyal hands', async () => {
+    const { heirloomLevel, heirloomNextCost, goodSoil } = await import('../src/core/legacy');
+    const s = newGame(0);
+    s.legacy.held = 1000;
+    for (let i = 0; i < 4; i++) expect(buyHeirloom(s, 'satchel')).toBeNull();
+    expect(buyHeirloom(s, 'satchel')).toBe('As good as it gets');
+    expect(s.legacy.held).toBe(1000 - (2 + 5 + 10 + 20));
+    for (let i = 0; i < 4; i++) buyHeirloom(s, 'extraBed');
+    expect(goodSoil(s)).toBe(2); // 2 more at harvest
+    buyHeirloom(s, 'keepHireling'); buyHeirloom(s, 'keepHireling');
+    expect(heirloomLevel(s, 'keepHireling')).toBe(2);
+    buyHeirloom(s, 'freeHire'); buyHeirloom(s, 'freeHire');
+    expect(heirloomNextCost(s, 'freeHire')).toBe(12);
+    s.trials.push('titanium');
+    s.hirelings = [1, 2, 3].map((id) => ({ id, name: `Hand ${id}`, story: '', job: null, pack: {}, unpaid: false, workHours: id * 10 }));
+    const n = retire(s, 0);
+    expect(n.packId).toBe('packFrame');
+    expect(n.carts).toBe(1);
+    expect(n.hirelings.map((h) => h.name)).toEqual(['Hand 3', 'Hand 2']); // the two who worked longest
+  });
+
+  it('old saves: an heirloom in the list counts as level 1', async () => {
+    const { heirloomLevel } = await import('../src/core/legacy');
+    const s = newGame(0);
+    s.legacy.heirlooms = ['satchel'];
+    expect(heirloomLevel(s, 'satchel')).toBe(1);
+  });
+});
+
+describe('Heirlooms that give a better start, not more speed', () => {
+  it('deep cellars and a bigger yard make every store bigger', async () => {
+    const { itemCap } = await import('../src/core/engine');
+    const { storageCap } = await import('../src/core/formulas');
+    const s = newGame(0);
+    const base = itemCap(s, 'stone')!;
+    s.legacy.held = 9; // exactly the two first levels, so no held Legacy is left to add its own storage
+    buyHeirloom(s, 'cellars'); buyHeirloom(s, 'yard');
+    expect(itemCap(s, 'stone')).toBe(Math.floor((storageCap(s.storehouse.ore) + 25) * 1.1));
+    expect(itemCap(s, 'stone')!).toBeGreaterThan(base);
+  });
+
+  it("masons' marks cut the Strongroom's materials, not its crowns", async () => {
+    const { strongroomCost } = await import('../src/core/legacy');
+    const s = newGame(0);
+    const plain = strongroomCost(2, s);
+    s.legacy.held = 1000;
+    buyHeirloom(s, 'masons'); buyHeirloom(s, 'masons');
+    const cut = strongroomCost(2, s);
+    expect(cut.crowns).toBe(plain.crowns);
+    expect(cut.items.bearings!).toBeLessThan(plain.items.bearings! * 0.65);
+  });
+
+  it('the family map starts you explored, with the Agility; an inheritance starts you with crowns', async () => {
+    const s = newGame(0);
+    s.trials.push('bronze', 'iron', 'steel', 'titanium');
+    s.legacy.held = 1000;
+    buyHeirloom(s, 'familyMap'); buyHeirloom(s, 'inheritance'); buyHeirloom(s, 'inheritance');
+    const n = retire(s, 0);
+    expect(n.discovered).toEqual(expect.arrayContaining(['ironOre', 'coal', 'salmon']));
+    expect(n.discovered).not.toContain('titaniumOre'); // the coast is level 2
+    expect(n.agility).toBeGreaterThan(0);
+    expect(n.crowns).toBe(2000);
   });
 });

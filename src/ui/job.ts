@@ -16,6 +16,7 @@ import { PHASE_ICON, POOL_ROWS, btn, dur, fmt, hrs, ordered } from './helpers';
 
 import { POOL_NAMES, setBanner, state, ui } from './store';
 import { crewStatus } from './tab-crew';
+import { forgeName } from '../core/legacy';
 /** A short pointer at what to do next; vague on purpose. */
 export function nextGoal(): string | null {
   const b = state.buildings;
@@ -236,7 +237,8 @@ export function renderJob(): string {
 export function renderTopSub(): string {
   const c = calendar(state.time);
   const crowns = state.board.unlocked ? `<span class="crowns">${gi('crown')} ${fmt(state.crowns)}</span>` : '';
-  return `<span>Day ${c.day} · Year ${c.year}</span>${crowns}`;
+  const name = forgeName(state);
+  return `<span>${name ? `${name} · ` : ''}Day ${c.day} · Year ${c.year}</span>${crowns}`;
 }
 
 export function renderClock(): string {

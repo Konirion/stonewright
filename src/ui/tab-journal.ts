@@ -4,7 +4,7 @@ import { METALS, NODES, SKILLS } from '../core/data';
 import { canAfford, nodeLock } from '../core/engine';
 import { ACHIEVEMENTS } from '../core/hirelings';
 import { DIARIES, QUESTS, RESEARCH, SECRETS, Step, currentQuest, diaryDone, questDone, researchLock, researched, stepDone } from '../core/journal';
-import { HEIRLOOMS, hasHeirloom, keepBookCost, legacyBonus, legacyStorage, legacyXp, retireLock, retirePoints } from '../core/legacy';
+import { HEIRLOOMS, LEGACY_PER_ROOT, heirloomLevel, heirloomNextCost, keepBookCost, legacyBonus, legacyStorage, legacyXp, retireLock, retirePoints } from '../core/legacy';
 import { btn, costHtml, fmt, section } from './helpers';
 import { achievementShown, isNew, nc, ndot, newKeys, nt } from './reveals';
 import { renderLog } from './tab-store';
@@ -77,11 +77,16 @@ export function renderLegacy(): string {
   const lock = retireLock(state);
   if (!retirementKnown()) return '';
   const pct = (b: number) => `+${Math.round(b * 100)}%`;
-  const after = 0.04 * Math.sqrt(L.held + pts.total);
+  const after = LEGACY_PER_ROOT.speed * Math.sqrt(L.held + pts.total); // the speed bonus after retiring
   const heir = HEIRLOOMS.map((h) => {
-    const own = hasHeirloom(state, h.id);
-    return `<div class="row${own ? ' done' : ''}"><div><div class="name">${gi('heirloom')} ${h.name}</div><div class="meta">${h.desc}</div></div>
-      ${own ? '<span class="good">Yours</span>' : btn(`heir:${h.id}`, `${h.cost} Legacy`, { disabled: L.held < h.cost })}</div>`;
+    // A ladder: what you have now, what the next level gives, and its price.
+    const lv = heirloomLevel(state, h.id);
+    const next = heirloomNextCost(state, h.id);
+    const steps = h.costs.length > 1 ? ` <span class="meta">· level ${lv} of ${h.costs.length}</span>` : '';
+    const now = lv ? `<div class="meta good">${h.levels[lv - 1]}</div>` : '';
+    const then = next !== null ? `<div class="meta">${lv ? 'Next: ' : ''}${h.levels[lv]}</div>` : '';
+    return `<div class="row${next === null ? ' done' : ''}"><div><div class="name">${gi('heirloom')} ${h.name}${steps}</div>${now}${then}</div>
+      ${next === null ? '<span class="good">Yours</span>' : btn(`heir:${h.id}`, `${next} Legacy`, { disabled: L.held < next })}</div>`;
   }).join('');
   const books = RESEARCH.filter((r) => researched(state, r.id) && !L.keptResearch.includes(r.id)).map((r) =>
     `<div class="row"><div><div class="name">${gi('books')} Keep ${r.name} for good</div><div class="meta">Known at the start of every future run.</div></div>${btn(`keepbook:${r.id}`, `${keepBookCost(r.id)} Legacy`, { disabled: L.held < keepBookCost(r.id) })}</div>`).join('');
@@ -89,7 +94,7 @@ export function renderLegacy(): string {
   const mast = L.masteries.length ? `<div class="meta good">Mastered: ${L.masteries.map((k) => SKILLS.find((x) => x.id === k)!.name).join(', ')}.</div>` : '';
   const retireRow = `<div class="row"><div><div class="name">${gi('candle')} Retire</div>
       <div class="meta">Hand the forge to an apprentice and start again. Skills, items, buildings, hirelings and town reset; diaries, secrets, achievements, masteries and Legacy stay.</div>
-      <div class="meta">Retiring now earns <strong>${pts.total} Legacy</strong> (${pts.xp} for XP, ${pts.ages} for ages, ${pts.diaries} for diaries, ${pts.achievements} for achievements). Your bonus would go to ${pct(after)}.</div>
+      <div class="meta">Retiring now earns <strong>${pts.total} Legacy</strong> (${pts.xp} for XP, ${pts.ages} for ages, ${pts.diaries} for diaries, ${pts.achievements} for achievements). Your speed bonus would go to ${pct(after)}.</div>
       ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn('retire', 'Retire…', { disabled: !!lock })}</div>`;
   const smiths = L.oldSmiths ? '<div class="meta good">Legacy of the Old Smiths: smelting 5% faster and Smithing XP 5% higher, in every run.</div>' : '';
   return `${smiths}<div class="board-head"><span>${gi('candle')} ${L.held} Legacy held · ${pct(legacyBonus(state))} speed, ${pct(legacyStorage(state))} storage, ${pct(legacyXp(state))} XP</span><span class="meta">${L.retirements} retirement${L.retirements === 1 ? '' : 's'}</span></div>
