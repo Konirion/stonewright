@@ -216,10 +216,11 @@ function act(a: string): void {
     case 'hire': err = hire(state); break;
     case 'project': err = buildProject(state, x as ProjectId); if (!err) builtFx(PROJECTS.find((p) => p.id === x)!.name); break;
     case 'fund': { // put crowns and materials toward a project or outpost (funding.ts)
-      const proj = x.startsWith('proj:') ? PROJECTS.find((p) => `proj:${p.id}` === x) : undefined;
-      const op = x.startsWith('outpost:') ? OUTPOSTS.find((o) => `outpost:${o.area}` === x) : undefined;
+      const key = a.slice('fund:'.length); // 'proj:smithy' or 'outpost:4': the key has a colon of its own
+      const proj = key.startsWith('proj:') ? PROJECTS.find((p) => `proj:${p.id}` === key) : undefined;
+      const op = key.startsWith('outpost:') ? OUTPOSTS.find((o) => `outpost:${o.area}` === key) : undefined;
       const def = proj ?? op;
-      if (def) err = putIn(state, x, def.crowns, def.items);
+      err = def ? putIn(state, key, def.crowns, def.items) : 'Nothing to put in yet';
       break;
     }
     case 'outpost': err = buildOutpost(state, Number(x)); if (!err) builtFx(OUTPOSTS.find((o) => o.area === Number(x))!.name); break;
