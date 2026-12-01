@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { addXp, gatherTime, nodeById } from '../src/core/engine';
-import { buildStrongroom, buyHeirloom, keepBook, keepBookCost, legacyBonus, retire, retireLock, retirePoints, strongroomKeeps } from '../src/core/legacy';
+import { addXp, gatherTime, itemCap, nodeById } from '../src/core/engine';
+import { buildStrongroom, buyHeirloom, keepBook, keepBookCost, legacyBonus, legacyXp, retire, retireLock, retirePoints, strongroomKeeps } from '../src/core/legacy';
 import { hireFee } from '../src/core/hirelings';
-import { xpForLevel } from '../src/core/formulas';
+import { storageCap, xpForLevel } from '../src/core/formulas';
 import { newGame as freshGame } from '../src/core/state';
 import { ALL_DISCOVERIES } from '../src/core/explore';
 /** These tests aren't about exploring: start with every spot already found. */
@@ -63,19 +63,20 @@ describe('Retirement', () => {
     expect(retirePoints(n).achievements).toBe(0);
   });
 
-  it('held Legacy speeds up XP and actions (4% × √held); spending it lowers the bonus', () => {
+  it('held Legacy: 3.2% × √held action speed, 2% storage and 1% XP; spending it lowers the bonus', () => {
     const s = newGame(0);
     const slow = gatherTime(s, nodeById('stone'));
     s.legacy.held = 25;
-    expect(legacyBonus(s)).toBeCloseTo(0.2, 9);
-    expect(slow / gatherTime(s, nodeById('stone'))).toBeCloseTo(1.2, 9);
+    expect(legacyBonus(s)).toBeCloseTo(0.16, 9);
+    expect(slow / gatherTime(s, nodeById('stone'))).toBeCloseTo(1.16, 9);
     s.xp.mining = xpForLevel(30);
     const x0 = s.xp.mining;
     addXp(s, 'mining', 100);
-    expect(s.xp.mining - x0).toBeCloseTo(120, 6);
+    expect(s.xp.mining - x0).toBeCloseTo(105, 6); // 1% × √25
+    expect(itemCap(s, 'stone')).toBe(Math.floor(storageCap(s.storehouse.ore) * 1.1)); // 2% × √25
     expect(buyHeirloom(s, 'satchel')).toBeNull();
     expect(s.legacy.held).toBe(23);
-    expect(legacyBonus(s)).toBeLessThan(0.2);
+    expect(legacyBonus(s)).toBeLessThan(0.16);
   });
 
   it('kept books cost more for deeper research and are known at the start of every run', () => {
@@ -138,7 +139,7 @@ describe('Retirement', () => {
     const m0 = n.xp.mining, s0 = n.xp.smithing;
     addXp(n, 'mining', 100);
     addXp(n, 'smithing', 100);
-    const bonus = 1 + legacyBonus(n);
+    const bonus = 1 + legacyXp(n); // held Legacy's small XP bonus
     expect((n.xp.mining - m0) / bonus).toBeCloseTo(100 * 1.1 * 1.005, 6);
     expect((n.xp.smithing - s0) / bonus).toBeCloseTo(100 * 1.005, 6);
   });

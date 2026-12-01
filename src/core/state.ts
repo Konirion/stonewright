@@ -180,6 +180,8 @@ export interface GameState {
   crystalHeat: number;
   /** Set a magma crystal in the furnace when a smelt starts (like bonemeal when planting). */
   useCrystals: boolean;
+  /** Crowns and materials put toward town projects and outposts (funding.ts), by 'proj:<id>' or 'outpost:<area>'. */
+  funding?: Record<string, { crowns: number; items: Partial<Record<ItemId, number>> }>;
   /** Burn coal instead of charcoal in Bronze and Iron age recipes (a Furnace toggle once you've mined coal). */
   coalFuel?: boolean;
   /** Cooks left on the troll fat in the pan (0: none), and whether to use it. */

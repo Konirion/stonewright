@@ -4,7 +4,7 @@ import { METALS, NODES, SKILLS } from '../core/data';
 import { canAfford, nodeLock } from '../core/engine';
 import { ACHIEVEMENTS } from '../core/hirelings';
 import { DIARIES, QUESTS, RESEARCH, SECRETS, Step, currentQuest, diaryDone, questDone, researchLock, researched, stepDone } from '../core/journal';
-import { HEIRLOOMS, hasHeirloom, keepBookCost, legacyBonus, retireLock, retirePoints } from '../core/legacy';
+import { HEIRLOOMS, hasHeirloom, keepBookCost, legacyBonus, legacyStorage, legacyXp, retireLock, retirePoints } from '../core/legacy';
 import { btn, costHtml, fmt, section } from './helpers';
 import { achievementShown, isNew, nc, ndot, newKeys, nt } from './reveals';
 import { renderLog } from './tab-store';
@@ -92,7 +92,7 @@ export function renderLegacy(): string {
       <div class="meta">Retiring now earns <strong>${pts.total} Legacy</strong> (${pts.xp} for XP, ${pts.ages} for ages, ${pts.diaries} for diaries, ${pts.achievements} for achievements). Your bonus would go to ${pct(after)}.</div>
       ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn('retire', 'Retire…', { disabled: !!lock })}</div>`;
   const smiths = L.oldSmiths ? '<div class="meta good">Legacy of the Old Smiths: smelting 5% faster and Smithing XP 5% higher, in every run.</div>' : '';
-  return `${smiths}<div class="board-head"><span>${gi('candle')} ${L.held} Legacy held · ${pct(legacyBonus(state))} to XP and speed</span><span class="meta">${L.retirements} retirement${L.retirements === 1 ? '' : 's'}</span></div>
+  return `${smiths}<div class="board-head"><span>${gi('candle')} ${L.held} Legacy held · ${pct(legacyBonus(state))} speed, ${pct(legacyStorage(state))} storage, ${pct(legacyXp(state))} XP</span><span class="meta">${L.retirements} retirement${L.retirements === 1 ? '' : 's'}</span></div>
     <p class="hint">Points you hold make every run faster. Spending them buys a better start, but lowers the bonus.</p>${mast}${kept}
     ${retireRow}${section('heirlooms', 'Heirlooms', heir + books, false)}`;
 }

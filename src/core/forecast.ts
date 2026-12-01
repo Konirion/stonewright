@@ -7,6 +7,7 @@ import { bedReadyAt, fullKeepGoing, have, itemCap, nodeById, recipeById } from '
 import { deserialize, serialize, type GameState } from './state';
 import { advance, offlineLimit } from './town';
 import { foraging } from './explore';
+import { cookInputs, dishById, inputsOf } from './engine';
 
 export interface AwayNote { at: number; title: string; body: string; tag: string }
 
@@ -120,12 +121,21 @@ export interface Runway {
   /** 'full': what you make has no more room. 'out': the job stopped (ran out of something to use). */
   kind: 'full' | 'out' | null;
   item: ItemId | null;
+  /** For 'out': the input that ran out (charcoal, potatoes), when it's one thing. */
+  short?: ItemId;
 }
 
 /**
  * How long your current job keeps going with what's in the Storehouse now, counting your crew's work too:
  * until what you make is full, or until the job stops for want of inputs. Runs a copy of the game; `state` is unchanged.
  */
+/** Which input a crafting or cooking job ran out of, in the copy of the game where it stopped. */
+function shortInput(s: GameState, job: GameState['job']): ItemId | null {
+  const cost = job?.kind === 'craft' ? inputsOf(s, recipeById(job.recipe)) : job?.kind === 'cook' ? cookInputs(s, dishById(job.dish)) : null;
+  if (!cost) return null;
+  return (Object.entries(cost) as [ItemId, number][]).find(([k, v]) => have(s, k) + 1e-9 < v)?.[0] ?? null;
+}
+
 export function jobRunway(state: GameState, horizonS = 24 * 3600, stepS = 120): Runway | null {
   if (!state.job) return null;
   if (state.job.kind === 'explore' && !foraging(state, state.job.area)) return null; // it stops when it finds something
@@ -138,7 +148,7 @@ export function jobRunway(state: GameState, horizonS = 24 * 3600, stepS = 120): 
   for (let t = stepS; t <= horizonS; t += stepS) {
     advance(s, stepS);
     if (item && cap !== null && have(s, item) >= (itemCap(s, item) ?? Infinity) - 1e-6) return { seconds: t, kind: 'full', item };
-    if (jobKey(s.job) !== key) return { seconds: t, kind: 'out', item };
+    if (jobKey(s.job) !== key) return { seconds: t, kind: 'out', item, short: shortInput(s, state.job) ?? undefined };
   }
   return { seconds: null, kind: null, item };
 }

@@ -619,6 +619,8 @@ Each level is paid in items of tier T(n) and of every lower tier, with the lower
   - Trader sales don't count as commissions for achievements or Leadership; Leadership still comes from the trader's working hours.
 - Simulated (`tests/hireling-sim.test.ts`, 200 hours, hireling 2 on Trader duty from Regular Supplier at about hour 50 to 64, selling spare gear): the first design, where traders filled commissions, swung from +8% to +90% depending on how much gear piled up. The stall earns 8,100 to 8,600 crowns over the run (about 55 an hour) and total income stays level with players who keep that hireling mining (0.99× to 1.08×), while their Titanium trial comes later (hour 147 to 193 instead of 94 to 114) because the hireling isn't producing. That is the intended trade: crowns now, or goods and progress. The taproom left the first hire where it was (hour 8 to 12) and moved the second about 3 hours earlier.
 
+**Paying in installments (added 2026-12-01).** Every town project (the smithy, the blast furnace, the river bridge and the rest) and every outpost has a **Put in** button, which turns into **Build** once everything is in (the row gets a gold trim when it can be built, and building it plays a short gold burst). Put in hands over the crowns and materials you have toward what's still needed, never more than the build asks for, and works before the build is unlocked, so you can build up toward the next age. What's put in is committed: it leaves the Storehouse, so commissions and other builds can't take it, and while a build is being paid into, new commissions don't ask for anything it still needs. The cost line shows progress ("40/60 planks"). Retiring clears it, like everything else.
+
 **Town projects.** The main crown sink between the Steel and Titanium ages: large, one-time builds paid in crowns and materials, each adding something permanent to the town. They never add a percentage bonus.
 
 | Project | Cost | Construction | What it gives |
@@ -1066,12 +1068,12 @@ points = \lfloor \sqrt{runXP / 5000} \rfloor + \sum ageLegacy + diaries + \lfloo
 - **Diaries finished:** 1 each.
 - **Achievements:** 1 per 5.
 
-**How it adds up.** The parts add, and the bonus is 4% × √(Legacy held), so it's a square root of a sum that is partly a square root of XP. XP grows about 7.5% a level, so the XP part grows slowly: about 7 points with ten skills near 40 (a Cobalt-age run), 14 near 55 (Mithril), 20 near 65 (Adamantine). Ages now carry most of a long run's Legacy. Rough totals: retiring as the Cobalt age opens (about hour 120) is about 21 points (+18%); as the Mithril age opens (about hour 260) about 36 (+24%); as the Adamantine age opens about 52 (+29%); at the Orichalcum age about 70 (+33%). That's roughly 0.15 to 0.18 points an hour throughout, so going further is never a loss per hour, and it's a much bigger bonus in all. Before this change ages were 2 each, and a long run earned clearly less per hour than retiring early.
+**How it adds up.** The parts add, and held Legacy gives 3.2% × √(points) action speed, 2% × √ more storage and 1% × √ XP (changed 2026-12-01 from 4% to both XP and speed, which counted the speed twice, since faster actions already mean more XP an hour), so it's a square root of a sum that is partly a square root of XP. XP grows about 7.5% a level, so the XP part grows slowly: about 7 points with ten skills near 40 (a Cobalt-age run), 14 near 55 (Mithril), 20 near 65 (Adamantine). Ages now carry most of a long run's Legacy. Rough totals: retiring as the Cobalt age opens (about hour 120) is about 21 points (+15% speed); as the Mithril age opens (about hour 260) about 33 to 36 (+18% speed, +11% storage, +6% XP, so progress about 1.25× as fast); as the Adamantine age opens about 52 (+23% speed); at the Orichalcum age about 70 (+27% speed). That's roughly 0.15 to 0.18 points an hour throughout, so going further is never a loss per hour, and it's a much bigger bonus in all. Before this change ages were 2 each, and a long run earned clearly less per hour than retiring early.
 
-**Holding Legacy is the bonus.** Every point you hold adds to XP and action speed, with diminishing returns:
+**Holding Legacy is the bonus.** Every point you hold adds to action speed (the main bonus, which also means more XP an hour), storage and, a little, XP, with diminishing returns:
 
 ```latex
-bonus = 4\% \times \sqrt{heldPoints}
+speed = 3.2\% \times \sqrt{held} \quad storage = 2\% \times \sqrt{held} \quad XP = 1\% \times \sqrt{held}
 ```
 
 | Points held | Bonus |
@@ -1127,7 +1129,7 @@ It applies after every other bonus. Held points also add 10 minutes of offline t
 A full first run makes the second about 25% faster to Titanium. An early retirement speeds up the opening most. Retiring early only pays off over several runs, which is the Kittens pattern. Spending 5 points on heirlooms made little difference in two seeds (the scripted player doesn't use them well).
 
 **Open questions:**
-- Is 4% × √points the right size? A gentler curve (3%) keeps single runs more important.
+- Is 4% × √points the right size? Decided 2026-12-01: 3.2%, so a first retirement gives +15 to 20%.
 - Should retiring before the Iron quest be allowed at all, for nothing?
 - Should the Strongroom also keep crowns, capped at, say, 1,000?
 

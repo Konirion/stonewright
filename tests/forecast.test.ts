@@ -90,3 +90,15 @@ describe('Farm alert', () => {
     expect(farmNote(s, 0)).toBeNull();
   });
 });
+
+it("a craft's runway names what runs out first", async () => {
+  const { jobRunway } = await import('../src/core/forecast');
+  const { setJob } = await import('../src/core/engine');
+  const s = newGame(0);
+  s.buildings = { ...s.buildings, furnace: true };
+  s.bank = { bronzeOre: 200, charcoal: 6 };
+  setJob(s, { kind: 'craft', recipe: 'smelt-bronze', t: 0 });
+  const r = jobRunway(s)!;
+  expect(r.kind).toBe('out');
+  expect(r.short).toBe('charcoal');
+});

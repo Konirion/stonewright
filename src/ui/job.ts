@@ -176,7 +176,7 @@ export function runwayHtml(inline = false): string {
   const name = r.item ? ITEMS[r.item].name : '';
   const [text, tone] = r.seconds === 0 ? [`No room for more ${name.toLowerCase()}`, 'short']
     : r.kind === 'full' ? [`${name} full in ${hrs(r.seconds!)}`, '']
-      : r.kind === 'out' ? [`Runs out of materials in ${hrs(r.seconds!)}`, '']
+      : r.kind === 'out' ? [r.short ? `Out of ${itemName(r.short, 2).toLowerCase()} in ${hrs(r.seconds!)}` : `Runs out of materials in ${hrs(r.seconds!)}`, '']
         : ['Runs for 24 h or more', ''];
   return inline ? ` · <span class="${tone}">${text}</span>` : `<div class="runway ${tone}">${gi('storage')} ${text}</div>`;
 }
@@ -285,7 +285,7 @@ export function renderMobileTop(): string {
   }
   const r = currentRunway();
   const name = r?.item ? ITEMS[r.item].name.toLowerCase() : '';
-  const warn = !r ? '' : r.seconds === 0 ? `No room for more ${name}` : r.kind === 'out' ? `Runs out in ${hrs(r.seconds!)}` : '';
+  const warn = !r ? '' : r.seconds === 0 ? `No room for more ${name}` : r.kind === 'out' ? `${r.short ? `Out of ${itemName(r.short, 2).toLowerCase()}` : 'Runs out'} in ${hrs(r.seconds!)}` : '';
   const walking = (j.kind === 'gather' || j.kind === 'fight') && (j.phase === 'out' || j.phase === 'back');
   const stop = '<button class="mtop-stop" data-act="stop" aria-label="Stop working" title="Stop working"><i aria-hidden="true"></i></button>';
   return `<div class="mtop-row"><button class="mtop-job" data-act="mypick" aria-label="${title}. Change job"><span class="mtop-title">${title}</span><span class="caret" aria-hidden="true">▾</span></button>${stop}</div>

@@ -5,9 +5,9 @@ import { installIconSprite } from './icons';
 import { openChoice, pickChoice, renderChoice } from './choice';
 import { notifyOn, enableNotify, disableNotify, loadPush, scheduleAway } from './push';
 import { forecast } from '../core/forecast';
-import { buildOutpost, upgradeBuilding, upgradeOutpost, linePelts } from '../core/outposts';
+import { OUTPOSTS, buildOutpost, upgradeBuilding, upgradeOutpost, linePelts } from '../core/outposts';
 import { type AttrId } from '../core/skillinfo';
-import { RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SKILLS, SkillId, ToolSlot, WorkbenchSkill } from '../core/data';
+import { PROJECTS, RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SKILLS, SkillId, ToolSlot, WorkbenchSkill } from '../core/data';
 import { assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, upgradeWorkbench, buildOxcart, upgradeTackle } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
 import { buildRoad, DAY_S, advance, toggleSell, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn } from '../core/town';
@@ -21,9 +21,10 @@ import { offlineCatchUp, openMyPicker, renderClock, renderTopSub, renderJob, ren
 import { markSeen, refreshNew, viewOf } from './reveals';
 import { openSkillSheet, renderSkillSheet, renderSkills } from './skills';
 import { banner, setBanner, setState, setUpdateReady, state, ui, updateReady } from './store';
-import { toggleFx, trackFx } from './fx';
+import { builtFx, toggleFx, trackFx } from './fx';
 import { closePicker, openPicker, renderPicker } from './tab-crew';
 import { renderActions, renderBank, renderLog, renderMobileNav } from './tab-store';
+import { putIn } from '../core/funding';
 offlineCatchUp();
 autoEquip(state); // saves from before gear went on by itself
 
@@ -43,8 +44,11 @@ function put(id: string, html: string): void {
   // A redraw replaces the scrolling strips and lists too (a sheet changes when an action finishes), so keep where
   // each was scrolled to. They are matched by class and order, which a redraw keeps.
   const kept = [...el.querySelectorAll<HTMLElement>(SCROLLERS)].map((x) => [x.className, x.scrollLeft, x.scrollTop] as const);
+  const wasOpen = !!el.querySelector('.sheet');
   cache[id] = html;
   el.innerHTML = html;
+  // An open sheet redrawn by something in the background keeps still: only a newly opened one slides in.
+  if (wasOpen) el.querySelectorAll('.sheet').forEach((x) => x.classList.add('steady'));
   if (!kept.length) return;
   el.querySelectorAll<HTMLElement>(SCROLLERS).forEach((x, i) => {
     const k = kept[i];
@@ -200,8 +204,15 @@ function act(a: string): void {
     case 'deliver': err = deliver(state, Number(x)); break;
     case 'inn': err = upgradeInn(state); break;
     case 'hire': err = hire(state); break;
-    case 'project': err = buildProject(state, x as ProjectId); break;
-    case 'outpost': err = buildOutpost(state, Number(x)); break;
+    case 'project': err = buildProject(state, x as ProjectId); if (!err) builtFx(PROJECTS.find((p) => p.id === x)!.name); break;
+    case 'fund': { // put crowns and materials toward a project or outpost (funding.ts)
+      const proj = x.startsWith('proj:') ? PROJECTS.find((p) => `proj:${p.id}` === x) : undefined;
+      const op = x.startsWith('outpost:') ? OUTPOSTS.find((o) => `outpost:${o.area}` === x) : undefined;
+      const def = proj ?? op;
+      if (def) err = putIn(state, x, def.crowns, def.items);
+      break;
+    }
+    case 'outpost': err = buildOutpost(state, Number(x)); if (!err) builtFx(OUTPOSTS.find((o) => o.area === Number(x))!.name); break;
     case 'outpostup': err = upgradeOutpost(state, Number(x)); break;
     case 'obuild': err = upgradeBuilding(state, Number(x)); break;
     case 'pelts': err = linePelts(state, Number(x)); break;

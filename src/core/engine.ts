@@ -13,7 +13,7 @@ import {
 } from './formulas';
 import { GameState, Job } from './state';
 import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel } from './combat';
-import { checkMastery, hasHeirloom, legacyBonus, masteryXpMult, oldSmithsMult } from './legacy';
+import { checkMastery, hasHeirloom, legacyBonus, legacyStorage, legacyXp, masteryXpMult, oldSmithsMult } from './legacy';
 import { areaTo, eatRation, expedition, exploreLock, exploreSeconds, finishStretch } from './explore';
 import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
 import { areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
@@ -39,7 +39,7 @@ export const level = (s: GameState, skill: SkillId): number => levelFromXp(s.xp[
 
 export function addXp(s: GameState, skill: SkillId, amount: number): void {
   const before = level(s, skill);
-  s.xp[skill] += amount * (1 + buffEffect(s, 'learning')) * earlyXpBoost(before) * diaryXpMult(s) * masteryXpMult(s, skill) * (1 + legacyBonus(s));
+  s.xp[skill] += amount * (1 + buffEffect(s, 'learning')) * earlyXpBoost(before) * diaryXpMult(s) * masteryXpMult(s, skill) * (1 + legacyXp(s));
   checkMastery(s, skill);
   const after = level(s, skill);
   if (after > before) log(s, `${skill[0].toUpperCase()}${skill.slice(1)} level ${after}!`);
@@ -60,7 +60,7 @@ export function pay(s: GameState, cost: Cost): void {
 
 export const itemCap = (s: GameState, item: ItemId): number | null => {
   const pool = ITEMS[item].pool;
-  return pool ? Math.floor(storageCap(s.storehouse[pool]) * (1 + researchAmount(s, 'storage'))) : null;
+  return pool ? Math.floor(storageCap(s.storehouse[pool]) * (1 + researchAmount(s, 'storage') + legacyStorage(s))) : null;
 };
 
 export const packCapacity = (s: GameState): number =>

@@ -8,6 +8,7 @@ import { QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmoun
 import { legacyOffline } from './legacy';
 import { BASE_ACTION, OFFLINE_LIMIT_S, actionTime, foodPerFish, rungForLevel, xpPerAction } from './formulas';
 import { Commission, GameState } from './state';
+import { clearFund, projectKey, savingFor, stillNeeded } from './funding';
 
 // ---------- Calendar ----------
 
@@ -120,8 +121,10 @@ export function refreshBoard(s: GameState, idx: number): void {
   const r = rng(s.seed ^ (idx * 2654435761));
   const list = s.board.list.filter((c) => (c.until ?? 0) > idx);
   const fresh: Commission[] = [];
-  // Gear first: weight the newest items a little higher so the board follows your progress.
-  const pool = s.made;
+  // Gear first: weight the newest items a little higher so the board follows your progress. Nothing a build you're
+  // paying into still needs (funding.ts): the town doesn't ask for what you're saving up.
+  const saving = savingFor(s);
+  const pool = s.made.filter((k) => !saving.has(k)).length ? s.made.filter((k) => !saving.has(k)) : s.made;
   const [lo, hi] = COMMISSION_POSTINGS;
   for (let i = list.length; i < boardSlots(s); i++) {
     let pick = pool[Math.min(pool.length - 1, Math.floor(Math.sqrt(r()) * pool.length))];
@@ -278,9 +281,12 @@ export function buildProject(s: GameState, id: ProjectId): string | null {
   const lock = projectLock(s, id);
   if (lock) return lock;
   const p = projectById(id);
-  if (s.crowns < p.crowns || !canAfford(s, p.items)) return 'Not enough crowns or materials';
-  s.crowns -= p.crowns;
-  pay(s, p.items);
+  // Pay only what hasn't been put in already (funding.ts).
+  const need = stillNeeded(s, projectKey(id), p.crowns, p.items);
+  if (s.crowns < need.crowns || !canAfford(s, need.items)) return 'Not enough crowns or materials';
+  s.crowns -= need.crowns;
+  pay(s, need.items);
+  clearFund(s, projectKey(id));
   s.projects.push(id);
   // Town projects are the biggest builds: 50 actions' Construction XP at the project's level.
   addXp(s, 'construction', 50 * xpPerAction(rungForLevel(p.construction)));

@@ -22,8 +22,16 @@ export function retirePoints(s: GameState): { total: number; xp: number; ages: n
   return { total: xp + ages + diaries + achievements, xp, ages, diaries, achievements };
 }
 
-/** Held Legacy speeds up XP and actions: 4% × √held. 10 points held is about +13%, 30 about +22%. */
-export const legacyBonus = (s: GameState): number => 0.04 * Math.sqrt(s.legacy.held);
+/**
+ * Held Legacy (changed 2026-12-01): mostly action speed, which already means more XP an hour, plus bigger stores so you
+ * can idle longer, and only a little extra XP. A first retirement in the Mithril age (about 33 points): +18% speed,
+ * +11% storage, +6% XP. (It used to be 4% to both XP and speed, which counted the speed twice.)
+ */
+export const LEGACY_PER_ROOT = { speed: 0.032, storage: 0.02, xp: 0.01 };
+/** Held Legacy's action-speed bonus (the main one). */
+export const legacyBonus = (s: GameState): number => LEGACY_PER_ROOT.speed * Math.sqrt(s.legacy.held);
+export const legacyStorage = (s: GameState): number => LEGACY_PER_ROOT.storage * Math.sqrt(s.legacy.held);
+export const legacyXp = (s: GameState): number => LEGACY_PER_ROOT.xp * Math.sqrt(s.legacy.held);
 /** ...and adds 10 minutes of offline time per 10 points held. */
 export const legacyOffline = (s: GameState): number => Math.floor(s.legacy.held / 10) * 600;
 

@@ -2,15 +2,16 @@
 import { choice } from './choice';
 import { ic, gi } from './icons';
 import { OUTPOSTS, PELT_MAX, PELT_STEP, buildingCost, buildingLevel, buildingLock as outpostBuildingLock, crewOffset, haulRate, outpostLevel, outpostLock, outpostStock, outpostUpgradeCost, outpostVisible, peltCost, peltLevel, peltLock, upgradeLock, upkeepFor } from '../core/outposts';
-import { roadCost, INN_MAX_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, innCost, METALS, ItemId } from '../core/data';
+import { type Cost, itemName, roadCost, INN_MAX_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, innCost, METALS, ItemId } from '../core/data';
 import { canAfford, have } from '../core/engine';
 import { roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, refreshIndex, REFRESH_S, trophyLock, calendar, deliverLock, innLock, offlineLimit, secondsToRefresh, toggleSell } from '../core/town';
 
 import { areaPlace } from '../core/explore';
 import { hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
-import { hrs, btn, costHtml, dur, fmt, section } from './helpers';
+import { hrs, btn, costHtml, dur, fmt, ordered, section } from './helpers';
 import { nc, nt, townProjects } from './reveals';
 import { state } from './store';
+import { canPutIn, fundOf, outpostKey, projectKey, stillNeeded } from '../core/funding';
 /** Lining an outpost's tents with fell bear pelts: shown once you've had a pelt. */
 function peltRow(o: (typeof OUTPOSTS)[number]): string {
   const lock = peltLock(state, o.area);
@@ -88,16 +89,44 @@ export function innCostView(): string {
     ${btn('inn', n === 0 ? 'Build' : 'Upgrade', { disabled: !ok, primary: ok })}</div>`;
 }
 
+/**
+ * A build's cost with what's been put in (funding.ts): "40/60 planks" once some is in, red where you can't cover the
+ * rest yet. Then the Put in and Build buttons.
+ */
+function fundedCost(key: string, crowns: number, items: Cost): string {
+  const f = fundOf(state, key);
+  const part = (label: string, total: number, inn: number, haveNow: number, decimals = 0) =>
+    `<span class="${haveNow + 1e-9 < total - inn ? 'short' : ''}">${inn > 1e-9 ? `${fmt(inn, decimals)}/` : ''}${fmt(total, decimals)} ${label}</span>`;
+  const c = crowns ? part('crowns', crowns, f.crowns, state.crowns) : '';
+  const its = ordered(items).map(([k, v]) => part(itemName(k, v), v, f.items[k] ?? 0, have(state, k), Number.isInteger(v) ? 0 : 2));
+  return [c, ...its].filter(Boolean).join(', ');
+}
+/** Everything's been put in: the build only waits on its lock (a level, the age before). */
+const funded = (key: string, crowns: number, items: Cost): boolean => {
+  const need = stillNeeded(state, key, crowns, items);
+  return need.crowns <= 0 && !Object.keys(need.items).length;
+};
+/** Ready to build now: a gold trim on the row (style.css .row.ready). */
+const readyClass = (key: string, crowns: number, items: Cost, lock: string | null): string => (!lock && funded(key, crowns, items) ? ' ready' : '');
+/** One button: Put in until everything's in, then Build. */
+function fundButtons(key: string, crowns: number, items: Cost, lock: string | null, buildAct: string): string {
+  if (!funded(key, crowns, items)) {
+    const put = canPutIn(state, key, crowns, items);
+    return btn(`fund:${key}`, 'Put in', { disabled: put.crowns <= 0 && !Object.keys(put.items).length });
+  }
+  return btn(buildAct, 'Build', { disabled: !!lock, primary: !lock });
+}
+
 export function renderTown(): string {
   const shownProjects = townProjects();
   const builtRows = shownProjects.filter((p) => state.projects.includes(p.id))
     .map((p) => `<div class="row done"><div><div class="name">${gi('built')} ${p.name}</div><div class="meta">${p.desc}</div></div><span class="good">Built</span></div>`).join('');
   const projects = shownProjects.filter((p) => !state.projects.includes(p.id)).map((p) => {
     const lock = projectLock(state, p.id);
-    const ok = !lock && state.crowns >= p.crowns && canAfford(state, p.items);
-    return `<div class="row${nc(`proj:${p.id}`)}"><div><div class="name">${gi('project')} ${p.name}${nt(`proj:${p.id}`)}</div><div class="meta">${p.desc}</div>
-      <div class="cost">${p.crowns ? `<span class="${state.crowns < p.crowns ? 'short' : ''}">${fmt(p.crowns)} crowns</span>, ` : ''}${costHtml(p.items)}</div>
-      ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn(`project:${p.id}`, 'Build', { disabled: !ok, primary: ok })}</div>`;
+    const key = projectKey(p.id);
+    return `<div class="row${nc(`proj:${p.id}`)}${readyClass(key, p.crowns, p.items, lock)}"><div><div class="name">${gi('project')} ${p.name}${nt(`proj:${p.id}`)}</div><div class="meta">${p.desc}</div>
+      <div class="cost">${fundedCost(key, p.crowns, p.items)}</div>
+      ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${fundButtons(key, p.crowns, p.items, lock, `project:${p.id}`)}</div>`;
   }).join('');
   let trophies = '';
   if (state.projects.includes('trophyHall')) {
@@ -129,10 +158,10 @@ export function renderTown(): string {
         ${ul === 'As big as it gets' ? '<span class="good">Done</span>' : btn(`outpostup:${o.area}`, 'Enlarge', { disabled: !canUp })}</div>${outpostBuildingRow(o)}${peltRow(o)}`;
     }
     const lock = outpostLock(state, o.area);
-    const ok = !lock && state.crowns >= o.crowns && canAfford(state, o.items);
-    return `<div class="row"><div><div class="name">${gi('camp')} ${o.name}</div><div class="meta">${o.desc} Your trips ${areaPlace(o.area)} would end here instead of at home. ${crew}</div>
-      <div class="cost"><span class="${state.crowns < o.crowns ? 'short' : ''}">${fmt(o.crowns)} crowns</span>, ${costHtml(o.items)}</div>
-      ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn(`outpost:${o.area}`, 'Build', { disabled: !ok, primary: ok })}</div>`;
+    const key = outpostKey(o.area);
+    return `<div class="row${readyClass(key, o.crowns, o.items, lock)}"><div><div class="name">${gi('camp')} ${o.name}</div><div class="meta">${o.desc} Your trips ${areaPlace(o.area)} would end here instead of at home. ${crew}</div>
+      <div class="cost">${fundedCost(key, o.crowns, o.items)}</div>
+      ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${fundButtons(key, o.crowns, o.items, lock, `outpost:${o.area}`)}</div>`;
   }).join('');
   const outpostHtml = outposts ? `<div class="section-label">Outposts</div>${outposts}` : '';
   const sl = strongroomLock(state);

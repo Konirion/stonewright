@@ -78,3 +78,9 @@ function flush(): void {
 function levelUp(name: string, lv: number): void {
   spawn('fx-level', `<div class="fx-ring"></div><div class="fx-card"><small>Level up</small><b>${name} ${lv}</b></div>`, 2600);
 }
+
+/** A project or outpost is built: a gold ring and a card with its name (on unless XP numbers are turned off). */
+export function builtFx(name: string): void {
+  if (!fxOn()) return;
+  spawn('fx-level fx-built', `<div class="fx-ring"></div><div class="fx-card"><small>Built</small><b>${name}</b></div>`, 2600);
+}

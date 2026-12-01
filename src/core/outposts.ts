@@ -7,6 +7,7 @@ import { addXp, canAfford, have, hint, itemCap, level, log, pay } from './engine
 import { diaryDone, tally } from './journal';
 import { rungForLevel, xpPerAction } from './formulas';
 import { GameState } from './state';
+import { clearFund, outpostKey, stillNeeded } from './funding';
 
 export interface OutpostDef {
   area: number; name: string; desc: string;
@@ -152,9 +153,12 @@ export function buildOutpost(s: GameState, area: number): string | null {
   const lock = outpostLock(s, area);
   if (lock) return lock;
   const o = outpostDef(area)!;
-  if (s.crowns < o.crowns || !canAfford(s, o.items)) return 'Not enough crowns or materials';
-  s.crowns -= o.crowns;
-  pay(s, o.items);
+  // Pay only what hasn't been put in already (funding.ts).
+  const need = stillNeeded(s, outpostKey(area), o.crowns, o.items);
+  if (s.crowns < need.crowns || !canAfford(s, need.items)) return 'Not enough crowns or materials';
+  s.crowns -= need.crowns;
+  pay(s, need.items);
+  clearFund(s, outpostKey(area));
   s.outposts = { ...s.outposts, [area]: { stock: {} } };
   addXp(s, 'construction', 50 * xpPerAction(rungForLevel(o.construction)));
   log(s, `The ${o.name} is built. Your trips there end at the outpost, and a crew carries the stock home.`);
