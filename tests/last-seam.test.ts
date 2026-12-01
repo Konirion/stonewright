@@ -36,11 +36,13 @@ describe('The Last Seam', () => {
     expect(exploreLock(s, 10)).toBe('Needs the Old Forge relit');
   });
 
-  it('seam ore smelts into ordinary orichalcum bars at 200 ore a bar, not 1,200 scrap', () => {
+  it('seam ore smelts into ordinary orichalcum bars at 200 ore a bar in 64 heats, not 1,200 scrap in 256', () => {
     const s = atTheSeam();
     const r = recipeById('smelt-seam');
     expect(recipeLock(s, r)).toBeNull();
     expect((r.inputs.seamOre! / r.outputs.orichalcumBar!)).toBeCloseTo(200, 6);
+    expect(r.heats).toBe(64);
+    expect(r.inputs.coal! / r.outputs.orichalcumBar!).toBeCloseTo(400, 6);
     const scrap = recipeById('smelt-orichalcum');
     expect(scrap.inputs.orichalcumOre! / scrap.outputs.orichalcumBar!).toBeCloseTo(1200, 6);
   });

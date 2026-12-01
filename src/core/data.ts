@@ -542,8 +542,9 @@ export const RECIPES: RecipeDef[] = [
   { id: 'smelt-adamantine', name: 'Smelt Adamantine bar', skill: 'smithing', station: 'furnace', level: 60, rung: 7, base: 12, inputs: { adamantineOre: 200 / 64, coal: 4 }, outputs: { adamantineBar: 1 / 64 }, heats: 64, trial: 'mithril' },
   // Tiers: Orichalcum is 256 heats of 1,200/256 scrap and 1,280/256 coal, 51.6 s each (about 3.7 hours a bar).
   { id: 'smelt-orichalcum', name: 'Smelt Orichalcum bar', skill: 'smithing', station: 'furnace', level: 80, rung: 9, base: 12, inputs: { orichalcumOre: 1200 / 256, coal: 5 }, outputs: { orichalcumBar: 1 / 256 }, heats: 256, trial: 'adamantine' },
-  // The Last Seam: orichalcum as ore, 200 a bar instead of 1,200 scrap (same coal, same heats).
-  { id: 'smelt-seam', name: 'Smelt Orichalcum bar from seam ore', skill: 'smithing', station: 'furnace', level: 90, rung: 10, base: 12, inputs: { seamOre: 200 / 256, coal: 5 }, outputs: { orichalcumBar: 1 / 256 }, heats: 256, trial: 'orichalcum' },
+  // The Last Seam: orichalcum as ore. Clean ore smelts in 64 heats with 400 coal (about 1.1 hours a bar, against 3.7
+  // from scrap): the age's payoff, since the Last Seam's builds need dozens of bars (balance estimate, 2026-11-30).
+  { id: 'smelt-seam', name: 'Smelt Orichalcum bar from seam ore', skill: 'smithing', station: 'furnace', level: 85, rung: 10, base: 12, inputs: { seamOre: 200 / 64, coal: 400 / 64 }, outputs: { orichalcumBar: 1 / 64 }, heats: 64, trial: 'orichalcum' },
   { id: 'forge-sigils', name: 'Forge Orichalcum sigils', skill: 'smithing', station: 'anvil', level: 80, rung: 9, base: 12, inputs: { orichalcumBar: 1 }, outputs: { sigils: perBar('sigils') }, trial: 'adamantine' },
   { id: 'forge-plates', name: 'Forge Adamantine plates', skill: 'smithing', station: 'anvil', level: 60, rung: 7, base: 12, inputs: { adamantineBar: 1 }, outputs: { plates: perBar('plates') }, trial: 'mithril' },
   { id: 'forge-springs', name: 'Forge Mithril springs', skill: 'smithing', station: 'anvil', level: 50, rung: 6, base: 12, inputs: { mithrilBar: 1 }, outputs: { springs: perBar('springs') }, trial: 'cobalt' },
@@ -651,7 +652,7 @@ export const PROJECTS: ProjectDef[] = [
   // The Last Seam (plan: docs/PLAN_LAST_SEAM.md): the ending. A bit of every age, the top of three skills, and every
   // gear set in the Trophy Hall and the Last Seam diary first (projectLock). Building it finishes the last quest.
   { id: 'masterwork', name: 'The Masterwork', desc: 'Forge the thing the old smiths never finished, from every metal there is.', crowns: 100000,
-    items: { bronzeBar: 50, ironBar: 50, steelBar: 50, titaniumBar: 50, cobaltBar: 50, mithrilBar: 50, adamantineBar: 50, orichalcumBar: 50,
+    items: { bronzeBar: 50, ironBar: 50, steelBar: 50, titaniumBar: 50, cobaltBar: 50, mithrilBar: 50, adamantineBar: 50, orichalcumBar: 20,
       cutDiamond: 25, cutRuby: 25, cutSapphire: 25, ironwoodPlanks: 200, yewPlanks: 200, heartstone: 25 },
     construction: 95, smithing: 99, gate: 'lastSeam', outpost: 10 },
   // Mithril age: the bunkhouse's yew wing opens hireling slot 5 (with the Adamantine age and Leadership 70).

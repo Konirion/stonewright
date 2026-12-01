@@ -58,9 +58,9 @@ export const OUTPOSTS: OutpostDef[] = [
       extra: 'From level 3, the colliers leave coal for you each morning.' } },
   // The Last Seam (plan: docs/PLAN_LAST_SEAM.md): a camp at the top of the shaft behind the Old Forge.
   { area: 10, name: 'Seam Camp', desc: 'Tents and a winch at the top of the shaft behind the Old Forge.',
-    crowns: 45000, items: { orichalcumBar: 60, sigils: 80, ironwoodPlanks: 200, firebricks: 200 }, construction: 85,
-    requires: 'oldForge', upkeep: 200, haulPerHour: 300, levelItems: { ironwoodPlanks: 25, sigils: 15 },
-    building: { name: 'The Lift', desc: 'A cage on a chain up the shaft. Miners from Emberfall pay to ride it.', perLevel: 55, crowns: 6000, items: { ironwoodPlanks: 20, sigils: 15 }, construction: 85,
+    crowns: 45000, items: { orichalcumBar: 8, sigils: 20, ironwoodPlanks: 200, firebricks: 200 }, construction: 85,
+    requires: 'oldForge', upkeep: 200, haulPerHour: 300, levelItems: { ironwoodPlanks: 25, sigils: 6 },
+    building: { name: 'The Lift', desc: 'A cage on a chain up the shaft. Miners from Emberfall pay to ride it.', perLevel: 55, crowns: 6000, items: { ironwoodPlanks: 20, sigils: 6 }, construction: 85,
       extra: 'From level 3, the Lift brings some seam ore up each morning.' } },
 ];
 

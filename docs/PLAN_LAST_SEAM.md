@@ -22,9 +22,9 @@ Orichalcum is salvaged at Emberfall because the old smiths used it all up. The r
 
 ## What's new there
 
-- **Seam ore (Mining 90):** orichalcum ore at rung 10, the only rung-10 node. It gives rung-10 XP and smelts into ordinary orichalcum bars, but at **200 ore a bar instead of 1,200 scrap**, so the end game's bars stop costing hours of salvage. It's the same metal, so no new bar, parts or gear.
+- **Seam ore (Mining 90):** orichalcum ore at rung 10, the only rung-10 node. It gives rung-10 XP and smelts into ordinary orichalcum bars, at **200 ore and 400 coal a bar in 64 heats** (about 1.1 hours, against 3.7 from scrap), so the end game's bars stop costing hours of salvage. It's the same metal, so no new bar, parts or gear.
 - **Combat:** seam crawlers (level 95) and their boss, **the Heart of the Mountain**. The drop would be **heartstone**, used only by the Masterwork.
-- **Seam Camp outpost:** about 45,000 crowns, 60 orichalcum bars, 80 sigils, 200 ironwood planks and 200 firebricks, Construction 85. Its building, the Lift, sends seam ore up each Morning from level 3.
+- **Seam Camp outpost:** about 45,000 crowns, 8 orichalcum bars, 20 sigils, 200 ironwood planks and 200 firebricks, Construction 85. Its building, the Lift, sends seam ore up each Morning from level 3.
 - **A diary:** 1,000 seam ore, 10 heartstones, the Heart of the Mountain, and mining the seam during an ashfall. Its boon: 3% faster learning in every skill.
 
 ## The Masterwork (the ending)
@@ -39,7 +39,7 @@ A last project that's a real milestone: it asks for a bit of every age, the top 
 
 **What it takes:**
 
-- 50 bars of every metal, Bronze through Orichalcum (400 bars)
+- 50 bars of every metal from Bronze to Adamantine, and 20 orichalcum bars
 - 25 cut diamonds, 25 cut rubies, 25 cut sapphires
 - 200 ironwood planks, 200 yew planks
 - 25 heartstones (several kills of the Heart of the Mountain)

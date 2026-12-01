@@ -250,7 +250,8 @@ export function renderCombat(): string {
     const worn = state.equip[slot];
     const waiting = [...METALS].reverse().find((m) => have(state, gearItem(m.id, slot)) >= 1 && m.rung > (worn ? METALS.find((x) => x.id === worn)!.rung : 0));
     const lock = waiting ? equipLock(state, slot, waiting.id) : null;
-    return `<div class="gear-line"><span class="meta">${slot}</span> <span>${worn ? ITEMS[gearItem(worn, slot)].name : 'Nothing yet'}</span>${waiting && lock ? ` <span class="meta">· ${ITEMS[gearItem(waiting.id, slot)].name.toLowerCase()} waiting: ${lock.toLowerCase()}</span>` : ''}</div>`;
+    // Two grid cells (label, then what's worn and what's waiting), lined up with the Style row above.
+    return `<span class="meta">${slot}</span><span>${worn ? ITEMS[gearItem(worn, slot)].name : 'Nothing yet'}${waiting && lock ? ` <span class="meta">· ${ITEMS[gearItem(waiting.id, slot)].name.toLowerCase()} waiting: ${lock.toLowerCase()}</span>` : ''}</span>`;
   }).join('');
   const food = foods().filter((f) => have(state, f) >= 1).map((f) => `${fmt(have(state, f))} ${itemName(f, Math.floor(have(state, f))).toLowerCase()} (heals ${dishHeal(f)})`).join(', ');
   const armed = !!state.equip.Weapon;
