@@ -1,6 +1,6 @@
 // Small pieces every panel uses: number formats, buttons, sections, costs and recipe rows.
 import { ic, gi } from './icons';
-import { BuildingId, Cost, ITEMS, itemName, ItemId, PoolId, RECIPES, RecipeDef, SKILLS, SkillId } from '../core/data';
+import { BuildingId, CROPS, Cost, ITEMS, itemName, ItemId, NODES, PoolId, RECIPES, RecipeDef, SKILLS, SkillId } from '../core/data';
 import { have, inputsOf, level, recipeLock, recipeShort, recipeTime } from '../core/engine';
 import { xpPerAction } from '../core/formulas';
 import { Phase } from '../core/town';
@@ -51,7 +51,12 @@ export const fmtItem = (k: ItemId, n: number) => (isBar(k) ? fmt(n, 2) : fmt(n))
 
 /** A cost's items in one fixed order everywhere (the item list's order: raw first, then bars, then parts). */
 export const ITEM_ORDER = new Map(Object.keys(ITEMS).map((k, i) => [k, i]));
-export const ordered = (c: Cost) => (Object.entries(c) as [ItemId, number][]).sort(([a], [b]) => (ITEM_ORDER.get(a) ?? 0) - (ITEM_ORDER.get(b) ?? 0));
+/** An item's tier: its gathering spot or crop, else the recipe that makes it (bars, parts, gear, planks, cut gems). */
+const ITEM_TIER = new Map((Object.keys(ITEMS) as ItemId[]).map((k) => [k,
+  NODES.find((n) => n.item === k)?.rung ?? CROPS.find((c) => c.id === k)?.rung ?? RECIPES.find((r) => (r.outputs[k] ?? 0) > 0)?.rung ?? 0]));
+/** A cost's items, highest tier first (iron bars before bronze bars), then in the usual item order. */
+export const ordered = (c: Cost) => (Object.entries(c) as [ItemId, number][])
+  .sort(([a], [b]) => (ITEM_TIER.get(b) ?? 0) - (ITEM_TIER.get(a) ?? 0) || (ITEM_ORDER.get(a) ?? 0) - (ITEM_ORDER.get(b) ?? 0));
 export function costHtml(c: Cost): string {
   return ordered(c)
     .map(([k, v]) => `<span class="${have(state, k) + 1e-9 < v ? 'short' : ''}">${fmt(v, isBar(k) ? 2 : 0)} ${itemName(k, v)}</span>`)
