@@ -520,7 +520,7 @@ body.sheet-open { overflow: hidden; }
   100% { opacity: 0; transform: translateY(-12px); }
 }
 @keyframes fx-ring { 0% { opacity: 0.9; transform: scale(0.4); } 100% { opacity: 0; transform: scale(3.2); } }
-@media (max-width: 640px) { .fx-xp { right: 0; left: 0; margin-left: auto; margin-right: auto; width: max-content; top: 60vh; } .fx-level { top: 32%; } } /* phones: centred, low, clear of the job bar and the row buttons */
+@media (max-width: 640px) { .fx-xp { right: 12px; top: 150px; } .fx-level { top: 32%; } }
 @media (prefers-reduced-motion: reduce) {
   .fx-xp, .fx-card { animation-duration: 1.6s; animation-name: fx-fade; }
   .fx-ring { display: none; }
