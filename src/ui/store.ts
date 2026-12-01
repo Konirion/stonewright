@@ -10,6 +10,9 @@ export function setState(s: GameState): void { state = s; }
 /** The banner across the top (away summary, new version, end of version). */
 export let banner = '';
 export function setBanner(b: string): void { banner = b; }
+/** A new version is waiting: its own slim strip, so it never replaces the away summary in the banner. */
+export let updateReady = false;
+export function setUpdateReady(on: boolean): void { updateReady = on; }
 export const POOL_NAMES: Record<PoolId, string> = { ore: 'Ore and stone', timber: 'Timber', fish: 'Fish', farm: 'Crops and herbs' };
 export const ui = {
   enchScale: false,

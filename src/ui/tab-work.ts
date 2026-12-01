@@ -45,7 +45,7 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
       const tip = `${areaName(n.rung)} · ${xpPerAction(n.rung).toFixed(1)} XP each · yield ×${gatherYield(state, n).toFixed(3)}${n.bite ? ` · bites best in the ${n.bite.toLowerCase()}` : ''}`;
       return `<div class="row${active ? ' active' : ''}${nc(`node:${n.id}`)}" title="${tip}"><div><div class="name">${ic(n.item)} ${n.name}${nt(`node:${n.id}`)}</div>
         <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : slow}</div>
-        ${active ? '<span class="meta">Working</span>' : btn(`gather:${n.id}`, 'Gather', { disabled: !!lock, primary: !lock })}</div>`;
+        ${active ? btn('stop', 'Stop') : btn(`gather:${n.id}`, 'Gather', { disabled: !!lock, primary: !lock })}</div>`;
     }).join('');
   // Training trade-off: drop as you go (more XP, no items) or haul home. A small switch at the foot of the list.
   const j = state.job;
@@ -114,7 +114,7 @@ export function renderCooking(): string {
     const tip = `Lv ${d.level} · ${(levelCost(d.level) / 80).toFixed(1)} XP${pit ? ' · on the Firepit' : ''}`;
     return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ic(d.id)} ${ITEMS[d.id].name} <small class="meta">(you have ${fmt(have(state, d.id))})</small></div>
       <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : short ? `<div class="lock">${short}</div>` : ''}</div>
-      ${active ? '<span class="meta">Working</span>' : btn(`cook:${d.id}`, d.station === 'firepit' ? 'Grill' : 'Cook', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
+      ${active ? btn('stop', 'Stop') : btn(`cook:${d.id}`, d.station === 'firepit' ? 'Grill' : 'Cook', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
   }).join('');
   const hint = kitchen
     ? 'A dish is one fish and one crop, cooked over a log. Some attempts burn. Your crew eats what you cook.'

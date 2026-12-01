@@ -164,7 +164,7 @@ export function runwayHtml(inline = false): string {
   const r = currentRunway();
   if (!r) return '';
   const name = r.item ? ITEMS[r.item].name : '';
-  const [text, tone] = r.seconds === 0 ? [`${name} is full: no room for more`, 'short']
+  const [text, tone] = r.seconds === 0 ? [`No room for more ${name.toLowerCase()}`, 'short']
     : r.kind === 'full' ? [`${name} full in ${hrs(r.seconds!)}`, '']
       : r.kind === 'out' ? [`Runs out of materials in ${hrs(r.seconds!)}`, '']
         : ['Runs for 24 h or more', ''];
@@ -228,7 +228,7 @@ export function renderMobileTop(): string {
   const home = j && (j.kind === 'gather' || j.kind === 'fight') && j.phase !== 'back' ? btn('home', 'Home') : '';
   const r = j ? currentRunway() : null;
   const name = r?.item ? ITEMS[r.item].name : '';
-  const runway = !r ? '' : r.seconds === 0 ? `<span class="short">${name} is full</span>` : r.kind === 'full' ? `${name} full in ${hrs(r.seconds!)}` : r.kind === 'out' ? `<span class="short">Runs out in ${hrs(r.seconds!)}</span>` : 'Runs for a day or more';
+  const runway = !r ? '' : r.seconds === 0 ? `<span class="short">No room for more ${name.toLowerCase()}</span>` : r.kind === 'full' ? `${name} full in ${hrs(r.seconds!)}` : r.kind === 'out' ? `<span class="short">Runs out in ${hrs(r.seconds!)}</span>` : 'Runs for a day or more';
   const extra = j?.kind === 'fight' ? `HP ${Math.max(0, Math.round(state.hp))}/${maxHp(state)} · ${fmt(foodIn(state.pack))} food` : j?.kind === 'gather' ? `pack ${fmt(packCount(state))}/${packCapacity(state)}` : '';
   // On the road, the leg's time left comes first (filled in every frame by main.ts).
   const walking = (j?.kind === 'gather' || j?.kind === 'fight') && (j.phase === 'out' || j.phase === 'back');

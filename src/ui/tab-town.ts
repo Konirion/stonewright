@@ -42,9 +42,13 @@ export function renderCommissions(): string {
   const list = state.board.list.length
     ? state.board.list.map((c) => {
       const lock = deliverLock(state, c);
-      return `<div class="row${c.rush ? ' rush' : ''}"><div><div class="name">${c.rush ? '<span class="badge">Rush · until evening</span> ' : ''}${ic(c.item)} ${c.qty} ${itemName(c.item, c.qty).toLowerCase()}</div>
-        <div class="meta">Pays ${fmt(c.reward)} crowns${c.rush ? '' : ` · up until ${commissionUntil(state, c)}`}<span class="have-sep"> · </span><span class="have">you have ${fmt(have(state, c.item))}</span></div></div>
-        <div class="job-btns">${btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock })}</div></div>`;
+      // Two lines: what's wanted, then how many you have and when it comes down; the pay sits in its own column
+      // beside Deliver, so the board reads straight down.
+      const n = have(state, c.item);
+      const until = c.rush ? '<span class="badge">Rush</span> until evening' : `until ${commissionUntil(state, c)}`;
+      return `<div class="row comm${c.rush ? ' rush' : ''}"><div class="comm-main"><div class="name">${ic(c.item)} ${c.qty} ${itemName(c.item, c.qty).toLowerCase()}</div>
+        <div class="meta"><span class="${n >= c.qty ? 'good' : ''}">${fmt(n)} of ${c.qty}</span> · ${until}</div></div>
+        <div class="comm-side"><span class="comm-pay">${gi('crown')} ${fmt(c.reward)}</span>${btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock })}</div></div>`;
     }).join('')
     : '<p class="empty">The board is empty. New commissions are posted every morning and evening.</p>';
   const c = innCostView();

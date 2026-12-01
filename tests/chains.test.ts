@@ -276,3 +276,24 @@ describe('Coal instead of charcoal', () => {
     expect(have(s, 'softwood')).toBe(0);
   });
 });
+
+describe('A cook with nothing to cook keeps the stores topped up', () => {
+  it('dishes stocked: fish and fuel fill up, and the cook only stops once both are full', async () => {
+    const { itemCap } = await import('../src/core/engine');
+    const { forecast } = await import('../src/core/forecast');
+    const s = base();
+    s.xp.cooking = 1e5; s.xp.fishing = 1e5; s.xp.farming = 1e5;
+    s.buildings = { ...s.buildings, dock: true, kitchen: true, plot: true };
+    s.fishTools = ['net'];
+    s.bank = { shrimpHash: 500, shrimp: 2, softwood: 2 };
+    expect(assign(s, 1, 'chain:make:shrimpHash')).toBeNull();
+    s.hirelings[0].chainTarget = 10; // already well past the stop amount
+    const notes = forecast(s, 0).filter((n) => n.title.includes('Ada'));
+    expect(notes.some((n) => n.at < 30 * 60 * 1000)).toBe(false); // no "stopped" note while there's topping up to do
+    advance(s, 2 * HOUR);
+    expect(have(s, 'shrimp') + have(s, 'softwood')).toBeGreaterThan(40);
+    s.bank.shrimp = itemCap(s, 'shrimp')!; s.bank.softwood = itemCap(s, 'softwood')!;
+    advance(s, 30 * 60); // the trip under way finishes first
+    expect(s.hirelings[0].step).toBeFalsy(); // everything full: now they wait
+  });
+});

@@ -19,7 +19,7 @@ import { dur } from './helpers';
 import { offlineCatchUp, openMyPicker, renderClock, renderJob, renderMobileTop, renderMyPicker, renderTop } from './job';
 import { markSeen, refreshNew, viewOf } from './reveals';
 import { openSkillSheet, renderSkillSheet, renderSkills } from './skills';
-import { banner, setBanner, setState, state, ui } from './store';
+import { banner, setBanner, setState, setUpdateReady, state, ui, updateReady } from './store';
 import { fxOn, toggleFx, trackFx } from './fx';
 import { closePicker, openPicker, renderPicker } from './tab-crew';
 import { renderActions, renderBank, renderLog, renderMobileNav } from './tab-store';
@@ -60,6 +60,7 @@ function render(): void {
   if (!banner && state.trials.includes('orichalcum') && state.seenEnd !== 'orichalcum') {
     setBanner('<div class="banner"><div><h3>You\'ve reached the last tier in this version</h3><p>The Old Forge burns again. The Last Seam, below Emberfall, comes in a later version. Everything keeps running: keep levelling, fill commissions, pave roads, and build up your crew, your outposts and the town.</p></div><button data-act="seenend">OK</button></div>');
   }
+  put('update', updateReady ? '<div class="update-strip"><span>A new version is ready. Your progress is saved.</span><button data-act="reload" class="primary">Reload</button><button data-act="laterupdate">Later</button></div>' : '');
   put('banner', banner);
   put('skills', renderSkills());
   put('job', renderJob());
@@ -227,6 +228,7 @@ function act(a: string): void {
     case 'sect': ui.open[x] = y !== '1'; break; // y is whether it was open
     case 'btab': ui.bankTab = x as SkillId; break;
     case 'dismiss': setBanner(''); break;
+    case 'laterupdate': setUpdateReady(false); break;
     case 'unsell': toggleSell(state, x as ItemId); break;
     case 'reload': saveLocal(state); location.reload(); return;
     case 'menu': ui.menuOpen = !ui.menuOpen; break;
@@ -315,7 +317,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   // page is already new, and the banner would just ask for a second reload.
   sw.addEventListener('message', (e) => {
     if (e.data?.type !== 'version' || e.data.version === __APP_VERSION__) return;
-    setBanner('<div class="banner"><div><h3>A new version is ready</h3><p>Reload to start using it. Your progress is saved.</p></div><button data-act="reload" class="primary">Reload</button><button data-act="dismiss">Later</button></div>');
+    setUpdateReady(true);
     render();
   });
   sw.addEventListener('controllerchange', () => {

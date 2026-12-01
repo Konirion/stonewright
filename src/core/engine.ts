@@ -595,7 +595,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         const extra = floorMult(gatherRaw(s, n, j)); // past the 2 s floor, speed becomes yield
         const got = (rules.player ? gatherYield(s, n) : 1) * extra * (n.perSwing ?? 1);
         // Drop as you go (you only): no hauling, so no trips home, just XP. A full pack waiting for room drops the rest too.
-        if (!(rules.player && (s.dropMode || j.dropping))) w.pack[n.item] = (w.pack[n.item] ?? 0) + got;
+        if (!(rules.player && (s.dropMode || (j.dropping && packCount(w) >= rules.carry)))) w.pack[n.item] = (w.pack[n.item] ?? 0) + got;
         tally(s, n.item, got);
         if (n.skill === 'mining' && n.rung === 2 && eventOn(s, 'tinker')) tally(s, 'tinker:hills');
         if (n.id === 'lakeChar' && eventOn(s, 'fog')) tally(s, 'fog:lakeChar'); // the Mistmere diary
@@ -830,7 +830,9 @@ export function chooseChainStep(s: GameState, job: Extract<Job, { kind: 'chain' 
     const target = stockTarget ?? Infinity;
     // Waiting on something that grows (or drops): rather than stand idle, stock up the raw things it's made from
     // that can be gathered, until their store is full (2026-11-30).
-    return planMake(s, job.item, target, 0, owner) ?? (have(s, job.item) < target ? stockUp(s, job.item) : null);
+    // Nothing to make right now (waiting on crops or drops, or the stock is reached): top up the raw inputs
+    // instead, so a hireling only stands idle once every input's store is full.
+    return planMake(s, job.item, target, 0, owner) ?? stockUp(s, [job.item]);
   }
   // Kitchen hand: crops, then fish, then whichever dish is lowest.
   const target = kitchenTarget(s);
@@ -843,11 +845,8 @@ export function chooseChainStep(s: GameState, job: Extract<Job, { kind: 'chain' 
   if (fishLow && !cookable.length) return gatherStep(bestNode(s, fishLow)!);
   if (cookable.length) return { job: { kind: 'cook', dish: cookable[0].id, t: 0 }, goal: { item: cookable[0].id, qty: target } };
   if (fishLow) return gatherStep(bestNode(s, fishLow)!);
-  if (!FUEL_LOGS.some((k) => have(s, k) >= 1 / cooksPerLog(k) - 1e-9)) {
-    const n = bestNode(s, fuelToCut(s));
-    return n ? gatherStep(n) : null;
-  }
-  return null;
+  // Dishes stocked (or waiting on crops): keep the fish and fuel topped up rather than stand idle.
+  return stockUp(s, dishes.map((d) => d.id));
 }
 
 /** The gatherable raw items `item` is made from (fish and fuel for a dish, ore and logs for bars). */
@@ -861,12 +860,12 @@ function rawInputs(s: GameState, item: ItemId, depth = 0): ItemId[] {
 }
 
 /**
- * Waiting on crops or drops: a gathering step for the raw input of `item` that is emptiest as a share of its store,
+ * Nothing else to do: a gathering step for the raw input of `item` that is emptiest as a share of its store,
  * so every input stays topped up instead of one filling before the next starts. Null when they're all full.
  */
-function stockUp(s: GameState, item: ItemId): Step | null {
+function stockUp(s: GameState, items: ItemId[]): Step | null {
   const share = (x: ItemId) => have(s, x) / (itemCap(s, x) ?? Infinity);
-  const k = rawInputs(s, item)
+  const k = [...new Set(items.flatMap((i) => rawInputs(s, i)))]
     .filter((x) => have(s, x) < (itemCap(s, x) ?? Infinity) - 1)
     .sort((a, b) => share(a) - share(b))[0];
   const n = k ? bestNode(s, k) : null;

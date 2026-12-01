@@ -124,7 +124,7 @@ export function recipeRow(r: RecipeDef): string {
     <div class="meta">${r.heats ? `${amounts(times(inputsOf(state, r), r.heats))} → ${amounts(times(r.outputs, r.heats))} · ${r.heats} heats of ${recipeTime(state, r).toFixed(1)} s` : `${amounts(inputsOf(state, r))} → ${amounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s`}</div>${altLine}
     ${short ? `<div class="meta short">${short[0].toUpperCase()}${short.slice(1)}</div>` : ''}
     ${r.note ? `<div class="meta">${r.note}</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
-    ${active ? '<span class="meta">Working</span>' : btn(`craft:${use.id}`, 'Start', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
+    ${active ? btn('stop', 'Stop') : btn(`craft:${use.id}`, 'Start', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
 }
 
 export const GEAR_SLOTS: GearSlot[] = ['Weapon', 'Body', 'Shield', 'Helm'];
