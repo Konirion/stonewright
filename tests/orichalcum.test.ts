@@ -97,7 +97,7 @@ describe('Emberfall and orichalcum', () => {
     for (const k of SELLABLE) expect(Number.isFinite(itemValueSeconds(k))).toBe(true);
   });
 
-  it('ruin guardians drop the cores the Old Forge needs; it is the last quest in this version', () => {
+  it('ruin guardians drop the cores the Old Forge needs; relighting it opens the Last Seam', () => {
     const e = enemyByArea(9);
     expect([e.name, e.level, e.hp, e.maxHit, e.drop, e.boss]).toEqual(['Ruin guardian', 85, 321, 13, 'guardianCore', 'The Last Warden']);
     const s = atEmberfall();
@@ -111,7 +111,7 @@ describe('Emberfall and orichalcum', () => {
     expect(buildOutpost(s, 9)).toBeNull();
     expect(buildProject(s, 'oldForge')).toBeNull();
     expect(s.trials).toContain('orichalcum');
-    expect(currentQuest(s)).toBeNull();
+    expect(currentQuest(s)?.metal).toBe('lastSeam');
     expect(s.log.some((l) => /^Quest complete: The Old Smiths\. .*never reached\.$/.test(l.msg))).toBe(true);
   });
 

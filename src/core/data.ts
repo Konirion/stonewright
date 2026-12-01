@@ -47,7 +47,9 @@ export type ItemId =
   | 'diamond' | 'cutDiamond' | 'crayfish' | 'starfennel' | 'grilledCrayfish' | 'crayfishBoil' | 'crayfishPasty' | 'crayfishTart' | 'magmaCrystal'
   | 'ironwood' | 'ironwoodPlanks' | 'trollFat'
   | 'orichalcumOre' | 'orichalcumBar' | 'sigils' | 'orichalcumWeapon' | 'orichalcumBody' | 'orichalcumShield' | 'orichalcumHelm'
-  | 'shark' | 'dragonroot' | 'grilledShark' | 'sharkMash' | 'sharkPie' | 'sharkCloudberry' | 'guardianCore';
+  | 'shark' | 'dragonroot' | 'grilledShark' | 'sharkMash' | 'sharkPie' | 'sharkCloudberry' | 'guardianCore'
+  // The Last Seam (rung 10): orichalcum as ore, and the Heart of the Mountain's heartstones for the Masterwork.
+  | 'seamOre' | 'heartstone';
 
 export interface ItemDef { id: ItemId; name: string; pool?: PoolId; tab: SkillId; icon: string }
 
@@ -203,6 +205,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   sharkPie: { id: 'sharkPie', name: 'Shark Pie', tab: 'cooking', icon: '🥧' },
   sharkCloudberry: { id: 'sharkCloudberry', name: 'Cloudberry-Glazed Shark', tab: 'cooking', icon: '🍊' },
   guardianCore: { id: 'guardianCore', name: 'Guardian core', tab: 'attack', icon: '🔸' },
+  seamOre: { id: 'seamOre', name: 'Seam ore', pool: 'ore', tab: 'mining', icon: '🟠' },
+  heartstone: { id: 'heartstone', name: 'Heartstone', tab: 'attack', icon: '🔶' },
 };
 
 /**
@@ -221,6 +225,19 @@ const ONE: Partial<Record<ItemId, string>> = {
 const COUNTABLE = /( bar| sword| platebody| shield| helm|apphire| ruby| fang| hide| ear| scale|pearl| pelt| crystal|iamond| Pasty| core|^Shark|^Ruby|^Sapphire)$/;
 const plural = (name: string): string => (name.endsWith('y') && !/[aeiou]y$/.test(name) ? `${name.slice(0, -1)}ies` : `${name}s`);
 /** An item's name for `n` of it: "Bronze bar" / "Bronze bars", "Softwood log" / "Softwood logs". */
+/** Short names for dishes, where space is tight (commission rows): "Shrimp hash" for "Crispy Shrimp Hash". */
+export const SHORT_NAMES: Partial<Record<ItemId, string>> = {
+  shrimpHash: 'Shrimp hash', salmonCroute: 'Salmon croûte', salmonHash: 'Salmon hash', salmonTomato: 'Glazed salmon',
+  tunaTomato: 'Seared tuna', charPie: 'Char pie', charCloudberry: 'Glazed char', crayfishTart: 'Crayfish tart',
+  sharkMash: 'Shark and mash', sharkCloudberry: 'Glazed shark',
+};
+/** itemName with the short name where there is one. */
+export function shortItemName(id: ItemId, n: number): string {
+  const s = SHORT_NAMES[id];
+  if (!s) return itemName(id, n);
+  return Math.abs(n - 1) < 1e-9 || !COUNTABLE.test(s) ? s : plural(s);
+}
+
 export function itemName(id: ItemId, n: number): string {
   const name = ITEMS[id].name;
   const one = Math.abs(n - 1) < 1e-9;
@@ -279,6 +296,8 @@ export const NODES: NodeDef[] = [
   { id: 'ironwood', name: 'Ironwood stand', skill: 'woodcutting', item: 'ironwood', level: 70, rung: 8, tool: 'axe', project: 'gorgeBridge' },
   // Emberfall (area 9): orichalcum scrap dug out of the old smiths' ruins.
   { id: 'orichalcumOre', name: 'Ruined forge halls', skill: 'mining', item: 'orichalcumOre', level: 80, rung: 9, tool: 'pickaxe', project: 'oldWay' },
+  // The Last Seam (area 10, rung 10): the seam the old smiths dug their orichalcum from, behind the relit forge.
+  { id: 'seamOre', name: 'The Last Seam', skill: 'mining', item: 'seamOre', level: 90, rung: 10, tool: 'pickaxe', project: 'oldForge' },
   // The cinder seam (2026-11-29): hot black coal on the Ashen Steps. Tier-7 XP, and 3 coal a swing, so late-game coal
   // is worth mining instead of a tier-3 chore. The same coal as the Cinder Pits.
   { id: 'cinderSeam', name: 'Cinder seam', skill: 'mining', item: 'coal', level: 60, rung: 7, tool: 'pickaxe', project: 'ashRoad', perSwing: 3 },
@@ -523,6 +542,8 @@ export const RECIPES: RecipeDef[] = [
   { id: 'smelt-adamantine', name: 'Smelt Adamantine bar', skill: 'smithing', station: 'furnace', level: 60, rung: 7, base: 12, inputs: { adamantineOre: 200 / 64, coal: 4 }, outputs: { adamantineBar: 1 / 64 }, heats: 64, trial: 'mithril' },
   // Tiers: Orichalcum is 256 heats of 1,200/256 scrap and 1,280/256 coal, 51.6 s each (about 3.7 hours a bar).
   { id: 'smelt-orichalcum', name: 'Smelt Orichalcum bar', skill: 'smithing', station: 'furnace', level: 80, rung: 9, base: 12, inputs: { orichalcumOre: 1200 / 256, coal: 5 }, outputs: { orichalcumBar: 1 / 256 }, heats: 256, trial: 'adamantine' },
+  // The Last Seam: orichalcum as ore, 200 a bar instead of 1,200 scrap (same coal, same heats).
+  { id: 'smelt-seam', name: 'Smelt Orichalcum bar from seam ore', skill: 'smithing', station: 'furnace', level: 90, rung: 10, base: 12, inputs: { seamOre: 200 / 256, coal: 5 }, outputs: { orichalcumBar: 1 / 256 }, heats: 256, trial: 'orichalcum' },
   { id: 'forge-sigils', name: 'Forge Orichalcum sigils', skill: 'smithing', station: 'anvil', level: 80, rung: 9, base: 12, inputs: { orichalcumBar: 1 }, outputs: { sigils: perBar('sigils') }, trial: 'adamantine' },
   { id: 'forge-plates', name: 'Forge Adamantine plates', skill: 'smithing', station: 'anvil', level: 60, rung: 7, base: 12, inputs: { adamantineBar: 1 }, outputs: { plates: perBar('plates') }, trial: 'mithril' },
   { id: 'forge-springs', name: 'Forge Mithril springs', skill: 'smithing', station: 'anvil', level: 50, rung: 6, base: 12, inputs: { mithrilBar: 1 }, outputs: { springs: perBar('springs') }, trial: 'cobalt' },
@@ -602,8 +623,8 @@ export const SELLABLE: ItemId[] = [
 ];
 
 /** Town projects: one-time builds paid in crowns and materials (Town: town projects). */
-export type ProjectId = 'foreman' | 'trophyHall' | 'marketHall' | 'smithy' | 'blastFurnace' | 'bridge' | 'bunkhouse' | 'bunkhouse2' | 'ferry' | 'highPass' | 'ashRoad' | 'gorgeBridge' | 'bunkhouse3' | 'oldWay' | 'oldForge';
-export interface ProjectDef { id: ProjectId; name: string; desc: string; crowns: number; items: Cost; construction: number; /** Another project that must come first. */ requires?: ProjectId; /** A tier trial that must be done first. */ trial?: MetalDef['id']; /** Something you must find by exploring first. */ discovery?: string; /** Leadership needed. */ leadership?: number; /** An age gate: building it finishes that metal's quest and opens the next age (design doc: Tiers, Age projects). */ gate?: MetalDef['id']; /** Smithing needed. */ smithing?: number; /** Outside the valley, an age project appears only once this area's outpost is built (2026-11-29). */ outpost?: number }
+export type ProjectId = 'masterwork' | 'foreman' | 'trophyHall' | 'marketHall' | 'smithy' | 'blastFurnace' | 'bridge' | 'bunkhouse' | 'bunkhouse2' | 'ferry' | 'highPass' | 'ashRoad' | 'gorgeBridge' | 'bunkhouse3' | 'oldWay' | 'oldForge';
+export interface ProjectDef { id: ProjectId; name: string; desc: string; crowns: number; items: Cost; construction: number; /** Another project that must come first. */ requires?: ProjectId; /** A tier trial that must be done first. */ trial?: MetalDef['id']; /** Something you must find by exploring first. */ discovery?: string; /** Leadership needed. */ leadership?: number; /** An age gate: building it finishes that metal's quest and opens the next age (design doc: Tiers, Age projects). */ gate?: MetalDef['id'] | 'lastSeam'; /** Smithing needed. */ smithing?: number; /** Outside the valley, an age project appears only once this area's outpost is built (2026-11-29). */ outpost?: number }
 export const PROJECTS: ProjectDef[] = [
   // Hirelings: with a foreman, a hireling told to make something gathers and makes everything it needs.
   { id: 'foreman', name: "The foreman's office", desc: 'A foreman plans the work. A hireling told to make something now gathers and makes everything it needs, up to the stock you set.', crowns: 600, items: { planks: 60, bricks: 40, rivets: 40 }, construction: 5, leadership: 10 },
@@ -619,14 +640,20 @@ export const PROJECTS: ProjectDef[] = [
   // Cobalt age: the bunkhouse extension (teak planks and bearings) opens hireling slot 4.
   // Cobalt age: the way over the mountains to Mistmere, which opens the Mithril age.
   { id: 'highPass', name: 'Stabilise the High Pass', desc: 'Shore up the old track over the mountains above Valley Head, the way to Mistmere and a blue-silver vein that shines by the lake.', crowns: 8000, items: { cobaltBar: 40, bearings: 60, hardPlanks: 120, firebricks: 60 }, construction: 30, smithing: 45, gate: 'cobalt', outpost: 5 },
-  // Mithril age: the way up from Mistmere to the Ashen Steps. The Adamantine age itself comes in a later version.
+  // Mithril age: the way up from Mistmere to the Ashen Steps.
   { id: 'ashRoad', name: 'The Ash Road', desc: 'Cut a cart road up the black ash terraces above Mistmere, toward the Ashen Steps, where a dark green ore turns blades.', crowns: 15000, items: { mithrilBar: 40, springs: 60, yewPlanks: 120, firebricks: 80 }, construction: 45, smithing: 55, gate: 'mithril', outpost: 6 },
   // Adamantine age, mid-way: the bridge over the ash gorge to Hollowcrown (area 8), a step of the age's quest.
   { id: 'gorgeBridge', name: 'The gorge bridge', desc: 'A bridge of adamantine plates and yew over the ash gorge at the top of the Steps, the way on to Hollowcrown.', crowns: 25000, items: { adamantineBar: 40, plates: 60, yewPlanks: 160, firebricks: 100 }, construction: 55, smithing: 65, requires: 'ashRoad', trial: 'mithril', outpost: 7 },
   // Adamantine age's project: the old road through Hollowcrown, down to the ruins of Emberfall. Opens the Orichalcum age.
   { id: 'oldWay', name: 'Clear the Old Way', desc: 'Dig out the old paved road under the roots of Hollowcrown, down to the ruins of Emberfall by the sea, where the old smiths mined a brassy gold ore.', crowns: 40000, items: { adamantineBar: 40, plates: 80, ironwoodPlanks: 120, firebricks: 120 }, construction: 65, smithing: 70, gate: 'adamantine', outpost: 8 },
-  // Orichalcum age: the last project in this version. The old smiths' great forge, lit again.
+  // Orichalcum age: its project. The old smiths' great forge, lit again.
   { id: 'oldForge', name: 'Relight the Old Forge', desc: 'Clear the great forge hall at Emberfall and light its furnace for the first time in a thousand years.', crowns: 60000, items: { orichalcumBar: 8, sigils: 40, guardianCore: 20, ironwoodPlanks: 200, firebricks: 200 }, construction: 75, smithing: 80, gate: 'orichalcum', outpost: 9 },
+  // The Last Seam (plan: docs/PLAN_LAST_SEAM.md): the ending. A bit of every age, the top of three skills, and every
+  // gear set in the Trophy Hall and the Last Seam diary first (projectLock). Building it finishes the last quest.
+  { id: 'masterwork', name: 'The Masterwork', desc: 'Forge the thing the old smiths never finished, from every metal there is.', crowns: 100000,
+    items: { bronzeBar: 50, ironBar: 50, steelBar: 50, titaniumBar: 50, cobaltBar: 50, mithrilBar: 50, adamantineBar: 50, orichalcumBar: 50,
+      cutDiamond: 25, cutRuby: 25, cutSapphire: 25, ironwoodPlanks: 200, yewPlanks: 200, heartstone: 25 },
+    construction: 95, smithing: 99, gate: 'lastSeam', outpost: 10 },
   // Mithril age: the bunkhouse's yew wing opens hireling slot 5 (with the Adamantine age and Leadership 70).
   { id: 'bunkhouse3', name: 'Bunkhouse yew wing', desc: 'A long wing of yew bunks with a stove at each end. Opens hireling slot 5.', crowns: 12000, items: { yewPlanks: 60, springs: 30, firebricks: 60, exoticPlanks: 40 }, construction: 45, requires: 'bunkhouse2', trial: 'cobalt' },
   { id: 'bunkhouse2', name: 'Bunkhouse extension', desc: 'More bunks, built from teak. Opens hireling slot 4.', crowns: 6000, items: { exoticPlanks: 30, bearings: 30, firebricks: 40, hardPlanks: 60 }, construction: 25, requires: 'bunkhouse', trial: 'titanium' },
@@ -634,7 +661,7 @@ export const PROJECTS: ProjectDef[] = [
 /** The age project that opens the age after `metal` (its "trial"), for lock text: "Needs the blast furnace". */
 export const ageProjectName = (metal: string): string => { const p = PROJECTS.find((x) => x.gate === metal); return p ? projectRef(p) : `the ${metal} age project`; };
 /** A project's name inside a sentence: "the smithy", "the river bridge", "the High Pass stabilised". */
-export const projectRef = (p: ProjectDef): string => (p.id === 'highPass' ? 'the High Pass stabilised' : p.id === 'oldWay' ? 'the Old Way cleared' : p.id === 'oldForge' ? 'the Old Forge relit' : `the ${['ashRoad'].includes(p.id) ? p.name.slice(4) : lcFirstName(p.name.replace(/^The /, ''))}`);
+export const projectRef = (p: ProjectDef): string => (p.id === 'highPass' ? 'the High Pass stabilised' : p.id === 'oldWay' ? 'the Old Way cleared' : p.id === 'oldForge' ? 'the Old Forge relit' : p.id === 'masterwork' ? 'the Masterwork' : `the ${['ashRoad'].includes(p.id) ? p.name.slice(4) : lcFirstName(p.name.replace(/^The /, ''))}`);
 const lcFirstName = (n: string): string => n[0].toLowerCase() + n.slice(1);
 /** Displaying a set in the trophy hall costs this many crowns, plus one of each piece. */
 export const TROPHY_CROWNS = 1000;
@@ -696,7 +723,7 @@ export const OXCART = { name: 'Ox cart', carry: 250, tripMult: 0.75, constructio
  * chance of Agility × 0.5% (49.5% at 99) to find a shortcut that halves it, which averages the doc's −24.5% at 99.
  */
 export const AGILITY_ACTIONS_PER_TRIP = 5;
-export const SHORTCUT_PER_LEVEL = 0.005;
+export const SHORTCUT_PER_LEVEL = 0.5 / 99; // a 50% chance at level 99 exactly (changed 2026-11-30 from 0.5%, 49.5%)
 
 /**
  * Magic: an Enchant action spends 20 raw items of one tier from one raw pool and adds enchantment E = 1.2^(tier−1) to
@@ -808,6 +835,8 @@ export const ENEMIES: EnemyDef[] = [
   { area: 8, name: 'Moss troll', level: 75, hp: 187, maxHit: 11, accuracy: 5, defence: 75, project: 'gorgeBridge', drop: 'trollFat', boss: 'Old Mossback' },
   // Emberfall (area 9): the old smiths' guardians, still on watch in their halls. The Old Forge needs their cores.
   { area: 9, name: 'Ruin guardian', level: 85, hp: 321, maxHit: 13, accuracy: 5, defence: 85, project: 'oldWay', drop: 'guardianCore', boss: 'The Last Warden', bossArrives: 'Something huge unfolds from the rubble. The Last Warden is still on watch.' },
+  // The Last Seam (area 10): blind things in the deep shaft, and the Heart of the Mountain at the bottom.
+  { area: 10, name: 'Seam crawler', level: 95, hp: 550, maxHit: 15, accuracy: 5, defence: 95, project: 'oldForge', drop: 'heartstone', boss: 'The Heart of the Mountain', bossArrives: 'The rock at the bottom of the shaft starts to move. The Heart of the Mountain has woken.' },
   { area: 7, name: 'Magma elemental', level: 65, hp: 156, maxHit: 10, accuracy: 5, defence: 65, project: 'ashRoad', drop: 'magmaCrystal', boss: 'The Ash Wyrm', bossArrives: 'The ground shifts. The Ash Wyrm comes up out of the ash.' },
 ];
 export const SIGNATURE_DROP = { chance: 1 / 8, pity: 16 };

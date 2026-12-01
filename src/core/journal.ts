@@ -20,7 +20,9 @@ export interface Step { label: string; progress: Progress; /** The age project: 
 
 // ---------- Quests: each tier's trial is a short story ----------
 
-export interface QuestDef { metal: MetalDef['id']; name: string; intro: string; outro: string; steps: Step[]; crowns: number }
+/** A quest's key: the metal whose age it finishes, or the last quest, which has no new metal. */
+export type QuestKey = MetalDef['id'] | 'lastSeam';
+export interface QuestDef { metal: QuestKey; name: string; intro: string; outro: string; steps: Step[]; crowns: number }
 /** The quest's last step: build its age project (design doc: Tiers, Age projects). */
 const gate = (id: ProjectId, name: string): Step => ({ label: `Build ${name}`, progress: (s) => [s.projects.includes(id) ? 1 : 0, 1], gate: true });
 const made = (label: string, keys: string[], goal: number): Step => ({ label, progress: (s) => [tallied(s, ...keys), goal] });
@@ -54,7 +56,7 @@ export const QUESTS: QuestDef[] = [
     intro: 'Every piece of cobalt gear needs a cut gem set into it. Traders on the isle talk about an old track over the mountains above Valley Head.',
     outro: 'The high pass is safe for carts again. It leads up to a lake called Mistmere, but no one from the valley has been yet.',
     steps: [made('Forge 40 cobalt bearings', ['bearings'], 40), { label: 'Forge a Cobalt pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 5 ? 1 : 0, 1] }, outpost(5, 'Bluewater outpost'), gate('highPass', 'Stabilise the High Pass')] },
-  // The Mithril age (plan: Quest 6). The last quest in this version: its project, the Ash Road, leads to the Adamantine age, which comes later.
+  // The Mithril age (plan: Quest 6). Its project, the Ash Road, leads to the Adamantine age.
   { metal: 'mithril', name: 'Over the Pass', crowns: 3000,
     intro: 'Traders from over the mountains talk about a lake called Mistmere, with a pale metal in the rocks above it. Every piece of mithril gear needs a cut ruby set into it.',
     outro: 'Past Mistmere the track climbs onto black terraces of old ash. The traders call them the Ashen Steps.',
@@ -79,7 +81,7 @@ export const QUESTS: QuestDef[] = [
       outpost(8, 'Hollowcrown outpost'),
       gate('oldWay', 'Clear the Old Way'),
     ] },
-  // The Orichalcum age (plan: Quest 8). The last quest in this version.
+  // The Orichalcum age (plan: Quest 8). Its project opens the Last Seam.
   { metal: 'orichalcum', name: 'The Old Smiths', crowns: 10000,
     intro: 'The old smiths of Emberfall worked a metal no one makes any more. What is left of it lies in their ruins, half-melted and full of slag: it takes a great deal of scrap, and a long time in the furnace, to win back one bar.',
     outro: 'The great forge burns again. Somewhere below Emberfall, the miners say, there is a seam the old smiths never reached.',
@@ -89,6 +91,17 @@ export const QUESTS: QuestDef[] = [
       { label: 'Forge an Orichalcum pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 8 ? 1 : 0, 1] },
       outpost(9, 'Emberfall outpost'),
       gate('oldForge', 'Relight the Old Forge'),
+    ] },
+  // The last age (plan: docs/PLAN_LAST_SEAM.md). No new metal: the ending is the Masterwork.
+  { metal: 'lastSeam', name: 'The Last Seam', crowns: 0,
+    intro: 'Behind the relit forge there is a sealed shaft. The old smiths dug their orichalcum from a seam down there, and never finished what they were making with it.',
+    outro: 'The Masterwork is finished. People walk up from the valley to look at it, and the smiths of Emberfall would have known your name. Everything keeps running: there are levels to finish, masteries to earn, and new runs to start.',
+    steps: [
+      { label: 'Explore the Last Seam', progress: (s) => [s.discovered.includes('seamOre') ? 1 : 0, 1] },
+      made('Mine 500 seam ore', ['seamOre'], 500),
+      outpost(10, 'Seam Camp'),
+      { label: 'Beat the Heart of the Mountain', progress: (s) => [Math.min(1, s.bosses[10] ?? 0), 1] },
+      { ...gate('masterwork', 'the Masterwork'), label: 'Forge the Masterwork' },
     ] },
 ];
 
@@ -107,7 +120,9 @@ export function checkQuests(s: GameState): void {
     s.legacy.oldSmiths = true;
     log(s, 'Legacy of the Old Smiths: smelting is 5% faster and Smithing XP 5% higher, in this run and every one after.');
   }
-  const next = METALS[METALS.findIndex((m) => m.id === q.metal) + 1];
+  const i = METALS.findIndex((m) => m.id === q.metal);
+  const next = i >= 0 ? METALS[i + 1] : undefined;
+  if (q.metal === 'lastSeam') log(s, 'You are the Stonewright now.');
   log(s, `Quest complete: ${q.name}. ${q.outro}${next ? ` ${next.name} is unlocked.` : ''}`);
 }
 
@@ -137,6 +152,8 @@ export const DIARIES: DiaryDef[] = [
     tasks: [made('Chop 400 ironwood logs', ['ironwood'], 400), made('Saw 100 ironwood planks', ['ironwoodPlanks'], 100), beat(8, 'Old Mossback'), rare('Chop ironwood in a warm rain', 'rain:ironwood')] },
   { area: 9, name: 'Emberfall', reward: 'You learn Smithing 3% faster.',
     tasks: [made('Dig 1,000 orichalcum scrap', ['orichalcumOre'], 1000), made('Catch 100 sharks', ['shark'], 100), beat(9, 'The Last Warden'), rare('Dig in the ruins during an ashfall', 'ashfall:9')] },
+  { area: 10, name: 'The Last Seam', reward: 'You learn 3% faster in every skill.',
+    tasks: [made('Mine 1,000 seam ore', ['seamOre'], 1000), made('Collect 10 heartstones', ['heartstone'], 10), beat(10, 'The Heart of the Mountain'), rare('Mine the seam during an ashfall', 'ashfall:10')] },
 ];
 export const diaryDone = (s: GameState, area: number): boolean => s.diaries.includes(area);
 
@@ -301,7 +318,7 @@ export const diarySmeltMult = (s: GameState): number => (diaryDone(s, 7) ? 1.02 
 export const diaryPlankMult = (s: GameState): number => (diaryDone(s, 8) ? 1.02 : 1);
 export const diarySmithXp = (s: GameState): number => (diaryDone(s, 9) ? 1.03 : 1);
 export const areaYieldMult = (s: GameState, _n: NodeDef): number => (diaryDone(s, 2) ? 1.01 : 1);
-export const diaryXpMult = (s: GameState): number => (diaryDone(s, 3) ? 1.01 : 1);
+export const diaryXpMult = (s: GameState): number => (diaryDone(s, 3) ? 1.01 : 1) * (diaryDone(s, 10) ? 1.03 : 1);
 export const diaryHireRate = (s: GameState): number => (diaryDone(s, 4) ? 0.01 : 0);
 export const gemMult = (s: GameState, _rung: number, _gem: 'sapphire' | 'ruby'): number => 1 + researchAmount(s, 'gems') + (diaryDone(s, 5) ? 0.1 : 0);
 export const hirelingAreaMult = (_s: GameState, _rung: number): number => 1;

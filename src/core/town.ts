@@ -260,6 +260,11 @@ export function projectLock(s: GameState, id: ProjectId): string | null {
     const left = q.steps.filter((st) => !st.gate && !stepDone(s, st)).length;
     if (left) return `Finish ${q.name} first (${left} step${left === 1 ? '' : 's'} left)`;
   }
+  if (id === 'masterwork') {
+    if (s.trophies.length < METALS.length) return `Needs every gear set in the Trophy Hall (${s.trophies.length} of ${METALS.length})`;
+    if (!s.diaries.includes(10)) return 'Needs the Last Seam diary';
+    if (level(s, 'crafting') < 90) return 'Needs Crafting 90';
+  }
   if (p.smithing && level(s, 'smithing') < p.smithing) return `Needs Smithing ${p.smithing}`;
   if (p.leadership && leadershipLevel(s) < p.leadership) return `Needs Leadership ${p.leadership}`;
   if (level(s, 'construction') < p.construction) return `Needs Construction ${p.construction}`;

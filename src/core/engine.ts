@@ -64,10 +64,10 @@ export const itemCap = (s: GameState, item: ItemId): number | null => {
 };
 
 export const packCapacity = (s: GameState): number =>
-  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0, hasOxcart(s, 'you') ? OXCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (strengthLevel(s) - 1) + STRAP_CARRY * s.straps + researchAmount(s, 'carry')));
+  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0, hasOxcart(s, 'you') ? OXCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (Math.min(99, strengthLevel(s)) - 1) + STRAP_CARRY * s.straps + researchAmount(s, 'carry')));
 
 /** Strength: +0.5% pack capacity per level (Attributes). */
-export const STRENGTH_CARRY = 0.005;
+export const STRENGTH_CARRY = 0.5 / 98; // +50% carry at level 99 exactly (changed 2026-11-30 from 0.5%, which gave +49%)
 
 /** The worn ring's effect: base × (1 + 0.05 × plus). Only one ring at a time. */
 export function ringEffect(s: GameState, effect: string): number {
@@ -281,7 +281,7 @@ const hirelingRules = (s: GameState, i: number, quiet = false): WorkerRules => {
 
 export const agilityLevel = (s: GameState): number => Math.min(99, levelFromXp(s.agility));
 /** Chance per trip leg to find a shortcut that halves it. */
-export const shortcutChance = (s: GameState): number => SHORTCUT_PER_LEVEL * agilityLevel(s);
+export const shortcutChance = (s: GameState): number => SHORTCUT_PER_LEVEL * Math.min(99, agilityLevel(s));
 
 export function addAgility(s: GameState, xp: number): void {
   const before = agilityLevel(s);
@@ -609,6 +609,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         if (n.id === 'lakeChar' && eventOn(s, 'fog')) tally(s, 'fog:lakeChar'); // the Mistmere diary
         if (n.id === 'ironwood' && eventOn(s, 'warmRain')) tally(s, 'rain:ironwood'); // the Hollowcrown diary
         if (n.id === 'orichalcumOre' && eventOn(s, 'ashfall')) tally(s, 'ashfall:9'); // the Emberfall diary
+        if (n.id === 'seamOre' && eventOn(s, 'ashfall')) tally(s, 'ashfall:10'); // the Last Seam diary
         if (n.skill === 'fishing') {
           s.stats.fish += 1;
           const b = biting(s, n);

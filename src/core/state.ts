@@ -108,7 +108,7 @@ export interface GameState {
   /** Mining actions since the last sapphire (pity counter). */
   sapphirePity: number;
   /** The end-of-version note has been shown. */
-  /** The last tier whose end-of-version banner you dismissed (true meant Titanium in older saves). */
+  /** The ending banner you dismissed ('lastSeam') (true meant Titanium in older saves). */
   seenEnd: boolean | string;
   /** Counts cooking attempts, so burn rolls are reproducible. */
   cookRolls: number;
@@ -206,6 +206,8 @@ export interface GameState {
     diariesCounted: number;
     /** The Legacy of the Old Smiths: the last quest finished once. Kept through retirement. */
     oldSmiths?: boolean; achievementsCounted: number;
+    /** The Masterwork's 30 Legacy has been paid (once ever). */
+    masterworkPaid?: boolean;
   };
   /** This run's Strongroom level (needs the deed). */
   strongroom: number;

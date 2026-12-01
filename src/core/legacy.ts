@@ -15,7 +15,8 @@ export function retirePoints(s: GameState): { total: number; xp: number; ages: n
   const runXp = SKILLS.reduce((a, k) => a + s.xp[k.id], 0);
   const xp = Math.floor(Math.sqrt(runXp / 5000));
   // Later ages are worth more (2026-11-29), so a long run pays about as well per hour as a short one, and more in all.
-  const ages = s.trials.reduce((a, t) => a + (AGE_LEGACY[t] ?? 2), 0);
+  // The Masterwork (the last quest) is worth 30, paid once ever (plan: The Last Seam).
+  const ages = s.trials.reduce((a, t) => a + (t === 'lastSeam' ? (s.legacy.masterworkPaid ? 0 : MASTERWORK_LEGACY) : (AGE_LEGACY[t] ?? 2)), 0);
   const diaries = Math.max(0, s.diaries.length - s.legacy.diariesCounted);
   const achievements = Math.max(0, Math.floor(s.achievements.length / 5) - s.legacy.achievementsCounted);
   return { total: xp + ages + diaries + achievements, xp, ages, diaries, achievements };
@@ -57,7 +58,7 @@ export const RESEARCH_TIER: Record<string, number> = {
   surveying: 3, drills: 3, foreman: 3, shelving: 4, deepCharts: 4,
   boneBeds: 2, aprons: 2, fangTinctures: 2, warPaint: 3, scaleNets: 3, peltPacks: 4, crystalFurnace: 4, seasonedRange: 4, guardianCogs: 4,
 };
-/** The Legacy of the Old Smiths (finishing the last quest): smelting 5% faster and Smithing XP 5% higher, in every run. */
+/** The Legacy of the Old Smiths (finishing the Orichalcum quest): smelting 5% faster and Smithing XP 5% higher, in every run. */
 export const oldSmithsMult = (s: GameState): number => (s.legacy.oldSmiths ? 1.05 : 1);
 export const keepBookCost = (id: string): number => 2 * 3 ** ((RESEARCH_TIER[id] ?? 2) - 1);
 
@@ -134,6 +135,7 @@ const safeValue = (k: ItemId): number => { try { return itemValueSeconds(k); } c
 // ---------- Retiring ----------
 
 /** Legacy for each age opened, by the metal whose quest opened it: Bronze opens Iron (1), ... Adamantine opens Orichalcum (15). */
+export const MASTERWORK_LEGACY = 30;
 export const AGE_LEGACY: Record<string, number> = { bronze: 1, iron: 1, steel: 2, titanium: 3, cobalt: 6, mithril: 10, adamantine: 15, orichalcum: 20 };
 
 export function retireLock(s: GameState): string | null {
@@ -154,6 +156,7 @@ export function retire(s: GameState, now = Date.now()): GameState {
     retirements: s.legacy.retirements + 1,
     diariesCounted: s.diaries.length,
     achievementsCounted: Math.floor(s.achievements.length / 5),
+    masterworkPaid: s.legacy.masterworkPaid || s.trials.includes('lastSeam'),
   };
   next.achievements = [...s.achievements];
   next.secrets = [...s.secrets];

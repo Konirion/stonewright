@@ -60,6 +60,7 @@ const ICON: Partial<Record<ItemId, [string, string]>> = {
   ironwood: ['log', WOOD.iron], ironwoodPlanks: ['planks', WOOD.iron], trollFat: ['powder-bag', '#c8c070'],
   orichalcumOre: ['ore', METAL.orichalcum], orichalcumBar: ['metal-bar', METAL.orichalcum], sigils: ['cog', METAL.orichalcum],
   shark: ['tropical-fish', '#7a8a9a'], dragonroot: ['flamed-leaf', '#c0392b'], guardianCore: ['stone-sphere', METAL.orichalcum],
+  seamOre: ['ore', '#e6c46a'], heartstone: ['stone-sphere', '#e0603a'],
   grilledShark: ['fish-cooked', '#7a8a9a'], sharkMash: ['hot-meal', COOKED], sharkPie: ['pie-slice', COOKED], sharkCloudberry: ['fish-cooked', '#f0a040'],
 };
 

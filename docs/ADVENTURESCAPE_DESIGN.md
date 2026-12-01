@@ -331,19 +331,30 @@ The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds t
 **Magma crystals** work like bonemeal for the furnace: with the toggle on, a smelt that starts with the furnace cold sets one in the fire, and the next 16 smelting actions are 1.5× as fast. **The Ashen Steps outpost** costs 14,000 crowns, 80 yew planks, 60 plates, 60 springs and 100 firebricks at Construction 55, with a crew at 80 crowns a day; its building, the Bathhouse, pays 20 crowns a day a level toward the crew, and from level 3 you come back whole from every fighting trip on the Steps. **The Ashen Steps diary:** 500 adamantine ore, 100 crayfish, the Ash Wyrm, and seeing salamanders; its boon makes every smelt 2% faster.
 
 | 8 | Hollowcrown | Over the Gorge Bridge from the Ashen Steps (added 2026-11-29): old forest so tall the light barely reaches the ground. The ironwood stand (Woodcutting 70; an Adamantine axe is its axe, since level 70 has no metal), moss trolls (drop troll fat) and their boss Old Mossback. |
+| 10 | The Last Seam | Behind the relit Old Forge (added 2026-11-30): seam ore, seam crawlers (drop heartstones) and the Heart of the Mountain. See The Last Seam. |
 | 9 | Emberfall | Down the Old Way from Hollowcrown (added 2026-11-29): the ruined harbour city of the old smiths, under a smoking volcano on a dark sea. Orichalcum scrap in the ruined forge halls (Mining 80), sharks in the old harbour (Fishing 80, Orichalcum Harpoon: 1 bar and 6 rope), wild dragonroot when foraging, and ruin guardians (drop guardian cores) with their boss, the Last Warden. |
 
 **Orichalcum is salvaged, not mined from a seam (2026-11-29).** The old smiths of Emberfall worked it; what's left lies in their ruins, half-melted and full of slag. That's why a bar takes 1,200 scrap, 1,280 coal and 3.7 hours of smelting (the Tiers table): you're winning back old metal, not refining ore.
 
 **The Adamantine age has two areas** (level 70 has no metal). Its quest, *The Ashen Steps*: explore the Steps, mine 300 adamantine ore, forge an Adamantine pickaxe, build the Ashen Steps outpost, build the Gorge Bridge (now a step, not the age's project), chop 200 ironwood logs in Hollowcrown, build the Hollowcrown outpost, then **Clear the Old Way** (40,000 crowns, 40 adamantine bars, 80 plates, 120 ironwood planks, 120 firebricks; Smithing 70, Construction 65), which opens the Orichalcum age.
 
-**The Orichalcum age.** Its quest, *The Old Smiths*, is the last in this version: explore Emberfall for orichalcum, dig 500 scrap, forge an Orichalcum pickaxe, build the Emberfall outpost, then **Relight the Old Forge** (60,000 crowns, 8 orichalcum bars, 40 sigils, 20 guardian cores, 200 ironwood planks, 200 firebricks; Smithing 80, Construction 75). Sigils are Orichalcum's part. Gear takes a cut diamond a piece.
+**The Orichalcum age.** Its quest, *The Old Smiths*: explore Emberfall for orichalcum, dig 500 scrap, forge an Orichalcum pickaxe, build the Emberfall outpost, then **Relight the Old Forge** (60,000 crowns, 8 orichalcum bars, 40 sigils, 20 guardian cores, 200 ironwood planks, 200 firebricks; Smithing 80, Construction 75). Sigils are Orichalcum's part. Gear takes a cut diamond a piece. Relighting the forge opens the Last Seam.
 
 **Hollowcrown and Emberfall extras.** Troll fat works like magma crystals for the kitchen: with the toggle on, one keeps the next 10 cooks from burning. Ironwood planks are sawn at Construction 60 (0.26 a log). Dragonroot brews at Herblore 70. The Hollowcrown outpost (20,000 crowns, Construction 62) has the Woodsmen's Lodge, which from level 3 sends ironwood logs each Morning; the Emberfall outpost (30,000 crowns, Construction 72) has the Coal Wharf, which from level 3 sends 100 coal each Morning (50 more a level), for Orichalcum's coal. Diaries: Hollowcrown (400 ironwood, 100 ironwood planks, Old Mossback, chop ironwood in a warm rain; boon: planks 2% bigger) and Emberfall (1,000 scrap, 100 sharks, the Last Warden, dig during an ashfall; boon: Smithing XP 3% higher).
 
 **Tools past rung 7.** A tool's power uses its metal's rung (Orichalcum is tier 8 but rung 9: power 3.06), and a node needs the newest metal at or below its rung for full speed, so an Adamantine axe chops rung-8 ironwood at full speed.
 
-Reserved for later ages: the Last Seam (rung 10).
+## The Last Seam (built 2026-11-30)
+
+The last age, past Orichalcum (full plan: docs/PLAN_LAST_SEAM.md). Relighting the Old Forge opens **area 10, the Last Seam**: a sealed shaft behind the forge at Emberfall, where the old smiths dug their orichalcum. Rung 10 has no new metal.
+
+- **Seam ore (Mining 90):** orichalcum as ore, the only rung-10 node. It smelts into ordinary orichalcum bars at Smithing 90, **200 ore a bar instead of 1,200 scrap** (same coal and heats).
+- **Seam crawlers** (level 95, drop **heartstones**) and their boss, **the Heart of the Mountain**.
+- **Seam Camp outpost:** 45,000 crowns, 60 orichalcum bars, 80 sigils, 200 ironwood planks and 200 firebricks at Construction 85, with a crew at 200 crowns a day. Its building, **the Lift**, sends 40 seam ore up each Morning from level 3 (20 more a level).
+- **The Last Seam diary:** 1,000 seam ore, 10 heartstones, the Heart of the Mountain, and mining the seam during an ashfall. Boon: 3% faster learning in every skill.
+- **The quest, *The Last Seam*:** explore the shaft, mine 500 seam ore, build the Seam Camp, beat the Heart of the Mountain, then **forge the Masterwork**.
+- **The Masterwork (the ending):** needs every metal's gear set in the Trophy Hall, the Last Seam diary, Smithing 99, Construction 95 and Crafting 90. It costs 100,000 crowns, 50 bars of every metal, 25 each of cut diamonds, rubies and sapphires, 200 ironwood and 200 yew planks, and 25 heartstones. Finishing it gives the *Stonewright* achievement, a closing banner, and 30 Legacy toward the next retirement, paid once ever. The game keeps running afterwards.
+- Woodcutting, Fishing and Farming have no rung-10 resource: their top items carry them from 90 to 100.
 
 **Three bands (2026-11-29).** Areas 1 to 3 are **the valley**: home, on foot, short trips. Areas 4 and 5 are **the way out**, downriver to the sea: across the River Bridge to the Saltreach, then the Ferry to Bluewater Isle. Areas 6 and on are **the high country**, back up past Valley Head into the mountains, starting with Mistmere. The Cinder Pits became Valley Head (its coal seam keeps the name) and the Far Bank became the Saltreach, the river mouth, so an island past the reef makes sense.
 
@@ -495,8 +506,8 @@ Three stats run 1 to 99 on the same XP curve as skills, and you never train them
 
 | Stat | Gains XP from | Effect per level | At level 99 |
 |---|---|---|---|
-| Strength | 10% of every gathering action's XP, plus combat XP (all of it on Aggressive, 10% on other styles) | +0.5% pack capacity and +0.5% melee damage | about ×1.5 carry |
-| Agility | Each trip walked (5 actions' XP at the area's tier) | +0.5% chance per trip leg to find a shortcut that halves that leg | 49.5% chance, averaging −24.5% |
+| Strength | 10% of every gathering action's XP, plus combat XP (all of it on Aggressive, 10% on other styles) | about +0.51% pack capacity (+50% at 99 exactly, changed 2026-11-30) and +0.5% melee damage | ×1.5 carry |
+| Agility | Each trip walked (5 actions' XP at the area's tier) | about +0.5% chance per trip leg to find a shortcut that halves that leg (50% at 99 exactly, changed 2026-11-30) | 50% chance, averaging −25% |
 | Leadership | Hours your hirelings work, commissions and achievements | +0.1 points of hireling rate, and unlocks hireling slots 2 to 5 | +9.8 points |
 
 Gathering alone gets Strength to about level 86 by the time all four gathering skills reach 100 (a hand estimate, not simulated), and combat finishes it. Strength applies to the packs you carry. Hirelings have no levels, so they use Harnesses (a Workshop track) instead. Leadership's XP sources and slot gates are in Hirelings, Leadership and achievements.
@@ -1137,10 +1148,20 @@ Playing one job at a time, a gathering skill reaches level 100 in about 57 hours
 
 These numbers ignore hirelings, potions and the Inn, so real runs will be shorter. Pace is mainly set by the 80 actions per level constant and the base action times.
 
+## Planned: special orders (not built)
+
+Added 2026-11-30 as an idea for later. Now and then a posting brings a **special order** in place of one normal commission: a large amount of one good you've made before, for a large sum.
+
+- **Rare:** about 1 posting in 10 from the Market Hall on, never more than one on the board.
+- **Big but doable:** about 1.5 to 2.5 hours of work (normal commissions are 10 to 30 minutes), sized so you and your hirelings can make it from scratch.
+- **Time to make it:** it stays up for 7 in-game days (about 2 hours 20 minutes of real time), much longer than a normal order, and the board shows the days left.
+- **A small premium:** 1.5× the goods' value (normal orders pay 1.25×), so it's worth taking but not worth chasing over everything else.
+- **No penalty:** an order you don't fill simply lapses, like any other.
+
 ## Open questions
 
-- [ ] Is 926 hours for the ten non-combat skills (57 hours for a gathering skill) the right size? Lower the 80 actions per level to shorten it.
-- [ ] Should ascension keep camps, or reset them too?
+- [x] Is 926 hours for the ten non-combat skills (57 hours for a gathering skill) the right size? Decided 2026-11-30: yes, keep it.
+- [x] Should ascension keep camps, or reset them too? Decided 2026-11-30: retirement clears almost everything, camps included (as built). Only Legacy and what Legacy buys, diaries, secrets, achievements, trophies, masteries, the Strongroom and kept books carry over.
 - [x] Decimal bars or whole-bar batches when smelting? Decimal (slices), as the Smelting section describes.
 - [ ] Should hirelings auto-haul stash to the storehouse once you own a cart?
 - [ ] Whether levels 70 and 90 should ever get a new metal.

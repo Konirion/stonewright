@@ -54,9 +54,11 @@ export const ITEM_ORDER = new Map(Object.keys(ITEMS).map((k, i) => [k, i]));
 /** An item's tier: its gathering spot or crop, else the recipe that makes it (bars, parts, gear, planks, cut gems). */
 const ITEM_TIER = new Map((Object.keys(ITEMS) as ItemId[]).map((k) => [k,
   NODES.find((n) => n.item === k)?.rung ?? CROPS.find((c) => c.id === k)?.rung ?? RECIPES.find((r) => (r.outputs[k] ?? 0) > 0)?.rung ?? 0]));
-/** A cost's items, highest tier first (iron bars before bronze bars), then in the usual item order. */
+/** Fuel goes last, whatever its tier, so a bar reads ore first ("5 iron ore + 8 coal"). */
+const FUEL = new Set<ItemId>(['coal', 'charcoal']);
+/** A cost's items, highest tier first (iron bars before bronze bars), then in the usual item order; fuel last. */
 export const ordered = (c: Cost) => (Object.entries(c) as [ItemId, number][])
-  .sort(([a], [b]) => (ITEM_TIER.get(b) ?? 0) - (ITEM_TIER.get(a) ?? 0) || (ITEM_ORDER.get(a) ?? 0) - (ITEM_ORDER.get(b) ?? 0));
+  .sort(([a], [b]) => Number(FUEL.has(a)) - Number(FUEL.has(b)) || (ITEM_TIER.get(b) ?? 0) - (ITEM_TIER.get(a) ?? 0) || (ITEM_ORDER.get(a) ?? 0) - (ITEM_ORDER.get(b) ?? 0));
 export function costHtml(c: Cost): string {
   return ordered(c)
     .map(([k, v]) => `<span class="${have(state, k) + 1e-9 < v ? 'short' : ''}">${fmt(v, isBar(k) ? 2 : 0)} ${itemName(k, v)}</span>`)

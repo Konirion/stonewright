@@ -58,8 +58,9 @@ function render(): void {
   put('top-meta', renderTop());
   put('clock', renderClock());
   put('top-sub', renderTopSub());
-  if (!banner && state.trials.includes('orichalcum') && state.seenEnd !== 'orichalcum') {
-    setBanner('<div class="banner"><div><h3>You\'ve reached the last tier in this version</h3><p>The Old Forge burns again. The Last Seam, below Emberfall, comes in a later version. Everything keeps running: keep levelling, fill commissions, pave roads, and build up your crew, your outposts and the town.</p></div><button data-act="seenend">OK</button></div>');
+  // The ending: once, after the Masterwork is forged (the Last Seam's quest).
+  if (!banner && state.trials.includes('lastSeam') && state.seenEnd !== 'lastSeam') {
+    setBanner(`<div class="banner"><div><h3>You've finished Stonewright</h3><p>The Masterwork stands, and the old smiths' work is done. Everything keeps running: finish your levels, earn masteries, and start a new run whenever you like.</p></div><button data-act="seenend">OK</button></div>`);
   }
   put('update', updateReady ? '<div class="update-strip"><span>A new version is ready. Your progress is saved.</span><button data-act="reload" class="primary">Reload</button><button data-act="laterupdate">Later</button></div>' : '');
   put('banner', banner);
@@ -157,7 +158,7 @@ function act(a: string): void {
     case 'scale': ui.enchScale = !ui.enchScale; break;
     case 'bonemeal': state.useBonemeal = !state.useBonemeal; break;
     case 'fight': setJob(state, fightJob(Number(x))); break;
-    case 'seenend': state.seenEnd = 'orichalcum'; setBanner(''); break;
+    case 'seenend': state.seenEnd = 'lastSeam'; setBanner(''); break;
     case 'fat': state.useFat = !state.useFat; break;
     case 'crystals': state.useCrystals = !state.useCrystals; break;
     case 'coalfuel': state.coalFuel = !state.coalFuel; break;

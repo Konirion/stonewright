@@ -21,7 +21,8 @@ export const AREAS: AreaDef[] = [
   { rung: 7, name: 'The Ashen Steps', short: 'Ashen Steps', place: 'on the Ashen Steps' },
   { rung: 8, name: 'Hollowcrown', short: 'Hollowcrown', place: 'in Hollowcrown' },
   { rung: 9, name: 'Emberfall', short: 'Emberfall', place: 'at Emberfall' },
-  // Reserved: the Last Seam (rung 10).
+  // The last age (plan: docs/PLAN_LAST_SEAM.md): the shaft behind the Old Forge at Emberfall.
+  { rung: 10, name: 'The Last Seam', short: 'Last Seam', place: 'in the Last Seam' },
 ];
 export const areaName = (rung: number): string => AREAS.find((a) => a.rung === rung)?.name ?? `Area ${rung}`;
 export const areaPlace = (rung: number): string => AREAS.find((a) => a.rung === rung)?.place ?? `in area ${rung}`;
@@ -52,6 +53,7 @@ export const DISCOVERIES: Record<number, Discovery[]> = {
   8: [{ id: 'ironwood', label: 'an ironwood stand' }, { id: 'enemy:8', label: 'moss trolls under the roots' }],
   9: [{ id: 'orichalcumOre', label: 'orichalcum scrap in the ruined forge halls' }, { id: 'shark', label: 'sharks in the old harbour' }, { id: 'enemy:9', label: 'guardians on watch in the ruins' }],
   7: [{ id: 'adamantineOre', label: 'an adamantine seam in the obsidian' }, { id: 'cinderSeam', label: 'a cinder seam of hot black coal' }, { id: 'crayfish', label: 'crayfish in the hot springs' }, { id: 'enemy:7', label: 'magma elementals at the vents' }],
+  10: [{ id: 'seamOre', label: 'the seam the old smiths never finished' }, { id: 'enemy:10', label: 'something moving in the deep shaft' }],
   6: [{ id: 'mithrilOre', label: 'a pale mithril lode above the lake' }, { id: 'lakeChar', label: 'char rising in the lake' }, { id: 'yew', label: 'a yew wood on the far shore' }, { id: 'enemy:6', label: 'fell bear tracks' }],
 };
 export const ALL_DISCOVERIES: string[] = Object.values(DISCOVERIES).flat().map((d) => d.id);
@@ -74,6 +76,7 @@ function reachable(s: GameState, area: number, d: Discovery): boolean {
   if (area === 7 && !s.projects.includes('ashRoad')) return false;
   if (area === 8 && !s.projects.includes('gorgeBridge')) return false;
   if (area === 9 && !s.projects.includes('oldWay')) return false;
+  if (area === 10 && !s.projects.includes('oldForge')) return false;
   if (d.id === 'crossing') return s.trials.includes('iron'); // the Steel age: the bridge is its project
   if (d.id === 'island') return s.trials.includes('steel'); // the Titanium age: the ferry is its project
   if (d.id.startsWith('enemy:')) return canFight(s) && (area <= 2 || !!s.buildings.yard);
@@ -91,7 +94,7 @@ export const canFind = (s: GameState, id: string): boolean => {
 /** Further areas open once you've found something of your own in the one before (copper and tin, in Kettle Hollow). */
 const openedFrom = (s: GameState, area: number): boolean =>
   // Mistmere is reached over the High Pass from the valley head, not from the isle: the pass is what opens it.
-  area === 6 ? s.projects.includes('highPass') : area === 7 ? s.projects.includes('ashRoad') : area === 8 ? s.projects.includes('gorgeBridge') : area === 9 ? s.projects.includes('oldWay')
+  area === 6 ? s.projects.includes('highPass') : area === 7 ? s.projects.includes('ashRoad') : area === 8 ? s.projects.includes('gorgeBridge') : area === 9 ? s.projects.includes('oldWay') : area === 10 ? s.projects.includes('oldForge')
     : (DISCOVERIES[area - 1] ?? []).some((d) => !STARTING_DISCOVERIES.includes(d.id) && discovered(s, d.id));
 /** What exploring this area could find next, or null. */
 export function nextDiscovery(s: GameState, area: number): Discovery | null {
@@ -102,6 +105,7 @@ export function exploreLock(s: GameState, area: number): string | null {
   if (area === 7 && !s.projects.includes('ashRoad')) return 'Needs the Ash Road';
   if (area === 8 && !s.projects.includes('gorgeBridge')) return 'Needs the gorge bridge';
   if (area === 9 && !s.projects.includes('oldWay')) return 'Needs the Old Way cleared';
+  if (area === 10 && !s.projects.includes('oldForge')) return 'Needs the Old Forge relit';
   if (area > 1 && !openedFrom(s, area)) return 'Explore closer to home first';
   if (area === 5 && !s.projects.includes('ferry')) return 'Needs the island ferry';
   if (!nextDiscovery(s, area) && area === 4 && !s.projects.includes('bridge')) return 'Build the river bridge to explore further';

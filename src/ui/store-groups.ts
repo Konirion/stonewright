@@ -17,6 +17,7 @@ export const STORE_GROUPS: StoreGroup[] = [
       ...METALS.map((m) => (m.id === 'steel' ? chain('Steel', m.bar) : chain(m.name, m.ore, m.bar))),
       chain('Silver', 'silverOre', 'silverBar'),
       chain('Gold', 'goldOre', 'goldBar'),
+      tiles(['seamOre'], 'The Last Seam'),
     ],
   },
   {
@@ -76,7 +77,7 @@ export const STORE_GROUPS: StoreGroup[] = [
     id: 'spoils', name: 'Spoils', icon: 'skAttack',
     rows: [
       chain('Hides', 'boarHide', 'leather'),
-      tiles(['bones', 'bearPelt', 'wolfFang', 'goblinEar', 'lurkerScale', 'trollFat', 'magmaCrystal', 'guardianCore']),
+      tiles(['bones', 'bearPelt', 'wolfFang', 'goblinEar', 'lurkerScale', 'trollFat', 'magmaCrystal', 'guardianCore', 'heartstone']),
     ],
   },
 ];

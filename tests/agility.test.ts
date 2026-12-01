@@ -7,12 +7,12 @@ import { ALL_DISCOVERIES } from '../src/core/explore';
 const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
 
 describe('Agility and shortcuts', () => {
-  it('shortcut chance is 0.5% per Agility level (49.5% at 99), and a shortcut halves the leg', () => {
+  it('shortcut chance is about 0.5% per Agility level (50% at 99), and a shortcut halves the leg', () => {
     const s = newGame(0);
-    expect(shortcutChance(s)).toBeCloseTo(0.005, 9);
+    expect(shortcutChance(s)).toBeCloseTo(0.5 / 99, 9);
     s.agility = 1e9;
     expect(agilityLevel(s)).toBe(99);
-    expect(shortcutChance(s)).toBeCloseTo(0.495, 9);
+    expect(shortcutChance(s)).toBeCloseTo(0.5, 9);
     const leg = { kind: 'gather' as const, node: 'stone', phase: 'out' as const, t: 0 };
     expect(stepDuration(s, { ...leg, short: true })).toBeCloseTo(stepDuration(s, { ...leg, short: false }) / 2, 9);
   });
@@ -25,7 +25,7 @@ describe('Agility and shortcuts', () => {
     expect(s.agility).toBeCloseTo(5 * xpPerAction(1), 9);
   });
 
-  it('on average, Agility 99 cuts walking by about a quarter (the doc: −24.5%)', () => {
+  it('on average, Agility 99 cuts walking by about a quarter (the doc: −25%)', () => {
     const s = newGame(0);
     s.agility = xpForLevel(99);
     s.storehouse.ore = 40;

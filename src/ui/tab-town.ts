@@ -2,13 +2,13 @@
 import { choice } from './choice';
 import { ic, gi } from './icons';
 import { OUTPOSTS, PELT_MAX, PELT_STEP, buildingCost, buildingLevel, buildingLock as outpostBuildingLock, crewOffset, haulRate, outpostLevel, outpostLock, outpostStock, outpostUpgradeCost, outpostVisible, peltCost, peltLevel, peltLock, upgradeLock, upkeepFor } from '../core/outposts';
-import { roadCost, INN_MAX_SLOT_LEVELS, ITEMS, itemName, TROPHY_CROWNS, innCost, METALS, ItemId } from '../core/data';
+import { roadCost, INN_MAX_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, innCost, METALS, ItemId } from '../core/data';
 import { canAfford, have } from '../core/engine';
-import { roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, trophyLock, calendar, deliverLock, innLock, offlineLimit, secondsToRefresh, toggleSell } from '../core/town';
+import { roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, refreshIndex, REFRESH_S, trophyLock, calendar, deliverLock, innLock, offlineLimit, secondsToRefresh, toggleSell } from '../core/town';
 
 import { areaPlace } from '../core/explore';
 import { hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
-import { btn, costHtml, dur, fmt, section } from './helpers';
+import { hrs, btn, costHtml, dur, fmt, section } from './helpers';
 import { nc, nt, townProjects } from './reveals';
 import { state } from './store';
 /** Lining an outpost's tents with fell bear pelts: shown once you've had a pelt. */
@@ -45,8 +45,11 @@ export function renderCommissions(): string {
       // Two lines: what's wanted, then how many you have and when it comes down; the pay sits in its own column
       // beside Deliver, so the board reads straight down.
       const n = have(state, c.item);
-      const until = c.rush ? '<span class="badge">Rush</span> until evening' : `until ${commissionUntil(state, c)}`;
-      return `<div class="row comm${c.rush ? ' rush' : ''}"><div class="comm-main"><div class="name">${ic(c.item)} ${c.qty} ${itemName(c.item, c.qty).toLowerCase()}</div>
+      // Real time left until it comes down, short ("25 min left"); the posting it ends at is in the tooltip.
+      const end = (c.until ?? refreshIndex(state.time) + 1) * REFRESH_S;
+      const left = `<span title="Up until ${c.rush ? 'evening' : commissionUntil(state, c)}">${hrs(Math.max(0, end - state.time))} left</span>`;
+      const until = c.rush ? `<span class="badge">Rush</span> ${left}` : left;
+      return `<div class="row comm${c.rush ? ' rush' : ''}"><div class="comm-main"><div class="name">${ic(c.item)} ${c.qty} ${shortItemName(c.item, c.qty).toLowerCase()}</div>
         <div class="meta"><span class="${n >= c.qty ? 'good' : ''}">${fmt(n)} of ${c.qty}</span> · ${until}</div></div>
         <div class="comm-side"><span class="comm-pay">${gi('crown')} ${fmt(c.reward)}</span>${btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock })}</div></div>`;
     }).join('')

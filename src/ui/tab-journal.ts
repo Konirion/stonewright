@@ -22,7 +22,7 @@ export function renderJournal(): string {
   const q = currentQuest(state);
   const quest = q
     ? `<div class="row active"><div><div class="name">${gi('quest')} ${q.name}</div><div class="meta">${q.intro}</div>${q.steps.map(stepRow).join('')}
-        <div class="meta">${METALS[METALS.findIndex((m) => m.id === q.metal) + 1] ? `Finishing it unlocks ${METALS[METALS.findIndex((m) => m.id === q.metal) + 1].name}.` : 'This is the last quest in this version.'}</div></div></div>`
+        <div class="meta">${q.metal === 'lastSeam' ? 'The last quest. Finishing it is the end of the story.' : q.metal === 'orichalcum' ? 'Finishing it opens the Last Seam.' : `Finishing it unlocks ${METALS[METALS.findIndex((m) => m.id === q.metal) + 1].name}.`}</div></div></div>`
     : '<p class="hint">Every quest in this version is done.</p>';
   const finished = QUESTS.filter((x) => questDone(state, x));
   const done = finished.length ? section('quests-done', `Completed quests (${finished.length})`, finished.map((x) => `<div class="row done"><div><div class="name">${gi('quest')} ${x.name}</div><div class="meta">${x.outro}</div></div><span class="good">Done</span></div>`).join(''), false) : '';

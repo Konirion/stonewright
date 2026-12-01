@@ -56,6 +56,12 @@ export const OUTPOSTS: OutpostDef[] = [
     requires: 'oldWay', upkeep: 150, haulPerHour: 300, levelItems: { ironwoodPlanks: 20, plates: 20 },
     building: { name: 'The Coal Wharf', desc: 'Colliers bring coal round by sea and pay to unload at the old wharf.', perLevel: 40, crowns: 4000, items: { ironwoodPlanks: 15, plates: 15 }, construction: 72,
       extra: 'From level 3, the colliers leave coal for you each morning.' } },
+  // The Last Seam (plan: docs/PLAN_LAST_SEAM.md): a camp at the top of the shaft behind the Old Forge.
+  { area: 10, name: 'Seam Camp', desc: 'Tents and a winch at the top of the shaft behind the Old Forge.',
+    crowns: 45000, items: { orichalcumBar: 60, sigils: 80, ironwoodPlanks: 200, firebricks: 200 }, construction: 85,
+    requires: 'oldForge', upkeep: 200, haulPerHour: 300, levelItems: { ironwoodPlanks: 25, sigils: 15 },
+    building: { name: 'The Lift', desc: 'A cage on a chain up the shaft. Miners from Emberfall pay to ride it.', perLevel: 55, crowns: 6000, items: { ironwoodPlanks: 20, sigils: 15 }, construction: 85,
+      extra: 'From level 3, the Lift brings some seam ore up each morning.' } },
 ];
 
 export const outpostDef = (area: number): OutpostDef | undefined => OUTPOSTS.find((o) => o.area === area);
@@ -251,6 +257,7 @@ export function payOutposts(s: GameState, roll: () => number = Math.random): voi
   smokeFinds(s);
   morningDelivery(s, 8, 'ironwood', (lv) => 6 + 3 * (lv - 3));
   morningDelivery(s, 9, 'coal', (lv) => 100 + 50 * (lv - 3));
+  morningDelivery(s, 10, 'seamOre', (lv) => 40 + 20 * (lv - 3));
 }
 /** The Woodsmen's Lodge and the Coal Wharf from level 3: a delivery each morning, as the Storehouse has room. */
 function morningDelivery(s: GameState, area: number, item: ItemId, amount: (lv: number) => number): void {

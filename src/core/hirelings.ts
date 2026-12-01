@@ -21,10 +21,12 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'regularSupplier', name: 'Regular Supplier', desc: 'Deliver 25 commissions', xp: 300, progress: (s) => [s.stats.commissions, 25] },
   { id: 'trustedName', name: 'Trusted Name', desc: 'Deliver 250 commissions', xp: 3000, progress: (s) => [s.stats.commissions, 250] },
   ...METALS.map((m) => ({
-    // The last metal in this version has no next age: its achievement is for finishing its quest.
+    // The last metal has no next age: its achievement is for finishing its quest.
     id: `trial-${m.id}`, name: METALS[METALS.indexOf(m) + 1] ? `${METALS[METALS.indexOf(m) + 1].name} age` : 'The Old Forge', desc: METALS[METALS.indexOf(m) + 1] ? `Open the ${METALS[METALS.indexOf(m) + 1].name} age` : `Finish the ${m.name} quest`, xp: 100 * 2 ** (m.rung - 1),
     progress: (s: GameState): [number, number] => [s.trials.includes(m.id) ? 1 : 0, 1],
   })),
+  // The ending (plan: The Last Seam).
+  { id: 'stonewright', name: 'Stonewright', desc: 'Forge the Masterwork', xp: 100000, progress: (s) => [s.trials.includes('lastSeam') ? 1 : 0, 1] },
   { id: 'builder', name: 'Builder', desc: 'Build the Inn', xp: 50, progress: (s) => [Math.min(1, s.inn), 1] },
   { id: 'sawyer', name: 'Sawyer', desc: 'Saw 1,000 planks', xp: 200, progress: (s) => [s.stats.planks, 1000] },
   { id: 'longHaul', name: 'Long Haul', desc: 'Walk 1,000 trips', xp: 300, progress: (s) => [s.stats.trips, 1000] },
