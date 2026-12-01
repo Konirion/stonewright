@@ -356,18 +356,26 @@ export function deposit(s: GameState, w: Worker, rules: WorkerRules, area?: numb
   let lost = 0;
   let drawn = 0;
   const left: ItemId[] = [];
+  const keep: Partial<Record<ItemId, number>> = {};
+  // You, gathering this item with no altar to take the overflow: what doesn't fit stays in your pack for later
+  // instead of being left on the ground.
+  const gathering = rules.player && w.job?.kind === 'gather' && w.job.then === undefined ? nodeById(w.job.node).item : null; // not when the job ends here
+  const altarOn = !!altarReady(s);
   for (const [k, v] of Object.entries(w.pack) as [ItemId, number][]) {
     const cap = itemCap(s, k) ?? Infinity;
     const next = have(s, k) + v;
     if (next > cap) {
-      const l = overflow(s, k, next - cap);
-      lost += l;
-      drawn += next - cap - l;
-      if (l >= 1) left.push(k);
+      if (k === gathering && !(altarOn && rawRung(k) >= 1 && rawRung(k) <= magicTier(s))) keep[k] = next - cap;
+      else {
+        const l = overflow(s, k, next - cap);
+        lost += l;
+        drawn += next - cap - l;
+        if (l >= 1) left.push(k);
+      }
     }
     s.bank[k] = Math.min(cap, next);
   }
-  w.pack = {};
+  w.pack = keep;
   if (rules.player) s.stats.trips += 1;
   if (lost >= 1) {
     s.lostToCap += lost;
@@ -656,20 +664,21 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
           addXp(s, n.skill, xpPerAction(n.rung) * extra);
           addStrength(s, 0.1 * xpPerAction(n.rung) * extra); // Strength: 10% of every gathering action's XP
         }
-        // Room at home for less than a full pack: once the pack holds all that room (if it's at least half a pack),
-        // take it home rather than carry more than fits.
+        // Some room at home, but less than a full pack: once the pack holds all of it, take it home and fill the
+        // Storehouse rather than carry more than fits.
         const room = rules.player ? (itemCap(s, n.item) ?? Infinity) - have(s, n.item) : Infinity;
         const altarTakes = !!altarReady(s) && rawRung(n.item) >= 1 && rawRung(n.item) <= magicTier(s);
-        if (rules.player && !altarTakes && !j.dropping && room >= rules.carry / 2 && (w.pack[n.item] ?? 0) >= room - 1e-9 && packCount(w) < rules.carry) {
+        const mine = w.pack[n.item] ?? 0;
+        if (rules.player && !altarTakes && !j.dropping && room > 1e-9 && mine >= room - 1e-9 && packCount(w) < rules.carry) {
           j.phase = 'back'; j.short = undefined;
         } else if (packCount(w) >= rules.carry) {
-          // Pack full but no room at home for it (and the overflow altar can't take it): you keep the pack, keep
-          // working and drop what you gather, and head home once a hireling has used enough that the pack fits.
-          const fits = !rules.player || altarTakes || (w.pack[n.item] ?? 0) <= room + 1e-9;
+          // Pack full. Any room at home: go and fill it. None (and the overflow altar can't take it): keep the pack,
+          // keep working and drop what you gather, and head home once a hireling has used half a pack's worth.
+          const fits = !rules.player || altarTakes || (j.dropping ? room >= mine / 2 - 1e-9 : room > 1e-9);
           if (fits) { j.phase = 'back'; j.short = undefined; j.dropping = undefined; }
           else if (!j.dropping) {
             j.dropping = true;
-            hint(s, `No room at home for a pack of ${ITEMS[n.item].name.toLowerCase()}: dropping as you go until there's room.`);
+            log(s, fullKeepGoing(n));
           }
         }
       } else {
@@ -870,6 +879,12 @@ function stockUp(s: GameState, items: ItemId[]): Step | null {
     .sort((a, b) => share(a) - share(b))[0];
   const n = k ? bestNode(s, k) : null;
   return n ? gatherStep(n) : null;
+}
+
+/** Your Storehouse filled while you gather: you carry on and drop the rest (the log line and the away alert). */
+export function fullKeepGoing(n: NodeDef): string {
+  const [verb, what] = n.skill === 'mining' ? ['mining', 'mine'] : n.skill === 'fishing' ? ['fishing', 'catch'] : ['chopping', 'cut'];
+  return `Storehouse full of ${ITEMS[n.item].name.toLowerCase()}: you keep ${verb} and drop what you ${what}.`;
 }
 
 /** Run a chained hireling for dt seconds of their own time, switching steps as each one finishes. */

@@ -4,12 +4,13 @@ import { gi, ic } from './icons';
 import type { GameState } from '../core/state';
 import { jobRunway, type Runway } from '../core/forecast';
 import { outpostAt } from '../core/outposts';
-import { HANDCART, ENCHANT_TARGETS, BUFFS, BuffId, RINGS, BUILDINGS, Cost, ITEMS, itemName, ItemId, PACKS, SKILLS } from '../core/data';
-import { youHaveCart, gatherTime, gatherYield, have, tripFor, level, nodeById, packCapacity, packCount, recipeById } from '../core/engine';
+import { ENCHANT_TARGETS, BUILDINGS, Cost, ITEMS, itemName, ItemId, SKILLS } from '../core/data';
+import { gatherTime, gatherYield, have, tripFor, level, nodeById, packCapacity, packCount, recipeById } from '../core/engine';
 import { calendar, catchUp, itemValueSeconds, offlineLimit } from '../core/town';
-import { EVENTS, SEASON_TEXT, eventOn, researched, season } from '../core/journal';
+import { SEASON_TEXT, researched, season } from '../core/journal';
 import { areaPlace, areaTo, discovered, exploredCount, foraging } from '../core/explore';
 import { canFight, foeOf, enemyByArea, foodIn, maxHp } from '../core/combat';
+import { activeEffects } from './effects';
 import { PHASE_ICON, POOL_ROWS, btn, dur, fmt, hrs, ordered } from './helpers';
 
 import { POOL_NAMES, setBanner, state, ui } from './store';
@@ -94,15 +95,22 @@ export function awaySummary(before: { crowns: number; altar: number; bank: Parti
 }
 // ---------- Panels ----------
 
+/**
+ * The header's chips: crowns, then what's affecting you (potion buffs, your ring, the town's event). Each effect
+ * chip opens the Active effects sheet; on phones they fold into one chip so the header stays one row.
+ */
 export function renderTop(): string {
-  const total = SKILLS.reduce((a, s) => a + level(state, s.id), 0);
-  const crowns = state.board.unlocked ? ` · <span class="crowns">${gi('crown')} ${fmt(state.crowns)} crowns</span>` : '';
-  const ring = state.ringOn ? ` · ${gi('ring')} ${RINGS.find((r) => r.id === state.ringOn)!.name}${state.rings[state.ringOn]?.plus ? ` +${state.rings[state.ringOn]!.plus}` : ''}` : '';
-  const on = (Object.keys(state.buffs) as BuffId[]);
-  const buffs = on.length ? ` · ${gi('potion')} ${on.map((b) => `${BUFFS.find((x) => x.id === b)!.name} ${'I II III IV V'.split(' ')[state.buffs[b]!]}`).join(', ')} (${fmt(have(state, 'doses'))} doses)` : '';
-  const carrier = youHaveCart(state) ? HANDCART.name : PACKS.find((p) => p.id === state.packId)!.name;
-  const ev = state.event && eventOn(state, state.event.id) ? ` · ${EVENTS.find((e) => e.id === state.event!.id)?.label ?? ''}` : '';
-  return `Total level ${total} · Carry ${packCapacity(state)} (${carrier})${crowns}${ring}${buffs}${ev}`;
+  const crowns = state.board.unlocked ? `<span class="chip crowns" title="${fmt(state.crowns)} crowns">${gi('crown')} ${fmt(state.crowns)}</span>` : '';
+  const fx = activeEffects();
+  const parts = [
+    fx.buffs.length ? `${gi('potion')} ${fx.buffs.join(', ')}` : '',
+    fx.ring ? `${gi('ring')} ${fx.ring}` : '',
+    fx.event ? `${gi('tabTown')} ${fx.event}` : '',
+  ].filter(Boolean);
+  const n = fx.buffs.length + (fx.ring ? 1 : 0) + (fx.event ? 1 : 0);
+  const chips = parts.map((p) => `<button class="chip fx-chip" data-act="effects">${p}</button>`).join('');
+  const fold = n ? `<button class="chip fx-fold" data-act="effects" aria-label="${n} active effect${n > 1 ? 's' : ''}">${gi('sparkle')} ${n}</button>` : '';
+  return `${crowns}${chips}${fold}`;
 }
 
 export function jobTitle(): { title: string; phase: string } {
@@ -225,7 +233,7 @@ export function renderJob(): string {
 export function renderClock(): string {
   const c = calendar(state.time);
   return `<span class="clock-icon" aria-hidden="true">${PHASE_ICON[c.phase]}</span>
-    <span class="clock-text" title="${researched(state, 'almanac') ? `${season(state)}: ${SEASON_TEXT[season(state)]}` : ''}"><strong>${c.phase}</strong><small>Day ${c.day}${researched(state, 'almanac') ? ` · ${season(state)}` : ''} · Year ${c.year}</small></span>
+    <span class="clock-text" title="Day ${c.day}, year ${c.year}${researched(state, 'almanac') ? ` · ${season(state)}: ${SEASON_TEXT[season(state)]}` : ''}"><strong>${c.phase}</strong><small>Day ${c.day}<span class="yr">${researched(state, 'almanac') ? ` · ${season(state)}` : ''} · Year ${c.year}</span></small></span>
     <span class="clock-dial" aria-hidden="true"><i data-dayhand></i></span>`;
 }
 

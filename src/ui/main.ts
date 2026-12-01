@@ -1,5 +1,6 @@
 import './style.css';
 import { openHelp, renderHelp } from './help';
+import { openEffects, renderEffects } from './effects';
 import { installIconSprite, ICON_CREDITS } from './icons';
 import { openChoice, pickChoice, renderChoice } from './choice';
 import { pushSupported, notifyOn, enableNotify, disableNotify, loadPush, scheduleAway } from './push';
@@ -26,8 +27,8 @@ import { renderActions, renderBank, renderLog, renderMobileNav } from './tab-sto
 offlineCatchUp();
 autoEquip(state); // saves from before gear went on by itself
 
-window.addEventListener('popstate', () => { if (ui.picker || ui.skillSheet || ui.myPicker || ui.choice || ui.help) { closePicker(true); render(); } });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (ui.picker || ui.skillSheet || ui.myPicker || ui.choice || ui.help)) { closePicker(); render(); } });
+window.addEventListener('popstate', () => { if (ui.picker || ui.skillSheet || ui.myPicker || ui.choice || ui.help || ui.effects) { closePicker(true); render(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (ui.picker || ui.skillSheet || ui.myPicker || ui.choice || ui.help || ui.effects)) { closePicker(); render(); } });
 
 // ---------- Render loop ----------
 
@@ -55,7 +56,7 @@ const SCROLLERS = '.sheet-list, .sheet-tabs, .skill-chips, .tabs, .log';
 function render(): void {
   refreshNew();
   put('top-meta', renderTop());
-  put('menu', ui.menuOpen ? `<div class="menu-pop" role="menu"><button data-act="export">Export save</button><button data-act="import">Import save</button><button data-act="fx">${fxOn() ? 'Turn off XP numbers' : 'Turn on XP numbers'}</button>${pushSupported() ? `<button data-act="notify">${notifyOn() ? 'Turn off away alerts' : 'Alert me while away…'}</button>` : ''}<button data-act="reset" class="danger">Reset game…</button><p class="credits">Material icons by ${ICON_CREDITS.join(', ')} from <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, recoloured.</p></div>` : '');
+  put('menu', ui.menuOpen ? `<div class="menu-pop" role="menu"><button data-act="export">Export save</button><button data-act="import">Import save</button><button data-act="fx">${fxOn() ? 'Turn off XP numbers' : 'Turn on XP numbers'}</button>${pushSupported() ? `<button data-act="notify">${notifyOn() ? 'Turn off away alerts' : 'Alert me while away…'}</button>` : ''}<button data-act="reset" class="danger">Reset game…</button><p class="credits">Stonewright v${__APP_VERSION__}</p><p class="credits">Material icons by ${ICON_CREDITS.join(', ')} from <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, recoloured.</p></div>` : '');
   put('clock', renderClock());
   if (!banner && state.trials.includes('orichalcum') && state.seenEnd !== 'orichalcum') {
     setBanner('<div class="banner"><div><h3>You\'ve reached the last tier in this version</h3><p>The Old Forge burns again. The Last Seam, below Emberfall, comes in a later version. Everything keeps running: keep levelling, fill commissions, pave roads, and build up your crew, your outposts and the town.</p></div><button data-act="seenend">OK</button></div>');
@@ -69,7 +70,7 @@ function render(): void {
   put('log', renderLog());
   put('mnav', renderMobileNav());
   put('mtop', renderMobileTop());
-  put('picker', renderPicker() || renderSkillSheet() || renderMyPicker() || renderChoice() || renderHelp());
+  put('picker', renderPicker() || renderSkillSheet() || renderMyPicker() || renderChoice() || renderHelp() || renderEffects());
   document.body.dataset.mtab = ui.mobileStore ? 'store' : ui.actionsTab === 'journal' ? 'more' : ui.actionsTab;
   // Continuous bars are set directly so the panels above only rebuild on real changes.
   document.querySelectorAll<HTMLElement>('[data-str]').forEach((el) => { el.style.width = `${levelProgress(state.strength) * 100}%`; });
@@ -172,6 +173,7 @@ function act(a: string): void {
       break;
     case 'pickclose': closePicker(); break;
     case 'help': openHelp(); break;
+    case 'effects': openEffects(); break;
     case 'helpgo': { closePicker(); const rest = a.slice('helpgo:'.length); if (rest === 'mypick') openMyPicker(); else { const [c2, x2] = rest.split(':'); if (c2 === 'atab') { ui.actionsTab = x2; ui.mobileStore = false; } else if (c2 === 'skill') { ui.explorePage = false; ui.skill = x2 as SkillId; ui.actionsTab = 'work'; ui.mobileStore = false; } } break; }
     case 'mypick': openMyPicker(); break;
     case 'choose': openChoice(a.slice('choose:'.length)); break;

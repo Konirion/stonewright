@@ -58,6 +58,7 @@ describe('Commission board', () => {
 
     const c = s.board.list[0];
     s.bank.bronzeHelm = c.qty;
+    s.event = null; // a fair day (random, about 1 day in 10) would add 15%
     expect(deliver(s, c.id)).toBeNull();
     expect(s.crowns).toBe(c.reward);
     expect(s.board.list).toHaveLength(0); // the one (merged) order is filled

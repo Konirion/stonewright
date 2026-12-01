@@ -39,4 +39,6 @@ export const ui = {
   choice: null as string | null,
   /** The What now? sheet is open. */
   help: false,
+  /** The Active effects sheet (buffs, ring, town event) is open. */
+  effects: false,
 };

@@ -3,7 +3,7 @@
 // The UI sends these times to the push server when the game goes into the background.
 import { researchAmount } from './journal';
 import { ITEMS, type ItemId } from './data';
-import { bedReadyAt, have, itemCap, nodeById, recipeById } from './engine';
+import { bedReadyAt, fullKeepGoing, have, itemCap, nodeById, recipeById } from './engine';
 import { deserialize, serialize, type GameState } from './state';
 import { advance, offlineLimit } from './town';
 import { foraging } from './explore';
@@ -76,7 +76,9 @@ export function forecast(state: GameState, now: number): AwayNote[] {
     for (const id of items) {
       if (full.has(id) || !isFull(id)) continue;
       full.add(id);
-      notes.push({ at, title: 'Storehouse full', body: `No room for more ${ITEMS[id].name.toLowerCase()} (${Math.floor(have(s, id))}/${itemCap(s, id)}).`, tag: `full-${id}` });
+      // What you're gathering yourself: say you carry on (dropping the rest) rather than just that it's full.
+      const mine = s.job?.kind === 'gather' && !s.dropMode && nodeById(s.job.node).item === id ? nodeById(s.job.node) : null;
+      notes.push({ at, title: 'Storehouse full', body: mine ? fullKeepGoing(mine) : `No room for more ${ITEMS[id].name.toLowerCase()} (${Math.floor(have(s, id))}/${itemCap(s, id)}).`, tag: `full-${id}` });
     }
     for (const h of s.hirelings) {
       const why = stopReason(s, h);

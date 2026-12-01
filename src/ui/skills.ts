@@ -48,7 +48,7 @@ export function renderSkills(): string {
       <div class="bar"><i ${barData(id)}></i></div></button>`;
   };
   const groups = GROUPS.map(([h, ids]) => { const r = ids.filter(listed).map(row).join(''); return r ? `<div class="sk-group">${h}</div>${r}` : ''; }).join('');
-  return `<h2>Skills</h2><div class="list">${groups}${waiting()}</div>`;
+  return `<h2>Skills <small class="total-lv">Total level ${totalLevel()}</small></h2><div class="list">${groups}${waiting()}</div>`;
 }
 
 // What your work trains and how fast: your job, plus your crew (they train Leadership). Worked out like the
@@ -146,13 +146,16 @@ export function skillHead(sk: SkillId | AttrId): string {
 }
 
 /** Phones: every skill you've unlocked in a 2-wide grid under the same group headings, each with a bar to its next level. */
+/** Every skill's level added up (shown beside the Skills heading). */
+const totalLevel = (): number => SKILLS.reduce((a, s) => a + level(state, s.id), 0);
+
 export function renderSkillGrid(): string {
   const cell = (id: SkillId | AttrId) => {
     const quiet = untrained(id);
     const t = trainingFor(id);
     return `<button class="sg-cell${quiet ? ' untrained' : ''}" data-act="${rowAct(id)}"><span class="sg-name">${skIcon(id)}<span>${nameOf(id)}</span>${rowNew(id)}</span><span class="sg-lv">${lvOf(id)}</span><span class="bar"><i ${barData(id)}></i></span>${quiet ? '' : `<span class="sg-pct">${pct(id)}${t ? ` · ${hrs(t)}` : ''}</span>`}</button>`;
   };
-  return GROUPS.map(([h, ids]) => { const c = ids.filter(listed).map(cell).join(''); return c ? `<div class="sk-group">${h}</div><div class="skill-grid">${c}</div>` : ''; }).join('') + waiting();
+  return `<div class="total-lv sg-total">Total level ${totalLevel()}</div>` + GROUPS.map(([h, ids]) => { const c = ids.filter(listed).map(cell).join(''); return c ? `<div class="sk-group">${h}</div><div class="skill-grid">${c}</div>` : ''; }).join('') + waiting();
 }
 
 /** Phones only: the skills you've discovered as a swipeable row of chips at the top of Work. */

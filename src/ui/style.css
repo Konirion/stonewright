@@ -571,3 +571,31 @@ body.sheet-open { overflow: hidden; }
 /* The Next line is a button that opens What now? (job.ts). */
 button.next-goal { display: block; width: 100%; text-align: left; font: inherit; font-size: 13px; color: var(--ink); border: 0; border-left: 3px solid var(--accent); border-radius: 0; cursor: pointer; }
 button.next-goal:hover { background: var(--panel); }
+
+/* Header (job.ts renderTop): crowns and effect chips. The version lives in the menu. */
+.ver { display: none; }
+.top-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 12px; font-size: 13px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); min-height: 0; white-space: nowrap; }
+.chip .gi { width: 15px; height: 15px; }
+.chip.crowns { color: var(--accent); font-weight: 600; background: transparent; border-color: transparent; padding-left: 0; }
+button.chip { cursor: pointer; }
+.fx-fold { display: none; }
+.total-lv { color: var(--muted); font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; margin-left: 6px; font-family: 'Source Sans 3', system-ui, sans-serif; }
+.sg-total { margin: 0 0 6px; }
+.fx-row { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.fx-row .gi { width: 16px; height: 16px; vertical-align: -3px; }
+@media (max-width: 640px) {
+  /* One row: logo, clock (phase and day), crowns and one effects chip, settings. */
+  .top { flex-wrap: nowrap; gap: 8px; padding: 8px 12px; }
+  .logo { font-size: 16px; white-space: nowrap; }
+  .clock { order: 2; margin-left: auto; padding: 3px 8px; gap: 6px; }
+  .clock-icon { font-size: 16px; }
+  .clock-dial, .clock .yr { display: none; }
+  .clock-text { display: flex; white-space: nowrap; font-size: 13px; }
+  .clock-text small { display: none; } /* the day is in the clock's tooltip */
+  .top-meta { order: 3; flex: none; flex-wrap: nowrap; font-size: 13px; }
+  .top-meta .fx-chip { display: none; }
+  .top-meta .fx-fold { display: inline-flex; padding: 3px 8px; }
+  .top-meta .chip.crowns { padding-right: 0; }
+  .top-actions { order: 4; margin-left: 0; }
+}

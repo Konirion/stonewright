@@ -42,3 +42,23 @@ describe('Agility and shortcuts', () => {
     expect(s.stats.shortcuts).toBeGreaterThan(done * 0.8);
   });
 });
+
+describe('A nearly full Storehouse', () => {
+  it('you fill it first, then drop as you go, and head home again once half a pack fits', async () => {
+    const { newGame } = await import('../src/core/state');
+    const { setJob, tick, itemCap, packCapacity, have } = await import('../src/core/engine');
+    const s = newGame(0);
+    const cap = itemCap(s, 'stone')!;
+    const carry = packCapacity(s);
+    s.bank.stone = cap - Math.floor(carry * 0.3); // room for less than half a pack
+    setJob(s, { kind: 'gather', node: 'stone', phase: 'out', t: 0 });
+    tick(s, 600);
+    expect(have(s, 'stone')).toBe(cap); // filled up, not left short
+    expect(s.pack.stone ?? 0).toBeGreaterThan(0); // what didn't fit stayed in the pack, not on the ground
+    expect(s.lostToCap).toBe(0);
+    expect(s.job?.kind === 'gather' && s.job.dropping).toBe(true);
+    s.bank.stone = cap - carry; // a hireling used a pack's worth
+    tick(s, 600);
+    expect(have(s, 'stone')).toBe(cap);
+  });
+});
