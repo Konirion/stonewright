@@ -19,7 +19,16 @@ const STEP = 30;
 const H = (s: GameState) => +(s.time / 3600).toFixed(1);
 
 function settle(s: GameState) { setJob(s, null); let g = 0; while (s.job && g++ < 100) advance(s, 5); }
-function run(s: GameState, until: () => boolean, maxS: number) { let t = 0; while (s.job && !until() && t < maxS) { advance(s, STEP); t += STEP; } settle(s); }
+/** What the build you're working toward needs: commissions only take what's left over after it. */
+let reserved: Partial<Record<ItemId, number>> = {};
+const spare = (s: GameState, item: ItemId) => have(s, item) - (reserved[item] ?? 0);
+/** Deliver any commission already in stock (a player glances at the board between actions). */
+function deliverReady(s: GameState) { for (const c of [...s.board.list]) if (spare(s, c.item) >= c.qty) deliver(s, c.id); }
+function run(s: GameState, until: () => boolean, maxS: number) {
+  let t = 0;
+  while (s.job && !until() && t < maxS) { advance(s, STEP); t += STEP; if (t % 600 === 0) deliverReady(s); }
+  settle(s);
+}
 
 function gatherTo(s: GameState, node: string, target: number, maxS = 3600) {
   const n = nodeById(node);
@@ -58,17 +67,29 @@ function food(s: GameState) {
     return;
   }
 }
-const producer = (item: ItemId) => RECIPES.find((r) => (r.outputs[item] ?? 0) > 0 && !r.id.endsWith('-rough'));
+/**
+ * Get n of an item from scratch, as a player would: gather it, or make it after getting its inputs (ore to bars to
+ * parts and gear). Each step is time-limited, so a long chain takes several rounds.
+ */
+function obtain(s: GameState, item: ItemId, n: number, depth = 0): void {
+  if (depth > 4 || have(s, item) >= n) return;
+  const node = NODES.filter((x) => x.item === item && discovered(s, x.id) && !nodeLock(s, x)).sort((a, b) => b.rung - a.rung)[0];
+  if (node) { gatherTo(s, node.id, n, 1800); return; }
+  const r = RECIPES.find((x) => (x.outputs[item] ?? 0) > 0 && !x.id.endsWith('-rough') && !recipeLock(s, x));
+  if (!r) return;
+  const runs = (n - have(s, item)) / r.outputs[item]!;
+  for (const [k, v] of Object.entries(r.inputs) as [ItemId, number][]) obtain(s, k, Math.min(v * runs, (itemCap(s, k) ?? Infinity) - 15), depth + 1);
+  craft(s, r.id, () => have(s, item) >= n, 1800);
+}
 function workTheBoard(s: GameState) {
   for (const c of [...s.board.list]) {
-    const r = producer(c.item);
-    if (have(s, c.item) < c.qty && r && !r.id.startsWith('smelt-')) craft(s, r.id, () => have(s, c.item) >= c.qty, 1800);
-    if (have(s, c.item) >= c.qty) deliver(s, c.id);
+    if (spare(s, c.item) < c.qty) obtain(s, c.item, c.qty + (reserved[c.item] ?? 0));
+    if (spare(s, c.item) >= c.qty) deliver(s, c.id);
   }
 }
 
 /** Bars: the ore and coal for one batch, then smelt. */
-function bars(s: GameState, metal: 'mithril' | 'adamantine', n: number) {
+function bars(s: GameState, metal: 'cobalt' | 'mithril' | 'adamantine' | 'orichalcum', n: number) {
   const bar = `${metal}Bar` as ItemId;
   if (have(s, bar) >= n) return;
   gatherTo(s, `${metal}Ore`, 1e9, 2400);
@@ -76,42 +97,58 @@ function bars(s: GameState, metal: 'mithril' | 'adamantine', n: number) {
   craft(s, `smelt-${metal}`, () => have(s, bar) >= n, 3600);
 }
 const WOOD: Partial<Record<ItemId, [string, string]>> = { yewPlanks: ['yew', 'saw-yew'], ironwoodPlanks: ['ironwood', 'saw-ironwood'], exoticPlanks: ['exotic', 'saw-exotic'], hardPlanks: ['hardwood', 'saw-hardwood'] };
-const PART: Partial<Record<ItemId, ['mithril' | 'adamantine', string]>> = { springs: ['mithril', 'forge-springs'], plates: ['adamantine', 'forge-plates'] };
+const PART: Partial<Record<ItemId, ['cobalt' | 'mithril' | 'adamantine' | 'orichalcum', string]>> = { bearings: ['cobalt', 'forge-bearings'], springs: ['mithril', 'forge-springs'], plates: ['adamantine', 'forge-plates'], sigils: ['orichalcum', 'forge-sigils'] };
 /** One round of work toward `n` of an item. */
 function make(s: GameState, item: ItemId, n: number) {
   if (have(s, item) >= n) return;
-  if (item === 'mithrilBar' || item === 'adamantineBar') return bars(s, item === 'mithrilBar' ? 'mithril' : 'adamantine', n);
+  if (item === 'mithrilBar' || item === 'adamantineBar' || item === 'orichalcumBar') return bars(s, item.replace('Bar', '') as 'mithril', n);
   const w = WOOD[item];
   if (w) { gatherTo(s, w[0], 1e9, 1800); craft(s, w[1], () => have(s, item) >= n, 2400); return; }
   const p = PART[item];
-  if (p) { bars(s, p[0], Math.ceil((n - have(s, item)) / 10)); craft(s, p[1], () => have(s, item) >= n, 900); return; }
+  if (p) { const per = recipeById(p[1]).outputs[item]!; bars(s, p[0], Math.ceil((n - have(s, item)) / per)); craft(s, p[1], () => have(s, item) >= n, 900); return; }
   if (item === 'firebricks') {
     gatherTo(s, 'clay', 200); gatherTo(s, 'titaniumOre', 60); gatherTo(s, 'coal', 100);
     craft(s, 'mix-fireclay', () => have(s, 'fireClay') >= 2 * (n - have(s, 'firebricks')) || have(s, 'clay') < 4, 1800);
     craft(s, 'fire-firebricks', () => have(s, 'firebricks') >= n || have(s, 'fireClay') < 2, 1800);
     return;
   }
-  if (item === 'bearings') { craft(s, 'forge-bearings', () => have(s, 'bearings') >= n, 900); }
 }
-/** Train a skill toward a level with one round of its usual work. */
+/** Train a skill toward a level with one round of its usual work: the best spot or recipe unlocked now. */
 function train(s: GameState, skill: 'mining' | 'smithing' | 'construction' | 'woodcutting', lv: number) {
   if (level(s, skill) >= lv) return;
-  if (skill === 'mining') gatherTo(s, level(s, 'mining') >= 60 && discovered(s, 'adamantineOre') ? 'adamantineOre' : 'mithrilOre', 1e9, 2400);
-  if (skill === 'smithing') bars(s, level(s, 'smithing') >= 60 && s.trials.includes('mithril') ? 'adamantine' : 'mithril', 1e9);
-  if (skill === 'woodcutting') gatherTo(s, level(s, 'woodcutting') >= 70 && discovered(s, 'ironwood') ? 'ironwood' : level(s, 'woodcutting') >= 55 ? 'yew' : 'exotic', 1e9, 2400);
-  if (skill === 'construction') {
-    const [wood, saw] = level(s, 'construction') >= 45 && discovered(s, 'yew') && level(s, 'woodcutting') >= 55 ? ['yew', 'saw-yew'] : ['exotic', 'saw-exotic'];
-    gatherTo(s, wood, 1e9, 1800); craft(s, saw, () => false, 2400);
+  if (skill === 'mining' || skill === 'woodcutting') {
+    // Training, not stocking: drop as you go, so a full Storehouse doesn't stop it.
+    const n = NODES.filter((x) => x.skill === skill && discovered(s, x.id) && !nodeLock(s, x)).sort((a, b) => b.rung - a.rung)[0];
+    if (!n) return;
+    s.dropMode = true;
+    setJob(s, { kind: 'gather', node: n.id, phase: 'out', t: 0 });
+    run(s, () => level(s, skill) >= lv, 2400);
+    s.dropMode = false;
+    return;
   }
+  if (skill === 'smithing') { bars(s, level(s, 'smithing') >= 60 && s.trials.includes('mithril') ? 'adamantine' : 'mithril', 1e9); return; }
+  // Construction: saw the best planks you can, cutting their wood first if you're short.
+  const saw = RECIPES.filter((r) => r.skill === 'construction' && r.id.startsWith('saw-') && !recipeLock(s, r)).sort((a, b) => b.rung - a.rung)[0];
+  if (!saw) return;
+  const wood = Object.keys(saw.inputs)[0] as ItemId;
+  const node = NODES.find((x) => x.item === wood);
+  if (recipeShort(s, saw) && node) gatherTo(s, node.id, 1e9, 1800);
+  craft(s, saw.id, () => level(s, 'construction') >= lv, 2400);
 }
 /** Stock an outpost or project's materials, then build it once the crowns are there. */
 function buildWith(s: GameState, items: Partial<Record<ItemId, number>>, crowns: number, go: () => string | null): boolean {
+  reserved = items;
   for (const [k, v] of Object.entries(items) as [ItemId, number][]) make(s, k, v);
+  if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.LATE_DEBUG) {
+    const short = (Object.entries(items) as [ItemId, number][]).filter(([k, v]) => have(s, k) < v).map(([k, v]) => `${k} ${Math.floor(have(s, k))}/${v}`);
+    if (short.length || s.crowns < crowns) console.error(`  [build] short: ${short.join(', ')}${s.crowns < crowns ? ` crowns ${Math.round(s.crowns)}/${crowns}` : ''} → ${short.length || s.crowns < crowns ? '' : go()}`);
+  }
   if (s.crowns < crowns || Object.entries(items).some(([k, v]) => have(s, k as ItemId) < (v ?? 0))) return false;
   return go() === null;
 }
 
 function lateStart(seed: number): GameState {
+  reserved = {};
   const s = newGame(0);
   s.seed = seed;
   s.time = 220 * 3600; s.farmTime = s.time;
@@ -137,17 +174,24 @@ function lateStart(seed: number): GameState {
   return s;
 }
 
-function playLate(seed: number, maxExtraHours = 420) {
+function playLate(seed: number, maxExtraHours = 2200) {
   const s = lateStart(seed);
   const times: Record<string, number> = {};
   const mark = (k: string, cond: boolean) => { if (cond && times[k] === undefined) times[k] = H(s); };
   const start = s.time;
-  const ores = (): string[] => (s.trials.includes('mithril') && discovered(s, 'adamantineOre') && level(s, 'mining') >= 60 ? ['adamantineOre'] : ['mithrilOre']);
-  while (s.time < start + maxExtraHours * 3600 && !s.trials.includes('adamantine')) {
+  const ores = (): string[] => (s.trials.includes('adamantine') && discovered(s, 'orichalcumOre') && level(s, 'mining') >= 80 ? ['orichalcumOre'] : s.trials.includes('mithril') && discovered(s, 'adamantineOre') && level(s, 'mining') >= 60 ? ['adamantineOre'] : ['mithrilOre']);
+  let lastLog = 0;
+  const debug = !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.LATE_DEBUG;
+  while (s.time < start + maxExtraHours * 3600 && !s.trials.includes('orichalcum')) {
+    const t0 = s.time;
+    if (debug && H(s) - lastLog >= 10) { lastLog = H(s); console.error(`[seed ${seed}] hour ${H(s)} earned ${Math.round(s.stats.crownsEarned)} hires ${s.hirelings.length} mining ${level(s, 'mining')} smithing ${level(s, 'smithing')} wc ${level(s, 'woodcutting')} con ${level(s, 'construction')} crowns ${Math.round(s.crowns)} outposts ${Object.keys(s.outposts)} projects ${s.projects.slice(-3)}`); }
     // The crew: coal, the age's ore twice, and the age's wood.
     const wood = discovered(s, 'ironwood') && level(s, 'woodcutting') >= 70 ? 'ironwood' : discovered(s, 'yew') ? 'yew' : 'exotic';
-    const jobs = ['coal', ores()[0], ores()[0], wood];
-    s.hirelings.forEach((h, i) => { const id = `gather:${jobs[i % jobs.length]}`; if ((h.job?.kind === 'gather' ? `gather:${h.job.node}` : '') !== id) assign(s, h.id, id); });
+    // Two hands on make jobs for the age's bars (they mine and smelt), one on coal, one on the age's wood, the rest on ore.
+    const bar = s.trials.includes('adamantine') ? 'orichalcumBar' : s.trials.includes('mithril') ? 'adamantineBar' : 'mithrilBar';
+    const jobs = [`chain:make:${bar}`, `chain:make:${bar}`, 'gather:coal', `gather:${wood}`, `gather:${ores()[0]}`];
+    const current = (h: GameState['hirelings'][number]) => (h.job?.kind === 'gather' ? `gather:${h.job.node}` : h.job?.kind === 'chain' ? `chain:${h.job.chain}:${h.job.item ?? ''}` : '');
+    s.hirelings.forEach((h, i) => { const id = jobs[i % jobs.length]; if (current(h) !== id) assign(s, h.id, id); });
     workTheBoard(s);
     if (s.applicant) hire(s);
     for (const p of ['ore', 'timber'] as const) if (s.storehouse[p] < 20) { for (const [k, v] of Object.entries(storehouseCost(p, s.storehouse[p])) as [ItemId, number][]) if (k === 'stone') gatherTo(s, 'stone', v + 10); upgradeStorehouse(s, p); }
@@ -160,6 +204,16 @@ function playLate(seed: number, maxExtraHours = 420) {
       gatherTo(s, 'mithrilOre', 1e9, 2400);
       if (!s.outposts[6]) buildWith(s, outpostDef(6)!.items, outpostDef(6)!.crowns, () => buildOutpost(s, 6));
       else { const p = PROJECTS.find((x) => x.id === 'ashRoad')!; buildWith(s, p.items, p.crowns, () => buildProject(s, 'ashRoad')); }
+    } else if (s.trials.includes('adamantine')) {
+      // The Orichalcum age: Emberfall, scrap, the Emberfall outpost, then the old forge.
+      explore(s, 9);
+      train(s, 'mining', 80); train(s, 'smithing', 80); train(s, 'construction', 75);
+      if (s.tools.pickaxe.tier < 8 && level(s, 'smithing') >= 80) { bars(s, 'orichalcum', 4); craftTool(s, 'pickaxe', 8); }
+      gatherTo(s, 'orichalcumOre', 1e9, 2400);
+      // Guardian cores come from fighting ruin guardians, which this player doesn't do: assume the fights happen alongside.
+      if (s.outposts[9] && have(s, 'guardianCore') < 20) s.bank.guardianCore = 20;
+      if (!s.outposts[9]) buildWith(s, outpostDef(9)!.items, outpostDef(9)!.crowns, () => buildOutpost(s, 9));
+      else { const p = PROJECTS.find((x) => x.id === 'oldForge')!; buildWith(s, p.items, p.crowns, () => buildProject(s, 'oldForge')); }
     } else {
       explore(s, 7);
       train(s, 'mining', 60); train(s, 'smithing', 65); train(s, 'construction', 55);
@@ -189,7 +243,14 @@ function playLate(seed: number, maxExtraHours = 420) {
     mark('Gorge Bridge', s.projects.includes('gorgeBridge'));
     mark('Woodcutting 70', level(s, 'woodcutting') >= 70);
     mark('Hollowcrown outpost', !!s.outposts[8]);
+    workTheBoard(s); // a second look at the board each round
     mark('old way (Orichalcum age)', s.projects.includes('oldWay'));
+    mark('Orichalcum found', discovered(s, 'orichalcumOre'));
+    mark('Orichalcum pickaxe', s.tools.pickaxe.tier >= 8);
+    mark('Emberfall outpost', !!s.outposts[9]);
+    mark('old forge (Last Seam)', s.projects.includes('oldForge'));
+    // A round where nothing could be done (everything locked or waiting): let an hour pass instead of looping forever.
+    if (s.time === t0) advance(s, 3600);
   }
   const end = `seed ${seed} at hour ${H(s)}: Mining ${level(s, 'mining')} Smithing ${level(s, 'smithing')} Woodcutting ${level(s, 'woodcutting')} Construction ${level(s, 'construction')} · crowns ${Math.round(s.crowns)} · outposts ${Object.keys(s.outposts).join(',')} · projects ${s.projects.slice(-4).join(',')}`;
   return { seed, times, end };
@@ -201,4 +262,4 @@ it.skipIf(!(globalThis as { process?: { env: Record<string, string | undefined> 
   const keys = [...new Set(results.flatMap((r) => Object.keys(r.times)))];
   console.log(`\nLate game, hours of play (starting at hour 220, just after the high pass)\n${keys.map((k) => `${k.padEnd(28)} ${results.map((r) => String(r.times[k] ?? '—').padStart(7)).join('')}`).join('\n')}\n\n${results.map((r) => r.end).join('\n')}`);
   for (const r of results) expect(r.times['ash road (Adamantine age)']).toBeDefined();
-}, 600_000);
+}, 3_000_000);

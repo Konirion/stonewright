@@ -5,7 +5,7 @@ import { toolUpgradeCost } from '../src/core/formulas';
 
 describe('Parts per bar', () => {
   it('falls by tier, and the forge recipes use it', () => {
-    expect(PARTS.map((p) => p.perBar)).toEqual([10, 8, 5, 4, 3, 3, 2, 2]);
+    expect(PARTS.map((p) => p.perBar)).toEqual([10, 8, 5, 4, 3, 3, 3, 2]);
     for (const p of PARTS) expect(RECIPES.find((r) => r.id === `forge-${p.id}`)!.outputs[p.id]).toBe(p.perBar);
   });
 

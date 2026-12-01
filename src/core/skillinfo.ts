@@ -105,11 +105,16 @@ export function hirelingOutput(state: GameState, id: number, sampleS = 3600): { 
   for (const k of Object.keys(s.storehouse) as (keyof GameState['storehouse'])[]) s.storehouse[k] = 40;
   const product = h.job.kind === 'chain' && h.job.chain === 'make' ? h.job.item : undefined;
   if (product) sampleS = Math.max(sampleS, 4 * 3600); // a finished product can take a while: sample longer
-  const before = { ...s.bank };
+  // Count everything they've brought in, wherever it is: the Storehouse, an outpost's stock waiting for the crew,
+  // and what's in their pack when the hour ends (on a long trip that can be most of a pack).
+  const total = (k: ItemId): number => (s.bank[k] ?? 0) + (h.pack[k] ?? 0)
+    + Object.values(s.outposts ?? {}).reduce((a, o) => a + ((o?.stock as Partial<Record<ItemId, number>> | undefined)?.[k] ?? 0), 0);
+  const items = (): ItemId[] => [...new Set([...Object.keys(s.bank), ...Object.keys(h.pack), ...Object.values(s.outposts ?? {}).flatMap((o) => Object.keys(o?.stock ?? {}))])] as ItemId[];
+  const before = Object.fromEntries(items().map((k) => [k, total(k)])) as Partial<Record<ItemId, number>>;
   advance(s, sampleS);
-  return (Object.keys(s.bank) as ItemId[])
+  return items()
     .filter((k) => !product || k === product) // a make job counts what it makes, not the materials on the way
-    .map((k) => ({ item: k, perHour: (((s.bank[k] ?? 0) - (before[k] ?? 0)) / sampleS) * 3600 }))
+    .map((k) => ({ item: k, perHour: ((total(k) - (before[k] ?? 0)) / sampleS) * 3600 }))
     .filter((x) => x.perHour >= (product ? 0.01 : 0.5))
     .sort((a, b) => b.perHour - a.perHour)
     .slice(0, 2);

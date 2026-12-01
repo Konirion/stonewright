@@ -75,7 +75,7 @@ describe('Adamantine', () => {
     expect(RECIPES.find((r) => r.id === 'gear-adamantine-weapon')!.inputs).toEqual({ adamantineBar: 10, mithrilBar: 2.5, cutDiamond: 1 });
     expect(RECIPES.find((r) => r.id === 'gear-adamantine-weapon-rough')!.inputs).toEqual({ adamantineBar: 15, mithrilBar: 2.5, diamond: 3 });
     expect(recipeById('cut-diamond').level).toBe(60);
-    expect(recipeById('forge-plates').outputs).toEqual({ plates: 2 });
+    expect(recipeById('forge-plates').outputs).toEqual({ plates: 3 });
   });
 
   it('diamonds turn up mining adamantine from Mining 64', () => {

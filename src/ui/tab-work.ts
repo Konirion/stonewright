@@ -1,7 +1,7 @@
 // The Work tab: each skill's page (gathering, smithing, farming, cooking, crafting, herblore, magic, combat) and exploring.
 import { choice } from './choice';
 import { ic, gi } from './icons';
-import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RingId, ringUpgradeCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, TROLL_FAT } from '../core/data';
+import { altarCost, PROJECTS, projectRef, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RingId, ringUpgradeCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, TROLL_FAT } from '../core/data';
 import { UNDER_TIER_PENALTY, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeById, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
 import { burnChance, foodPerFish, FIREPIT_BURN, FIREPIT_BURN_CAP, levelCost, xpPerAction } from '../core/formulas';
 
@@ -23,8 +23,11 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
       if (lock) {
         if (lock.startsWith('Not found yet') && !canFind(state, n.id)) {
           // Not something you could look for yet: just say what it takes.
-          const where = skill === 'mining' ? 'deeper in the hills' : skill === 'woodcutting' ? 'further into the woods' : 'further along the shore';
-          const need = level(state, n.skill) < n.level ? `Needs ${SKILLS.find((x) => x.id === n.skill)!.name} ${n.level}` : 'Keep going: there is more out there';
+          // Say what's in the way: the level, or the way there.
+          // Past the valley: the coast (the Saltreach and the isle), then the high country (three bands, Areas).
+          const where = n.rung >= 6 ? 'up in the high country' : n.rung >= 4 ? 'down by the coast' : skill === 'mining' ? 'deeper in the hills' : skill === 'woodcutting' ? 'further into the woods' : 'further along the shore';
+          const way = n.project && !state.projects.includes(n.project) ? `Needs ${projectRef(PROJECTS.find((p) => p.id === n.project)!)}` : exploreLock(state, n.rung);
+          const need = level(state, n.skill) < n.level ? `Needs ${SKILLS.find((x) => x.id === n.skill)!.name} ${n.level}` : way ?? 'Keep going: there is more out there';
           return `<div class="row unknown"><div><div class="name">${gi('unknown')} Something ${where}</div><div class="lock">${need}</div></div></div>`;
         }
         if (lock.startsWith('Not found yet')) {

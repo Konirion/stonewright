@@ -1133,6 +1133,8 @@ A full first run makes the second about 25% faster to Titanium. An early retirem
 
 ## Simulation results and tuning notes
 
+**Late-game pacing (late-sim, fixed 2026-12-01).** One seed from hour 220 (just after the Cobalt age): Mistmere outpost at hour 306, the ash road (Adamantine age) at 320, the Ashen Steps outpost at 424, the gorge bridge at 623, the Hollowcrown outpost at 833, and no old way by hour 1,121. The Adamantine age's builds need about 150 adamantine bars (30,000 ore, about 100 hours of smelting). **Decided 2026-12-01:** the game should ramp up from the Mithril age, through Adamantine and Orichalcum, so a first run slows there and retiring to build bonuses is the way through. A long Adamantine age is intended. The simulated player is clumsier than a real one, so treat these hours as an upper bound.
+
 Playing one job at a time, a gathering skill reaches level 100 in about 57 hours and Crafting in about 143. The chart's slow groups cost more because their actions take longer, and the gap widens every tier because action time grows 1.2× per tier. The Smithing group is Smithing, Herblore and Construction.
 
 *[embedded diagram or chart, see the doc]*

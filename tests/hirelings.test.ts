@@ -192,3 +192,31 @@ it('hirelings level up from hours worked: half a point of rate a level, soft-cap
   expect(hirelingRateFor(s, h)).toBeGreaterThan(0.4); // past the soft cap, but only half counts...
   expect(hirelingRateFor(s, h)).toBeLessThanOrEqual(0.6); // ...and never past 60%
 });
+
+it("a hireling's 'about N an hour' matches what they bring in over a long stretch, outpost or not", async () => {
+  const { hirelingOutput } = await import('../src/core/skillinfo');
+  const { assign } = await import('../src/core/hirelings');
+  const { advance } = await import('../src/core/town');
+  const { buildOutpost, outpostDef } = await import('../src/core/outposts');
+  const { ALL_DISCOVERIES } = await import('../src/core/explore');
+  const { xpForLevel } = await import('../src/core/formulas');
+  for (const withOutpost of [false, true]) {
+    const s = newGame(0);
+    s.discovered = [...ALL_DISCOVERIES];
+    s.projects.push('bridge');
+    s.trials.push('bronze', 'iron', 'steel');
+    s.xp.construction = xpForLevel(30); s.xp.mining = xpForLevel(30);
+    s.tools.pickaxe = { tier: 4, plus: 0 };
+    s.crowns = 1e6;
+    s.storehouse.ore = 40;
+    if (withOutpost) { for (const [k, v] of Object.entries(outpostDef(4)!.items)) s.bank[k as keyof typeof s.bank] = v; expect(buildOutpost(s, 4)).toBeNull(); }
+    s.hirelings.push({ id: 1, name: 'Ada Fenwick', story: '', job: null, pack: {}, unpaid: false });
+    expect(assign(s, 1, 'gather:titaniumOre')).toBeNull();
+    const shown = hirelingOutput(s, 1).find((o) => o.item === 'titaniumOre')!.perHour;
+    const before = s.bank.titaniumOre ?? 0;
+    advance(s, 12 * 3600);
+    const real = ((s.bank.titaniumOre ?? 0) - before + (s.hirelings[0].pack.titaniumOre ?? 0) + (s.outposts[4]?.stock.titaniumOre ?? 0)) / 12;
+    expect(shown / real).toBeGreaterThan(0.85);
+    expect(shown / real).toBeLessThan(1.15);
+  }
+});

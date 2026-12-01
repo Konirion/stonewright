@@ -134,7 +134,7 @@ describe('Over the Pass', () => {
     s.tools.pickaxe = { tier: 6, plus: 0 };
     s.crowns = 1e6;
     s.xp.construction = xpForLevel(55);
-    for (const [k, v] of Object.entries({ mithrilBar: 40, springs: 60, yewPlanks: 120, firebricks: 80 })) s.bank[k as ItemId] = v;
+    for (const [k, v] of Object.entries({ mithrilBar: 60, springs: 90, yewPlanks: 120, firebricks: 80 })) s.bank[k as ItemId] = v;
     expect(projectLock(s, 'ashRoad')).toBe('Needs the Mistmere outpost');
     const o = outpostDef(6)!;
     for (const [k, v] of Object.entries(o.items)) s.bank[k as ItemId] = (s.bank[k as ItemId] ?? 0) + v!;

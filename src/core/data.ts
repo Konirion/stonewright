@@ -414,7 +414,7 @@ export const PARTS: PartDef[] = [
   { id: 'gears', metal: 'titanium', perBar: 4 },
   { id: 'bearings', metal: 'cobalt', perBar: 3 },
   { id: 'springs', metal: 'mithril', perBar: 3 },
-  { id: 'plates', metal: 'adamantine', perBar: 2 },
+  { id: 'plates', metal: 'adamantine', perBar: 3 }, // 3 a bar (2026-12-01, was 2): the Adamantine age ramp
   { id: 'sigils', metal: 'orichalcum', perBar: 2 },
 ];
 const perBar = (id: ItemId): number => PARTS.find((p) => p.id === id)!.perBar;
@@ -642,13 +642,13 @@ export const PROJECTS: ProjectDef[] = [
   // Cobalt age: the way over the mountains to Mistmere, which opens the Mithril age.
   { id: 'highPass', name: 'Stabilise the high pass', desc: 'Shore up the old track over the mountains above Valley Head, the way to Mistmere and a blue-silver vein that shines by the lake.', crowns: 8000, items: { cobaltBar: 40, bearings: 60, hardPlanks: 120, firebricks: 60 }, construction: 30, smithing: 45, gate: 'cobalt', outpost: 5 },
   // Mithril age: the way up from Mistmere to the Ashen Steps.
-  { id: 'ashRoad', name: 'The ash road', desc: 'Cut a cart road up the black ash terraces above Mistmere, toward the Ashen Steps, where a dark green ore turns blades.', crowns: 15000, items: { mithrilBar: 40, springs: 60, yewPlanks: 120, firebricks: 80 }, construction: 45, smithing: 55, gate: 'mithril', outpost: 6 },
+  { id: 'ashRoad', name: 'The ash road', desc: 'Cut a cart road up the black ash terraces above Mistmere, toward the Ashen Steps, where a dark green ore turns blades.', crowns: 15000, items: { mithrilBar: 60, springs: 90, yewPlanks: 120, firebricks: 80 }, construction: 45, smithing: 55, gate: 'mithril', outpost: 6 },
   // Adamantine age, mid-way: the bridge over the ash gorge to Hollowcrown (area 8), a step of the age's quest.
-  { id: 'gorgeBridge', name: 'The gorge bridge', desc: 'A bridge of adamantine plates and yew over the ash gorge at the top of the Steps, the way on to Hollowcrown.', crowns: 25000, items: { adamantineBar: 40, plates: 60, yewPlanks: 160, firebricks: 100 }, construction: 55, smithing: 65, requires: 'ashRoad', trial: 'mithril', outpost: 7 },
+  { id: 'gorgeBridge', name: 'The gorge bridge', desc: 'A bridge of adamantine plates and yew over the ash gorge at the top of the Steps, the way on to Hollowcrown.', crowns: 18000, items: { adamantineBar: 30, plates: 60, yewPlanks: 160, firebricks: 100 }, construction: 55, smithing: 65, requires: 'ashRoad', trial: 'mithril', outpost: 7 },
   // Adamantine age's project: the old road through Hollowcrown, down to the ruins of Emberfall. Opens the Orichalcum age.
-  { id: 'oldWay', name: 'Clear the old way', desc: 'Dig out the old paved road under the roots of Hollowcrown, down to the ruins of Emberfall by the sea, where the old smiths mined a brassy gold ore.', crowns: 40000, items: { adamantineBar: 40, plates: 80, ironwoodPlanks: 120, firebricks: 120 }, construction: 65, smithing: 70, gate: 'adamantine', outpost: 8 },
+  { id: 'oldWay', name: 'Clear the old way', desc: 'Dig out the old paved road under the roots of Hollowcrown, down to the ruins of Emberfall by the sea, where the old smiths mined a brassy gold ore.', crowns: 30000, items: { adamantineBar: 30, plates: 80, ironwoodPlanks: 120, firebricks: 120 }, construction: 65, smithing: 70, gate: 'adamantine', outpost: 8 },
   // Orichalcum age: its project. The old smiths' great forge, lit again.
-  { id: 'oldForge', name: 'Relight the old forge', desc: 'Clear the great forge hall at Emberfall and light its furnace for the first time in a thousand years.', crowns: 60000, items: { orichalcumBar: 8, sigils: 40, guardianCore: 20, ironwoodPlanks: 200, firebricks: 200 }, construction: 75, smithing: 80, gate: 'orichalcum', outpost: 9 },
+  { id: 'oldForge', name: 'Relight the old forge', desc: 'Clear the great forge hall at Emberfall and light its furnace for the first time in a thousand years.', crowns: 45000, items: { orichalcumBar: 8, sigils: 40, guardianCore: 20, ironwoodPlanks: 200, firebricks: 200 }, construction: 75, smithing: 80, gate: 'orichalcum', outpost: 9 },
   // The Last Seam (plan: docs/PLAN_LAST_SEAM.md): the ending. A bit of every age, the top of three skills, and every
   // gear set in the Trophy Hall and the Last Seam diary first (projectLock). Building it finishes the last quest.
   { id: 'masterwork', name: 'The Masterwork', desc: 'Forge the thing the old smiths never finished, from every metal there is.', crowns: 100000,
