@@ -7,7 +7,7 @@ import { burnChance, foodPerFish, FIREPIT_BURN, FIREPIT_BURN_CAP, levelCost, xpP
 
 import { DISCOVERIES, areaName, canFind, areaPlace, areaTo, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
 import { STYLES, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, Style } from '../core/combat';
-import { GEAR_SLOTS, SKILL_BUILDING, btn, costHtml, fmt, isActive, lcFirst, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
+import { SKILL_BUILDING, btn, costHtml, fmt, isActive, lcFirst, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
 import { nc, nt, skillOpen } from './reveals';
 import { skillHead } from './skills';
 import { POOL_NAMES, state, ui } from './store';
@@ -248,15 +248,21 @@ export function altarRow(): string {
 export function renderCombat(): string {
   const hpMax = maxHp(state);
   const styles = choice('style', 'Combat style', state.style, STYLES.map((st) => ({ value: st.id, label: st.name, note: `Trains ${st.trains}` })), (v) => { state.style = v as Style; });
-  // Worn gear: automatic, the best you own and have the level for. Anything better you've made shows what it's waiting on.
-  const gear = GEAR_SLOTS.map((slot) => {
-    const worn = state.equip[slot];
-    const waiting = [...METALS].reverse().find((m) => have(state, gearItem(m.id, slot)) >= 1 && m.rung > (worn ? METALS.find((x) => x.id === worn)!.rung : 0));
-    const lock = waiting ? equipLock(state, slot, waiting.id) : null;
-    // Two grid cells (label, then what's worn and what's waiting), lined up with the Style row above.
-    return `<span class="meta">${slot}</span><span>${worn ? ITEMS[gearItem(worn, slot)].name : 'Nothing yet'}${waiting && lock ? ` <span class="meta">· ${ITEMS[gearItem(waiting.id, slot)].name.toLowerCase()} waiting: ${lock.toLowerCase()}</span>` : ''}</span>`;
-  }).join('');
-  const food = foods().filter((f) => have(state, f) >= 1).map((f) => `${fmt(have(state, f))} ${itemName(f, Math.floor(have(state, f))).toLowerCase()} (heals ${dishHeal(f)})`).join(', ');
+  // Worn gear on one line of icons, head to toe (names in the tooltips); anything better waiting on a level below it.
+  const order = ['Weapon', 'Helm', 'Body', 'Shield'] as const;
+  const worn = order.map((slot) => {
+    const m = state.equip[slot];
+    return m ? `<span class="amt" title="${ITEMS[gearItem(m, slot)].name}">${ic(gearItem(m, slot))}</span>` : `<span class="meta" title="No ${slot.toLowerCase()} yet">no ${slot.toLowerCase()}</span>`;
+  }).join(' ');
+  const waiting = order.map((slot) => {
+    const cur = state.equip[slot];
+    const w = [...METALS].reverse().find((m) => have(state, gearItem(m.id, slot)) >= 1 && m.rung > (cur ? METALS.find((x) => x.id === cur)!.rung : 0));
+    const lock = w ? equipLock(state, slot, w.id) : null;
+    return w && lock ? `${ITEMS[gearItem(w.id, slot)].name.toLowerCase()}: ${lock.toLowerCase()}` : '';
+  }).filter(Boolean);
+  // Food as icons with counts; what each heals is in the tooltip.
+  const foodIcons = foods().filter((f) => have(state, f) >= 1)
+    .map((f) => `<span class="amt" title="${ITEMS[f].name}, heals ${dishHeal(f)}">${fmt(have(state, f))} ${ic(f)}</span>`).join(' ');
   const armed = !!state.equip.Weapon;
   const areas = nextLockedOnly(ENEMIES, (e) => !!fightLock(state, e.area) && fightLock(state, e.area) !== 'Wield a weapon first').map((e) => {
     const raw = fightLock(state, e.area);
@@ -269,11 +275,17 @@ export function renderCombat(): string {
     return `<div class="row slim${active ? ' active' : ''}" title="${tip}"><div><div class="name">${gi('combat')} ${e.name}</div><div class="meta io">Lv ${e.level} · ${areaName(e.area)} · hits up to ${e.maxHit}${boss}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? btn('stop', 'Stop') : btn(`fight:${e.area}`, 'Fight', { disabled: !!lock || !armed, primary: !lock && armed })}</div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">Walk out with food, fight until it runs out or your pack is full of spoils, then come home. Better food heals more for each pack slot.</p>
+  // Compact: one line each for style, gear and food (2026-12-01).
+  const noFood = `No food in the Storehouse. Cook something${state.discovered.includes('enemy:1') ? ', or forage Kettle Hollow for wild berries' : ''}, or you'll head home whenever you're hurt.`;
+  return `<div class="rows"><p class="hint">Fight until your food runs out or your pack fills with spoils, then come home.</p>
     <div class="board-head"><span>${gi('combat')} Combat level ${combatLevel(state)} · HP ${Math.round(state.hp)}/${hpMax}${armed ? ` · max hit ${maxHit(state)}` : ''}</span></div>
     ${armed ? '' : '<div class="lock">Wield a weapon to fight.</div>'}
-    <div class="row"><div><div class="equip-grid"><div class="assign">Style ${styles}</div>${gear}</div>
-      <div class="meta">${food ? `Food in the Storehouse: ${food}. You take up to half your pack.` : `No food in the Storehouse. Cook something${state.discovered.includes('enemy:1') ? ', or forage Kettle Hollow for wild berries (Agility, then Explore)' : ''}, or you'll head home whenever you're hurt.`}</div></div></div>
+    <div class="row combat-kit"><div>
+      <div class="kit-line"><span class="meta">Style</span>${styles}</div>
+      <div class="kit-line"><span class="meta">Gear</span><span class="kit-icons">${worn}</span></div>
+      ${waiting.length ? `<div class="meta">Waiting: ${waiting.join('; ')}</div>` : ''}
+      <div class="kit-line"><span class="meta">Food</span>${foodIcons ? `<span class="kit-icons" title="You take up to half your pack">${foodIcons}</span>` : `<span class="meta">${noFood}</span>`}</div>
+    </div></div>
     <div class="section-label">Areas</div>${areas}</div>`;
 }
 

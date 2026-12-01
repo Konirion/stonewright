@@ -1,6 +1,6 @@
 // The Storehouse's tabs: items grouped by what they are, not by the skill that makes them. A chain row shows a raw
 // item next to what it becomes (ore → bar, logs → planks, sapphire → cut sapphire). No DOM, so tests can check it.
-import { DISHES, GEAR_PIECES, METALS, gearItem, type ItemId } from '../core/data';
+import { DISHES, METALS, gearItem, type ItemId } from '../core/data';
 
 /** A row: a chain (raw → made, with a label) or loose items shown as tiles. */
 /** A row: a chain (raw → made), a set on one line (a metal's gear), or loose items, one row each. */
@@ -24,9 +24,10 @@ export const STORE_GROUPS: StoreGroup[] = [
   {
     id: 'gear', name: 'Parts and gear', icon: 'skSmithing',
     rows: [
-      tiles(['rivets', 'nails', 'pipes', 'hinges', 'gears', 'bearings', 'springs', 'plates', 'sigils'], 'Parts'),
-      // One row per metal: sword, body, shield and helm side by side.
-      ...METALS.map((m): StoreRow => ({ label: `${metal(m.id).name} gear`, line: GEAR_PIECES.map((p) => gearItem(m.id, p.slot)) })),
+      // Every metal's part on one line, like the gear rows (names in the tooltips).
+      { label: 'Parts', line: ['rivets', 'nails', 'pipes', 'hinges', 'gears', 'bearings', 'springs', 'plates', 'sigils'] },
+      // One row per metal: sword, helm, platebody and shield side by side (head to toe, then the shield).
+      ...METALS.map((m): StoreRow => ({ label: `${metal(m.id).name} gear`, line: ['Weapon', 'Helm', 'Body', 'Shield'].map((slot) => gearItem(m.id, slot)) })),
     ],
   },
   {
