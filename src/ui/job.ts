@@ -114,7 +114,8 @@ export function jobTitle(): { title: string; phase: string } {
     const then = j.phase === 'back' && j.then !== undefined
       ? j.then === null ? ', then stopping' : ', then switching jobs' : '';
     const sc = j.short ? ' · shortcut' : '';
-    const phase = j.phase === 'out' ? `Walking out to ${areaTo(n.rung)}${sc}` : j.phase === 'gather' ? `Gathering into your pack${j.frenzy ? ' · frenzy' : ''}` : `Walking back to the storehouse${then}${sc}`;
+    const gathering = state.dropMode ? 'Dropping as you go' : j.dropping ? 'Pack full, no room at home: dropping until there is' : 'Gathering into your pack';
+    const phase = j.phase === 'out' ? `Walking out to ${areaTo(n.rung)}${sc}` : j.phase === 'gather' ? `${gathering}${j.frenzy ? ' · frenzy' : ''}` : `Walking back to the storehouse${then}${sc}`;
     return { title: `${verb}: ${n.name}`, phase };
   }
   if (j.kind === 'trade') return { title: 'Trading', phase: 'At the market stall' };
@@ -184,9 +185,9 @@ export function renderJob(): string {
       const fill = cap * (gatherTime(state, n) / gatherYield(state, n));
       const trip = tripFor(state, n.rung);
       const eff = fill / (fill + trip);
-      body += `<div><div class="job-row-label"><span>Pack</span><span>${fmt(packCount(state))} / ${cap}</span></div>
-        <div class="bar big pack"><i style="width:${Math.min(100, (packCount(state) / cap) * 100)}%"></i></div></div>
-        <div class="job-row-label"><span>Hauling efficiency here</span><span>${Math.round(eff * 100)}% · trip ${dur(trip)}${outpostAt(state, n.rung) ? ' to the outpost' : ''}</span></div>`;
+      // The pack on one line; hauling efficiency is in its tooltip.
+      body += `<div title="Hauling efficiency here: ${Math.round(eff * 100)}% · trip ${dur(trip)}${outpostAt(state, n.rung) ? ' to the outpost' : ''}"><div class="job-row-label"><span>Pack</span><span>${fmt(packCount(state))} / ${cap} · trip ${dur(trip)}</span></div>
+        <div class="bar pack"><i style="width:${Math.min(100, (packCount(state) / cap) * 100)}%"></i></div></div>`;
     }
     if (j.kind === 'fight') {
       const cap = packCapacity(state);
@@ -198,18 +199,27 @@ export function renderJob(): string {
         <div class="bar big pack"><i style="width:${Math.min(100, (packCount(state) / cap) * 100)}%"></i></div></div>`;
     }
     body += '</div><div class="job-btns">';
-    if (j.kind === 'gather' && j.phase !== 'back') body += btn('home', 'Head home and deposit');
+    if (j.kind === 'gather' && j.phase !== 'back') body += btn('home', 'Head home');
     if (j.kind === 'fight' && j.phase !== 'back') body += btn('home', 'Head home');
     body += btn('mypick', 'Change job', { }) + btn('stop', 'Stop') + '</div>';
   } else body += `<div class="job-btns">${btn('mypick', 'Pick a job', { primary: true })}</div>`;
   const goal = nextGoal();
-  const strip = state.hirelings.length
-    ? `<div class="crew-strip">${state.hirelings.map((h) => {
-      const st = crewStatus(h);
-      return `<button class="crew-chip ${st.tone}" data-act="atab:crew" title="${st.text}">${gi('hireling')} ${h.name.split(' ')[0]} · ${st.text.replace(/^Working: /, '')}</button>`;
-    }).join('')}</div>` : '';
+  // Hirelings with the same status share one chip ("Mara, Bren · Unpaid, refuses to work").
+  const byStatus = new Map<string, { tone: string; names: string[] }>();
+  for (const h of state.hirelings) {
+    const st = crewStatus(h);
+    const k = st.text.replace(/^Working: /, '');
+    const g = byStatus.get(k) ?? { tone: st.tone, names: [] };
+    g.names.push(h.name.split(' ')[0]);
+    byStatus.set(k, g);
+  }
+  const strip = byStatus.size
+    ? `<div class="crew-strip">${[...byStatus].map(([text, g]) => `<button class="crew-chip ${g.tone}" data-act="atab:crew" title="${text}">${gi('hireling')} ${g.names.join(', ')} · ${text}</button>`).join('')}</div>` : '';
+  // The Next line opens What now? (so there's no separate button for it).
+  const next = goal ? `<button class="next-goal" data-act="help" title="What now?"><span>Next</span> ${goal}</button>`
+    : '<div class="help-link"><button class="ghost-btn" data-act="help">What now?</button></div>';
   return `<h2>Current job</h2><div class="job-head"><span class="job-title${j ? '' : ' idle'}">${title}</span><span class="job-phase">${phase}</span></div>${runwayHtml()}${body}
-    ${goal ? `<div class="next-goal"><span>Next</span> ${goal}</div>` : ''}<div class="help-link"><button class="ghost-btn" data-act="help">What now?</button></div>${strip}`;
+    ${next}${strip}`;
 }
 
 export function renderClock(): string {

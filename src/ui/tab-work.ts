@@ -7,7 +7,7 @@ import { burnChance, foodPerFish, FIREPIT_BURN, FIREPIT_BURN_CAP, levelCost, xpP
 
 import { DISCOVERIES, areaName, canFind, areaPlace, areaTo, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
 import { STYLES, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, Style } from '../core/combat';
-import { GEAR_SLOTS, SKILL_BUILDING, btn, costHtml, fmt, isActive, lcFirst, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, recipeRow, section } from './helpers';
+import { GEAR_SLOTS, SKILL_BUILDING, btn, costHtml, fmt, isActive, lcFirst, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
 import { nc, nt, skillOpen } from './reveals';
 import { skillHead } from './skills';
 import { POOL_NAMES, state, ui } from './store';
@@ -43,7 +43,7 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
       const bite = n.bite ? (frenzy ? ' · <span class="good">frenzy!</span>' : biting(state, n) ? ' · <span class="good">biting now</span>' : '') : '';
       const meta = `Lv ${n.level} · ${t < MIN_ACTION_S ? `${MIN_ACTION_S.toFixed(1)} s each, ×${floorMult(t).toFixed(1)} yield` : `${t.toFixed(1)} s each`}${bite}`;
       const tip = `${areaName(n.rung)} · ${xpPerAction(n.rung).toFixed(1)} XP each · yield ×${gatherYield(state, n).toFixed(3)}${n.bite ? ` · bites best in the ${n.bite.toLowerCase()}` : ''}`;
-      return `<div class="row${active ? ' active' : ''}${nc(`node:${n.id}`)}" title="${tip}"><div><div class="name">${ic(n.item)} ${n.name}${nt(`node:${n.id}`)}</div>
+      return `<div class="row slim${active ? ' active' : ''}${nc(`node:${n.id}`)}" title="${tip}"><div><div class="name">${ic(n.item)} ${n.name}${nt(`node:${n.id}`)}</div>
         <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : slow}</div>
         ${active ? btn('stop', 'Stop') : btn(`gather:${n.id}`, 'Gather', { disabled: !!lock, primary: !lock })}</div>`;
     }).join('');
@@ -87,7 +87,7 @@ export function renderFarming(): string {
   return `<div class="rows"><p class="hint">Crops grow while you're away, and wait for you once they're ripe.</p>
     <div class="job-btns">${tending ? '<span class="meta">Tending the farm</span>' : btn('farm', 'Tend the farm', { primary: true })}</div>
     <div class="section-label">Plots (${state.beds.length} of ${maxBeds(fl)})</div>${beds}
-    ${found(state, 'bones') ? `<div class="row"><div><div class="name">${gi('bonemeal')} Use bonemeal when planting</div><div class="meta">${fmt(have(state, 'bonemeal'))} left · a plot planted with it gives a little more</div></div>${btn('bonemeal', state.useBonemeal ? 'On' : 'Off', { primary: state.useBonemeal })}</div>` : ''}
+    ${opts(found(state, 'bones') ? optToggle('bonemeal', state.useBonemeal, `${gi('bonemeal')} Bonemeal when planting`, 'A plot planted with bonemeal gives a little more.', `${fmt(have(state, 'bonemeal'))} left`) : '')}
     <div class="row"><div><div class="name">Dig a new plot</div><div class="cost">${bl === 'All 12 plots dug' ? '' : costHtml(bc)}</div>${bl ? `<div class="lock">${bl}</div>` : ''}</div>
       ${btn('bed', 'Dig', { disabled: !!bl || !canAfford(state, bc) })}</div>
     <div class="section-label">At the farm</div>${learnLast(RECIPES.filter((r) => r.skill === 'farming' && (!r.needsFound || found(state, r.needsFound))).sort((a, b) => a.level - b.level).map(recipeRow))}</div>`;
@@ -121,9 +121,9 @@ export function renderCooking(): string {
     : 'Grill fish over the Firepit: plain food for fighting, and it burns more than a kitchen would. A Kitchen makes proper dishes your crew will eat.';
   // Troll fat (Hollowcrown): a greased pan can't burn a dish.
   const fat = found(state, 'trollFat')
-    ? `<div class="row"><div><div class="name">${ic('trollFat')} Grease the pan with troll fat</div><div class="meta">${fmt(have(state, 'trollFat'))} left · one keeps the next ${TROLL_FAT.cooks} cooks from burning${state.fatLeft > 0 ? ` · ${state.fatLeft} cooks left on this one` : ''}</div></div>${btn('fat', state.useFat ? 'On' : 'Off', { primary: state.useFat })}</div>`
+    ? optToggle('fat', state.useFat, `${ic('trollFat')} Troll fat in the pan`, `One keeps the next ${TROLL_FAT.cooks} cooks from burning.`, `${fmt(have(state, 'trollFat'))} left${state.fatLeft > 0 ? ` · ${state.fatLeft} cooks on this one` : ''}`)
     : '';
-  return `<div class="rows"><p class="hint">${hint}</p>${fat}${learnLastHtml(rows)}</div>`;
+  return `<div class="rows"><p class="hint">${hint}</p>${learnLastHtml(rows)}${opts(fat)}</div>`;
 }
 
 export function renderSmithing(): string {
@@ -154,14 +154,14 @@ export function renderSmithing(): string {
   }).join('');
   // Magma crystals (the Ashen Steps): like bonemeal, but for the furnace.
   const crystals = found(state, 'magmaCrystal')
-    ? `<div class="row"><div><div class="name">${ic('magmaCrystal')} Use magma crystals when smelting</div><div class="meta">${fmt(have(state, 'magmaCrystal'))} left · one keeps the furnace hot for ${MAGMA.smelts} smelts, 1.5× as fast${state.crystalHeat > 0 ? ` · ${state.crystalHeat} smelts left on this one` : ''}</div></div>${btn('crystals', state.useCrystals ? 'On' : 'Off', { primary: state.useCrystals })}</div>`
+    ? optToggle('crystals', state.useCrystals, `${ic('magmaCrystal')} Magma crystals`, `One keeps the furnace hot for ${MAGMA.smelts} smelts, 1.5× as fast.`, `${fmt(have(state, 'magmaCrystal'))} left${state.crystalHeat > 0 ? ` · ${state.crystalHeat} smelts on this one` : ''}`)
     : '';
   // Once you've mined coal: burn it in the Bronze and Iron age recipes too, so there's one fuel to keep stocked.
   const coal = (state.tally.coal ?? 0) > 0 || have(state, 'coal') > 0
-    ? `<div class="row"><div><div class="name">${ic('coal')} Burn coal instead of charcoal</div><div class="meta">For Bronze, Iron and silver bars and bricks: one coal in place of each charcoal</div></div>${btn('coalfuel', state.coalFuel ? 'On' : 'Off', { primary: !!state.coalFuel })}</div>`
+    ? optToggle('coalfuel', !!state.coalFuel, `${ic('coal')} Coal instead of charcoal`, 'For Bronze, Iron and silver bars and bricks: one coal in place of each charcoal.')
     : '';
-  return `<div class="rows">${crystals}${coal}${at('furnace', 'Furnace')}${at('anvil', 'Anvil')}
-    ${gear}</div>`;
+  return `<div class="rows">${at('furnace', 'Furnace')}${at('anvil', 'Anvil')}
+    ${gear}${opts(coal, crystals)}</div>`;
 }
 
 export function renderCrafting(): string {

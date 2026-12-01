@@ -57,6 +57,10 @@ export function costHtml(c: Cost): string {
     .map(([k, v]) => `<span class="${have(state, k) + 1e-9 < v ? 'short' : ''}">${fmt(v, isBar(k) ? 2 : 0)} ${itemName(k, v)}</span>`)
     .join(', ');
 }
+/** A small on/off switch for a setting (coal fuel, magma crystals, troll fat, bonemeal); group them in <div class="opts">. */
+export const optToggle = (act: string, on: boolean, label: string, tip: string, note = '') =>
+  `<button class="opt${on ? ' on' : ''}" data-act="${act}" role="switch" aria-checked="${on}" title="${tip}"><span class="opt-dot" aria-hidden="true"></span>${label}${note ? ` <small>${note}</small>` : ''}</button>`;
+export const opts = (...items: string[]): string => { const x = items.filter(Boolean); return x.length ? `<div class="opts">${x.join('')}</div>` : ''; };
 export const btn = (act: string, label: string, opts: { disabled?: boolean; primary?: boolean } = {}) =>
   `<button data-act="${act}"${opts.disabled ? ' disabled' : ''}${opts.primary ? ' class="primary"' : ''}>${label}</button>`;
 
@@ -74,6 +78,10 @@ export function isActive(kind: string, id: string): boolean {
 
 /** A cost multiplied out, rounded to clear floating-point dust (a bar's ore over its heats). */
 const times = (c: Cost, n: number): Cost => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, Math.round(v! * n * 1e6) / 1e6]));
+const qty = (v: number) => (v < 1 && Number.isInteger(1 / v) ? `1/${1 / v}` : Number.isInteger(v) ? fmt(v) : String(+v.toFixed(2)));
+/** A cost as icons with numbers ("1 [ore] + 1 [charcoal]"), names in a tooltip: fits a recipe on one line on phones. */
+export const iconAmounts = (c: Cost) => ordered(c)
+  .map(([k, v]) => `<span class="amt" title="${ITEMS[k].name}">${qty(v)} ${ic(k)}</span>`).join(' + ');
 export const amounts = (c: Cost) => ordered(c)
   .map(([k, v]) => `${v < 1 && Number.isInteger(1 / v) ? `1/${1 / v}` : Number.isInteger(v) ? fmt(v) : String(+v.toFixed(2))} ${ITEMS[k].name}`).join(' + ');
 
@@ -119,11 +127,16 @@ export function recipeRow(r: RecipeDef): string {
   const short = lock ? null : shortOf(use);
   const active = isActive('craft', r.id) || (!!alt && isActive('craft', alt.id));
   const xp = xpPerAction(r.rung) * (r.xpMult ?? 1);
-  const altLine = alt ? `<div class="meta">or ${amounts(alt.inputs)}${use === alt ? ' <span class="good">(using rough)</span>' : ''}</div>` : '';
-  return `<div class="row${active ? ' active' : ''}${nc(`recipe:${r.id}`)}" title="Lv ${r.level} · ${xp.toFixed(1)} XP each"><div><div class="name">${ic(Object.keys(r.outputs)[0] as ItemId)} ${r.name}${nt(`recipe:${r.id}`)}</div>
-    <div class="meta">${r.heats ? `${amounts(times(inputsOf(state, r), r.heats))} → ${amounts(times(r.outputs, r.heats))} · ${r.heats} heats of ${recipeTime(state, r).toFixed(1)} s` : `${amounts(inputsOf(state, r))} → ${amounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s`}</div>${altLine}
+  const altLine = alt ? `<div class="meta">or ${iconAmounts(alt.inputs)}${use === alt ? ' <span class="good">(using rough)</span>' : ''}</div>` : '';
+  // One line of icons with numbers; the names, XP and any note are in the tooltip.
+  const inOut = r.heats
+    ? `${iconAmounts(times(inputsOf(state, r), r.heats))} → ${iconAmounts(times(r.outputs, r.heats))} · ${r.heats} × ${recipeTime(state, r).toFixed(1)} s`
+    : `${iconAmounts(inputsOf(state, r))} → ${iconAmounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s`;
+  const tip = `${amounts(r.heats ? times(inputsOf(state, r), r.heats) : inputsOf(state, r))} → ${amounts(r.heats ? times(r.outputs, r.heats) : r.outputs)}${r.heats ? ` in ${r.heats} heats` : ''} · Lv ${r.level} · ${xp.toFixed(1)} XP each${r.note ? ` · ${r.note}` : ''}`;
+  return `<div class="row slim${active ? ' active' : ''}${nc(`recipe:${r.id}`)}" title="${tip}"><div><div class="name">${ic(Object.keys(r.outputs)[0] as ItemId)} ${r.name}${nt(`recipe:${r.id}`)}</div>
+    <div class="meta io">${inOut}</div>${altLine}
     ${short ? `<div class="meta short">${short[0].toUpperCase()}${short.slice(1)}</div>` : ''}
-    ${r.note ? `<div class="meta">${r.note}</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    ${lock ? `<div class="lock">${lock}</div>` : ''}</div>
     ${active ? btn('stop', 'Stop') : btn(`craft:${use.id}`, 'Start', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
 }
 
