@@ -2,6 +2,7 @@
 // starting over, the version and the icon credits.
 import { ICON_CREDITS, gi } from './icons';
 import { fxOn } from './fx';
+import { THEME_LABEL, getTheme } from './theme';
 import { notifyOn, pushSupported } from './push';
 
 const row = (name: string, meta: string, button: string) =>
@@ -13,6 +14,7 @@ export function renderSettings(): string {
     row('Export save', 'Copy your save as a code, to keep or move to another device.', '<button data-act="export">Export</button>'),
     row('Import save', 'Paste a save code. It replaces the game in this browser.', '<button data-act="import">Import</button>'),
     `<div class="section-label">Display</div>`,
+    row('Colours', 'Dark, light, or whatever your device uses.', `<button data-act="theme">${THEME_LABEL[getTheme()]}</button>`),
     row('XP numbers', 'Rising XP numbers while you work, and a card when a skill levels up.', `<button data-act="fx">${fxOn() ? 'On' : 'Off'}</button>`),
     pushSupported()
       ? row('Away alerts', 'Your phone tells you when the Storehouse fills, someone stops working, or time away stops counting.', `<button data-act="notify">${notifyOn() ? 'On' : 'Off'}</button>`)

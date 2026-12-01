@@ -26,6 +26,8 @@ import { closePicker, openPicker, renderPicker } from './tab-crew';
 import { renderActions, renderBank, renderLog, renderMobileNav } from './tab-store';
 import { putIn } from '../core/funding';
 import { forgeName } from '../core/legacy';
+import { applyTheme, nextTheme } from './theme';
+applyTheme(); // before the first draw, so the page never flashes the wrong colours
 offlineCatchUp();
 autoEquip(state); // saves from before gear went on by itself
 
@@ -261,6 +263,7 @@ function act(a: string): void {
     case 'export': ui.menuOpen = false; exportSave(); break;
     case 'import': ui.menuOpen = false; importSave(); break;
     case 'fx': ui.menuOpen = false; toggleFx(); break;
+    case 'theme': nextTheme(); break;
     case 'notify':
       ui.menuOpen = false;
       if (notifyOn()) disableNotify().then(() => { log(state, 'Away alerts are off.', Date.now()); render(); });

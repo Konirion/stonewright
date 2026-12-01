@@ -77,8 +77,9 @@ export function renderFarming(): string {
     if (owner) { // a hireling's plot: they pick the crop for their job
       const want = plotCrop(state, owner.id);
       const job = owner.job ? jobTitleFor(owner.job) : 'no job';
-      return `<div class="row"><div><div class="name">${ic(crop.id)} Plot ${i + 1} <span class="meta">· ${owner.name.split(' ')[0]}</span></div><div>${status}</div>
-        <div class="meta">${want ? `${itemName(want, 2)} for ${job}` : `Nothing to grow for ${job}`}. Change it on ${owner.name.split(' ')[0]}'s card.</div></div></div>`;
+      const who = owner.name.split(' ')[0];
+      return `<div class="row slim" title="${who} picks this plot's crop for their job. Change their job on their card to change it."><div><div class="name">${ic(crop.id)} Plot ${i + 1} <span class="meta">· ${who}</span></div>
+        <div class="meta io">${status} · ${want ? `for ${job.toLowerCase()}` : 'nothing to grow'}</div></div></div>`;
     }
     const next = b.next && b.plantedAt !== null ? `<div class="meta">Then ${lcFirst(itemName(b.next, 2))}</div>` : '';
     return `<div class="row"><div><div class="name">${ic(crop.id)} Plot ${i + 1} <span class="meta">· ${crop.name}</span></div><div>${status}</div>${next}</div>

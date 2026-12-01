@@ -40,6 +40,11 @@
   --bar-bg: #22343d; --shadow: none;
 }
 
+/* Which schemes the page draws itself (theme.ts), so a browser doesn't darken it on its own. */
+:root { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { color-scheme: dark; } }
+
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
