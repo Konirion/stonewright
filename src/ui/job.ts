@@ -230,10 +230,17 @@ export function renderJob(): string {
     ${next}${strip}`;
 }
 
+/** Phones only (CSS hides it elsewhere): a small second header row with the date and your crowns. */
+export function renderTopSub(): string {
+  const c = calendar(state.time);
+  const crowns = state.board.unlocked ? `<span class="crowns">${gi('crown')} ${fmt(state.crowns)}</span>` : '';
+  return `<span>Day ${c.day} · Year ${c.year}</span>${crowns}`;
+}
+
 export function renderClock(): string {
   const c = calendar(state.time);
   return `<span class="clock-icon" aria-hidden="true">${PHASE_ICON[c.phase]}</span>
-    <span class="clock-text" title="Day ${c.day}, year ${c.year}${researched(state, 'almanac') ? ` · ${season(state)}: ${SEASON_TEXT[season(state)]}` : ''}"><strong>${c.phase}</strong><small>Day ${c.day}<span class="yr">${researched(state, 'almanac') ? ` · ${season(state)}` : ''} · Year ${c.year}</span></small></span>
+    <span class="clock-text" title="Day ${c.day}, year ${c.year}${researched(state, 'almanac') ? ` · ${season(state)}: ${SEASON_TEXT[season(state)]}` : ''}"><strong>${c.phase}${researched(state, 'almanac') ? ` · ${season(state)}` : ''}</strong><small>Day ${c.day} · Year ${c.year}</small></span>
     <span class="clock-dial" aria-hidden="true"><i data-dayhand></i></span>`;
 }
 

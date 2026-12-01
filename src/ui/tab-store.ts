@@ -4,7 +4,7 @@ import { ITEMS, ItemId, SKILLS } from '../core/data';
 import { have, itemCap } from '../core/engine';
 import { deliverLock } from '../core/town';
 import { fmt, fmtItem } from './helpers';
-import { STORE_GROUPS, groupItems, rowItems, type StoreGroup, type StoreRow } from './store-groups';
+import { STORE_GROUPS, groupItems, type StoreGroup, type StoreRow } from './store-groups';
 import { hasNew, ndot } from './reveals';
 import { renderSkillChips, renderSkillGrid } from './skills';
 import { state, ui } from './store';
@@ -60,15 +60,23 @@ export function renderBank(): string {
     return `${fmtItem(k, n)}${cap !== null ? `<small> / ${fmt(cap)}</small>` : ''}`;
   };
   const isFull = (k: ItemId) => { const cap = itemCap(state, k); return cap !== null && have(state, k) >= cap; };
-  const tile = (k: ItemId) => `<div class="item${isFull(k) ? ' full' : ''}" title="${ITEMS[k].name}"><span class="ic">${ic(k)}</span><span class="nm">${ITEMS[k].name}</span>
-      <span class="ct">${count(k)}</span></div>`;
-  // A chain row: the raw item, then what it becomes, each with its icon and count.
-  const link = (k: ItemId) => `<span class="st-cell${isFull(k) ? ' full' : ''}" title="${ITEMS[k].name}${isFull(k) ? ' · full' : ''}">${ic(k)} ${count(k)}</span>`;
+  // Every entry is a row in the same columns: name, then the raw item, an arrow and what it becomes (bars and
+  // planks line up). A chain shows both ends once you've held either; a single item fills the first column.
+  const cell = (k: ItemId) => `<span class="st-cell${isFull(k) ? ' full' : ''}" title="${ITEMS[k].name}${isFull(k) ? ' · full' : ''}">${ic(k)} ${count(k)}</span>`;
+  const known = (k: ItemId) => state.bank[k] !== undefined;
+  const line = (label: string, a: string, b?: string) =>
+    `<div class="st-row"><span class="st-lbl">${label}</span>${a}${b !== undefined ? `<span class="st-arrow" aria-hidden="true">→</span>${b}` : ''}</div>`;
   const row = (r: StoreRow): string => {
-    const items = rowItems(r).filter(match);
+    if ('chain' in r) {
+      if (!r.chain.some(match)) return '';
+      const [a, b] = r.chain;
+      if (!b) return line(r.label, '<span class="st-cell st-none">iron ore and coal</span>', cell(a)); // steel: no ore of its own
+      const show = (k: ItemId) => (known(k) ? cell(k) : '<span class="st-cell st-none">none yet</span>');
+      return line(r.label, show(a), show(b));
+    }
+    const items = r.tiles.filter(match);
     if (!items.length) return '';
-    if ('chain' in r) return `<div class="st-row"><span class="st-lbl">${r.label}</span><span class="st-chain">${items.map(link).join('<span class="st-arrow" aria-hidden="true">→</span>')}</span></div>`;
-    return `${r.label ? `<div class="st-sub">${r.label}</div>` : ''}<div class="items">${items.map(tile).join('')}</div>`;
+    return `${r.label ? `<div class="st-sub">${r.label}</div>` : ''}${items.map((k) => line(ITEMS[k].name, cell(k))).join('')}`;
   };
   const body = (g: StoreGroup) => g.rows.map(row).join('');
   const held = STORE_GROUPS.filter((g) => groupItems(g).some(shown));

@@ -17,7 +17,7 @@ import { doResearch } from '../core/journal';
 import { buildStrongroom, buyHeirloom, keepBook, retire, retireLock, retirePoints } from '../core/legacy';
 import { autoEquip, fightJob } from '../core/combat';
 import { dur } from './helpers';
-import { offlineCatchUp, openMyPicker, renderClock, renderJob, renderMobileTop, renderMyPicker, renderTop } from './job';
+import { offlineCatchUp, openMyPicker, renderClock, renderTopSub, renderJob, renderMobileTop, renderMyPicker, renderTop } from './job';
 import { markSeen, refreshNew, viewOf } from './reveals';
 import { openSkillSheet, renderSkillSheet, renderSkills } from './skills';
 import { banner, setBanner, setState, setUpdateReady, state, ui, updateReady } from './store';
@@ -57,6 +57,7 @@ function render(): void {
   refreshNew();
   put('top-meta', renderTop());
   put('clock', renderClock());
+  put('top-sub', renderTopSub());
   if (!banner && state.trials.includes('orichalcum') && state.seenEnd !== 'orichalcum') {
     setBanner('<div class="banner"><div><h3>You\'ve reached the last tier in this version</h3><p>The Old Forge burns again. The Last Seam, below Emberfall, comes in a later version. Everything keeps running: keep levelling, fill commissions, pave roads, and build up your crew, your outposts and the town.</p></div><button data-act="seenend">OK</button></div>');
   }
