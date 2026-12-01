@@ -74,6 +74,10 @@ export function renderBank(): string {
       const show = (k: ItemId) => (known(k) ? cell(k) : '<span class="st-cell st-none">none yet</span>');
       return line(r.label, show(a), show(b));
     }
+    if ('line' in r) { // a metal's gear on one line: only the pieces you've had
+      const owned = r.line.filter(match);
+      return owned.length ? `<div class="st-row st-line"><span class="st-lbl">${r.label}</span><span class="st-set">${owned.map(cell).join('')}</span></div>` : '';
+    }
     const items = r.tiles.filter(match);
     if (!items.length) return '';
     return `${r.label ? `<div class="st-sub">${r.label}</div>` : ''}${items.map((k) => line(ITEMS[k].name, cell(k))).join('')}`;

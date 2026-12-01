@@ -3,7 +3,8 @@
 import { DISHES, GEAR_PIECES, METALS, gearItem, type ItemId } from '../core/data';
 
 /** A row: a chain (raw → made, with a label) or loose items shown as tiles. */
-export type StoreRow = { label: string; chain: ItemId[] } | { label?: string; tiles: ItemId[] };
+/** A row: a chain (raw → made), a set on one line (a metal's gear), or loose items, one row each. */
+export type StoreRow = { label: string; chain: ItemId[] } | { label: string; line: ItemId[] } | { label?: string; tiles: ItemId[] };
 export interface StoreGroup { id: string; name: string; icon: string; rows: StoreRow[] }
 
 const metal = (id: string) => METALS.find((m) => m.id === id)!;
@@ -24,7 +25,8 @@ export const STORE_GROUPS: StoreGroup[] = [
     id: 'gear', name: 'Parts and gear', icon: 'skSmithing',
     rows: [
       tiles(['rivets', 'nails', 'pipes', 'hinges', 'gears', 'bearings', 'springs', 'plates', 'sigils'], 'Parts'),
-      ...METALS.map((m) => tiles(GEAR_PIECES.map((p) => gearItem(m.id, p.slot)), `${metal(m.id).name} gear`)),
+      // One row per metal: sword, body, shield and helm side by side.
+      ...METALS.map((m): StoreRow => ({ label: `${metal(m.id).name} gear`, line: GEAR_PIECES.map((p) => gearItem(m.id, p.slot)) })),
     ],
   },
   {
@@ -82,5 +84,5 @@ export const STORE_GROUPS: StoreGroup[] = [
   },
 ];
 
-export const rowItems = (r: StoreRow): ItemId[] => ('chain' in r ? r.chain : r.tiles);
+export const rowItems = (r: StoreRow): ItemId[] => ('chain' in r ? r.chain : 'line' in r ? r.line : r.tiles);
 export const groupItems = (g: StoreGroup): ItemId[] => g.rows.flatMap(rowItems);

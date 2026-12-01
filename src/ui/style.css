@@ -685,3 +685,7 @@ button.chip { cursor: pointer; }
 .forge-name { color: var(--muted); font-size: 13px; font-style: italic; }
 .forge-name:empty { display: none; }
 @media (max-width: 640px) { .forge-name { display: none; } }
+
+/* A metal's gear on one row (tab-store.ts): the pieces side by side. */
+.st-line .st-set { grid-column: 2 / -1; } /* same columns as the other rows: the pieces start under the raw items */
+.st-set { display: flex; flex-wrap: wrap; gap: 4px 12px; }
