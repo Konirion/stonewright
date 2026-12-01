@@ -1,9 +1,9 @@
 import './style.css';
 import { openHelp, renderHelp } from './help';
 import { openEffects, renderEffects } from './effects';
-import { installIconSprite, ICON_CREDITS } from './icons';
+import { installIconSprite } from './icons';
 import { openChoice, pickChoice, renderChoice } from './choice';
-import { pushSupported, notifyOn, enableNotify, disableNotify, loadPush, scheduleAway } from './push';
+import { notifyOn, enableNotify, disableNotify, loadPush, scheduleAway } from './push';
 import { forecast } from '../core/forecast';
 import { buildOutpost, upgradeBuilding, upgradeOutpost, linePelts } from '../core/outposts';
 import { type AttrId } from '../core/skillinfo';
@@ -21,7 +21,7 @@ import { offlineCatchUp, openMyPicker, renderClock, renderJob, renderMobileTop, 
 import { markSeen, refreshNew, viewOf } from './reveals';
 import { openSkillSheet, renderSkillSheet, renderSkills } from './skills';
 import { banner, setBanner, setState, setUpdateReady, state, ui, updateReady } from './store';
-import { fxOn, toggleFx, trackFx } from './fx';
+import { toggleFx, trackFx } from './fx';
 import { closePicker, openPicker, renderPicker } from './tab-crew';
 import { renderActions, renderBank, renderLog, renderMobileNav } from './tab-store';
 offlineCatchUp();
@@ -56,7 +56,6 @@ const SCROLLERS = '.sheet-list, .sheet-tabs, .skill-chips, .tabs, .log';
 function render(): void {
   refreshNew();
   put('top-meta', renderTop());
-  put('menu', ui.menuOpen ? `<div class="menu-pop" role="menu"><button data-act="export">Export save</button><button data-act="import">Import save</button><button data-act="fx">${fxOn() ? 'Turn off XP numbers' : 'Turn on XP numbers'}</button>${pushSupported() ? `<button data-act="notify">${notifyOn() ? 'Turn off away alerts' : 'Alert me while away…'}</button>` : ''}<button data-act="reset" class="danger">Reset game…</button><p class="credits">Stonewright v${__APP_VERSION__}</p><p class="credits">Material icons by ${ICON_CREDITS.join(', ')} from <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, recoloured.</p></div>` : '');
   put('clock', renderClock());
   if (!banner && state.trials.includes('orichalcum') && state.seenEnd !== 'orichalcum') {
     setBanner('<div class="banner"><div><h3>You\'ve reached the last tier in this version</h3><p>The Old Forge burns again. The Last Seam, below Emberfall, comes in a later version. Everything keeps running: keep levelling, fill commissions, pave roads, and build up your crew, your outposts and the town.</p></div><button data-act="seenend">OK</button></div>');
@@ -233,7 +232,6 @@ function act(a: string): void {
     case 'laterupdate': setUpdateReady(false); break;
     case 'unsell': toggleSell(state, x as ItemId); break;
     case 'reload': saveLocal(state); location.reload(); return;
-    case 'menu': ui.menuOpen = !ui.menuOpen; break;
     case 'logf': ui.logFilter = x as typeof ui.logFilter; break;
     case 'jtab': ui.journalTab = x; break;
     case 'export': ui.menuOpen = false; exportSave(); break;
@@ -282,7 +280,6 @@ function importSave(): void {
 let pointerAt = 0;
 document.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
-  if (ui.menuOpen && !(e.target as HTMLElement).closest('.top-actions')) { ui.menuOpen = false; render(); }
   // Mouse clicks act on press, so a button that re-renders under the cursor still registers. Touch and pen wait
   // for the click event below, which the browser only fires for a tap, not a scroll or a drag.
   if (e.pointerType !== 'mouse') return;

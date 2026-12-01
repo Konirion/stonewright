@@ -1,0 +1,25 @@
+// Settings: the Journal's last tab (it replaced the gear menu in the header). Saves, XP numbers, away alerts,
+// starting over, the version and the icon credits.
+import { ICON_CREDITS, gi } from './icons';
+import { fxOn } from './fx';
+import { notifyOn, pushSupported } from './push';
+
+const row = (name: string, meta: string, button: string) =>
+  `<div class="row"><div><div class="name">${name}</div><div class="meta">${meta}</div></div>${button}</div>`;
+
+export function renderSettings(): string {
+  return [
+    `<div class="section-label">Your save</div>`,
+    row('Export save', 'Copy your save as a code, to keep or move to another device.', '<button data-act="export">Export</button>'),
+    row('Import save', 'Paste a save code. It replaces the game in this browser.', '<button data-act="import">Import</button>'),
+    `<div class="section-label">Display</div>`,
+    row('XP numbers', 'Rising XP numbers while you work, and a card when a skill levels up.', `<button data-act="fx">${fxOn() ? 'On' : 'Off'}</button>`),
+    pushSupported()
+      ? row('Away alerts', 'Your phone tells you when the Storehouse fills, someone stops working, or time away stops counting.', `<button data-act="notify">${notifyOn() ? 'On' : 'Off'}</button>`)
+      : '',
+    `<div class="section-label">Start over</div>`,
+    row('Reset game', 'Deletes your save in this browser. This can\'t be undone.', '<button data-act="reset" class="danger">Reset…</button>'),
+    `<p class="credits">${gi('book')} Stonewright v${__APP_VERSION__}</p>`,
+    `<p class="credits">Material icons by ${ICON_CREDITS.join(', ')} from <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, recoloured.</p>`,
+  ].join('');
+}

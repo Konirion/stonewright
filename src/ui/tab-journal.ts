@@ -10,6 +10,7 @@ import { achievementShown, isNew, nc, ndot, newKeys, nt } from './reveals';
 import { renderLog } from './tab-store';
 
 import { state, ui } from './store';
+import { renderSettings } from './settings';
 export const stepRow = (st: Step): string => {
   const [cur, goal] = st.progress(state);
   const done = cur >= goal;
@@ -53,6 +54,7 @@ export function renderJournal(): string {
   if (retirementKnown()) tabs.push(['legacy', 'Legacy', false]);
   if (ACHIEVEMENTS.some(achievementShown) || state.secrets.length) tabs.push(['achievements', 'Achievements', newOf('ach:')]);
   if (phone) tabs.push(['log', 'Log', false]);
+  tabs.push(['settings', 'Settings', false]); // the gear menu's old contents
   const t = tabs.some(([id]) => id === ui.journalTab) ? ui.journalTab : 'quest';
   const strip = `<div class="tabs journal-tabs">${tabs.map(([id, label, dot]) => `<button class="${t === id ? 'on' : ''}" data-act="jtab:${id}" aria-pressed="${t === id}">${label}${t === id ? '' : ndot(dot)}</button>`).join('')}</div>`;
   const body = t === 'diaries' ? diaries
@@ -60,6 +62,7 @@ export function renderJournal(): string {
     : t === 'legacy' ? renderLegacy()
     : t === 'achievements' ? `${ACHIEVEMENTS.some(achievementShown) ? `<div class="section-label">Achievements (${state.achievements.length} done)</div>${renderAchievements()}` : ''}${secrets}`
     : t === 'log' ? `<div class="journal-log">${renderLog().replace('<h2>Log</h2>', '')}</div>`
+    : t === 'settings' ? renderSettings()
     : `${quest}${done}`;
   return `${strip}<div class="rows">${body}</div>`;
 }
