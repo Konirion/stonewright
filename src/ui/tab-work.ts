@@ -110,10 +110,13 @@ export function renderCooking(): string {
     const pit = d.station === 'firepit';
     const burn = pit ? Math.min(FIREPIT_BURN_CAP, burnChance(cl, d.level) + FIREPIT_BURN) : burnChance(cl, d.level);
     const serving = 1 / foodPerFish(fish.rung);
-    const meta = `${+serving.toFixed(2)} ${ITEMS[d.fish].name.toLowerCase()}${d.crop ? ` + ${ITEMS[d.crop].name.toLowerCase()}` : ''} + a log · ${cookTime(state, d).toFixed(1)} s · ${burn > 0.3 ? 'burns often' : burn > 0.1 ? 'sometimes burns' : 'rarely burns'} · heals ${dishHeal(d.id)}`;
-    const tip = `Lv ${d.level} · ${(levelCost(d.level) / 80).toFixed(1)} XP${pit ? ' · on the Firepit' : ''}`;
+    // What's missing shows in red rather than as a "not enough" line.
+    const red = (txt: string, ok: boolean) => (ok ? txt : `<span class="short">${txt}</span>`);
+    const hasLog = ['softwood', 'hardwood', 'exotic', 'yew', 'ironwood'].some((k) => have(state, k as ItemId) > 0);
+    const meta = `${red(`${+serving.toFixed(2)} ${ITEMS[d.fish].name.toLowerCase()}`, have(state, d.fish) >= serving - 1e-9)}${d.crop ? ` + ${red(ITEMS[d.crop].name.toLowerCase(), have(state, d.crop) >= 1)}` : ''} + ${red('a log', hasLog)} · ${cookTime(state, d).toFixed(1)} s · ${burn > 0.3 ? 'burns often' : burn > 0.1 ? 'sometimes burns' : 'rarely burns'} · heals ${dishHeal(d.id)}`;
+    const tip = `Lv ${d.level} · ${((levelCost(d.level) / 80) * (d.xpMult ?? 1)).toFixed(1)} XP${pit ? ' · on the Firepit' : ''}`;
     return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ic(d.id)} ${ITEMS[d.id].name} <small class="meta">(you have ${fmt(have(state, d.id))})</small></div>
-      <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : short ? `<div class="lock">${short}</div>` : ''}</div>
+      <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? btn('stop', 'Stop') : btn(`cook:${d.id}`, d.station === 'firepit' ? 'Grill' : 'Cook', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
   }).join('');
   const hint = kitchen

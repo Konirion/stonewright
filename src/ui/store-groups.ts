@@ -1,0 +1,85 @@
+// The Storehouse's tabs: items grouped by what they are, not by the skill that makes them. A chain row shows a raw
+// item next to what it becomes (ore → bar, logs → planks, sapphire → cut sapphire). No DOM, so tests can check it.
+import { DISHES, GEAR_PIECES, METALS, gearItem, type ItemId } from '../core/data';
+
+/** A row: a chain (raw → made, with a label) or loose items shown as tiles. */
+export type StoreRow = { label: string; chain: ItemId[] } | { label?: string; tiles: ItemId[] };
+export interface StoreGroup { id: string; name: string; icon: string; rows: StoreRow[] }
+
+const metal = (id: string) => METALS.find((m) => m.id === id)!;
+const chain = (label: string, ...items: ItemId[]): StoreRow => ({ label, chain: items });
+const tiles = (items: ItemId[], label?: string): StoreRow => ({ label, tiles: items });
+
+export const STORE_GROUPS: StoreGroup[] = [
+  {
+    id: 'metals', name: 'Metals', icon: 'skMining',
+    rows: [
+      ...METALS.map((m) => (m.id === 'steel' ? chain('Steel', m.bar) : chain(m.name, m.ore, m.bar))),
+      chain('Silver', 'silverOre', 'silverBar'),
+      chain('Gold', 'goldOre', 'goldBar'),
+    ],
+  },
+  {
+    id: 'gear', name: 'Parts and gear', icon: 'skSmithing',
+    rows: [
+      tiles(['rivets', 'nails', 'pipes', 'hinges', 'gears', 'bearings', 'springs', 'plates', 'sigils'], 'Parts'),
+      ...METALS.map((m) => tiles(GEAR_PIECES.map((p) => gearItem(m.id, p.slot)), `${metal(m.id).name} gear`)),
+    ],
+  },
+  {
+    id: 'wood', name: 'Wood', icon: 'skWoodcutting',
+    rows: [
+      chain('Softwood', 'softwood', 'planks'),
+      chain('Hardwood', 'hardwood', 'hardPlanks'),
+      chain('Teak', 'exotic', 'exoticPlanks'),
+      chain('Yew', 'yew', 'yewPlanks'),
+      chain('Ironwood', 'ironwood', 'ironwoodPlanks'),
+      tiles(['charcoal']),
+    ],
+  },
+  {
+    id: 'stone', name: 'Stone and fuel', icon: 'skConstruction',
+    rows: [
+      chain('Clay', 'clay', 'bricks'),
+      chain('Fire clay', 'fireClay', 'firebricks'),
+      tiles(['stone', 'coal']),
+    ],
+  },
+  {
+    id: 'gems', name: 'Gems', icon: 'skCrafting',
+    rows: [
+      chain('Sapphire', 'sapphire', 'cutSapphire'),
+      chain('Ruby', 'ruby', 'cutRuby'),
+      chain('Diamond', 'diamond', 'cutDiamond'),
+      tiles(['moonpearl', 'silverJewelry', 'goldJewelry', 'lures']),
+    ],
+  },
+  {
+    id: 'food', name: 'Food', icon: 'skCooking',
+    rows: [
+      tiles(['shrimp', 'salmon', 'tuna', 'lakeChar', 'crayfish', 'shark'], 'Fish'),
+      tiles(DISHES.map((d) => d.id), 'Dishes'),
+      tiles(['berries', 'cloudberries'], 'Berries'),
+    ],
+  },
+  {
+    id: 'farm', name: 'Farm and herbs', icon: 'skFarming',
+    rows: [
+      tiles(['potato', 'wheat', 'tomato'], 'Crops'),
+      chain('Flax', 'flax', 'cord'),
+      chain('Hemp', 'hemp', 'rope'),
+      tiles(['glimmerleaf', 'emberthyme', 'starfennel', 'dragonroot', 'doses'], 'Herbs'),
+      tiles(['bonemeal']),
+    ],
+  },
+  {
+    id: 'spoils', name: 'Spoils', icon: 'skAttack',
+    rows: [
+      chain('Hides', 'boarHide', 'leather'),
+      tiles(['bones', 'bearPelt', 'wolfFang', 'goblinEar', 'lurkerScale', 'trollFat', 'magmaCrystal', 'guardianCore']),
+    ],
+  },
+];
+
+export const rowItems = (r: StoreRow): ItemId[] => ('chain' in r ? r.chain : r.tiles);
+export const groupItems = (g: StoreGroup): ItemId[] => g.rows.flatMap(rowItems);

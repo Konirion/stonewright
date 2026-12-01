@@ -228,7 +228,7 @@ function act(a: string): void {
       window.scrollTo({ top: 0 });
       break;
     case 'sect': ui.open[x] = y !== '1'; break; // y is whether it was open
-    case 'btab': ui.bankTab = x as SkillId; break;
+    case 'btab': ui.bankTab = x; break;
     case 'dismiss': setBanner(''); break;
     case 'laterupdate': setUpdateReady(false); break;
     case 'unsell': toggleSell(state, x as ItemId); break;

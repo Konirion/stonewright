@@ -18,7 +18,7 @@ export const ui = {
   enchScale: false,
   enchTarget: 'tool:pickaxe' as EnchantTarget, enchPool: 'ore' as PoolId, enchTier: 1,
   /** Top tab: work (the selected skill), build, town, crew or achievements. */
-  actionsTab: 'work', skill: 'mining' as SkillId, bankTab: 'mining' as SkillId, search: '',
+  actionsTab: 'work', skill: 'mining' as SkillId, bankTab: 'metals' as string, search: '',
   /** Collapsible sections the player has toggled (id → open). */
   open: {} as Record<string, boolean>,
   menuOpen: false,

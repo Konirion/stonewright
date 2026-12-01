@@ -590,12 +590,27 @@ button.chip { cursor: pointer; }
   .logo { font-size: 16px; white-space: nowrap; }
   .clock { order: 2; margin-left: auto; padding: 3px 8px; gap: 6px; }
   .clock-icon { font-size: 16px; }
-  .clock-dial, .clock .yr { display: none; }
-  .clock-text { display: flex; white-space: nowrap; font-size: 13px; }
-  .clock-text small { display: none; } /* the day is in the clock's tooltip */
+  .clock-dial { display: none; }
+  .clock-text { display: grid; white-space: nowrap; font-size: 13px; line-height: 1.1; }
+  .clock-text small { font-size: 11px; }
   .top-meta { order: 3; flex: none; flex-wrap: nowrap; font-size: 13px; }
   .top-meta .fx-chip { display: none; }
   .top-meta .fx-fold { display: inline-flex; padding: 3px 8px; }
   .top-meta .chip.crowns { padding-right: 0; }
   .top-actions { order: 4; margin-left: 0; }
 }
+
+/* A recipe input you don't have enough of: its number in red (helpers.ts iconAmounts). */
+.amt.short { color: var(--bad); font-weight: 600; }
+.meta .short { color: var(--bad); }
+
+/* Storehouse groups (tab-store.ts): chain rows (ore → bar) and labelled tile grids. */
+.st-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; padding: 5px 2px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.st-lbl { color: var(--muted); }
+.st-chain { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.st-cell { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; white-space: nowrap; }
+.st-cell .gi { width: 18px; height: 18px; }
+.st-cell small { color: var(--muted); font-weight: 400; }
+.st-cell.full small, .st-cell.full { color: var(--bar-2); }
+.st-arrow { color: var(--muted); }
+.st-sub { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; margin: 8px 2px 4px; }

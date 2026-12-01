@@ -80,8 +80,8 @@ export function isActive(kind: string, id: string): boolean {
 const times = (c: Cost, n: number): Cost => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, Math.round(v! * n * 1e6) / 1e6]));
 const qty = (v: number) => (v < 1 && Number.isInteger(1 / v) ? `1/${1 / v}` : Number.isInteger(v) ? fmt(v) : String(+v.toFixed(2)));
 /** A cost as icons with numbers ("1 [ore] + 1 [charcoal]"), names in a tooltip: fits a recipe on one line on phones. */
-export const iconAmounts = (c: Cost) => ordered(c)
-  .map(([k, v]) => `<span class="amt" title="${ITEMS[k].name}">${qty(v)} ${ic(k)}</span>`).join(' + ');
+export const iconAmounts = (c: Cost, need?: Cost) => ordered(c)
+  .map(([k, v]) => `<span class="amt${need && have(state, k) < (need[k] ?? 0) - 1e-9 ? ' short' : ''}" title="${ITEMS[k].name}${need && have(state, k) < (need[k] ?? 0) - 1e-9 ? `: you have ${fmt(have(state, k), 1)}` : ''}">${qty(v)} ${ic(k)}</span>`).join(' + ');
 export const amounts = (c: Cost) => ordered(c)
   .map(([k, v]) => `${v < 1 && Number.isInteger(1 / v) ? `1/${1 / v}` : Number.isInteger(v) ? fmt(v) : String(+v.toFixed(2))} ${ITEMS[k].name}`).join(' + ');
 
@@ -124,20 +124,24 @@ export function recipeRow(r: RecipeDef): string {
   // Not yet learned: don't show what it is, just how to get there.
   const gate = lock ? moreToLearn([[r.skill, r.level]]) : null;
   if (gate) return gate;
-  const short = lock ? null : shortOf(use);
+  // Missing inputs show as red numbers; a line only for any other reason (no room in the Storehouse).
+  const need = inputsOf(state, use);
+  const missing = (Object.entries(need) as [ItemId, number][]).some(([k, v]) => have(state, k) < v - 1e-9);
+  const why = lock ? null : shortOf(use);
+  const short = missing ? null : why;
   const active = isActive('craft', r.id) || (!!alt && isActive('craft', alt.id));
   const xp = xpPerAction(r.rung) * (r.xpMult ?? 1);
-  const altLine = alt ? `<div class="meta">or ${iconAmounts(alt.inputs)}${use === alt ? ' <span class="good">(using rough)</span>' : ''}</div>` : '';
+  const altLine = alt ? `<div class="meta">or ${iconAmounts(alt.inputs, alt.inputs)}${use === alt ? ' <span class="good">(using rough)</span>' : ''}</div>` : '';
   // One line of icons with numbers; the names, XP and any note are in the tooltip.
   const inOut = r.heats
-    ? `${iconAmounts(times(inputsOf(state, r), r.heats))} → ${iconAmounts(times(r.outputs, r.heats))} · ${r.heats} × ${recipeTime(state, r).toFixed(1)} s`
-    : `${iconAmounts(inputsOf(state, r))} → ${iconAmounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s`;
+    ? `${iconAmounts(times(inputsOf(state, r), r.heats), need)} → ${iconAmounts(times(r.outputs, r.heats))} · ${r.heats} × ${recipeTime(state, r).toFixed(1)} s`
+    : `${iconAmounts(inputsOf(state, r), need)} → ${iconAmounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s`;
   const tip = `${amounts(r.heats ? times(inputsOf(state, r), r.heats) : inputsOf(state, r))} → ${amounts(r.heats ? times(r.outputs, r.heats) : r.outputs)}${r.heats ? ` in ${r.heats} heats` : ''} · Lv ${r.level} · ${xp.toFixed(1)} XP each${r.note ? ` · ${r.note}` : ''}`;
   return `<div class="row slim${active ? ' active' : ''}${nc(`recipe:${r.id}`)}" title="${tip}"><div><div class="name">${ic(Object.keys(r.outputs)[0] as ItemId)} ${r.name}${nt(`recipe:${r.id}`)}</div>
     <div class="meta io">${inOut}</div>${altLine}
     ${short ? `<div class="meta short">${short[0].toUpperCase()}${short.slice(1)}</div>` : ''}
     ${lock ? `<div class="lock">${lock}</div>` : ''}</div>
-    ${active ? btn('stop', 'Stop') : btn(`craft:${use.id}`, 'Start', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
+    ${active ? btn('stop', 'Stop') : btn(`craft:${use.id}`, 'Start', { disabled: !!lock || !!why, primary: !lock && !why })}</div>`;
 }
 
 export const GEAR_SLOTS: GearSlot[] = ['Weapon', 'Body', 'Shield', 'Helm'];

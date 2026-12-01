@@ -3,7 +3,8 @@ import { ic, gi } from './icons';
 import { ITEMS, ItemId, SKILLS } from '../core/data';
 import { have, itemCap } from '../core/engine';
 import { deliverLock } from '../core/town';
-import { BANK_TABS, fmt, fmtItem } from './helpers';
+import { fmt, fmtItem } from './helpers';
+import { STORE_GROUPS, groupItems, rowItems, type StoreGroup, type StoreRow } from './store-groups';
 import { hasNew, ndot } from './reveals';
 import { renderSkillChips, renderSkillGrid } from './skills';
 import { state, ui } from './store';
@@ -50,31 +51,37 @@ export function renderActions(): string {
 
 export function renderBank(): string {
   // Raw items (capped pools) show even at 0, so you can see the cap; everything else only while you have some.
-  const shown = (i: (typeof ITEMS)[ItemId]) => state.bank[i.id] !== undefined && (!!i.pool || have(state, i.id) >= 0.01);
-  const held = BANK_TABS.filter((t) => Object.values(ITEMS).some((i) => i.tab === t && shown(i)));
-  if (held.length && !held.includes(ui.bankTab)) ui.bankTab = held[0];
-  const tabs = held.length > 1 ? `<div class="tabs">${held.map((t) => `<button class="${ui.bankTab === t ? 'on' : ''}" data-act="btab:${t}">${SKILLS.find((s) => s.id === t)!.name}</button>`).join('')}</div>` : '';
+  const shown = (k: ItemId) => state.bank[k] !== undefined && (!!ITEMS[k].pool || have(state, k) >= 0.01);
   const q = ui.search.trim().toLowerCase();
-  const match = (i: (typeof ITEMS)[ItemId]) => shown(i) && (!q || i.name.toLowerCase().includes(q));
-  const cell = (i: (typeof ITEMS)[ItemId]) => {
-    const cap = itemCap(state, i.id);
-    const n = have(state, i.id);
-    return `<div class="item${cap !== null && n >= cap ? ' full' : ''}" title="${i.name}"><span class="ic">${ic(i.id)}</span><span class="nm">${i.name}</span>
-        <span class="ct">${fmtItem(i.id, n)}${cap !== null ? `<small> / ${fmt(cap)}</small>` : ''}</span></div>`;
+  const match = (k: ItemId) => shown(k) && (!q || ITEMS[k].name.toLowerCase().includes(q));
+  const count = (k: ItemId) => {
+    const cap = itemCap(state, k);
+    const n = have(state, k);
+    return `${fmtItem(k, n)}${cap !== null ? `<small> / ${fmt(cap)}</small>` : ''}`;
   };
-  // Phones: everything at once, each skill's items under a small header line (the search box filters it).
-  if (window.matchMedia('(max-width: 640px)').matches) {
-    const groups = held.map((t) => {
-      const its = Object.values(ITEMS).filter((i) => i.tab === t && match(i));
-      return its.length ? `<div class="section-label">${SKILLS.find((x) => x.id === t)!.name}</div><div class="items">${its.map(cell).join('')}</div>` : '';
-    }).join('');
-    return groups || `<p class="empty">${q ? 'No items match.' : 'Nothing here yet. Only items you own appear.'}</p>`;
+  const isFull = (k: ItemId) => { const cap = itemCap(state, k); return cap !== null && have(state, k) >= cap; };
+  const tile = (k: ItemId) => `<div class="item${isFull(k) ? ' full' : ''}" title="${ITEMS[k].name}"><span class="ic">${ic(k)}</span><span class="nm">${ITEMS[k].name}</span>
+      <span class="ct">${count(k)}</span></div>`;
+  // A chain row: the raw item, then what it becomes, each with its icon and count.
+  const link = (k: ItemId) => `<span class="st-cell${isFull(k) ? ' full' : ''}" title="${ITEMS[k].name}${isFull(k) ? ' · full' : ''}">${ic(k)} ${count(k)}</span>`;
+  const row = (r: StoreRow): string => {
+    const items = rowItems(r).filter(match);
+    if (!items.length) return '';
+    if ('chain' in r) return `<div class="st-row"><span class="st-lbl">${r.label}</span><span class="st-chain">${items.map(link).join('<span class="st-arrow" aria-hidden="true">→</span>')}</span></div>`;
+    return `${r.label ? `<div class="st-sub">${r.label}</div>` : ''}<div class="items">${items.map(tile).join('')}</div>`;
+  };
+  const body = (g: StoreGroup) => g.rows.map(row).join('');
+  const held = STORE_GROUPS.filter((g) => groupItems(g).some(shown));
+  const empty = `<p class="empty">${q ? 'No items match.' : 'Nothing here yet. Only items you own appear.'}</p>`;
+  // Phones, or a search: every group at once under its name.
+  if (q || window.matchMedia('(max-width: 640px)').matches) {
+    const all = held.map((g) => { const b = body(g); return b ? `<div class="section-label">${g.name}</div>${b}` : ''; }).join('');
+    return all || empty;
   }
-  const items = Object.values(ITEMS).filter((i) => (q ? true : i.tab === ui.bankTab)).filter(match);
-  const grid = items.length
-    ? `<div class="items">${items.map(cell).join('')}</div>`
-    : `<p class="empty">${q ? 'No items match.' : 'Nothing here yet. Only items you own appear.'}</p>`;
-  return (q ? '' : tabs) + grid;
+  if (held.length && !held.some((g) => g.id === ui.bankTab)) ui.bankTab = held[0].id;
+  const tabs = held.length > 1 ? `<div class="tabs">${held.map((g) => `<button class="${ui.bankTab === g.id ? 'on' : ''}" data-act="btab:${g.id}">${g.name}</button>`).join('')}</div>` : '';
+  const g = held.find((x) => x.id === ui.bankTab);
+  return tabs + ((g && body(g)) || empty);
 }
 
 // 3. Log filter: everything, just events, or just the in-world hints.
