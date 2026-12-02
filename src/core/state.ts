@@ -40,7 +40,7 @@ export interface Commission { id: number; item: ItemId; qty: number; reward: num
   bounty?: { area: number; kills: number; start: number; boss?: boolean } }
 
 export interface Hireling {
-  /** Hours of work done (their own level comes from this; Hirelings: experience). */
+  /** Experience, in hours of work: each hour counts a little more on harder jobs (engine.ts hirelingXpMult). Their level comes from this. */
   workHours?: number;
   /** Hours of work by kind (mining, smithing, trading...), for their title. */
   jobHours?: Record<string, number>;

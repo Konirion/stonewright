@@ -71,6 +71,9 @@ export const HEIRLOOMS: HeirloomDef[] = [
     levels: ['Your first hireling of each run waives the fee.', 'The first two hirelings.', 'The first three.', 'The first four.', 'Every hireling.'] },
   { id: 'keepHireling', name: 'A loyal hand', costs: [8, 30],
     levels: ['Your best hireling stays with you through each retirement, level and all.', 'Your two best hirelings stay.'] },
+  // Added 2026-12-02: hirelings level on a flatter curve (engine.ts hirelingGrowth). Worth most with A loyal hand.
+  { id: 'familyWay', name: 'The family way of working', costs: [4, 8, 15, 25, 40],
+    levels: ['Each hireling level takes 19% more work than the last, not 20%.', '18% more.', '17% more.', '16% more.', '15% more.'] },
   // 15 (was 5): not something a first retirement can easily buy.
   { id: 'strongroom', name: 'The Strongroom deed', costs: [15],
     levels: ['You may build a Strongroom. What it holds when you retire is waiting next time.'] },

@@ -220,3 +220,48 @@ it("a hireling's 'about N an hour' matches what they bring in over a long stretc
     expect(shown / real).toBeLessThan(1.15);
   }
 });
+
+describe('The family way of working (heirloom, 2026-12-02)', () => {
+  it('flattens the hireling level curve by a point a level', async () => {
+    const { hirelingGrowth, hirelingLevel, hirelingLevelHours } = await import('../src/core/engine');
+    const { newGame } = await import('../src/core/state');
+    const s = newGame(0);
+    expect(hirelingGrowth(s)).toBeCloseTo(1.2, 9);
+    const h = { workHours: 300 };
+    expect(hirelingLevel(h, hirelingGrowth(s))).toBe(19);
+    s.legacy.heirlooms.push('familyWay');
+    s.legacy.heirloomLevels = { familyWay: 5 };
+    expect(hirelingGrowth(s)).toBeCloseTo(1.15, 9);
+    expect(hirelingLevel(h, hirelingGrowth(s))).toBe(23);
+    expect(hirelingLevelHours(10, 1.15)).toBeLessThan(hirelingLevelHours(10));
+    s.challenge = 'noLegacy'; // A Fresh Start: heirlooms do nothing
+    expect(hirelingGrowth(s)).toBeCloseTo(1.2, 9);
+  });
+});
+
+describe('Harder work teaches hirelings more (2026-12-02)', () => {
+  it('counts each hour 5% more per job tier above the first', async () => {
+    const { hirelingXpMult } = await import('../src/core/engine');
+    expect(hirelingXpMult(1)).toBe(1);
+    expect(hirelingXpMult(4)).toBeCloseTo(1.15, 9);
+    expect(hirelingXpMult(10)).toBeCloseTo(1.45, 9);
+    expect(hirelingXpMult(0)).toBe(1);
+  });
+
+  it('a hireling on a harder job gains experience faster than on an easy one', async () => {
+    const { NODES } = await import('../src/core/data');
+    const { tick } = await import('../src/core/engine');
+    const easy = NODES.find((n) => n.rung === 1 && n.skill === 'mining')!;
+    const hard = NODES.find((n) => n.rung >= 3 && n.skill === 'mining')!;
+    const hours = (node: typeof easy) => {
+      const s = freshGame(0);
+      s.tools.pickaxe.tier = node.rung; // a pickaxe good enough for the spot
+      s.discovered.push(node.id);
+      s.xp.mining = 1e9; // and the level for it
+      s.hirelings = [{ id: 1, name: 'Lio Test', story: '', job: { kind: 'gather', node: node.id, phase: 'gather', t: 0 }, pack: {}, unpaid: false } as never];
+      for (let i = 0; i < 60; i++) tick(s, 60);
+      return s.hirelings[0].workHours ?? 0;
+    };
+    expect(hours(hard)).toBeGreaterThan(hours(easy));
+  });
+});

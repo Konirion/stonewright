@@ -1228,17 +1228,26 @@ export const softRate = (r: number): number => (r <= RATE_SOFT_CAP ? r : Math.mi
  */
 export const fedBonusFor = (d: DishDef): number => 0.04 + 0.02 * (rungForLevel(d.level) - 1);
 export const hirelingRateFor = (s: GameState, h: { fedBonus?: number; workHours?: number }): number =>
-  softRate(rawHirelingRate(s) + (h.fedBonus ?? 0) + HIRELING_LEVEL_RATE * (hirelingLevel(h) - 1));
+  softRate(rawHirelingRate(s) + (h.fedBonus ?? 0) + HIRELING_LEVEL_RATE * (hirelingLevel(h, hirelingGrowth(s)) - 1));
 /** The hireling rate before the soft cap (so per-hireling bonuses stack before it's applied once). */
 const rawHirelingRate = (s: GameState): number =>
   0.2 + 0.001 * leadershipLevel(s) + WORKSHOP_STEP * s.workshop.mentors + researchAmount(s, 'hireRate') + diaryHireRate(s);
 
 /**
  * Hireling experience: each hireling has one level, from the hours they've worked. Level n to n + 1 takes
- * 2 × 1.2^(n − 1) hours of work (2 h, then 2.4 h, ... 10 h by level 10, 64 h by level 20), so it soft-caps.
- * Each level adds half a point of work rate, inside the 40% cap.
+ * 2 × g^(n − 1) hours of work, with g = 1.2 (2 h, then 2.4 h, ... 10 h by level 10, 64 h by level 20), so it
+ * soft-caps. Each level adds half a point of work rate, inside the 40% cap.
+ * The family way of working (an heirloom, 2026-12-02) lowers g by 0.01 a level, to 1.15 at the top: about one more
+ * level a run each step, and more for a hireling kept through retirements (design doc: Legacy, heirlooms).
  */
 export const HIRELING_LEVEL_RATE = 0.005;
+export const HIRELING_GROWTH = 1.2;
+/** Harder work teaches more (2026-12-02): each hour counts 5% more for each job tier above the first (Bronze-level work
+ *  1×, top-tier work 1.45×). `workHours` is experience in these weighted hours, not time on the clock. */
+export const HIRELING_TIER_XP = 0.05;
+export const hirelingXpMult = (rung: number): number => 1 + HIRELING_TIER_XP * (Math.max(1, rung) - 1);
+/** Each level's growth over the last, after the family way of working. */
+export const hirelingGrowth = (s: GameState): number => HIRELING_GROWTH - 0.01 * heirloomLevel(s, 'familyWay');
 
 /** What kind of work a job is, for hireling titles: the skill it trains, or trading. */
 export function jobKind(j: Job): string {
@@ -1256,23 +1265,23 @@ const TITLE_ROLES: Record<string, string> = {
   crafting: 'crafter', herblore: 'brewer', cooking: 'cook', trading: 'trader', 'odd jobs': 'hand',
 };
 /** A hireling's title, from their level and the work they've done most: "Seasoned miner". */
-export function hirelingTitle(h: { workHours?: number; jobHours?: Record<string, number> }): string {
-  const lv = hirelingLevel(h);
+export function hirelingTitle(h: { workHours?: number; jobHours?: Record<string, number> }, g = HIRELING_GROWTH): string {
+  const lv = hirelingLevel(h, g);
   const rank = [...TITLE_RANKS].reverse().find(([n]) => lv >= n)![1];
   const top = Object.entries(h.jobHours ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
   return `${rank} ${top ? TITLE_ROLES[top] ?? 'hand' : 'hand'}`;
 }
-export const hirelingLevelHours = (n: number): number => 2 * 1.2 ** (n - 1);
-export function hirelingLevel(h: { workHours?: number }): number {
+export const hirelingLevelHours = (n: number, g = HIRELING_GROWTH): number => 2 * g ** (n - 1);
+export function hirelingLevel(h: { workHours?: number }, g = HIRELING_GROWTH): number {
   let lv = 1, left = h.workHours ?? 0;
-  while (lv < 99 && left >= hirelingLevelHours(lv)) { left -= hirelingLevelHours(lv); lv++; }
+  while (lv < 99 && left >= hirelingLevelHours(lv, g)) { left -= hirelingLevelHours(lv, g); lv++; }
   return lv;
 }
 /** Progress (0..1) through a hireling's current level. */
-export function hirelingLevelProgress(h: { workHours?: number }): number {
+export function hirelingLevelProgress(h: { workHours?: number }, g = HIRELING_GROWTH): number {
   let lv = 1, left = h.workHours ?? 0;
-  while (lv < 99 && left >= hirelingLevelHours(lv)) { left -= hirelingLevelHours(lv); lv++; }
-  return left / hirelingLevelHours(lv);
+  while (lv < 99 && left >= hirelingLevelHours(lv, g)) { left -= hirelingLevelHours(lv, g); lv++; }
+  return left / hirelingLevelHours(lv, g);
 }
 
 /** Leadership XP per hireling-hour: 30 actions' XP at the job's tier (tuned by tests/hireling-sim.test.ts). */
@@ -1307,13 +1316,15 @@ export function tick(s: GameState, dt: number): void {
     const fedMult = h.fedBonus ? FED_LEADERSHIP_MULT : 1;
     const rungJob = h.job.kind === 'chain' ? h.step ?? h.job : h.job;
     if (checkResting(s, h, h.name)) continue; // resting: no Leadership XP, and it doesn't raise today's wage tier
-    const lvBefore = hirelingLevel(h);
+    const g = hirelingGrowth(s);
+    const lvBefore = hirelingLevel(h, g);
     if (h.job.kind !== 'chain' || h.step) {
-      h.workHours = (h.workHours ?? 0) + dt / 3600; // they learn on the job (not while a chain waits)
+      // They learn on the job (not while a chain waits), a little faster on harder work (hirelingXpMult).
+      h.workHours = (h.workHours ?? 0) + (dt / 3600) * hirelingXpMult(jobRung(rungJob));
       const kind = jobKind(h.job.kind === 'chain' ? h.step! : h.job);
       (h.jobHours ??= {})[kind] = (h.jobHours[kind] ?? 0) + dt / 3600;
     }
-    if (hirelingLevel(h) > lvBefore) hint(s, `${h.name} is getting the hang of things.`);
+    if (hirelingLevel(h, g) > lvBefore) hint(s, `${h.name} is getting the hang of things.`);
     h.dayTier = Math.max(h.dayTier ?? 1, jobRung(rungJob)); // wages bill the best job of the day
     addLeadership(s, (LEADERSHIP_ACTIONS_PER_HOUR * fedMult * xpPerAction(jobRung(rungJob)) * dt) / 3600);
     if (h.job.kind === 'chain') runChain(s, h, dt * hirelingRateFor(s, h) * racks); // a chain is just how they work now: no penalty
