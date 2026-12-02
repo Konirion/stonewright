@@ -17,11 +17,12 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
     const lock = buildingLock(state, 'dock');
     return `<div class="rows"><p class="hint">Build a Dock to start Fishing${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
-  // Older spots fold away (2026-12-01): open spots two or more tiers below your best open one go in a closed
-  // section at the foot, like Smithing's older metals. They stay there for when you need their items.
-  const open = NODES.filter((n) => n.skill === skill && !nodeLock(state, n));
-  const top = Math.max(0, ...open.map((n) => n.rung));
-  const older = (n: (typeof NODES)[number]) => !nodeLock(state, n) && n.rung <= top - 2 && !isActive('gather', n.id);
+  // Replaced spots fold away (2026-12-01): a spot goes in a closed section at the foot only once a better spot
+  // for the same item is open to you (pines once the old hill pines are, the salmon run once the river mouth is),
+  // and your tool works it at full speed (no one-tier-low penalty).
+  const open = NODES.filter((n) => n.skill === skill && !nodeLock(state, n) && tiersShort(state, n) === 0);
+  const older = (n: (typeof NODES)[number]) => !nodeLock(state, n) && !isActive('gather', n.id)
+    && open.some((m) => m.item === n.item && m.rung > n.rung);
   const group = (list: (typeof NODES)[number][]) =>
     list.map((n) => {
       const lock = nodeLock(state, n);
@@ -63,7 +64,7 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
     ${auto ? "<span class=\"meta\">Pack full, no room at home: dropping until there's room</span>" : state.dropMode ? '<span class="meta">More XP, nothing to keep</span>' : ''}</div>`;
   const shown = nextLockedOnly(NODES.filter((n) => n.skill === skill).sort((a, b) => a.level - b.level), (n) => !!nodeLock(state, n));
   const old = shown.filter(older);
-  const oldHtml = old.length ? section(`older-${skill}`, `Older spots (${old.length})`, group(old), false) : '';
+  const oldHtml = old.length ? section(`older-${skill}`, `Replaced spots (${old.length})`, group(old), false) : '';
   return `<div class="rows">${group(shown.filter((n) => !older(n)))}${oldHtml}${drop}</div>`;
 }
 

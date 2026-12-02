@@ -455,7 +455,7 @@ In v0.0.1 the Sanctum (30 firebricks, 20 titanium gears, a cut sapphire, Craftin
 - **Construction:** fine-cut stone at 80 (8 stone and 1 firebrick a block, tier-9 XP) and keystones at 90 (12 stone and 2 firebricks, tier-10 XP), at the Mason's yard.
 - **Crafting:** set a cut sapphire (70), ruby (80) or diamond (90) in a gold bar for 2 pieces of gold jewelry, at tiers 8, 9 and 10.
 - **Herblore:** fortified brews work one tier above their herb and give that tier's XP, and make 25% more doses. Each herb has its own catalyst from a fight, one per 5 brews: glimmerleaf (10) takes wolf fangs, emberthyme (30) goblin ears, starfennel (50) lurker scales, dragonroot (70) troll fat.
-- **Menus:** open gathering spots two or more tiers below your best open spot fold into a closed "Older spots" section at the foot of the list.
+- **Menus:** a gathering spot folds into a closed "Replaced spots" section at the foot of the list once a better spot for the same item is open to you and your tool works it at full speed (the pine stand once the old hill pines are, the salmon run once the river mouth is).
 
 Each skill levels to 100 on one curve, and each material's XP is set so its first level takes 80 actions and its last level of the tier takes about 155. The curve has no linear term: with one, level 9 on Bronze took 1,284 actions in simulation and crushed early pacing.
 
