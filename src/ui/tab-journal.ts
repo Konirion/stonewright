@@ -21,6 +21,7 @@ import { saveLocal } from '../core/state';
 import { setBanner, setState } from './store';
 import type { ChallengeId } from '../core/challenges';
 import { renderTrophyHall } from './tab-town';
+import { renderGuide } from './guide';
 export const stepRow = (st: Step): string => {
   const [cur, goal] = st.progress(state);
   const done = cur >= goal;
@@ -61,6 +62,7 @@ export function renderJournal(): string {
   if (bestiaryKnown()) tabs.push(['bestiary', 'Bestiary', false]);
   if (runLogKnown()) tabs.push(['runlog', 'Run log', false]);
   if (phone) tabs.push(['log', 'Log', false]);
+  tabs.push(['guide', 'Guide', false]); // how the game works (2026-12-02)
   tabs.push(['settings', 'Settings', false]); // the gear menu's old contents
   const t = tabs.some(([id]) => id === ui.journalTab) ? ui.journalTab : 'quest';
   // Balanced rows of rectangular tabs, at most 4 a row (2026-12-02; was a row that scrolled sideways).
@@ -71,6 +73,7 @@ export function renderJournal(): string {
     : t === 'secrets' ? secrets
     : t === 'log' ? `<div class="journal-log">${renderLog().replace('<h2>Log</h2>', '')}</div>`
     : t === 'settings' ? renderSettings()
+    : t === 'guide' ? renderGuide()
     : t === 'bestiary' ? renderBestiary()
     : t === 'trophies' ? renderTrophyHall()
     : t === 'runlog' ? renderRunLog()

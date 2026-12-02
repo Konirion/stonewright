@@ -25,11 +25,12 @@ describe('Special orders', () => {
 
   it('only come from the Market Hall on, one at a time, in place of a commission', () => {
     const s = midGame();
+    s.seed = 12345; // fixed, so the dice repeat
     let any = false;
     for (let i = 0; i < 200; i++) { refreshBoard(s, i); any ||= s.board.list.some((c) => c.special); }
     expect(any).toBe(false);
     s.projects.push('marketHall');
-    for (let i = 200; i < 600; i++) {
+    for (let i = 200; i < 4200; i++) { // 4,000 postings: special orders are rare now (1 slot-fill in 80)
       refreshBoard(s, i);
       expect(s.board.list.filter((c) => c.special).length).toBeLessThanOrEqual(1);
       any ||= s.board.list.some((c) => c.special);
@@ -59,6 +60,7 @@ describe('Bounties', () => {
 
   it('turn up on the board now and then, one at a time', () => {
     const s = midGame();
+    s.seed = 12345; // fixed, so the dice repeat
     let any = false;
     for (let i = 0; i < 300; i++) {
       refreshBoard(s, i);

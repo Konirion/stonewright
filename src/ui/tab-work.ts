@@ -97,7 +97,7 @@ export function renderFarming(): string {
   const bl = bedLock(state);
   const bc = bedCost(state.beds.length);
   const tending = isActive('farm', '');
-  return `<div class="rows"><p class="hint">Crops grow while you're away, and wait for you once they're ripe.</p>
+  return `<div class="rows">
     <div class="job-btns">${tending ? '<span class="meta">Tending the farm</span>' : btn('farm', 'Tend the farm', { primary: true })}</div>
     <div class="section-label">Plots (${state.beds.length} of ${maxBeds(fl)})</div>${beds}
     ${opts(found(state, 'bones') ? optToggle('bonemeal', state.useBonemeal, `${gi('bonemeal')} Bonemeal when planting`, 'A plot planted with bonemeal gives a little more.', `${fmt(have(state, 'bonemeal'))} left`) : '')}
@@ -112,7 +112,6 @@ export function renderCooking(): string {
     return `<div class="rows"><p class="hint">Build a Firepit to start Cooking${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   const cl = level(state, 'cooking');
-  const kitchen = !!state.buildings.kitchen;
   const rows = nextLockedOnly(DISHES, (d) => !!cookLock(state, d)).map((d) => {
     const lock = cookLock(state, d);
     const gate = lock && lock.startsWith('Needs Cooking') ? moreToLearn([['cooking', d.level]]) : null;
@@ -132,14 +131,11 @@ export function renderCooking(): string {
       <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? btn('stop', 'Stop') : btn(`cook:${d.id}`, d.station === 'firepit' ? 'Grill' : 'Cook', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
   }).join('');
-  const hint = kitchen
-    ? 'A dish is one fish and one crop, cooked over a log. Some attempts burn. Your crew eats what you cook.'
-    : 'Grill fish over the Firepit: plain food for fighting, and it burns more than a kitchen would. A Kitchen makes proper dishes your crew will eat.';
   // Troll fat (Hollowcrown): a greased pan can't burn a dish.
   const fat = found(state, 'trollFat')
     ? optToggle('fat', state.useFat, `${ic('trollFat')} Troll fat in the pan`, `One keeps the next ${TROLL_FAT.cooks} cooks from burning.`, `${fmt(have(state, 'trollFat'))} left${state.fatLeft > 0 ? ` · ${state.fatLeft} cooks on this one` : ''}`)
     : '';
-  return `<div class="rows"><p class="hint">${hint}</p>${learnLastHtml(rows)}${opts(fat)}</div>`;
+  return `<div class="rows">${learnLastHtml(rows)}${opts(fat)}</div>`;
 }
 
 export function renderSmithing(): string {
@@ -147,14 +143,20 @@ export function renderSmithing(): string {
     const lock = buildingLock(state, 'furnace');
     return `<div class="rows"><p class="hint">Build a Furnace to start Smithing${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
+  // The kiln (2026-12-02): charcoal and bricks get their own section at the furnace, which you can fold away; the
+  // furnace section is then just the metals, Bronze up.
+  const KILN: ItemId[] = ['charcoal', 'bricks', 'fireClay', 'firebricks'];
+  const isKiln = (r: RecipeDef) => KILN.some((k) => (r.outputs[k] ?? 0) > 0);
+  const kilnRows = learnLast(nextLockedOnly(RECIPES.filter((r) => r.skill === 'smithing' && isKiln(r)).sort((a, b) => a.level - b.level), (r) => !!recipeLock(state, r)).map(recipeRow));
+  const kiln = kilnRows ? section('smith-kiln', 'Kiln', kilnRows) : '';
   const at = (station: BuildingId, label: string) => {
-    const rows = nextLockedOnly(RECIPES.filter((r) => r.skill === 'smithing' && r.station === station && r.group !== 'gear').sort((a, b) => a.level - b.level || a.rung - b.rung), (r) => !!recipeLock(state, r));
+    const rows = nextLockedOnly(RECIPES.filter((r) => r.skill === 'smithing' && r.station === station && r.group !== 'gear' && !isKiln(r)).sort((a, b) => a.rung - b.rung || a.level - b.level), (r) => !!recipeLock(state, r));
     // Bars and parts of metals two or more tiers behind your newest fold away under "Older metals".
     const top = Math.max(1, ...METALS.filter((m) => !recipeLock(state, recipeById(`smelt-${m.id}`))).map((m) => m.rung));
     const old = (r: RecipeDef) => /^(smelt|forge)-/.test(r.id) && METALS.some((m) => m.rung === r.rung && (r.inputs[m.bar] !== undefined || r.outputs[m.bar] !== undefined)) && r.rung <= top - 2;
     const older = rows.filter(old);
     const olderHtml = older.length ? section(`smith-${station}-old`, `Older metals (${older.length})`, older.map(recipeRow).join(''), false) : '';
-    const fresh = learnLast(rows.filter((r) => !old(r)).map(recipeRow), olderHtml);
+    const fresh = olderHtml + learnLast(rows.filter((r) => !old(r)).map(recipeRow)); // Bronze up: the older metals first, folded
     return rows.length ? section(`smith-${station}`, label, fresh) : '';
   };
   // Gear: finished trials fold into one line; locked metals show only the next one.
@@ -176,7 +178,7 @@ export function renderSmithing(): string {
   const coal = (state.tally.coal ?? 0) > 0 || have(state, 'coal') > 0
     ? optToggle('coalfuel', !!state.coalFuel, `${ic('coal')} Coal instead of charcoal`, 'For Bronze, Iron and silver bars and bricks: one coal in place of each charcoal.')
     : '';
-  return `<div class="rows">${at('furnace', 'Furnace')}${at('anvil', 'Anvil')}
+  return `<div class="rows">${kiln}${at('furnace', 'Furnace')}${at('anvil', 'Anvil')}
     ${gear}${opts(coal, crystals)}</div>`;
 }
 
@@ -209,7 +211,7 @@ export function renderCrafting(): string {
     ? `<div class="section-label">Pack straps</div><div class="row"><div><div class="name">${gi('straps')} Leather straps${state.straps ? ` ×${state.straps}` : ''}</div>
       <div class="meta">Each one helps your pack carry a little more.</div>${sl === 'Maxed' ? '' : `<div class="cost">${costHtml(strapCost(state.straps))}</div>`}${sl && sl !== 'Maxed' ? `<div class="lock">${sl}</div>` : ''}</div>
       ${sl === 'Maxed' ? '<span class="good">Done</span>' : btn('strap', 'Stitch', { disabled: !!sl || !canAfford(state, strapCost(state.straps)) })}</div>` : '';
-  return `<div class="rows"><p class="hint">You can wear one ring at a time. Each ring keeps its own upgrades.</p>${learnLast(recipes)}
+  return `<div class="rows">${learnLast(recipes)}
     <div class="section-label">Rings</div>${learnLastHtml(rings)}${straps}</div>`;
 }
 
@@ -233,7 +235,7 @@ export function renderMagic(): string {
     const pct = (enchantBonus(state, t.id) * 100).toFixed(1);
     return `<div class="row"><div><div class="name">${gi('sparkle')} ${t.name}</div><div class="meta">Enchantment ${E.toFixed(1)} · +${pct}% ${t.effect} (up to +${t.cap * 100}%)</div></div></div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">Spend raw materials to enchant a target. Higher Magic levels let you use rarer ones. Hirelings can't enchant.</p>
+  return `<div class="rows">
     <div class="row"><div>
       <div class="assign">Target ${targets}</div>
       <div class="assign">Spend ${pools} ${tiers}</div>
@@ -287,7 +289,7 @@ export function renderCombat(): string {
   }).join('');
   // Compact: one line each for style, gear and food (2026-12-01).
   const noFood = `No food in the Storehouse. Cook something${state.discovered.includes('enemy:1') ? ', or forage Kettle Hollow for wild berries' : ''}, or you'll head home whenever you're hurt.`;
-  return `<div class="rows"><p class="hint">Fight until your food runs out or your pack fills with spoils, then come home.</p>
+  return `<div class="rows">
     <div class="board-head"><span>${gi('combat')} Combat level ${combatLevel(state)} · HP ${Math.round(state.hp)}/${hpMax}${armed ? ` · max hit ${maxHit(state)}` : ''}</span></div>
     ${armed ? '' : '<div class="lock">Wield a weapon to fight.</div>'}
     <div class="row combat-kit"><div>
@@ -321,7 +323,7 @@ export function renderHerblore(): string {
       ${choice(`buff:${b.id}`, `${b.name} buff`, cur === undefined ? '' : String(cur), opts, (v) => { const err = setBuff(state, b.id, v === '' ? null : Number(v)); if (err) log(state, err, Date.now()); }, 'Off')}</div>`;
   }).join('');
   const drain = buffDrain(state);
-  return `<div class="rows"><p class="hint">Brew herbs into potion doses. Buffs use them up while they're on.</p>
+  return `<div class="rows">
     <div class="board-head"><span>${gi('potion')} ${fmt(have(state, 'doses'))} doses</span><span class="meta">${drain ? `using ${fmt(drain)} an hour` : 'no buffs on'}</span></div>
     ${brews}<div class="section-label">Buffs</div>${buffs}${nextBuff ? moreToLearn([['herblore', nextBuff.herblore]]) ?? '' : ''}</div>`;
 }
@@ -340,7 +342,7 @@ export function renderExplore(): string {
       ${found ? `<div class="meta">Found ${found}.</div>` : ''}${trek}${forage ? `<div class="meta">Nothing new to find here yet. Foraging turns up ${a === 1 ? 'wild berries (food you can eat raw) and ' : ''}a little of what's lying about.</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active === a ? `<span class="meta">${forage ? 'Foraging' : 'Exploring'}</span>` : lock ? '' : btn(`explore:${a}`, forage ? 'Forage' : 'Explore', { primary: !forage })}</div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">Exploring takes time, and now and then turns up something new. Areas further out take longer. Exploring trains Agility. Once an area has nothing new, exploring there forages instead.</p>${rows}</div>`;
+  return `<div class="rows">${rows}</div>`;
 }
 
 export function renderWork(): string {
@@ -378,5 +380,5 @@ export function renderSawing(): string {
   const rows = (station: string) => learnLast(nextLockedOnly(RECIPES.filter((r) => r.skill === 'construction' && r.station === station), (r) => !!recipeLock(state, r)).map(recipeRow));
   // The Mason's yard (2026-12-01): cut stone, once it's built.
   const masons = state.buildings.masons ? section('masons', "Mason's yard", rows('masons')) : '';
-  return `<div class="rows"><p class="hint">Saw logs into planks${state.buildings.masons ? ' and cut stone into blocks' : ''}. Building and upgrading in Camp and Town trains Construction too.</p>${section('saw', 'Sawpit', rows('sawpit'))}${masons}</div>`;
+  return `<div class="rows">${section('saw', 'Sawpit', rows('sawpit'))}${masons}</div>`;
 }
