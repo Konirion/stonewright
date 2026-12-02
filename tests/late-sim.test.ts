@@ -23,7 +23,7 @@ function settle(s: GameState) { setJob(s, null); let g = 0; while (s.job && g++ 
 let reserved: Partial<Record<ItemId, number>> = {};
 const spare = (s: GameState, item: ItemId) => have(s, item) - (reserved[item] ?? 0);
 /** Deliver any commission already in stock (a player glances at the board between actions). */
-function deliverReady(s: GameState) { for (const c of [...s.board.list]) if (spare(s, c.item) >= c.qty) deliver(s, c.id); }
+function deliverReady(s: GameState) { for (const c of [...s.board.list]) if (!c.bounty && spare(s, c.item) >= c.qty) deliver(s, c.id); }
 function run(s: GameState, until: () => boolean, maxS: number) {
   let t = 0;
   while (s.job && !until() && t < maxS) { advance(s, STEP); t += STEP; if (t % 600 === 0) deliverReady(s); }
@@ -83,6 +83,7 @@ function obtain(s: GameState, item: ItemId, n: number, depth = 0): void {
 }
 function workTheBoard(s: GameState) {
   for (const c of [...s.board.list]) {
+    if (c.bounty) continue; // the bot doesn't hunt bounties
     if (spare(s, c.item) < c.qty) obtain(s, c.item, c.qty + (reserved[c.item] ?? 0));
     if (spare(s, c.item) >= c.qty) deliver(s, c.id);
   }

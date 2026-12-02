@@ -1,13 +1,16 @@
 // Calendar, item values, the commission board and the Inn. No DOM.
 // Design doc: "Town: calendar, commissions and crowns".
 import { ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
-import { addLeadership, addXp, canAfford, have, hirelingRate, hirelingRateFor, leadershipLevel, level, log, pay, rand01, tick } from './engine';
+import { addLeadership, addToStorehouse, addXp, canAfford, have, hirelingRate, hirelingRateFor, leadershipLevel, level, log, pay, rand01, tick } from './engine';
 import { harbourSlots, haulOutposts, payOutposts, OUTPOSTS } from './outposts';
 import { checkAchievements, checkApplicant, payWages, remindApplicant } from './hirelings';
 import { QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmount, rollMorning, season, stepDone } from './journal';
 import { legacyOffline } from './legacy';
 import { BASE_ACTION, OFFLINE_LIMIT_S, actionTime, foodPerFish, rungForLevel, xpPerAction } from './formulas';
 import { Commission, GameState } from './state';
+import { areaLoot, enemyByArea, fightLock, hitChance, maxHit, RESPAWN, SWING } from './combat';
+import { ENEMIES } from './data';
+import { areaName } from './explore';
 import { clearFund, projectKey, savingFor, stillNeeded } from './funding';
 
 // ---------- Calendar ----------
@@ -131,6 +134,18 @@ export function refreshBoard(s: GameState, idx: number): void {
     // Prefer something not already on the board. With few things made, a repeat of a new order becomes a bigger
     // order instead; a repeat of one already up leaves the slot empty until a later posting.
     for (let g = 0; g < 6 && [...list, ...fresh].some((c) => c.item === pick); g++) pick = pool[Math.floor(r() * pool.length)];
+    const up = [...list, ...fresh];
+    // A bounty or a special order in place of this commission, now and then (one of each on the board at most).
+    if (!up.some((c) => c.bounty) && r() < BOUNTY.chance) {
+      const b = makeBounty(s, r, s.board.nextId, idx);
+      if (b) { s.board.nextId++; fresh.push(b); continue; }
+    }
+    if (s.projects.includes('marketHall') && !up.some((c) => c.special) && r() < SPECIAL.chance) {
+      const o = makeSpecialOrder(pick, r(), s.board.nextId++);
+      o.until = idx + SPECIAL.postings;
+      fresh.push(o);
+      continue;
+    }
     const c = makeCommission(pick, r(), s.board.nextId++);
     c.until = idx + lo + Math.floor(r() * (hi - lo + 1));
     const same = fresh.find((x) => x.item === pick);
@@ -154,6 +169,63 @@ export function refreshBoard(s: GameState, idx: number): void {
 
 export const RUSH_MULT = 1.5;
 
+// ---------- Special orders and bounties (2026-12-01; design doc: Town, Special orders and bounties) ----------
+// Each takes the place of one normal commission when a slot is filled, and at most one of each is up at a time.
+
+/** Special orders: from the Market Hall on, 1 slot-fill in 10. Big (1.5 to 2.5 hours of work), up for 7 days, 1.5× value. */
+export const SPECIAL = { chance: 0.1, minS: 5400, maxS: 9000, postings: 14, premium: 1.5 };
+/** Bounties: once you can fight, 1 slot-fill in 6. About 20 to 40 minutes of fighting, up for 3 days, 1.5× its worth. */
+export const BOUNTY = { chance: 1 / 6, minS: 1200, maxS: 2400, postings: 6, premium: 1.5, bossChance: 0.2 };
+
+export function makeSpecialOrder(item: ItemId, roll: number, id: number): Commission {
+  const target = SPECIAL.minS + roll * (SPECIAL.maxS - SPECIAL.minS);
+  const qty = Math.max(2, Math.round(target / itemValueSeconds(item)));
+  return { id, item, qty, reward: Math.max(1, Math.round(qty * itemValueCrowns(item) * SPECIAL.premium)), special: true };
+}
+
+/** Seconds of fighting a kill takes you now (swings to wear it down, plus the wait for the next one). */
+export function secondsPerKill(s: GameState, area: number): number {
+  const e = enemyByArea(area);
+  const perSwing = Math.max(0.05, hitChance(s, e)) * (maxHit(s) + 1) / 2;
+  return SWING * Math.ceil(e.hp / perSwing) + RESPAWN;
+}
+
+/** Hunting grounds you could take a bounty for right now: found and open to you. */
+export const bountyAreas = (s: GameState): number[] => ENEMIES.map((e) => e.area).filter((a) => s.discovered.includes(`enemy:${a}`) && !fightLock(s, a));
+
+export function makeBounty(s: GameState, r: () => number, id: number, idx: number): Commission | null {
+  const areas = bountyAreas(s);
+  if (!areas.length) return null;
+  // Mostly the furthest three grounds you can fight in, so the board follows your progress.
+  const top = areas.slice(-3);
+  const area = top[Math.floor(r() * top.length)];
+  const boss = (s.bosses[area] ?? 0) > 0 && r() < BOUNTY.bossChance;
+  const target = BOUNTY.minS + r() * (BOUNTY.maxS - BOUNTY.minS);
+  const per = secondsPerKill(s, area);
+  const kills = boss ? 1 : Math.max(5, Math.min(200, Math.round(target / per)));
+  // Worth the fighting time it asks for, like goods: a boss counts as 25 ordinary kills.
+  const work = boss ? 25 * per : kills * per;
+  const loot = areaLoot(area);
+  const item = loot[Math.floor(r() * loot.length)];
+  const qty = Math.max(5, Math.round(work / 60));
+  const start = boss ? s.bosses[area] ?? 0 : s.tally[`kill:${area}`] ?? 0;
+  return { id, item, qty, reward: Math.max(1, Math.round((work / SECONDS_PER_CROWN) * BOUNTY.premium)), until: idx + BOUNTY.postings, bounty: { area, kills, start, boss: boss || undefined } };
+}
+
+/** How far a bounty has got: [done, needed]. */
+export function bountyProgress(s: GameState, c: Commission): [number, number] {
+  const b = c.bounty!;
+  const now = b.boss ? s.bosses[b.area] ?? 0 : s.tally[`kill:${b.area}`] ?? 0;
+  return [Math.min(b.kills, now - b.start), b.kills];
+}
+
+/** A bounty's task, for the board: "12 hill boars" or "Ironbristle". */
+export function bountyTask(c: Commission): string {
+  const b = c.bounty!;
+  const e = enemyByArea(b.area);
+  return b.boss ? `${e.boss}, ${areaName(b.area)}` : `${b.kills} ${e.name.toLowerCase()}${b.kills === 1 ? '' : 's'}`;
+}
+
 /** When a commission comes down, for the board: "this evening", "tomorrow morning", "morning in 2 days". */
 export function commissionUntil(s: GameState, c: Commission): string {
   const u = c.until ?? refreshIndex(s.time) + 1;
@@ -166,6 +238,10 @@ export function commissionUntil(s: GameState, c: Commission): string {
 export const LEADERSHIP_PER_CROWN = 0.75;
 
 export function deliverLock(s: GameState, c: Commission): string | null {
+  if (c.bounty) {
+    const [done, need] = bountyProgress(s, c);
+    return done >= need ? null : c.bounty.boss ? `Beat ${enemyByArea(c.bounty.area).boss} first` : `${need - done} more to go`;
+  }
   return have(s, c.item) >= c.qty ? null : `Needs ${c.qty} ${itemName(c.item, c.qty).toLowerCase()}`;
 }
 
@@ -187,6 +263,18 @@ export function deliver(s: GameState, id: number): string | null {
   if (!c) return 'That commission is gone';
   const lock = deliverLock(s, c);
   if (lock) return lock;
+  if (c.bounty) { // Hand in a bounty: crowns, and the materials it promised
+    const paid = Math.round(c.reward * (1 + researchAmount(s, 'commissions')));
+    s.crowns += paid;
+    s.stats.commissions += 1;
+    s.stats.crownsEarned += paid;
+    s.board.list = s.board.list.filter((x) => x.id !== c.id);
+    addLeadership(s, paid * LEADERSHIP_PER_CROWN);
+    addToStorehouse(s, c.item, c.qty);
+    log(s, `Bounty done: ${bountyTask(c)}. Paid ${paid} crowns and ${c.qty} ${itemName(c.item, c.qty).toLowerCase()}.`);
+    checkAchievements(s);
+    return null;
+  }
   settle(s, c, 1);
   log(s, `Delivered ${c.qty} ${itemName(c.item, c.qty).toLowerCase()} for ${c.reward} crowns.`);
   checkAchievements(s);

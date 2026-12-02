@@ -26,7 +26,14 @@ export type Job =
 /** A farm bed: its chosen crop, when it was planted (game seconds) and how many items are left to harvest. */
 export interface Bed { crop: ItemId; plantedAt: number | null; left: number; /** The crop to sow next, picked while this one grows. */ next?: ItemId; /** A hireling's plot: only they tend it, and they pick its crop. */ owner?: number }
 
-export interface Commission { id: number; item: ItemId; qty: number; reward: number; /** Market hall rush order: 1.5× reward, gone at evening. */ rush?: boolean; /** The posting (refresh index) that takes it down. Missing on old saves: gone at the next posting. */ until?: number }
+export interface Commission { id: number; item: ItemId; qty: number; reward: number; /** Market hall rush order: 1.5× reward, gone at evening. */ rush?: boolean; /** The posting (refresh index) that takes it down. Missing on old saves: gone at the next posting. */ until?: number;
+  /** A special order (2026-12-01): a big order of one good, up for 7 days at 1.5× value. */
+  special?: boolean;
+  /**
+   * A bounty (2026-12-01): beat `kills` of an area's enemy (or its boss once) before it comes down. Nothing is handed
+   * over: `item` and `qty` are the materials it pays on top of the crowns.
+   */
+  bounty?: { area: number; kills: number; start: number; boss?: boolean } }
 
 export interface Hireling {
   /** Hours of work done (their own level comes from this; Hirelings: experience). */

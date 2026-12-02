@@ -3,8 +3,9 @@ import { choice } from './choice';
 import { ic, gi } from './icons';
 import { OUTPOSTS, PELT_MAX, PELT_STEP, buildingCost, buildingLevel, buildingLock as outpostBuildingLock, crewOffset, haulRate, outpostLevel, outpostLock, outpostStock, outpostUpgradeCost, outpostVisible, peltCost, peltLevel, peltLock, upgradeLock, upkeepFor } from '../core/outposts';
 import { type Cost, itemName, roadCost, INN_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, innCost, METALS, ItemId } from '../core/data';
-import { canAfford, have } from '../core/engine';
-import { roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, refreshIndex, REFRESH_S, trophyLock, calendar, deliverLock, innLock, offlineLimit, secondsToRefresh, toggleSell } from '../core/town';
+import { canAfford, have, trialProgress } from '../core/engine';
+import { GEAR_PIECES } from '../core/data';
+import { bountyProgress, bountyTask, roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, refreshIndex, REFRESH_S, trophyLock, calendar, deliverLock, innLock, offlineLimit, secondsToRefresh, toggleSell } from '../core/town';
 
 import { areaPlace } from '../core/explore';
 import { forgeName, hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
@@ -49,8 +50,14 @@ export function renderCommissions(): string {
       // Real time left until it comes down, short ("25 min left"); the posting it ends at is in the tooltip.
       const end = (c.until ?? refreshIndex(state.time) + 1) * REFRESH_S;
       const left = `<span title="Up until ${c.rush ? 'evening' : commissionUntil(state, c)}">${hrs(Math.max(0, end - state.time))} left</span>`;
-      const until = c.rush ? `<span class="badge">Rush</span> ${left}` : left;
-      return `<div class="row comm${c.rush ? ' rush' : ''}"><div class="comm-main"><div class="name">${ic(c.item)} ${c.qty} ${shortItemName(c.item, c.qty).toLowerCase()}</div>
+      if (c.bounty) { // A bounty: what to beat, how far you've got, and what it pays on top of the crowns
+        const [done, need] = bountyProgress(state, c);
+        return `<div class="row comm bounty"><div class="comm-main"><div class="name">${gi('combat')} ${bountyTask(c)}</div>
+          <div class="meta"><span class="badge">Bounty</span> <span class="${done >= need ? 'good' : ''}">${fmt(done)} of ${need}</span> · ${left} · also ${c.qty} ${ic(c.item)}</div></div>
+          <div class="comm-side"><span class="comm-pay">${gi('crown')} ${fmt(c.reward)}</span>${btn(`deliver:${c.id}`, 'Hand in', { disabled: !!lock, primary: !lock })}</div></div>`;
+      }
+      const until = c.rush ? `<span class="badge">Rush</span> ${left}` : c.special ? `<span class="badge">Special order</span> ${left}` : left;
+      return `<div class="row comm${c.rush ? ' rush' : ''}${c.special ? ' special' : ''}"><div class="comm-main"><div class="name">${ic(c.item)} ${c.qty} ${shortItemName(c.item, c.qty).toLowerCase()}</div>
         <div class="meta"><span class="${n >= c.qty ? 'good' : ''}">${fmt(n)} of ${c.qty}</span> · ${until}</div></div>
         <div class="comm-side"><span class="comm-pay">${gi('crown')} ${fmt(c.reward)}</span>${btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock })}</div></div>`;
     }).join('')
@@ -135,7 +142,9 @@ export function renderTown(): string {
     ? `<div class="row done"><div><div class="name">${gi('trophy')} Your statue in the square</div><div class="meta">${forgeName(state) ? `${forgeName(state)}: ` : ''}${L.retirements} retirement${L.retirements === 1 ? '' : 's'} and ${fmt(L.earned)} Legacy earned, cut into the plinth. Someone keeps fresh flowers at its feet.</div></div></div>` : '';
   let trophies = statue;
   if (state.projects.includes('trophyHall')) {
-    trophies = '<div class="section-label">Trophy hall</div>' + METALS.map((m) => {
+    // Only sets you've forged every piece of (or already put on display), 2026-12-01.
+    const sets = METALS.filter((m) => state.trophies.includes(m.id) || trialProgress(state, m.id) === GEAR_PIECES.length);
+    trophies = '<div class="section-label">Trophy hall</div>' + (sets.length ? '' : '<p class="hint">Forge all four pieces of one metal, and the set can go on display here.</p>') + sets.map((m) => {
       if (state.trophies.includes(m.id)) return `<div class="row done"><div><div class="name">${gi('trophy')} ${m.name} set</div><div class="meta">On display.</div></div></div>`;
       const lock = trophyLock(state, m.id);
       return `<div class="row"><div><div class="name">${m.name} set</div><div class="meta">${fmt(TROPHY_CROWNS)} crowns and one of each ${m.name} piece</div>

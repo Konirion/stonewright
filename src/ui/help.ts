@@ -25,7 +25,7 @@ export function pointers(): Pointer[] {
   const r = j ? currentRunway() : null;
   if (r?.kind === 'out' && r.seconds !== null && r.seconds < 15 * 60) out.push({ text: 'Your job is about to run out of materials. Gather what it uses, or line up the next job.' });
   // Things waiting on you.
-  const ready = state.board.list.find((c) => !deliverLock(state, c));
+  const ready = state.board.list.find((c) => !c.bounty && !deliverLock(state, c));
   if (ready) out.push({ text: `You have what the town wants: ${ITEMS[ready.item].name.toLowerCase()} for a commission. Deliver it for crowns.`, act: 'atab:town', label: 'Town' });
   if (state.applicant && !hireLock(state)) out.push({ text: `${state.applicant.name} is waiting at the Inn, and you can afford to hire them.`, act: 'atab:crew', label: 'Crew' });
   const idle = state.hirelings.find((h) => !h.job && !h.unpaid);

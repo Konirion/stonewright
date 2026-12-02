@@ -78,8 +78,10 @@ export function renderConstruction(): string {
   const b = unbuilt.map((x) => {
     const lock = buildingLock(state, x.id);
     const ok = !lock && canAfford(state, x.cost);
+    // Not buildable yet: one line, what it is in the tooltip (2026-12-01). The full card once you can build it.
+    if (lock) return `<div class="row slim${nc(`bld:${x.id}`)}" title="${x.desc}"><div><div class="name">${x.name}${nt(`bld:${x.id}`)} <span class="lock">· ${lock}</span></div></div></div>`;
     return `<div class="row${nc(`bld:${x.id}`)}"><div><div class="name">${x.name}${nt(`bld:${x.id}`)}</div><div class="meta">${x.desc}</div>
-      <div class="cost">${costHtml(x.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+      <div class="cost">${costHtml(x.cost)}</div></div>
       ${btn(`build:${x.id}`, 'Build', { disabled: !ok, primary: ok })}</div>`;
   }).join('');
   const benchRows = campBenches().map((k) => {
@@ -95,8 +97,9 @@ export function renderConstruction(): string {
   const storehouse = campPools().map(([p, name]) => {
     const n = state.storehouse[p];
     const cost = storehouseCost(p, n);
-    return `<div class="row${nc(`store:${p}`)}"><div><div class="name">${name} · level ${n}${nt(`store:${p}`)}</div>
-      <div class="meta">Holds ${fmt(storageCap(n))} of each → ${fmt(storageCap(n + 1))}</div><div class="cost">${costHtml(cost)}</div></div>
+    // One short row each (2026-12-01): name, level and what the next level holds, then the cost.
+    return `<div class="row slim${nc(`store:${p}`)}"><div><div class="name">${name} <span class="meta">· level ${n} · ${fmt(storageCap(n))} → ${fmt(storageCap(n + 1))} each</span>${nt(`store:${p}`)}</div>
+      <div class="cost">${costHtml(cost)}</div></div>
       ${btn(`store:${p}`, 'Upgrade', { disabled: !canAfford(state, cost) })}</div>`;
   }).join('');
   const nBench = campBenches().length;

@@ -40,14 +40,14 @@ export const DISCOVERIES: Record<number, Discovery[]> = {
     { id: 'stone', label: 'the quarry' }, { id: 'clay', label: 'a clay bank' }, { id: 'softwood', label: 'a pine stand' },
     { id: 'bronzeOre', label: 'copper and tin' }, { id: 'shrimp', label: 'the shrimp shallows' }, { id: 'enemy:1', label: 'rats in the quarry' },
   ],
-  2: [{ id: 'ironOre', label: 'an iron vein' }, { id: 'silverOre', label: 'a silver seam' }, { id: 'enemy:2', label: 'boar tracks' }],
+  2: [{ id: 'ironOre', label: 'an iron vein' }, { id: 'silverOre', label: 'a silver seam' }, { id: 'hillPines', label: 'a stand of old pines' }, { id: 'enemy:2', label: 'boar tracks' }],
   3: [
     { id: 'coal', label: 'a coal seam' }, { id: 'deepIron', label: 'a deep iron vein' }, { id: 'hardwood', label: 'an oak grove' },
     { id: 'salmon', label: 'a salmon run' }, { id: 'enemy:3', label: 'a wolf den' },
   ],
   4: [
     { id: 'crossing', label: 'a place to cross the river' }, { id: 'titaniumOre', label: 'a titanium lode' },
-    { id: 'goldOre', label: 'a gold vein' }, { id: 'enemy:4', label: 'a goblin camp' }, { id: 'island', label: 'an island on the horizon' },
+    { id: 'goldOre', label: 'a gold vein' }, { id: 'coastOaks', label: 'oaks along the coast' }, { id: 'mouthSalmon', label: 'big salmon at the river mouth' }, { id: 'enemy:4', label: 'a goblin camp' }, { id: 'island', label: 'an island on the horizon' },
   ],
   5: [{ id: 'cobaltOre', label: 'a black-rock cobalt seam' }, { id: 'exotic', label: 'a teak forest' }, { id: 'tuna', label: 'the tuna grounds' }, { id: 'enemy:5', label: 'lurkers on the reef' }],
   8: [{ id: 'ironwood', label: 'an ironwood stand' }, { id: 'enemy:8', label: 'moss trolls under the roots' }],

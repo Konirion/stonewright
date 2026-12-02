@@ -93,15 +93,20 @@ export function renderHirelings(): string {
     const status = `<span class="${st.tone}">${st.text}</span>`;
     const cart = hirelingHasCart(state, state.hirelings.indexOf(h));
     const fed = h.fedBonus && h.lastMeal ? `ate your ${ITEMS[h.lastMeal].name.toLowerCase()}` : state.buildings.kitchen ? 'ate at the Inn' : '';
-    const details = [`${Math.round(hirelingRateFor(state, h) * 1000) / 10}% of your speed`, fed, state.oxHolders.includes(h.id) ? `Ox cart (carries ${OXCART.carry})` : cart ? `Handcart (carries ${HANDCART.carry})` : `carries ${HIRELING_CARRY}`, `today's wage ${dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h))}`].filter(Boolean).join(' · ');
-    return `<div class="row"><div><div class="name">${gi('hireling')} ${h.name} <span class="meta">· ${hirelingTitle(h)}, level ${hirelingLevel(h)}</span></div><div class="crew-status">${status}</div>${crewOutput(h) ? `<div class="meta crew-out">${crewOutput(h)}</div>` : ''}
+    const details = [`${Math.round(hirelingRateFor(state, h) * 100)}% speed`, fed, state.oxHolders.includes(h.id) ? `Ox cart (carries ${OXCART.carry})` : cart ? `Handcart (carries ${HANDCART.carry})` : `carries ${HIRELING_CARRY}`, `wage ${dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h))}`].filter(Boolean).join(' · ');
+    // Compact card (2026-12-01): their story is in the name's tooltip, and Job, Plots and Amount share one wrapping row.
+    return `<div class="row"><div><div class="name" title="${h.name.split(' ')[0]} ${h.story}.">${gi('hireling')} ${h.name} <span class="meta">· ${hirelingTitle(h)}, level ${hirelingLevel(h)}</span></div><div class="crew-status">${status}</div>${crewOutput(h) ? `<div class="meta crew-out">${crewOutput(h)}</div>` : ''}
       <div class="bar"><i style="width:${Math.round(hirelingLevelProgress(h) * 100)}%"></i></div>
-      <div class="meta">${details}</div><div class="meta">${h.name.split(' ')[0]} ${h.story}.</div>
-      <div class="assign">Job ${pick}</div>${plotsPicker(h)}
-      ${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}</div>
+      <div class="meta">${details}</div>
+      <div class="crew-assign"><div class="assign">Job ${pick}</div>${plotsPicker(h)}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}</div></div>
       <div class="job-btns">${state.carts > 0 ? hirelingHasCart(state, state.hirelings.indexOf(h)) ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : ''}
       ${h.unpaid ? btn(`paynow:${h.id}`, `Pay ${dailyWage(state, !!mealFor(state), wageTier(h))}`, { disabled: state.crowns < dailyWage(state, !!mealFor(state), wageTier(h)), primary: state.crowns >= dailyWage(state, !!mealFor(state), wageTier(h)) }) : ''}</div></div>`;
   }).join('');
+  // Pay all (2026-12-01): with two or more waiting on their wage, one button pays everyone you can afford.
+  const unpaid = state.hirelings.filter((h) => h.unpaid);
+  const owed = unpaid.reduce((n, h) => n + dailyWage(state, !!mealFor(state), wageTier(h)), 0);
+  const payAll = unpaid.length >= 2
+    ? `<div class="board-head"><span>${unpaid.length} waiting on their wage</span>${btn('payall', `Pay all ${fmt(owed)}`, { disabled: state.crowns < owed, primary: state.crowns >= owed })}</div>` : '';
   let applicant = '';
   if (state.applicant) {
     const a = state.applicant;
@@ -121,7 +126,7 @@ export function renderHirelings(): string {
     return `<div class="row"><div><div class="name">Slot ${i + 1}</div><ul class="gates">${list}</ul></div></div>`;
   }).join('');
   return `<div class="rows"><p class="hint">Hirelings take one job each, use your tools, and are paid each morning.</p>
-    ${applicant}${crew ? `<div class="section-label">Your hirelings</div>${crew}` : ''}${slots ? `<div class="section-label">Next hireling</div>${slots}` : ''}</div>`;
+    ${applicant}${crew ? `<div class="section-label">Your hirelings</div>${payAll}${crew}` : ''}${slots ? `<div class="section-label">Next hireling</div>${slots}` : ''}</div>`;
 }
 
 /** The heading a hireling job sits under in the Job dropdown. */

@@ -198,17 +198,18 @@ function packFood(s: GameState): void {
  * What a kill drops besides its signature drop: one of a short list that suits the creature (2026-12-01; it used to be
  * anything gathered in the area, so rats dropped clay and logs). Only items the game already has.
  */
+// Herbs (2026-12-01): from the Saltreach on, enemies also drop the herb that suits their level, for Herblore.
 export const ENEMY_LOOT: Record<number, ItemId[]> = {
   1: ['berries', 'potato', 'flax'], // quarry rats raid the stores
   2: ['potato', 'wheat', 'berries', 'bones'], // hill boars root up the fields
   3: ['bones', 'salmon'], // pit wolves
-  4: ['goldOre', 'titaniumOre', 'tomato', 'cord', 'bones'], // dune goblins hoard what they find
-  5: ['tuna', 'shrimp', 'bones'], // reef lurkers
-  6: ['lakeChar', 'cloudberries', 'bones'], // fell bears
-  7: ['coal', 'adamantineOre'], // magma elementals
-  8: ['ironwood', 'bones'], // moss trolls
-  9: ['orichalcumOre', 'coal'], // ruin guardians
-  10: ['seamOre', 'coal'], // seam crawlers
+  4: ['goldOre', 'titaniumOre', 'tomato', 'cord', 'bones', 'emberthyme'], // dune goblins hoard what they find
+  5: ['tuna', 'shrimp', 'bones', 'emberthyme'], // reef lurkers
+  6: ['lakeChar', 'cloudberries', 'bones', 'starfennel'], // fell bears forage the slopes
+  7: ['coal', 'adamantineOre', 'starfennel'], // magma elementals: starfennel grows wild on the Steps
+  8: ['ironwood', 'bones', 'dragonroot'], // moss trolls
+  9: ['orichalcumOre', 'coal', 'dragonroot'], // ruin guardians, overgrown with dragonroot
+  10: ['seamOre', 'coal', 'dragonroot'], // seam crawlers
 };
 export const areaLoot = (area: number): ItemId[] => ENEMY_LOOT[area] ?? [];
 

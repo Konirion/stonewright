@@ -7,11 +7,11 @@ import { notifyOn, enableNotify, disableNotify, loadPush, scheduleAway } from '.
 import { forecast } from '../core/forecast';
 import { OUTPOSTS, buildOutpost, upgradeBuilding, upgradeOutpost, linePelts } from '../core/outposts';
 import { type AttrId } from '../core/skillinfo';
-import { PROJECTS, RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SKILLS, SkillId, ToolSlot, WorkbenchSkill } from '../core/data';
+import { PROJECTS, RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SkillId, ToolSlot, WorkbenchSkill } from '../core/data';
 import { assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, upgradeWorkbench, buildOxcart, upgradeTackle } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
 import { buildRoad, DAY_S, advance, toggleSell, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn } from '../core/town';
-import { assign, hire, payNow, turnAway } from '../core/hirelings';
+import { assign, hire, payAll, payNow, turnAway } from '../core/hirelings';
 import { GameState, clearLocal, deserialize, newGame, saveLocal, serialize } from '../core/state';
 import { doResearch } from '../core/journal';
 import { buildStrongroom, buyHeirloom, keepBook, retire, retireLock, retirePoints } from '../core/legacy';
@@ -81,13 +81,22 @@ function render(): void {
   put('mtop', renderMobileTop());
   put('picker', renderPicker() || renderSkillSheet() || renderMyPicker() || renderChoice() || renderHelp() || renderEffects());
   document.body.dataset.mtab = ui.mobileStore ? 'store' : ui.actionsTab === 'journal' ? 'more' : ui.actionsTab;
-  // Continuous bars are set directly so the panels above only rebuild on real changes.
+  renderLive();
+}
+
+/**
+ * The moving parts, every frame: bars, countdowns and the clock hand, set directly on the page. The panels above
+ * are rebuilt only a few times a second (see frame), or straight away after a click.
+ */
+function renderLive(): void {
   document.querySelectorAll<HTMLElement>('[data-str]').forEach((el) => { el.style.width = `${levelProgress(state.strength) * 100}%`; });
   document.querySelectorAll<HTMLElement>('[data-agi]').forEach((el) => { el.style.width = `${levelProgress(state.agility) * 100}%`; });
   document.querySelectorAll<HTMLElement>('[data-lead]').forEach((el) => { el.style.width = `${levelProgress(state.leadership) * 100}%`; });
-  for (const s of SKILLS) {
-    document.querySelectorAll<HTMLElement>(`[data-xp="${s.id}"]`).forEach((el) => { el.style.width = `${levelProgress(state.xp[s.id]) * 100}%`; });
-  }
+  // Every skill's XP bars in one search of the page.
+  document.querySelectorAll<HTMLElement>('[data-xp]').forEach((el) => {
+    const xp = state.xp[el.dataset.xp as SkillId];
+    if (xp !== undefined) el.style.width = `${levelProgress(xp) * 100}%`;
+  });
   document.querySelectorAll<HTMLElement>('[data-bed-left]').forEach((el) => {
     const b = state.beds[Number(el.dataset.bedLeft)];
     const at = b ? bedReadyAt(b) : null;
@@ -109,13 +118,16 @@ function render(): void {
 }
 
 let last = performance.now();
+/** Panels are rebuilt at most this often while nothing is clicked (5 times a second); a click redraws at once. */
+const PANEL_MS = 200;
+let lastPanels = 0;
 function frame(now: number): void {
   const dt = Math.min((now - last) / 1000, OFFLINE_LIMIT_S);
   last = now;
   advance(state, dt);
   state.lastTick = Date.now();
   trackFx(state, dt);
-  render();
+  if (now - lastPanels >= PANEL_MS) { lastPanels = now; render(); } else renderLive();
   requestAnimationFrame(frame);
 }
 
@@ -232,6 +244,7 @@ function act(a: string): void {
     case 'trophy': err = displayTrophy(state, x); break;
     case 'turnaway': turnAway(state, Math.floor(state.time / 600)); break;
     case 'paynow': err = payNow(state, Number(x)); break;
+    case 'payall': err = payAll(state); break;
     case 'bench': err = upgradeWorkbench(state, x as WorkbenchSkill); break;
     case 'stop': setJob(state, null); break;
     case 'pickstop': closePicker(); setJob(state, null); break;

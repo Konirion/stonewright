@@ -448,6 +448,15 @@ In v0.0.1 the Sanctum (30 firebricks, 20 titanium gears, a cut sapphire, Craftin
 
 ## Levels and XP
 
+**In-between methods (added 2026-12-01).** Each ten levels without a new method makes every level there about 1.7 times slower, so the longest gaps now have something new to train on. None adds a resource type:
+
+- **Woodcutting:** old hill pines in Greyback Hills (Woodcutting 10, softwood at tier-2 XP) and coastal oaks on the Saltreach (Woodcutting 30, hardwood at tier-4 XP), found by exploring. Like the deep iron vein, they're farther out and slower per log, but give more XP.
+- **Fishing:** river mouth salmon on the Saltreach (Fishing 30, tier-4 XP, bites in the Evening).
+- **Construction:** fine-cut stone at 80 (8 stone and 1 firebrick a block, tier-9 XP) and keystones at 90 (12 stone and 2 firebricks, tier-10 XP), at the Mason's yard.
+- **Crafting:** set a cut sapphire (70), ruby (80) or diamond (90) in a gold bar for 2 pieces of gold jewelry, at tiers 8, 9 and 10.
+- **Herblore:** fortified brews work one tier above their herb and give that tier's XP, and make 25% more doses. Each herb has its own catalyst from a fight, one per 5 brews: glimmerleaf (10) takes wolf fangs, emberthyme (30) goblin ears, starfennel (50) lurker scales, dragonroot (70) troll fat.
+- **Menus:** open gathering spots two or more tiers below your best open spot fold into a closed "Older spots" section at the foot of the list.
+
 Each skill levels to 100 on one curve, and each material's XP is set so its first level takes 80 actions and its last level of the tier takes about 155. The curve has no linear term: with one, level 9 on Bronze took 1,284 actions in simulation and crushed early pacing.
 
 ```latex
@@ -936,7 +945,7 @@ Kills and food an hour include walking and eating, at 85% efficiency, with a 50-
 
 **Loot.** Each kill drops one item into your pack:
 
-- Mostly one of a short list that suits the creature (changed 2026-12-01; it was any raw item of the area, so rats dropped clay and logs): quarry rats berries, potatoes and flax; hill boars potatoes, wheat, berries and bones; pit wolves bones and salmon; dune goblins gold ore, titanium ore, tomatoes, cord and bones; reef lurkers tuna, shrimp and bones; fell bears lake char, cloudberries and bones; magma elementals coal and adamantine ore; moss trolls ironwood logs and bones; ruin guardians orichalcum scrap and coal; seam crawlers seam ore and coal. Every living creature can drop bones; the rats' bones are their signature drop, and the elementals, guardians and crawlers have none. Raw ones go into the capped pools; overflow goes to the altar as usual. The Journal's Bestiary lists what each has dropped for you.
+- Mostly one of a short list that suits the creature (changed 2026-12-01; it was any raw item of the area, so rats dropped clay and logs): quarry rats berries, potatoes and flax; hill boars potatoes, wheat, berries and bones; pit wolves bones and salmon; dune goblins gold ore, titanium ore, tomatoes, cord, bones and emberthyme; reef lurkers tuna, shrimp, bones and emberthyme; fell bears lake char, cloudberries, bones and starfennel; magma elementals coal, adamantine ore and starfennel; moss trolls ironwood logs, bones and dragonroot; ruin guardians orichalcum scrap, coal and dragonroot; seam crawlers seam ore, coal and dragonroot. From the Saltreach on, every area's enemies also drop the herb that suits their level, for Herblore (added 2026-12-01). Every living creature can drop bones; the rats' bones are their signature drop, and the elementals, guardians and crawlers have none. Raw ones go into the capped pools; overflow goes to the altar as usual. The Journal's Bestiary lists what each has dropped for you.
 - Crowns: 1 kill in 4 drops the area's number of crowns, about a quarter of what commissions pay for the same time.
 - Gems as rare drops: sapphire from area 3, ruby from area 5, with a pity counter like Mining's.
 
@@ -948,7 +957,7 @@ Nothing new to gather or sell is added.
 |---|---|---|---|
 | 1 | Quarry rat | Bones | Grind into bonemeal at the Plot (Farming). A bed planted with bonemeal yields 13 instead of 12. On by default; toggle in Farming. |
 | 2 | Hill boar | Boar hide | Tan into leather at the Bench (Crafting 10). Leather straps on your pack give +2% carry each, up to 5 (+10%). Strap n + 1 costs 5(n + 1) leather and 4 cord and needs Crafting 15 + 5n, so 75 leather in all. |
-| 3 | Pit wolf | Wolf fang | A fortified brew (Herblore) uses a fifth of a fang and makes 25% more doses. |
+| 3 | Pit wolf | Wolf fang | A fortified glimmerleaf brew (Herblore) uses a fifth of a fang, makes 25% more doses and gives the next tier's XP. Goblin ears, lurker scales and troll fat do the same for emberthyme, starfennel and dragonroot (2026-12-01). |
 | 4 | dune goblin | Goblin ear | The Fury potion buff: +1% to +5% accuracy and max hit by tier. It drains doses like the other buffs plus one goblin ear every 5 minutes. |
 
 At about 15 signature drops an hour, an hour of fighting goblins keeps Fury running for about an hour, and the 75 leather for all five straps takes about 5 hours of boars.
@@ -1176,15 +1185,24 @@ Playing one job at a time, a gathering skill reaches level 100 in about 57 hours
 
 These numbers ignore hirelings, potions and the Inn, so real runs will be shorter. Pace is mainly set by the 80 actions per level constant and the base action times.
 
-## Planned: special orders (not built)
+## Special orders and bounties (built 2026-12-01)
 
-Added 2026-11-30 as an idea for later. Now and then a posting brings a **special order** in place of one normal commission: a large amount of one good you've made before, for a large sum.
+Both take the place of a normal commission when the board fills a slot, and stay up longer. At most one of each is on the board at a time. Neither has a penalty: one you don't finish simply comes down.
 
-- **Rare:** about 1 posting in 10 from the Market Hall on, never more than one on the board.
-- **Big but doable:** about 1.5 to 2.5 hours of work (normal commissions are 10 to 30 minutes), sized so you and your hirelings can make it from scratch.
-- **Time to make it:** it stays up for 7 in-game days (about 2 hours 20 minutes of real time), much longer than a normal order, and the board shows the days left.
-- **A small premium:** 1.5× the goods' value (normal orders pay 1.25×), so it's worth taking but not worth chasing over everything else.
-- **No penalty:** an order you don't fill simply lapses, like any other.
+**Special orders.** A large amount of one good you've made before, for a large sum.
+
+- **When:** from the Market Hall on, about 1 slot-fill in 10.
+- **Size:** about 1.5 to 2.5 hours of work (normal commissions are 10 to 30 minutes).
+- **Time:** up for 7 in-game days (14 postings, about 2 hours 20 minutes of real time).
+- **Pay:** 1.5× the goods' value (normal orders pay 1.25×).
+
+**Bounties.** Beat a number of one enemy before the bounty comes down, then hand it in.
+
+- **When:** once you can fight, about 1 slot-fill in 6, for one of the three furthest hunting grounds you can fight in.
+- **Size:** about 20 to 40 minutes of fighting at your current strength (5 to 200 kills). Kills count from when it's posted.
+- **Boss bounties:** 1 in 5, for an area whose boss you've beaten before: beat it once more (worth 25 kills).
+- **Time:** up for 3 in-game days (6 postings, about an hour of real time).
+- **Pay:** crowns worth 1.5× the fighting time, plus a pile of one of that area's spoils (about one item a minute of fighting), added to the Storehouse. Handing one in counts as a commission for achievements and Leadership.
 
 ## Open questions
 

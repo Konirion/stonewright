@@ -304,7 +304,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .mtop-btns { display: flex; gap: 6px; }
   .mtop-btns button { min-height: 36px; padding: 4px 12px; }
   .mtop-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mtop .bar { display: block; height: 3px; margin-top: 4px; }
+  .mtop .bar { display: block; height: 6px; border-radius: 3px; margin-top: 6px; }
   .mtabs { display: flex; }
   .mtabs button {
     flex: 1; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
@@ -448,7 +448,7 @@ body.sheet-open { overflow: hidden; }
 .pick-row:disabled:hover { background: none; }
 
 /* The Journal's tabs, and the log when it's one of them (phones). */
-.tabs.journal-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.tabs.journal-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; margin-bottom: 12px; }
 .tabs.journal-tabs button { min-height: 34px; padding: 0 12px; font-size: 13px; border-radius: 17px; background: var(--panel-2); border: 1px solid transparent; color: var(--ink); font-weight: 400; }
 .tabs.journal-tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 .journal-log .log { max-height: none; }
@@ -705,3 +705,15 @@ button.chip { cursor: pointer; }
 .row.beast .kit-line { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 8px; padding: 3px 0; }
 .row.beast .kit-icons { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .row.beast .kit-icons .gi { width: 22px; height: 22px; }
+
+/* Special orders and bounties on the commission board (tab-town.ts). */
+.row.comm.special, .row.comm.bounty { border-color: var(--accent); }
+
+/* Crew cards (tab-crew.ts): Job, Plots and Amount share one wrapping row. */
+.crew-assign { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.crew-assign .assign { margin-top: 4px; }
+
+/* Journal tabs (tab-journal.ts, 2026-12-01): one row that scrolls sideways, like the skill tabs. */
+.tabs.journal-tabs::-webkit-scrollbar { display: none; }
+.tabs.journal-tabs button { white-space: nowrap; flex: 0 0 auto; }
+.row.slim .name .lock { display: inline; font-weight: 400; }

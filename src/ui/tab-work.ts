@@ -17,8 +17,13 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
     const lock = buildingLock(state, 'dock');
     return `<div class="rows"><p class="hint">Build a Dock to start Fishing${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
-  const group = () =>
-    nextLockedOnly(NODES.filter((n) => n.skill === skill).sort((a, b) => a.level - b.level), (n) => !!nodeLock(state, n)).map((n) => {
+  // Older spots fold away (2026-12-01): open spots two or more tiers below your best open one go in a closed
+  // section at the foot, like Smithing's older metals. They stay there for when you need their items.
+  const open = NODES.filter((n) => n.skill === skill && !nodeLock(state, n));
+  const top = Math.max(0, ...open.map((n) => n.rung));
+  const older = (n: (typeof NODES)[number]) => !nodeLock(state, n) && n.rung <= top - 2 && !isActive('gather', n.id);
+  const group = (list: (typeof NODES)[number][]) =>
+    list.map((n) => {
       const lock = nodeLock(state, n);
       if (lock) {
         if (lock.startsWith('Not found yet') && !canFind(state, n.id)) {
@@ -56,7 +61,10 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
   const seg = (on: boolean, label: string, tip: string) => `<button class="seg${on ? ' on' : ''}" data-act="${on ? 'noop' : 'dropmode'}" title="${tip}">${label}</button>`;
   const drop = `<div class="pack-mode"><span class="segs">${seg(!state.dropMode, `${gi('pack')} Haul home`, 'Fill your pack and carry it home.')}${seg(state.dropMode, `${gi('drop')} Drop as you go`, 'Drop what you gather and never walk home: more XP, nothing to keep.')}</span>
     ${auto ? "<span class=\"meta\">Pack full, no room at home: dropping until there's room</span>" : state.dropMode ? '<span class="meta">More XP, nothing to keep</span>' : ''}</div>`;
-  return `<div class="rows">${group()}${drop}</div>`;
+  const shown = nextLockedOnly(NODES.filter((n) => n.skill === skill).sort((a, b) => a.level - b.level), (n) => !!nodeLock(state, n));
+  const old = shown.filter(older);
+  const oldHtml = old.length ? section(`older-${skill}`, `Older spots (${old.length})`, group(old), false) : '';
+  return `<div class="rows">${group(shown.filter((n) => !older(n)))}${oldHtml}${drop}</div>`;
 }
 
 export function renderFarming(): string {

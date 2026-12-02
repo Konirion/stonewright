@@ -28,8 +28,8 @@ export function renderMobileNav(): string {
     ['store', gi('tabStore'), 'Storage', false],
     ['more', gi('tabMore'), 'More', false],
   ];
-  // The latest two log lines sit just above the tabs; tap them for the full log (More).
-  const recent = state.log.slice(0, 2).map((l) => `<span class="${l.hint ? 'hint-line' : ''}">${l.msg}${l.count ? ` ×${l.count}` : ''}</span>`).join('');
+  // The latest log line sits just above the tabs (one line since 2026-12-01); tap it for the full log (More).
+  const recent = state.log.slice(0, 1).map((l) => `<span class="${l.hint ? 'hint-line' : ''}">${l.msg}${l.count ? ` ×${l.count}` : ''}</span>`).join('');
   return `<button class="mlog" data-act="mtab:more:log" aria-label="Latest log, open the full log">${recent}</button>
     <div class="mtabs">${items.map(([id, icon, label, d]) => `<button class="${active === id ? 'on' : ''}" data-act="mtab:${id}" aria-label="${label}"><span aria-hidden="true">${icon}</span>${label}${d ? dot(d) : ndot(hasNew((v) => (id === 'work' ? v.startsWith('work:') || v === 'explore' : id === 'more' ? v === 'journal' : v === id)))}</button>`).join('')}</div>`;
 }

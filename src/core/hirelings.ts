@@ -40,7 +40,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'chef', name: 'Chef', desc: 'Cook 250 dishes', xp: 300, progress: (s) => [s.stats.dishes, 250] },
   { id: 'pathfinder', name: 'Pathfinder', desc: 'Take 100 shortcuts', xp: 300, progress: (s) => [s.stats.shortcuts ?? 0, 100] },
   { id: 'collector', name: 'Collector', desc: 'Display 3 gear sets in the trophy hall', xp: 1000, progress: (s) => [s.trophies.length, 3] },
-  { id: 'townBuilder', name: 'Town Builder', desc: 'Finish all four town projects', xp: 2000, progress: (s) => [s.projects.length, 4] },
+  // The four town buildings (fixed 2026-12-01: it used to count any four projects, age projects and area builds too).
+  { id: 'townBuilder', name: 'Town Builder', desc: "Build the foreman's office, the Trophy hall, the Market hall and the Bunkhouse", xp: 2000,
+    progress: (s) => [(['foreman', 'trophyHall', 'marketHall', 'bunkhouse'] as const).filter((p) => s.projects.includes(p)).length, 4] },
   { id: 'yearOne', name: 'Year One', desc: 'Reach Year 2 on the calendar', xp: 500, progress: (s) => [Math.floor(s.time / (1200 * 365)), 1] },
 ];
 
@@ -306,6 +308,13 @@ export function payWages(s: GameState): void {
   }
 }
 
+/** Pay every unpaid hireling, cheapest first, while the crowns last. */
+export function payAll(s: GameState): string | null {
+  const unpaid = s.hirelings.filter((h) => h.unpaid).sort((a, b) => dailyWage(s, !!mealFor(s), wageTier(a)) - dailyWage(s, !!mealFor(s), wageTier(b)));
+  if (!unpaid.length) return null;
+  for (const h of unpaid) if (payNow(s, h.id)) break;
+  return unpaid.some((h) => h.unpaid) ? 'Not enough crowns for everyone' : null;
+}
 export function payNow(s: GameState, hirelingId: number): string | null {
   const h = s.hirelings.find((x) => x.id === hirelingId);
   if (!h || !h.unpaid) return null;

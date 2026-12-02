@@ -286,6 +286,10 @@ export const NODES: NodeDef[] = [
   { id: 'titaniumOre', name: 'Cliff titanium lode', skill: 'mining', item: 'titaniumOre', level: 30, rung: 4, tool: 'pickaxe', project: 'bridge' },
   { id: 'softwood', name: 'Pine stand', skill: 'woodcutting', item: 'softwood', level: 1, rung: 1, tool: 'axe' },
   { id: 'hardwood', name: 'Oak grove', skill: 'woodcutting', item: 'hardwood', level: 20, rung: 3, tool: 'axe' },
+  // In-between spots (2026-12-01): the same logs from farther out, with the next tier's XP, so no ten-level stretch
+  // goes without something new. Old pines in the hills (Woodcutting 10) and coastal oaks on the Saltreach (30).
+  { id: 'hillPines', name: 'Old hill pines', skill: 'woodcutting', item: 'softwood', level: 10, rung: 2, tool: 'axe' },
+  { id: 'coastOaks', name: 'Coastal oaks', skill: 'woodcutting', item: 'hardwood', level: 30, rung: 4, tool: 'axe', project: 'bridge' },
   // The Cobalt age: Bluewater Isle (area 5), reached by the ferry. Rubies drop while mining tier-5 nodes from Mining 47.
   { id: 'cobaltOre', name: 'Black-rock cobalt seam', skill: 'mining', item: 'cobaltOre', level: 40, rung: 5, tool: 'pickaxe', project: 'ferry' },
   { id: 'exotic', name: 'Teak forest', skill: 'woodcutting', item: 'exotic', level: 45, rung: 5, tool: 'axe', project: 'ferry' },
@@ -306,6 +310,8 @@ export const NODES: NodeDef[] = [
   // Fishing: each fish has its own tool at its metal tier.
   { id: 'shrimp', name: 'Shrimp shallows', skill: 'fishing', item: 'shrimp', level: 1, rung: 1, tool: 'net', building: 'dock', bite: 'Day' },
   { id: 'salmon', name: 'Salmon run', skill: 'fishing', item: 'salmon', level: 20, rung: 3, tool: 'rod', building: 'dock', bite: 'Morning' },
+  // In-between spot (2026-12-01): big salmon at the river mouth on the Saltreach, tier-4 XP for Fishing 30 to 40.
+  { id: 'mouthSalmon', name: 'River mouth salmon', skill: 'fishing', item: 'salmon', level: 30, rung: 4, tool: 'rod', building: 'dock', bite: 'Evening', project: 'bridge' },
   { id: 'tuna', name: 'Tuna grounds', skill: 'fishing', item: 'tuna', level: 40, rung: 5, tool: 'driftNet', building: 'dock', bite: 'Night', project: 'ferry' },
   { id: 'lakeChar', name: 'Mistmere char', skill: 'fishing', item: 'lakeChar', level: 50, rung: 6, tool: 'harpoon', building: 'dock', bite: 'Evening', project: 'highPass' },
   // Instead of the design doc's lobster, which doesn't fit hot springs: the same tier, a cage trap.
@@ -563,6 +569,9 @@ export const RECIPES: RecipeDef[] = [
   // close to the doc's 0.8-per-rung plank ratio (hardwood exact, teak and yew 2% dearer, ironwood 5%).
   // Cut stone (2026-12-01): 4 quarry stone a block, slow. Construction trains here too.
   { id: 'cut-stone', name: 'Cut stone blocks', skill: 'construction', station: 'masons', level: 12, rung: 3, base: 24, inputs: { stone: 4 }, outputs: { cutStone: 1 }, xpMult: 2 },
+  // Late masonry (2026-12-01): the same blocks cut to a finer standard, for Construction 80 to 99.
+  { id: 'fine-cut-stone', name: 'Fine-cut stone blocks', skill: 'construction', station: 'masons', level: 80, rung: 9, base: 24, inputs: { stone: 8, firebricks: 1 }, outputs: { cutStone: 1 }, xpMult: 2 },
+  { id: 'keystone', name: 'Cut keystones', skill: 'construction', station: 'masons', level: 90, rung: 10, base: 24, inputs: { stone: 12, firebricks: 2 }, outputs: { cutStone: 1 }, xpMult: 2 },
   { id: 'saw-softwood', name: 'Saw Softwood planks', skill: 'construction', station: 'sawpit', level: 1, rung: 1, base: 12, inputs: { softwood: 1 }, outputs: { planks: 1 } },
   // Woodcutting: the plank ratio is 0.8 per rung after rung 2.
   { id: 'saw-hardwood', name: 'Saw Hardwood planks', skill: 'construction', station: 'sawpit', level: 15, rung: 3, base: 60, inputs: { hardwood: 5 }, outputs: { hardPlanks: 4 }, xpMult: 5 },
@@ -583,6 +592,10 @@ export const RECIPES: RecipeDef[] = [
   // Lures (Crafting 20): a mid-level Crafting item. Owning one makes fishing frenzies likelier; each frenzy uses one.
   { id: 'craft-lures', name: 'Craft silver lures', skill: 'crafting', station: 'bench', level: 20, rung: 3, base: 15, inputs: { silverBar: 1, cord: 2 }, outputs: { lures: 5 }, xpMult: 3 },
   { id: 'cut-sapphire', name: 'Cut a sapphire', skill: 'crafting', station: 'bench', level: 30, rung: 4, base: 15, inputs: { sapphire: 1 }, outputs: { cutSapphire: 1 }, xpMult: 3 },
+  // Set gems (2026-12-01): a cut gem in gold makes two pieces of gold jewelry, for Crafting 70 to 99.
+  { id: 'set-sapphire', name: 'Set a sapphire in gold', skill: 'crafting', station: 'bench', level: 70, rung: 8, base: 30, inputs: { goldBar: 1, cutSapphire: 1 }, outputs: { goldJewelry: 2 }, xpMult: 2 },
+  { id: 'set-ruby', name: 'Set a ruby in gold', skill: 'crafting', station: 'bench', level: 80, rung: 9, base: 30, inputs: { goldBar: 1, cutRuby: 1 }, outputs: { goldJewelry: 2 }, xpMult: 2 },
+  { id: 'set-diamond', name: 'Set a diamond in gold', skill: 'crafting', station: 'bench', level: 90, rung: 10, base: 30, inputs: { goldBar: 1, cutDiamond: 1 }, outputs: { goldJewelry: 2 }, xpMult: 2 },
   { id: 'gold-jewelry', name: 'Craft gold jewelry', skill: 'crafting', station: 'bench', level: 38, rung: 4, base: 15, inputs: { goldBar: 1 }, outputs: { goldJewelry: 1 }, xpMult: 2 },
   // Herblore at the Still: dosesPerHerb = (0.5 + 0.01 × Herblore level) × 1.2^(herb tier − 1).
   { id: 'brew-glimmerleaf', name: 'Brew glimmerleaf', skill: 'herblore', station: 'still', level: 1, rung: 2, base: 12, inputs: { glimmerleaf: 1 }, outputs: { doses: 1 }, brewTier: 2 },
@@ -590,8 +603,14 @@ export const RECIPES: RecipeDef[] = [
   { id: 'brew-starfennel', name: 'Brew starfennel', skill: 'herblore', station: 'still', level: 50, rung: 6, base: 12, inputs: { starfennel: 1 }, outputs: { doses: 1 }, brewTier: 6 },
   { id: 'brew-emberthyme', name: 'Brew emberthyme', skill: 'herblore', station: 'still', level: 30, rung: 4, base: 12, inputs: { emberthyme: 1 }, outputs: { doses: 1 }, brewTier: 4 },
   // Combat drops (Combat: signature drops). A wolf fang fortifies 5 brews (+25% doses); hides tan into leather; bones grind into bonemeal.
-  { id: 'brew-glimmerleaf-fang', name: 'Fortified glimmerleaf brew', skill: 'herblore', station: 'still', level: 10, rung: 2, base: 12, inputs: { glimmerleaf: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, brewTier: 2, brewMult: 1.25, needsFound: 'wolfFang' },
-  { id: 'brew-emberthyme-fang', name: 'Fortified emberthyme brew', skill: 'herblore', station: 'still', level: 30, rung: 4, base: 12, inputs: { emberthyme: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, brewTier: 4, brewMult: 1.25, needsFound: 'wolfFang' },
+  // Fortified brews (2026-12-01) work at one tier above their herb, so they give that tier's XP: the in-between
+  // method for the ten levels before each new herb. Each herb has its own catalyst from a fight, one per 5 brews:
+  // wolf fangs for glimmerleaf, goblin ears for emberthyme, lurker scales for starfennel, troll fat for dragonroot.
+  // (The emberthyme one keeps its old id so saves and hireling jobs still find it.)
+  { id: 'brew-glimmerleaf-fang', name: 'Fortified glimmerleaf brew', skill: 'herblore', station: 'still', level: 10, rung: 3, base: 12, inputs: { glimmerleaf: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, brewTier: 2, brewMult: 1.25, needsFound: 'wolfFang' },
+  { id: 'brew-emberthyme-fang', name: 'Fortified emberthyme brew', skill: 'herblore', station: 'still', level: 30, rung: 5, base: 12, inputs: { emberthyme: 1, goblinEar: 0.2 }, outputs: { doses: 1 }, brewTier: 4, brewMult: 1.25, needsFound: 'goblinEar' },
+  { id: 'brew-starfennel-fang', name: 'Fortified starfennel brew', skill: 'herblore', station: 'still', level: 50, rung: 7, base: 12, inputs: { starfennel: 1, lurkerScale: 0.2 }, outputs: { doses: 1 }, brewTier: 6, brewMult: 1.25, needsFound: 'lurkerScale' },
+  { id: 'brew-dragonroot-fang', name: 'Fortified dragonroot brew', skill: 'herblore', station: 'still', level: 70, rung: 10, base: 12, inputs: { dragonroot: 1, trollFat: 0.2 }, outputs: { doses: 1 }, brewTier: 9, brewMult: 1.25, needsFound: 'trollFat' },
   { id: 'tan-leather', name: 'Tan leather', skill: 'crafting', station: 'bench', level: 10, rung: 2, base: 15, inputs: { boarHide: 1 }, outputs: { leather: 1 }, needsFound: 'boarHide' },
   { id: 'grind-bonemeal', name: 'Grind bonemeal', skill: 'farming', station: 'plot', level: 1, rung: 1, base: 12, inputs: { bones: 1 }, outputs: { bonemeal: 1 }, needsFound: 'bones' },
   ...gearRecipes(),

@@ -105,17 +105,38 @@ export function renderLegacy(): string {
     ${retireRow}${section('heirlooms', 'Heirlooms', heir + books, false)}`;
 }
 
+/** Achievement groups (2026-12-01), in the order they show. Anything not listed goes under Work. */
+const ACH_GROUPS: [string, (id: string) => boolean][] = [
+  ['Ages', (id) => id.startsWith('trial-') || id === 'stonewright'],
+  ['Skills', (id) => ['apprentice', 'journeyman', 'master'].includes(id)],
+  ['Town and trade', (id) => ['firstDeal', 'regularSupplier', 'trustedName', 'builder', 'townBuilder', 'collector', 'yearOne'].includes(id)],
+  ['Crew', (id) => ['employer', 'fullHouse'].includes(id)],
+  ['Work', () => true],
+];
+
 export function renderAchievements(): string {
   const shown = ACHIEVEMENTS.filter(achievementShown);
-  const rows = shown.map((a) => {
-    const done = state.achievements.includes(a.id);
+  const isDone = (id: string) => state.achievements.includes(id);
+  const frac = (a: (typeof ACHIEVEMENTS)[number]) => { const [cur, goal] = a.progress(state); return Math.min(1, cur / goal); };
+  const row = (a: (typeof ACHIEVEMENTS)[number]) => {
+    const done = isDone(a.id);
     const [cur, goal] = a.progress(state);
     const pct = Math.min(100, (cur / goal) * 100);
-    return `<div class="row${done ? ' done' : ''}${nc(`ach:${a.id}`)}"><div><div class="name">${done ? gi('trophy') : '·'} ${a.name}${nt(`ach:${a.id}`)}</div>
+    return `<div class="row${done ? ' done slim' : ''}${nc(`ach:${a.id}`)}"><div><div class="name">${done ? gi('trophy') : '·'} ${a.name}${nt(`ach:${a.id}`)}</div>
       <div class="meta">${a.desc}</div>
       ${done ? '' : `<div class="bar ach"><i style="width:${pct}%"></i></div><div class="meta">${fmt(Math.min(cur, goal))} / ${fmt(goal)}</div>`}</div>
       ${done ? '<span class="good">Done</span>' : ''}</div>`;
+  };
+  // Each group: what's in progress first (closest to done at the top), then what's done.
+  const placed = new Set<string>();
+  const groups = ACH_GROUPS.map(([label, test]) => {
+    const list = shown.filter((a) => !placed.has(a.id) && test(a.id));
+    list.forEach((a) => placed.add(a.id));
+    if (!list.length) return '';
+    const going = list.filter((a) => !isDone(a.id)).sort((a, b) => frac(b) - frac(a));
+    const done = list.filter((a) => isDone(a.id));
+    return section(`ach-${label.toLowerCase().replace(/ /g, "-")}`, `${label} (${done.length} of ${list.length} done)`, [...going, ...done].map(row).join(''));
   }).join('');
   const hidden = ACHIEVEMENTS.length - shown.length;
-  return `<div class="rows">${rows}${hidden ? '<p class="hint">More appear as you make a start on them.</p>' : ''}</div>`;
+  return `<div class="rows">${groups}${hidden ? '<p class="hint">More appear as you make a start on them.</p>' : ''}</div>`;
 }
