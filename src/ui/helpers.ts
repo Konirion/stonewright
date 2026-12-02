@@ -157,3 +157,20 @@ export const GEAR_SLOTS: GearSlot[] = ['Weapon', 'Body', 'Shield', 'Helm'];
 export const PHASE_ICON: Record<Phase, string> = { Morning: gi('morning'), Day: gi('day'), Evening: gi('evening'), Night: gi('night') };
 
 export const BANK_TABS: SkillId[] = ['mining', 'woodcutting', 'fishing', 'farming', 'smithing', 'cooking', 'crafting', 'herblore', 'construction', 'attack'];
+
+/**
+ * Balanced rows (2026-12-02): at most `max` a row, spread as evenly as the rows allow (5 makes 3 + 2, 9 makes 3 + 3 + 3,
+ * 11 at most 4 a row makes 4 + 4 + 3), so every row fills the width.
+ */
+export function balancedRows<T>(items: T[], max: number): T[][] {
+  const rows = Math.max(1, Math.ceil(items.length / max));
+  const out: T[][] = [];
+  let i = 0;
+  for (let r = 0; r < rows; r++) { const n = Math.ceil((items.length - i) / (rows - r)); out.push(items.slice(i, i + n)); i += n; }
+  return out;
+}
+export interface TabDef { id: string; label: string; act: string; on: boolean; dot?: boolean }
+/** Rectangular tabs in balanced rows, at most 4 a row, every row stretched to the full width (Camp, Town, Journal). */
+export const tabGrid = (tabs: TabDef[], max = 4): string =>
+  `<div class="tab-grid">${balancedRows(tabs, max).map((row) => `<div class="tab-row">${row.map((x) =>
+    `<button class="${x.on ? 'on' : ''}" data-act="${x.act}" aria-pressed="${x.on}">${x.label}${x.dot ? '<span class="tab-dot" aria-hidden="true"></span>' : ''}</button>`).join('')}</div>`).join('')}</div>`;

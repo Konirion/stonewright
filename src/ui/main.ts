@@ -278,6 +278,8 @@ function act(a: string): void {
     case 'reload': saveLocal(state); location.reload(); return;
     case 'logf': ui.logFilter = x as typeof ui.logFilter; break;
     case 'jtab': ui.journalTab = x; break;
+    case 'ctab': ui.campTab = x; break;
+    case 'ttab': ui.townTab = x; break;
     case 'export': ui.menuOpen = false; exportSave(); break;
     case 'copyrunlog':
       navigator.clipboard?.writeText(runLogText(state)).then(

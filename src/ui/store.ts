@@ -26,6 +26,8 @@ export const ui = {
   explorePage: false,
   /** The Journal's own tabs: quest, diaries, research, legacy, achievements, and (on phones) the log. */
   journalTab: 'quest',
+  /** Camp's and Town's own tabs (2026-12-02). */
+  campTab: 'build', townTab: 'board',
   /** Phones: the Storehouse is its own section of the bottom bar. */
   mobileStore: false,
   logFilter: 'all' as 'all' | 'events' | 'hints',

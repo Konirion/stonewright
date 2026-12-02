@@ -756,3 +756,37 @@ button.row.secret-row .caret { color: var(--muted); font-size: 20px; }
   .row.comm .comm-side { grid-template-columns: 64px 76px; gap: 6px; }
   .row.comm .name { font-size: 14px; }
 }
+
+/* Tabs in balanced rows (helpers.ts tabGrid, 2026-12-02): rectangular, at most 4 a row, every row the full width.
+   Camp, Town and the Journal. */
+.tab-grid { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.tab-row { display: flex; gap: 4px; }
+.tab-row button { flex: 1 1 0; min-width: 0; position: relative; border-radius: 3px; padding: 8px 4px; min-height: 38px; font-size: 13px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); }
+.tab-row button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.tab-dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.tab-row button.on .tab-dot { display: none; }
+/* The Journal's old pill styles no longer apply. */
+.tabs.journal-tabs { display: none; }
+
+/* Skill tiles on phones (skills.ts renderSkillChips, 2026-12-02): icon and level, up to 6 a row in balanced rows. */
+.skill-tiles { display: none; }
+@media (max-width: 640px) {
+  .skill-chips { display: none !important; }
+  .skill-tiles { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+  .tile-row { display: flex; gap: 4px; }
+  .tile-row button { flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 4px; min-height: 0; border-radius: 3px; background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); }
+  .tile-row button .gi { width: 22px; height: 22px; }
+  .tile-row button b { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .tile-row button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .tile-row button.on .tab-dot { display: none; }
+}
+
+/* Camp's Build tab: what you've built, as a tidy two-column list. */
+.built-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.built-item { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); background: var(--panel-2); border: 1px solid var(--line); border-radius: 3px; padding: 6px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tab-row:has(> :nth-child(4)) button { font-size: 12px; padding-left: 2px; padding-right: 2px; } /* four across: a little smaller so names fit */
+
+/* XP bar under a skill's heading on Work (skills.ts skillHead, 2026-12-02). */
+.skill-head-xp { margin: -2px 2px 10px; }
+.skill-head-xp .bar { height: 6px; }
+.skill-head-xp .meta { margin-top: 3px; font-size: 12px; font-variant-numeric: tabular-nums; }

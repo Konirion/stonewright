@@ -31,7 +31,10 @@ export const ACH_START = new Map(ACHIEVEMENTS.map((a) => [a.id, a.progress(newGa
 export const achievementShown = (a: (typeof ACHIEVEMENTS)[number]) => state.achievements.includes(a.id) || a.progress(state)[0] > (ACH_START.get(a.id) ?? 0);
 
 /** Which screen you're on, for New marks: 'work:mining', 'explore', 'build', 'town', 'crew', 'journal', 'store'. */
-export const viewOf = (): string => ui.mobileStore ? 'store' : ui.actionsTab === 'work' ? (ui.explorePage ? 'explore' : `work:${ui.skill}`) : ui.actionsTab;
+export const viewOf = (): string => ui.mobileStore ? 'store' : ui.actionsTab === 'work' ? (ui.explorePage ? 'explore' : `work:${ui.skill}`)
+  : ui.actionsTab === 'build' ? `build:${ui.campTab}` : ui.actionsTab === 'town' ? `town:${ui.townTab}` : ui.actionsTab;
+/** Does a screen (or one of its tabs) have something new? `build` matches `build:storage` too. */
+export const viewIs = (v: string, screen: string): boolean => v === screen || v.startsWith(`${screen}:`);
 export const skillView = (k: SkillId) => `work:${k}`;
 /** Everything that can carry a New mark right now, and the screen it's on. Leaving a screen marks its things seen. */
 export function liveKeys(): [string, string][] {
@@ -39,13 +42,13 @@ export function liveKeys(): [string, string][] {
   for (const k of SKILLS) if (skillOpen(k.id)) out.push([`skill:${k.id}`, skillView(k.id)]);
   for (const n of NODES) if (!nodeLock(state, n)) out.push([`node:${n.id}`, skillView(n.skill)]);
   for (const r of RECIPES) if (skillOpen(r.skill) && !recipeLock(state, r)) out.push([`recipe:${r.id}`, skillView(r.skill)]);
-  for (const b of campBuildings()) out.push([`bld:${b.id}`, 'build']);
-  for (const k of campBenches()) out.push([`bench:${k}`, 'build']);
-  for (const [p] of campPools()) out.push([`store:${p}`, 'build']);
-  if (campCart()) out.push(['cart', 'build']);
-  if (state.board.unlocked) for (const p of townProjects()) out.push([`proj:${p.id}`, 'town']);
-  if (state.achievements.includes('regularSupplier')) out.push(['stall', 'town']);
-  for (const r of RESEARCH) if (!researched(state, r.id) && stepDone(state, r.gate)) out.push([`study:${r.id}`, 'journal']);
+  for (const b of campBuildings()) out.push([`bld:${b.id}`, 'build:build']);
+  for (const k of campBenches()) out.push([`bench:${k}`, 'build:benches']);
+  for (const [p] of campPools()) out.push([`store:${p}`, 'build:storage']);
+  if (campCart()) out.push(['cart', 'build:tools']);
+  if (state.board.unlocked) for (const p of townProjects()) out.push([`proj:${p.id}`, 'town:projects']);
+  if (state.achievements.includes('regularSupplier')) out.push(['stall', 'town:board']);
+  for (const r of RESEARCH) if (!researched(state, r.id) && stepDone(state, r.gate)) out.push([`study:${r.id}`, 'town:research']);
   for (const a of ACHIEVEMENTS) if (achievementShown(a)) out.push([`ach:${a.id}`, 'journal']);
   for (const a of knownAreas(state)) out.push([`area:${a}`, 'explore']);
   return out;

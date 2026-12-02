@@ -4,9 +4,9 @@ import { HANDCART, NODES, RECIPES, WORKSHOP_TRACKS, workshopCost, BUILDINGS, FIS
 import { level, cartLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, workbenchLock, oxcartLock, nextOxHolder, toolRung, carriedPlus } from '../core/engine';
 import { storageCap, tackleMult, toolPower, workbenchSpeed, TACKLE_PER_METAL } from '../core/formulas';
 import { AREAS, areaPlace } from '../core/explore';
-import { btn, costHtml, fmt, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, section } from './helpers';
-import { campBenches, campBuildings, campCart, campPools, heldAll, nc, nt } from './reveals';
-import { state } from './store';
+import { btn, costHtml, fmt, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, section, tabGrid } from './helpers';
+import { campBenches, campBuildings, campCart, campPools, hasNew, heldAll, nc, nt } from './reveals';
+import { state, ui } from './store';
 import { WORKSHOP_STEP } from '../core/engine';
 export function renderTools(): string {
   const slots: ToolSlot[] = ['pickaxe', 'axe'];
@@ -74,8 +74,6 @@ export function renderTools(): string {
 
 export function renderConstruction(): string {
   const unbuilt = campBuildings();
-  const built = BUILDINGS.filter((x) => state.buildings[x.id])
-    .map((x) => `<div class="row done"><div><div class="name">${x.name}</div><div class="meta">${x.desc}</div></div><span class="meta">Built</span></div>`).join('');
   const b = unbuilt.map((x) => {
     const lock = buildingLock(state, x.id);
     const ok = !lock && canAfford(state, x.cost);
@@ -113,11 +111,24 @@ export function renderConstruction(): string {
   const reach = nextHidden ? (Object.keys(nextHidden.cost) as ItemId[]).every((k) => heldAll({ [k]: 1 }) || gettable(k)) : false;
   const teaser = !b && missing.length && reach
     ? `<div class="row unknown"><div><div class="name">${gi('unknown')} Something to build</div><div class="meta">Gather ${missing.join(', ')} and plans will come to you.</div></div></div>` : '';
-  return `<div class="rows">${b ? section('build', 'Buildings', b) : teaser}
-    ${storehouse ? section('storehouse', 'Storehouse capacity', storehouse) : ''}${nBench ? section('benches', `Skill camps (${nBench})`, benchRows, false) : ''}${vehicles}
-    ${renderTools()}${renderWorkshop()}
-    ${built ? section('built', `Completed (${BUILDINGS.filter((x) => state.buildings[x.id]).length})`, built, false) : ''}</div>`;
+  const nBuilt = BUILDINGS.filter((x) => state.buildings[x.id]).length;
+  // Camp's tabs (2026-12-02): Build (with what you've built, as a tidy two-column list), Storage, Benches and Tools.
+  // A tab shows once it has something in it; a dot marks one with something new.
+  const builtList = nBuilt ? `<div class="section-label">Built (${nBuilt})</div><div class="built-list">${BUILDINGS.filter((x) => state.buildings[x.id])
+    .map((x) => `<div class="built-item" title="${x.desc}"><span class="good" aria-hidden="true">✓</span>${x.name}</div>`).join('')}</div>` : '';
+  const pages: [string, string, string][] = [
+    ['build', 'Build', `${b ? `<div class="section-label">To build</div>${b}` : teaser || '<p class="hint">Nothing new to build yet.</p>'}${builtList}`],
+    ['storage', 'Storage', storehouse],
+    ['benches', 'Benches', `${nBench ? `<div class="section-label">Skill camps</div>${benchRows}` : ''}${renderWorkshop()}`],
+    ['tools', 'Tools', `${renderTools()}${vehicles}`],
+  ];
+  const shown = pages.filter(([, , html]) => html.trim());
+  const cur = shown.some(([id]) => id === ui.campTab) ? ui.campTab : 'build';
+  const tabs = tabGrid(shown.map(([id, label]) => ({ id, label, act: `ctab:${id}`, on: id === cur, dot: id !== cur && hasNew((v) => v === `build:${id}`) })));
+  return `${tabs}<div class="rows">${shown.find(([id]) => id === cur)?.[2] ?? ''}</div>`;
 }
+/** The Camp page (Work's neighbour on the bottom bar). */
+export const renderCampPage = (): string => renderConstruction();
 
 export function renderVehicles(): string {
   const lock = cartLock(state);

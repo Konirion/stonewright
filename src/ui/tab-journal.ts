@@ -3,10 +3,10 @@ import { gi } from './icons';
 import { METALS, NODES, SKILLS } from '../core/data';
 import { canAfford, nodeLock } from '../core/engine';
 import { ACHIEVEMENTS } from '../core/hirelings';
-import { DIARIES, QUESTS, RESEARCH, SECRETS, nextSecretLead, Step, currentQuest, diaryDone, questDone, researchLock, researched, stepDone } from '../core/journal';
+import { DIARIES, QUESTS, RESEARCH, SECRETS, researchCrowns, nextSecretLead, Step, currentQuest, diaryDone, questDone, researchLock, researched, stepDone } from '../core/journal';
 import { HEIRLOOMS, LEGACY_PER_ROOT, ownedHeirloomLevel, heirloomNextCost, keepBookCost, legacyBonus, legacyStorage, legacyXp, retireLock, retirePoints } from '../core/legacy';
-import { btn, costHtml, fmt, section } from './helpers';
-import { achievementShown, isNew, nc, ndot, newKeys, nt } from './reveals';
+import { btn, costHtml, fmt, section, tabGrid } from './helpers';
+import { achievementShown, isNew, nc, newKeys, nt } from './reveals';
 import { renderLog } from './tab-store';
 
 import { state, ui } from './store';
@@ -43,16 +43,6 @@ export function renderJournal(): string {
     return `<div class="row${fin ? ' done' : ''}"><div><div class="name">${gi('map')} ${d.name}</div>
       ${fin ? `<div class="meta good">${d.reward}</div>` : `${d.tasks.map(stepRow).join('')}<div class="meta">Finishing it gives a small bonus everywhere.${retirementKnown() ? ' You keep it when you retire.' : ''}</div>`}</div>${fin ? '<span class="good">Done</span>' : ''}</div>`;
   }).join('');
-  // Research: what you can study now, plus a hint that there's more.
-  const open = RESEARCH.filter((r) => !researched(state, r.id) && stepDone(state, r.gate));
-  const locked = RESEARCH.filter((r) => !researched(state, r.id) && !stepDone(state, r.gate));
-  const studied = RESEARCH.filter((r) => researched(state, r.id));
-  const research = open.map((r) => {
-    const ok = !researchLock(state, r) && state.crowns >= r.crowns && canAfford(state, r.items);
-    return `<div class="row${nc(`study:${r.id}`)}"><div><div class="name">${gi('book')} ${r.name}${nt(`study:${r.id}`)}</div><div class="meta">${r.desc}</div>
-      <div class="cost"><span class="${state.crowns < r.crowns ? 'short' : ''}">${fmt(r.crowns)} crowns</span>, ${costHtml(r.items)}</div></div>${btn(`study:${r.id}`, 'Study', { disabled: !ok, primary: ok })}</div>`;
-  }).join('') + (locked.length ? `<div class="row unknown"><div><div class="name">${gi('unknown')} More to learn</div><div class="lock">Next: ${locked[0].gate.label}</div></div></div>` : '')
-    + (studied.length ? section('studied', `Studied (${studied.length})`, studied.map((r) => `<div class="row done"><div><div class="name">${gi('book')} ${r.name}</div><div class="meta">${r.desc}</div></div></div>`).join(''), false) : '');
   // Secrets (their own tab since 2026-12-01): what you've found, in the order you found it. How many there are in
   // all is never shown.
   const secrets = `<div class="board-head"><span>${gi('sparkle')} ${state.secrets.length} secret${state.secrets.length === 1 ? '' : 's'} found</span></div>
@@ -64,7 +54,6 @@ export function renderJournal(): string {
   const phone = window.matchMedia('(max-width: 640px)').matches;
   const newOf = (prefix: string) => [...newKeys.keys()].some((k) => k.startsWith(prefix) && isNew(k));
   const tabs: [string, string, boolean][] = [['quest', 'Quest', false], ['diaries', 'Diaries', false]];
-  if (open.length || studied.length) tabs.push(['research', 'Research', newOf('study:')]);
   if (retirementKnown()) tabs.push(['legacy', 'Legacy', false]);
   if (ACHIEVEMENTS.some(achievementShown)) tabs.push(['achievements', 'Achievements', newOf('ach:')]);
   if (state.secrets.length) tabs.push(['secrets', 'Secrets', false]);
@@ -74,9 +63,9 @@ export function renderJournal(): string {
   if (phone) tabs.push(['log', 'Log', false]);
   tabs.push(['settings', 'Settings', false]); // the gear menu's old contents
   const t = tabs.some(([id]) => id === ui.journalTab) ? ui.journalTab : 'quest';
-  const strip = `<div class="tabs journal-tabs">${tabs.map(([id, label, dot]) => `<button class="${t === id ? 'on' : ''}" data-act="jtab:${id}" aria-pressed="${t === id}">${label}${t === id ? '' : ndot(dot)}</button>`).join('')}</div>`;
+  // Balanced rows of rectangular tabs, at most 4 a row (2026-12-02; was a row that scrolled sideways).
+  const strip = tabGrid(tabs.map(([id, label, dot]) => ({ id, label, act: `jtab:${id}`, on: t === id, dot: t !== id && dot })));
   const body = t === 'diaries' ? diaries
-    : t === 'research' ? research
     : t === 'legacy' ? renderLegacy()
     : t === 'achievements' ? `<div class="section-label">Achievements (${state.achievements.length} done)</div>${renderAchievements()}`
     : t === 'secrets' ? secrets
@@ -195,4 +184,18 @@ export function renderAchievements(): string {
   }).join('');
   const hidden = ACHIEVEMENTS.length - shown.length;
   return `<div class="rows">${groups}${hidden ? '<p class="hint">More appear as you make a start on them.</p>' : ''}</div>`;
+}
+
+/** Research (a Town tab since 2026-12-02; it was in the Journal): what you can study now, a hint at the next, and what you've studied. Empty until there's something. */
+export function renderResearch(): string {
+  const open = RESEARCH.filter((r) => !researched(state, r.id) && stepDone(state, r.gate));
+  const locked = RESEARCH.filter((r) => !researched(state, r.id) && !stepDone(state, r.gate));
+  const studied = RESEARCH.filter((r) => researched(state, r.id));
+  const research = open.map((r) => {
+    const ok = !researchLock(state, r) && state.crowns >= researchCrowns(state, r) && canAfford(state, r.items);
+    return `<div class="row${nc(`study:${r.id}`)}"><div><div class="name">${gi('book')} ${r.name}${nt(`study:${r.id}`)}</div><div class="meta">${r.desc}</div>
+      <div class="cost"><span class="${state.crowns < researchCrowns(state, r) ? 'short' : ''}">${fmt(researchCrowns(state, r))} crowns</span>, ${costHtml(r.items)}</div></div>${btn(`study:${r.id}`, 'Study', { disabled: !ok, primary: ok })}</div>`;
+  }).join('') + (locked.length ? `<div class="row unknown"><div><div class="name">${gi('unknown')} More to learn</div><div class="lock">Next: ${locked[0].gate.label}</div></div></div>` : '')
+    + (studied.length ? section('studied', `Studied (${studied.length})`, studied.map((r) => `<div class="row done"><div><div class="name">${gi('book')} ${r.name}</div><div class="meta">${r.desc}</div></div></div>`).join(''), false) : '');
+  return open.length || studied.length ? research : '';
 }

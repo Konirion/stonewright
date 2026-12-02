@@ -5,13 +5,13 @@ import { have, itemCap } from '../core/engine';
 import { deliverLock } from '../core/town';
 import { fmt, fmtItem } from './helpers';
 import { STORE_GROUPS, groupItems, type StoreGroup, type StoreRow } from './store-groups';
-import { hasNew, ndot } from './reveals';
+import { hasNew, ndot, viewIs } from './reveals';
 import { renderSkillChips, renderSkillGrid } from './skills';
 import { state, ui } from './store';
-import { renderConstruction } from './tab-camp';
+import { renderCampPage } from './tab-camp';
 import { renderHirelings } from './tab-crew';
 import { renderJournal } from './tab-journal';
-import { renderCommissions, renderTown } from './tab-town';
+import { renderTownPage } from './tab-town';
 import { renderWork } from './tab-work';
 /** Phones only (CSS hides it on wider screens): the current job in one line, then the bottom bar. */
 export function renderMobileNav(): string {
@@ -31,7 +31,7 @@ export function renderMobileNav(): string {
   // The latest two log lines sit just above the tabs; tap them for the full log (More).
   const recent = state.log.slice(0, 2).map((l) => `<span class="${l.hint ? 'hint-line' : ''}">${l.msg}${l.count ? ` ×${l.count}` : ''}</span>`).join('');
   return `<button class="mlog" data-act="mtab:more:log" aria-label="Latest log, open the full log">${recent}</button>
-    <div class="mtabs">${items.map(([id, icon, label, d]) => `<button class="${active === id ? 'on' : ''}" data-act="mtab:${id}" aria-label="${label}"><span aria-hidden="true">${icon}</span>${label}${d ? dot(d) : ndot(hasNew((v) => (id === 'work' ? v.startsWith('work:') || v === 'explore' : id === 'more' ? v === 'journal' : v === id)))}</button>`).join('')}</div>`;
+    <div class="mtabs">${items.map(([id, icon, label, d]) => `<button class="${active === id ? 'on' : ''}" data-act="mtab:${id}" aria-label="${label}"><span aria-hidden="true">${icon}</span>${label}${d ? dot(d) : ndot(hasNew((v) => (id === 'work' ? v.startsWith('work:') || v === 'explore' : id === 'more' ? v === 'journal' : viewIs(v, id === 'camp' ? 'build' : id))))}</button>`).join('')}</div>`;
 }
 
 export function renderActions(): string {
@@ -43,9 +43,9 @@ export function renderActions(): string {
   }
   tabs.push(['journal', 'Journal']);
   if (!tabs.some(([id]) => id === ui.actionsTab) && ui.actionsTab !== 'skills') ui.actionsTab = 'work';
-  const tabHtml = `<div class="tabs" role="tablist">${tabs.map(([id, l]) => `<button role="tab" aria-selected="${ui.actionsTab === id}" class="${ui.actionsTab === id ? 'on' : ''}" data-act="atab:${id}">${l}${id === 'work' ? '' : ndot(hasNew((v) => v === id))}</button>`).join('')}</div>`;
+  const tabHtml = `<div class="tabs" role="tablist">${tabs.map(([id, l]) => `<button role="tab" aria-selected="${ui.actionsTab === id}" class="${ui.actionsTab === id ? 'on' : ''}" data-act="atab:${id}">${l}${id === 'work' ? '' : ndot(hasNew((v) => viewIs(v, id)))}</button>`).join('')}</div>`;
   const t = ui.actionsTab;
-  const body = t === 'skills' ? renderSkillGrid() : t === 'build' ? renderConstruction() : t === 'town' ? renderCommissions() + renderTown() : t === 'crew' ? renderHirelings() : t === 'journal' ? renderJournal() : renderWork();
+  const body = t === 'skills' ? renderSkillGrid() : t === 'build' ? renderCampPage() : t === 'town' ? renderTownPage() : t === 'crew' ? renderHirelings() : t === 'journal' ? renderJournal() : renderWork();
   return tabHtml + (t === 'work' ? renderSkillChips() : '') + body;
 }
 

@@ -384,6 +384,13 @@ The last age, past Orichalcum (full plan: docs/PLAN_LAST_SEAM.md). Relighting th
 
 **Sim check:** early milestones barely move (Iron trial about 8 h, Steel trial about 33–34 h). The crossing is found around the Steel trial, and the island and the Ferry around the Titanium trial, after the Bunkhouse. The Cobalt trial lands in 6 of 9 runs, at hours 154–197.
 
+## Screens and tabs (reworked 2026-12-02)
+
+- **Tabs** on Camp, Town and the Journal are rectangular, in balanced rows of at most four, every row stretched to the full width (5 tabs make 3 + 2, 9 make 3 + 3 + 3). They never scroll sideways. A tab shows only once it has something in it, and a small dot marks one with something new.
+- **Skill tiles on phones:** the top of Work shows each skill as an icon with its level, up to six a row in balanced rows. Attack and Defence share one Combat tile at your combat level, and Explore shows Agility. The selected skill's name and progress are in the line below.
+- **Camp:** Build (what to build next, then a tidy two-column list of what you've built), Storage (Storehouse levels), Benches (skill workbenches and the Workshop) and Tools (tools, the fishing tool belt, packs and vehicles).
+- **Town:** Board (commissions and the market stall), Projects (town projects, area builds, roads and the statue), Outposts, Research (moved from the Journal, so it's next to the other spending) and Inn (the Inn and the Strongroom).
+
 ## Reveals and New marks (built 2026-11-28)
 
 The early game opens out as you make things, in the Kittens Game way:

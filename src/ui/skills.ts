@@ -5,12 +5,13 @@ import { PROJECTS, SKILLS, SkillId } from '../core/data';
 import { agilityLevel, shortcutChance, level, leadershipLevel } from '../core/engine';
 import { MAX_LEVEL, levelProgress, levelFromXp, xpForLevel } from '../core/formulas';
 import { SLOTS, queuedJob } from '../core/hirelings';
-import { strengthLevel } from '../core/combat';
+import { combatLevel, strengthLevel } from '../core/combat';
 import { fmt, hrs } from './helpers';
 import { jobTitle } from './job';
 import { hasNew, ndot, skillOpen, skillView } from './reveals';
 import { state, ui } from './store';
 import { speedBreakdown } from './speed-breakdown';
+import { balancedRows } from './helpers';
 /** The skills list in four groups (Gathering, Crafting, Combat, Attributes); attributes work differently from skills. */
 const GROUPS: [string, (SkillId | AttrId)[]][] = [
   ['Gathering', ['mining', 'woodcutting', 'fishing', 'farming']],
@@ -143,9 +144,14 @@ export function openSkillSheet(sk: SkillId | AttrId): void {
 /** Top of a skill's page: level, how close the next one is, and the details sheet. */
 export function skillHead(sk: SkillId | AttrId): string {
   const t = trainingFor(sk);
-  const { name, lv } = levelInfo(sk);
-  return `<div class="skill-head"><span><b>${name} ${lv}</b> <span class="meta">· ${pct(sk)} to ${lv + 1}${t ? ` · next level in ${hrs(t)}` : ''}</span></span>
-    <button class="ghost-btn" data-act="skillinfo:${sk}" aria-haspopup="dialog">Details</button></div>`;
+  const { name, lv, xp } = levelInfo(sk);
+  // An XP bar under the heading (2026-12-02; it was only a percentage): XP into this level, out of what it takes.
+  const lo = xpForLevel(lv), hi = xpForLevel(lv + 1);
+  const maxed = lv >= MAX_LEVEL;
+  const into = maxed ? '' : `${fmt(xp - lo)} / ${fmt(hi - lo)} XP · ${pct(sk)} to ${lv + 1}`;
+  return `<div class="skill-head"><span><b>${name} ${lv}</b>${t ? ` <span class="meta">· next level in ${hrs(t)}</span>` : maxed ? ' <span class="meta">· maxed</span>' : ''}</span>
+    <button class="ghost-btn" data-act="skillinfo:${sk}" aria-haspopup="dialog">Details</button></div>
+    ${maxed ? '' : `<div class="skill-head-xp"><div class="bar"><i ${barData(sk)} style="width:${Math.min(100, levelProgress(xp) * 100)}%"></i></div><div class="meta">${into}</div></div>`}`;
 }
 
 /** Phones: every skill you've unlocked in a 2-wide grid under the same group headings, each with a bar to its next level. */
@@ -161,8 +167,23 @@ export function renderSkillGrid(): string {
   return `<div class="total-lv sg-total">Total level ${totalLevel()}</div>` + GROUPS.map(([h, ids]) => { const c = ids.filter(listed).map(cell).join(''); return c ? `<div class="sk-group">${h}</div><div class="skill-grid">${c}</div>` : ''; }).join('') + waiting();
 }
 
-/** Phones only: the skills you've discovered as a swipeable row of chips at the top of Work. */
+/**
+ * Phones only: the skills you've discovered as icon tiles at the top of Work (2026-12-02; was a swipeable row of
+ * chips). Each tile is the skill's icon and level, up to 6 a row in balanced rows; Attack and Defence share one Combat
+ * tile at your combat level, and Explore shows Agility. The selected skill's name is in the line below the tiles.
+ */
 export function renderSkillChips(): string {
-  return `<div class="skill-chips">${SKILLS.filter((s) => skillOpen(s.id)).map((s) =>
-    `<button class="${!ui.explorePage && ui.skill === s.id && ui.actionsTab === 'work' ? 'on' : ''}" data-act="skill:${s.id}">${s.name}${ndot(hasNew((v) => v === skillView(s.id)))} <span>${level(state, s.id)}</span></button>`).join('')}<button class="${ui.explorePage ? 'on' : ''}" data-act="explorepage">Explore${ndot(hasNew((v) => v === 'explore'))} <span>${agilityLevel(state)}</span></button></div>`;
+  type Tile = { act: string; icon: string; lv: number; name: string; on: boolean; dot: boolean };
+  const tiles: Tile[] = [];
+  for (const s of SKILLS.filter((x) => skillOpen(x.id) && x.id !== 'defence')) {
+    const combat = s.id === 'attack';
+    tiles.push({
+      act: `skill:${s.id}`, icon: combat ? gi('combat') : skIcon(s.id), lv: combat ? combatLevel(state) : level(state, s.id), name: combat ? 'Combat' : s.name,
+      on: !ui.explorePage && ui.actionsTab === 'work' && (combat ? ui.skill === 'attack' || ui.skill === 'defence' : ui.skill === s.id),
+      dot: hasNew((v) => v === skillView(s.id) || (combat && v === skillView('defence'))),
+    });
+  }
+  tiles.push({ act: 'explorepage', icon: gi('compass'), lv: agilityLevel(state), name: 'Explore', on: ui.explorePage, dot: hasNew((v) => v === 'explore') });
+  return `<div class="skill-tiles">${balancedRows(tiles, 6).map((row) => `<div class="tile-row">${row.map((x) =>
+    `<button class="${x.on ? 'on' : ''}" data-act="${x.act}" aria-label="${x.name} ${x.lv}" title="${x.name}">${x.icon}<b>${x.lv}</b>${x.dot ? '<span class="tab-dot" aria-hidden="true"></span>' : ''}</button>`).join('')}</div>`).join('')}</div>`;
 }

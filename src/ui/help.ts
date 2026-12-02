@@ -32,7 +32,7 @@ export function pointers(): Pointer[] {
   if (idle) out.push({ text: `${idle.name.split(' ')[0]} has nothing to do. Give them a job.`, act: 'atab:crew', label: 'Crew' });
   if (state.beds.some((b) => b.plantedAt === null)) out.push({ text: 'A plot on the Farm is empty. Plant something: crops grow while you do other work.', act: 'skill:farming', label: 'Farm' });
   else if (state.beds.some((b) => b.plantedAt !== null && b.left > 0 && state.farmTime >= (bedReadyAt(b) ?? Infinity))) out.push({ text: 'Crops are ready on the Farm. Harvest them before you replant.', act: 'skill:farming', label: 'Farm' });
-  if (hasNew((v) => v === 'build')) out.push({ text: 'Something new can be built.', act: 'atab:build', label: 'Camp' });
+  if (hasNew((v) => v === 'build' || v.startsWith('build:'))) out.push({ text: 'Something new can be built.', act: 'atab:build', label: 'Camp' });
   // The long goal last, so a pressing thing comes first.
   const goal = nextGoal();
   if (goal) {

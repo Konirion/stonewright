@@ -9,9 +9,10 @@ import { bountyProgress, bountyTask, roadLock, TAPROOM_PER_LEVEL, boardSlots, ta
 
 import { areaPlace } from '../core/explore';
 import { forgeName, hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
-import { hrs, btn, costHtml, dur, fmt, ordered, section } from './helpers';
-import { nc, nt, townProjects } from './reveals';
-import { state } from './store';
+import { hrs, btn, costHtml, dur, fmt, ordered, section, tabGrid } from './helpers';
+import { hasNew, nc, nt, townProjects } from './reveals';
+import { state, ui } from './store';
+import { renderResearch } from './tab-journal';
 import { canPutIn, fundOf, outpostKey, projectKey, stillNeeded } from '../core/funding';
 /** Lining an outpost's tents with fell bear pelts: shown once you've had a pelt. */
 function peltRow(o: (typeof OUTPOSTS)[number]): string {
@@ -67,7 +68,6 @@ export function renderCommissions(): string {
         <div class="comm-side"><span class="comm-pay">${gi('crown')} ${fmt(c.reward)}</span>${btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock })}</div></div>`;
     }).join('')
     : '<p class="empty">The board is empty. New commissions are posted every morning and evening.</p>';
-  const c = innCostView();
   const traders = state.hirelings.filter((h) => h.job?.kind === 'trade').length;
   // The market stall: only once a stallholder has offered you a pitch (Regular Supplier). Pick items to add; tap one to take it off.
   let sellBox = '';
@@ -84,9 +84,10 @@ export function renderCommissions(): string {
   return `<div class="rows"><div class="board-head">
       <span class="meta">New commissions at ${nextPhase.toLowerCase()}, in <span data-refresh-left></span> · ${boardSlots(state)} slots</span></div>
     ${list}
-    ${sellBox}
-    <div class="section-label">Inn</div>${c}</div>`;
+    ${sellBox}</div>`;
 }
+/** The Inn tab: the Inn's next level (and the Strongroom, added by renderTownPage). */
+export const renderInn = (): string => `<div class="section-label">Inn</div>${innCostView()}`;
 
 export function innCostView(): string {
   const n = state.inn;
@@ -130,7 +131,7 @@ function fundButtons(key: string, crowns: number, items: Cost, lock: string | nu
   return btn(buildAct, 'Build', { disabled: !!lock, primary: !lock });
 }
 
-export function renderTown(): string {
+export function renderTown(): { projects: string; outposts: string; strong: string } {
   const shownProjects = townProjects();
   const builtRows = shownProjects.filter((p) => state.projects.includes(p.id))
     .map((p) => `<div class="row done"><div><div class="name">${gi('built')} ${p.name}</div><div class="meta">${p.desc}</div></div><span class="good">Built</span></div>`).join('');
@@ -179,8 +180,32 @@ export function renderTown(): string {
     ? `<div class="section-label">Strongroom</div><div class="row"><div><div class="name">${gi('strongroom')} Strongroom${state.strongroom ? ` (level ${state.strongroom}, holds ${fmt(strongroomCap(state.strongroom))})` : ''}</div>
       <div class="meta">When you retire, it keeps bars and parts first, then raw items, most valuable first. No gear, tools or crowns.</div>${sl === 'As big as it gets' ? '' : `<div class="cost">${gi('crown')} ${fmt(sc.crowns)} · ${costHtml(sc.items)}</div>`}${sl && sl !== 'As big as it gets' ? `<div class="lock">${sl}</div>` : ''}</div>
       ${sl === 'As big as it gets' ? '<span class="good">Done</span>' : btn('strongroom', state.strongroom ? 'Enlarge' : 'Build', { disabled: !!sl || state.crowns < sc.crowns || !canAfford(state, sc.items) })}</div>` : '';
-  return `<div class="rows"><p class="hint">Town projects are one-time builds paid in crowns and materials.</p>
-    ${projects || '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${outpostHtml}${roads}${strong}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}</div>`;
+  return {
+    projects: `<p class="hint">Town projects are one-time builds paid in crowns and materials.</p>
+    ${projects || '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${roads}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}`,
+    outposts: outpostHtml, strong,
+  };
+}
+
+/**
+ * The Town page (tabs since 2026-12-02): Board (commissions and the market stall), Projects (town projects, area builds,
+ * roads, the statue), Outposts, Research (moved here from the Journal) and Inn (the Inn and the Strongroom). A tab
+ * shows once it has something in it; a dot marks one with something new.
+ */
+export function renderTownPage(): string {
+  const parts = renderTown();
+  const research = renderResearch();
+  const pages: [string, string, string][] = [
+    ['board', 'Board', renderCommissions()],
+    ['projects', 'Projects', `<div class="rows">${parts.projects}</div>`],
+    ['outposts', 'Outposts', parts.outposts ? `<div class="rows">${parts.outposts}</div>` : ''],
+    ['research', 'Research', research ? `<div class="rows">${research}</div>` : ''],
+    ['inn', 'Inn', `<div class="rows">${renderInn()}${parts.strong}</div>`],
+  ];
+  const shown = pages.filter(([, , html]) => html.trim());
+  const cur = shown.some(([id]) => id === ui.townTab) ? ui.townTab : 'board';
+  const dot = (id: string) => id === 'board' ? state.board.list.some((c) => !deliverLock(state, c)) || hasNew((v) => v === 'town:board') : hasNew((v) => v === `town:${id}`);
+  return tabGrid(shown.map(([id, label]) => ({ id, label, act: `ttab:${id}`, on: id === cur, dot: id !== cur && dot(id) }))) + (shown.find(([id]) => id === cur)?.[2] ?? '');
 }
 
 /** The Trophy hall (its own Journal tab since 2026-12-01): sets you've fully forged, to put on display. */
