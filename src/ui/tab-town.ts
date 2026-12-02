@@ -53,8 +53,8 @@ export function renderCommissions(): string {
       if (c.bounty) { // A bounty: what to beat, how far you've got, and what it pays on top of the crowns
         const [done, need] = bountyProgress(state, c);
         return `<div class="row comm bounty"><div class="comm-main"><div class="name">${gi('combat')} ${bountyTask(c)}</div>
-          <div class="meta"><span class="badge">Bounty</span> <span class="${done >= need ? 'good' : ''}">${fmt(done)} of ${need}</span> · ${left} · also ${c.qty} ${ic(c.item)}</div></div>
-          <div class="comm-side"><span class="comm-pay">${gi('crown')} ${fmt(c.reward)}</span>${btn(`deliver:${c.id}`, 'Hand in', { disabled: !!lock, primary: !lock })}</div></div>`;
+          <div class="meta"><span class="badge">Bounty</span> <span class="${done >= need ? 'good' : ''}">${fmt(done)} of ${need}</span> · ${left}</div></div>
+          <div class="comm-side"><span class="comm-pay stack"><span>${gi('crown')} ${fmt(c.reward)}</span><span class="meta" title="Also pays ${c.qty} ${ITEMS[c.item].name.toLowerCase()}">+${fmt(c.qty)} ${ic(c.item)}</span></span>${btn(`deliver:${c.id}`, 'Hand in', { disabled: !!lock, primary: !lock })}</div></div>`;
       }
       const until = c.rush ? `<span class="badge">Rush</span> ${left}` : c.special ? `<span class="badge">Special order</span> ${left}` : left;
       return `<div class="row comm${c.rush ? ' rush' : ''}${c.special ? ' special' : ''}"><div class="comm-main"><div class="name">${ic(c.item)} ${c.qty} ${shortItemName(c.item, c.qty).toLowerCase()}</div>

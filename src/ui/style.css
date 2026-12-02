@@ -668,7 +668,11 @@ button.chip { cursor: pointer; }
 
 /* Commissions on phones: one line for the order (cut short if long), a smaller Deliver button. */
 .row.comm .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row.comm .meta { white-space: nowrap; }
+.row.comm .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A bounty's pay: crowns, and the spoils it adds, stacked in the pay column (2026-12-02). */
+.comm-pay.stack { flex-direction: column; align-items: flex-end; gap: 0; }
+.comm-pay.stack > span { display: inline-flex; align-items: center; gap: 4px; }
+.comm-pay.stack .meta .gi { width: 14px; height: 14px; }
 @media (max-width: 640px) {
   .row.comm { padding: 6px 10px; gap: 4px 8px; }
   .row.comm .comm-side { gap: 8px; }
