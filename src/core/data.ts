@@ -813,7 +813,7 @@ export const RINGS: RingDef[] = [
 export const RING_MAX_PLUS = 20;
 export const ringUpgradeCost = (n: number): number => Math.ceil(2 * 1.2 ** n);
 
-/** Workshop: three tracks of 40 levels, +0.25% each, paid in parts of the current tier and below, plus planks. */
+/** Workshop (reworked 2026-12-01): three tracks of 40 levels, +0.5% each (+20% at the top), each paid in its own materials. */
 export type WorkshopTrack = 'racks' | 'harness' | 'mentors';
 export const WORKSHOP_TRACKS: { id: WorkshopTrack; name: string; effect: string }[] = [
   { id: 'racks', name: 'Tool Racks', effect: 'hireling speed' },
@@ -821,16 +821,31 @@ export const WORKSHOP_TRACKS: { id: WorkshopTrack; name: string; effect: string 
   { id: 'mentors', name: 'Mentors', effect: 'hireling rate (points)' },
 ];
 export const WORKSHOP_MAX = 40;
-/** workshopCost(n) = 400 × 1.15^n item-equivalents, half planks and half parts of tier T(n) = 1 + floor(n/4) and below, lower tiers weighted 0.75^(T−t). */
-export function workshopCost(n: number): Cost {
-  const total = 400 * 1.15 ** n;
-  const parts: ItemId[] = ['rivets', 'nails', 'hinges', 'gears'];
-  const T = Math.min(parts.length, 1 + Math.floor(n / 4));
-  const weights = parts.slice(0, T).map((_, i) => 0.75 ** (T - 1 - i));
+/**
+ * A share of `total` spread over a ladder of materials: the newest tier opens every `step` levels, and older tiers
+ * still take a share, weighted 0.75^(T−t), so the early materials stay in use.
+ */
+function ladder(total: number, n: number, items: ItemId[], step: number): Cost {
+  const T = Math.min(items.length, 1 + Math.floor(n / step));
+  const weights = items.slice(0, T).map((_, i) => 0.75 ** (T - 1 - i));
   const sum = weights.reduce((a, b) => a + b, 0);
-  const c: Cost = { planks: Math.ceil(total / 2) };
-  weights.forEach((w, i) => { c[parts[i]] = Math.ceil((total / 2) * (w / sum)); });
+  const c: Cost = {};
+  weights.forEach((w, i) => { c[items[i]] = Math.ceil(total * (w / sum)); });
   return c;
+}
+/**
+ * workshopCost(track, n) = 120 × 1.2^n item-equivalents (2026-12-01; was 400 × 1.15^n for every track), each track in
+ * its own materials:
+ * - Tool Racks: half planks (softwood, then hardwood from level 10), half parts (rivets, nails, hinges, gears; a new
+ *   one every 4 levels).
+ * - Harnesses: flax cord, then hemp rope from level 10.
+ * - Mentors: nine tenths bricks (firebricks from level 10), one tenth jewelry (silver, then gold from level 10), to pay them.
+ */
+export function workshopCost(track: WorkshopTrack, n: number): Cost {
+  const total = 120 * 1.2 ** n;
+  if (track === 'racks') return { ...ladder(total / 2, n, ['planks', 'hardPlanks'], 10), ...ladder(total / 2, n, ['rivets', 'nails', 'hinges', 'gears'], 4) };
+  if (track === 'harness') return ladder(total, n, ['cord', 'rope'], 10);
+  return { ...ladder(total * 0.9, n, ['bricks', 'firebricks'], 10), ...ladder(total * 0.1, n, ['silverJewelry', 'goldJewelry'], 10) };
 }
 
 /** Herblore buffs: a toggle uses potion doses while it's on; at 0 doses every buff switches off. */

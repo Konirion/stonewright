@@ -316,7 +316,15 @@ The most a ring can reach is about 2.75× its base, so the Hauler's Ring tops ou
 
 ## Workshop (built)
 
-The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds the three hireling tracks from Camps: Tool Racks (+0.25% hireling speed a level), Harnesses (+0.25% hireling carry) and Mentors (+0.25 points of hireling rate), 40 levels each. Level n costs `400 × 1.15^n` item-equivalents: half planks, half signature parts of tier T(n) = 1 + floor(n/4) and below (lower tiers weighted 0.75^(T−t)). Level 10 costs about 1,600.
+The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds the three hireling tracks from Camps, 40 levels each. **Reworked 2026-12-01:** each level now gives twice as much, and each track is paid in its own materials, on a curve that starts cheaper and climbs faster.
+
+| Track | Each level | At level 40 | Paid in |
+|---|---|---|---|
+| Tool Racks | +0.5% hireling speed | +20% | Half planks (softwood, hardwood from level 10), half parts (rivets, nails, hinges, gears; a new one every 4 levels) |
+| Harnesses | +0.5% hireling carry | +20% | Flax cord, then hemp rope from level 10 |
+| Mentors | +0.5 points of hireling rate | +20 points | Nine tenths bricks (firebricks from level 10), one tenth jewelry (silver, gold from level 10) |
+
+Level n costs `120 × 1.2^n` item-equivalents (it was `400 × 1.15^n`, half planks and half parts, for every track). Within a track, older materials keep a share, weighted 0.75^(T−t). Level 1 costs 120, level 10 about 620, level 20 about 3,800, level 30 about 23,700, and level 40 about 147,000.
 
 ## Areas and exploration (built 2026-11-28)
 
@@ -618,13 +626,7 @@ At n = 40 a tool is about ×2.4 its base power, so the exponential part only sho
 
 **Hirelings.** You start alone and can have up to 5 hirelings, each working one job at a reduced rate. See Hirelings, Leadership and achievements for how they unlock, what they cost and what they can do.
 
-**Workshop (global hireling upgrades).** Three tracks stack and apply to every hireling: Tool Racks (speed), Harnesses (carry) and Mentors (rate). Each level gives +0.25% additive, 40 levels per track (+10% each).
-
-```latex
-workshopCost(n) = 400 \times 1.15^n \qquad T(n) = \min(10,\ 1 + \lfloor n/4 \rfloor) \qquad share(t) = 0.75^{T-t}
-```
-
-Each level is paid in items of tier T(n) and of every lower tier, with the lower tiers' share set by the formula, so Bronze is still needed at the end. Bulk parts such as nails, hinges and planks are required at every level, and hireling food keeps farming and fishing in demand. Level 10 costs about 1,600, level 20 about 6,500 and level 40 about 107,000 item-equivalents (about 8,100 for the first 10 levels together).
+**Workshop (global hireling upgrades).** Three tracks stack and apply to every hireling: Tool Racks (speed), Harnesses (carry) and Mentors (rate), +0.5% (or points) a level, 40 levels per track (+20% each). Costs and materials: see Workshop.
 
 ## Town: calendar, commissions and crowns
 

@@ -7,6 +7,7 @@ import { AREAS, areaPlace } from '../core/explore';
 import { btn, costHtml, fmt, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, section } from './helpers';
 import { campBenches, campBuildings, campCart, campPools, heldAll, nc, nt } from './reveals';
 import { state } from './store';
+import { WORKSHOP_STEP } from '../core/engine';
 export function renderTools(): string {
   const slots: ToolSlot[] = ['pickaxe', 'axe'];
   const forge: [number, string][] = []; // [tier, row]: forged next, sorted by tier under the tools you have
@@ -154,10 +155,11 @@ export function renderWorkshop(): string {
   const rows = WORKSHOP_TRACKS.map((t) => {
     const n = state.workshop[t.id];
     const lock = workshopLock(state, t.id);
-    const cost = workshopCost(n);
-    const now = t.id === 'mentors' ? `+${(n * 0.25).toFixed(2)} points` : `+${(n * 0.25).toFixed(2)}%`;
+    const cost = workshopCost(t.id, n);
+    const step = WORKSHOP_STEP * 100;
+    const now = t.id === 'mentors' ? `+${(n * step).toFixed(1)} points` : `+${(n * step).toFixed(1)}%`;
     return `<div class="row"><div><div class="name">${t.name} · level ${n}</div>
-      <div class="meta">${t.effect}: ${now}, +0.25 per level</div>${lock === 'Maxed' ? '' : `<div class="cost">${costHtml(cost)}</div>`}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+      <div class="meta">${t.effect}: ${now}, +${step} per level</div>${lock === 'Maxed' ? '' : `<div class="cost">${costHtml(cost)}</div>`}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${btn(`workshop:${t.id}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
   }).join('');
   return `<div class="section-label">Workshop</div>${rows}`;

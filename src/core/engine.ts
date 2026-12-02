@@ -274,8 +274,8 @@ export interface WorkerRules { name: string | null; carry: number; player: boole
 
 /** Hirelings carry a hired satchel (Hirelings: hauling). */
 export const HIRELING_CARRY = 20;
-/** Workshop: each level is +0.25% (hireling speed, carry), or +0.25 points of rate for Mentors. */
-export const WORKSHOP_STEP = 0.0025;
+/** Workshop: each level is +0.5% (hireling speed, carry), or +0.5 points of rate for Mentors (doubled 2026-12-01). */
+export const WORKSHOP_STEP = 0.005; // +0.5% a level (doubled 2026-12-01)
 export const hirelingCarry = (s: GameState): number => (challengeOn(s, 'light') ? LIGHT_PACK_CARRY : Math.floor(HIRELING_CARRY * (1 + WORKSHOP_STEP * s.workshop.harness)));
 const playerRules = (s: GameState): WorkerRules => ({ name: null, carry: packCapacity(s), player: true, tripMult: vehicleTripMult(s, 'you') });
 /** Who has an Ox cart (it's used instead of a Handcart). */
@@ -1459,7 +1459,7 @@ export function workshopLock(s: GameState, track: WorkshopTrack): string | null 
 export function upgradeWorkshop(s: GameState, track: WorkshopTrack): string | null {
   const lock = workshopLock(s, track);
   if (lock) return lock;
-  const cost = workshopCost(s.workshop[track]);
+  const cost = workshopCost(track, s.workshop[track]);
   if (!canAfford(s, cost)) return 'Not enough materials';
   pay(s, cost);
   s.workshop[track] += 1;

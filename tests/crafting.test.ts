@@ -69,20 +69,26 @@ describe('Crafting', () => {
 });
 
 describe('Workshop', () => {
-  it('Mentors add rate, Harnesses carry; costs grow 1.15x and move up the part tiers', () => {
+  it('Mentors add rate, Harnesses carry; each track has its own materials, growing 1.2x a level', () => {
     const s = crafter();
     expect(upgradeWorkshop(s, 'mentors')).toMatch(/Workshop/);
     expect(build(s, 'workshop')).toBeNull();
+    s.bank.bricks = 1000; s.bank.silverJewelry = 100; // Mentors are paid in bricks and jewelry
     const r0 = hirelingRate(s);
     for (let i = 0; i < 4; i++) expect(upgradeWorkshop(s, 'mentors')).toBeNull();
-    expect(hirelingRate(s) - r0).toBeCloseTo(4 * 0.0025, 9);
+    expect(hirelingRate(s) - r0).toBeCloseTo(4 * 0.005, 9); // +0.5 points a level (2026-12-01)
     s.workshop.harness = 40;
-    expect(hirelingCarry(s)).toBe(22);
-    expect(Object.keys(workshopCost(0))).toEqual(['planks', 'rivets']);
-    expect(Object.keys(workshopCost(12))).toEqual(['planks', 'rivets', 'nails', 'hinges', 'gears']);
-    const total = (n: number) => Object.values(workshopCost(n)).reduce((a, b) => a + (b ?? 0), 0);
-    expect(total(10)).toBeGreaterThan(1550);
-    expect(total(10)).toBeLessThan(1700);
+    expect(hirelingCarry(s)).toBe(24); // +20% at the top
+    // Each track in its own materials (2026-12-01).
+    expect(Object.keys(workshopCost('racks', 0))).toEqual(['planks', 'rivets']);
+    expect(Object.keys(workshopCost('racks', 12))).toEqual(['planks', 'hardPlanks', 'rivets', 'nails', 'hinges', 'gears']);
+    expect(Object.keys(workshopCost('harness', 0))).toEqual(['cord']);
+    expect(Object.keys(workshopCost('mentors', 0))).toEqual(['bricks', 'silverJewelry']);
+    expect(Object.keys(workshopCost('mentors', 10))).toEqual(['bricks', 'firebricks', 'silverJewelry', 'goldJewelry']);
+    const total = (n: number) => Object.values(workshopCost('harness', n)).reduce((a, b) => a + (b ?? 0), 0);
+    expect(total(0)).toBe(120);
+    expect(total(10)).toBeGreaterThan(740);
+    expect(total(10)).toBeLessThan(750);
   });
 });
 
