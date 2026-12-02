@@ -10,6 +10,7 @@ import { fmt, hrs } from './helpers';
 import { jobTitle } from './job';
 import { hasNew, ndot, skillOpen, skillView } from './reveals';
 import { state, ui } from './store';
+import { speedBreakdown } from './speed-breakdown';
 /** The skills list in four groups (Gathering, Crafting, Combat, Attributes); attributes work differently from skills. */
 const GROUPS: [string, (SkillId | AttrId)[]][] = [
   ['Gathering', ['mining', 'woodcutting', 'fishing', 'farming']],
@@ -126,6 +127,7 @@ export function renderSkillSheet(): string {
         ${tiles}
         ${unlocks ? `<h4>Next unlocks</h4>${unlocks}` : ''}
         ${how}
+        ${attr ? '' : speedBreakdown(sk as SkillId)}
       </div>
     </div>`;
 }

@@ -164,27 +164,44 @@ function gatherSecrets(s: GameState, n: NodeDef): void {
 export function gatherTime(s: GameState, n: NodeDef): number {
   if (isFishTool(n.tool)) {
     const ft = FISH_TOOLS.find((t) => t.id === n.tool)!;
-    return actionTime(BASE_ACTION.gather, n.rung) / (toolPower(ft.tier, 0) * tackleMult(s.tackle)) / speedFor(s, n.skill) / (biting(s, n) ? BITE_SPEED : 1) / areaSpeed(s, n);
+    return actionTime(BASE_ACTION.gather, n.rung) / (toolPower(ft.tier, 0) * tackleMult(s.tackle)) / speedFor(s, n.skill, n.rung) / (biting(s, n) ? BITE_SPEED : 1);
   }
   const tool = s.tools[n.tool];
   const penalty = tiersShort(s, n) === 1 ? UNDER_TIER_PENALTY : 1;
   const enchanted = 1 + enchantBonus(s, `tool:${n.tool}` as EnchantTarget);
   const ash = n.rung === 7 && n.skill === 'mining' && eventOn(s, 'ashfall') ? 1.1 : 1; // ashfall loosens the seams on the Steps
-  return (actionTime(BASE_ACTION.gather, n.rung) * penalty) / (toolPower(toolRung(tool.tier), tool.plus) * enchanted * ash) / speedFor(s, n.skill) / areaSpeed(s, n);
+  return (actionTime(BASE_ACTION.gather, n.rung) * penalty) / (toolPower(toolRung(tool.tier), tool.plus) * enchanted * ash) / speedFor(s, n.skill, n.rung);
 }
-/** An area build makes gathering in its area 10% faster (Town: Area builds). A node's rung is its area. */
-const areaSpeed = (s: GameState, n: NodeDef): number => 1 + (areaBuilt(s, n.rung) ? AREA_BUILD_SPEED : 0);
 
 export const gatherYield = (s: GameState, n: NodeDef): number =>
   (1 + yieldBonus(level(s, n.skill)) + ringEffect(s, 'gather yield') + buffEffect(s, 'harvest')) * areaYieldMult(s, n);
 
-/** Workbench speed multiplier for a skill (1 if it has no workbench). */
-export function speedFor(s: GameState, skill: SkillId): number {
-  const bench = (WORKBENCH_SKILLS as readonly string[]).includes(skill) ? workbenchSpeed(s.workbench[skill as WorkbenchSkill]) : 1;
-  // Journal: research, the season and today's event each add a little (all small and additive).
-  // Challenge rewards: One Pair of Hands (all your work) and A Quiet Life (Smithing and Crafting).
-  const won = (challengeDone(s, 'lone') ? CHALLENGE_REWARD.loneSpeed : 0) + (challengeDone(s, 'hardcore') ? CHALLENGE_REWARD.hardcoreSpeed : 0) + (challengeDone(s, 'peaceful') && (skill === 'smithing' || skill === 'crafting') ? CHALLENGE_REWARD.craftSpeed : 0);
-  return bench * (1 + researchAmount(s, 'speed', skill) + seasonSpeed(s, skill) + eventSpeed(s, skill) + won) * (1 + legacyBonus(s));
+/**
+ * Speed bonuses (regrouped 2026-12-01; design doc: Bonuses). Three groups, applied the same way everywhere:
+ * gear multiplies (tool tier and +n, enchanting, tackle: in gatherTime), everything from the town and earned along
+ * the way adds together (this list), and Legacy multiplies on top. Haste, a potion, shortens every step, trips too.
+ */
+export interface SpeedPart { label: string; value: number }
+export function speedParts(s: GameState, skill: SkillId, area?: number): SpeedPart[] {
+  const out: SpeedPart[] = [];
+  const add = (label: string, value: number) => { if (Math.abs(value) > 1e-9) out.push({ label, value }); };
+  if ((WORKBENCH_SKILLS as readonly string[]).includes(skill)) add(`Workbench level ${s.workbench[skill as WorkbenchSkill]}`, workbenchSpeed(s.workbench[skill as WorkbenchSkill]) - 1);
+  add('Research', researchAmount(s, 'speed', skill));
+  add(`${season(s)}`, seasonSpeed(s, skill));
+  const ghost = s.secrets.includes('ghostLight') && skill === 'smithing' ? 0.02 : 0; // the ghost light (a secret)
+  add("Today's event", eventSpeed(s, skill) - ghost);
+  add('The ghost light (a secret)', ghost);
+  add('One Pair of Hands (a challenge)', challengeDone(s, 'lone') ? CHALLENGE_REWARD.loneSpeed : 0);
+  add('Hardcore Ironman (a challenge)', challengeDone(s, 'hardcore') ? CHALLENGE_REWARD.hardcoreSpeed : 0);
+  add('A Quiet Life (a challenge)', challengeDone(s, 'peaceful') && (skill === 'smithing' || skill === 'crafting') ? CHALLENGE_REWARD.craftSpeed : 0);
+  // An area build makes gathering in its own area faster (Town: Area builds). A node's rung is its area.
+  if (area !== undefined) add('Area build', areaBuilt(s, area) ? AREA_BUILD_SPEED : 0);
+  return out;
+}
+
+/** A skill's speed from the town and Legacy (gear is applied by the action itself). `area`: a gathering spot's area. */
+export function speedFor(s: GameState, skill: SkillId, area?: number): number {
+  return (1 + speedParts(s, skill, area).reduce((a, p) => a + p.value, 0)) * (1 + legacyBonus(s));
 }
 
 // ---------- Station recipes (smelt, forge, saw, charcoal) ----------

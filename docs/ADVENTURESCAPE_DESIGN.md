@@ -449,6 +449,19 @@ The Sanctum (30 firebricks, 20 titanium gears, a cut sapphire, Crafting 30, Cons
 
 **Attuning the altar.** The altar has five attunement levels. Each adds 5% of the hand rate, so overflow goes from 50% to 75% of enchanting by hand and never matches it. Level n needs Magic 10n and costs n cut sapphires and 10n titanium bars (15 sapphires and 150 bars in all). Tying it to Magic keeps hand enchanting the way forward, and sapphires keep it slow.
 
+## Bonuses (regrouped 2026-12-01)
+
+About 45 sources in all: action speed 14, trip length 10, carry 8, XP 7, storage 6, yield 4. Most are a few percent. The two big speed levers, the Workbench (+1.5% a level) and a tool's +n, are held in check by their costs (1.15× and 1.2× a level), so in play they stop around +15 to +25.
+
+**Action speed is worked out the same way everywhere, in three groups:**
+
+- **Gear multiplies:** the tool's tier and +n, enchanting, tackle (fishing). The under-tier penalty, a fish biting and an ashfall on the Steps also multiply here.
+- **Town and earned add together:** the Workbench, research, the season, today's event, the ghost light, challenge rewards, and an area build at its own spots. (Area builds used to multiply on their own, and the Workbench multiplied the rest; both now add.)
+- **Legacy multiplies on top.**
+- Haste (a potion) shortens every step, trips too. Smelting has three extras of its own: a magma crystal, the Ashen Steps diary and the Legacy of the Old Smiths.
+
+Each skill's Details sheet shows **where your speed comes from**: every source in these groups, with its value and the total the town and earned group adds.
+
 ## Levels and XP
 
 **In-between methods (added 2026-12-01).** Each ten levels without a new method makes every level there about 1.7 times slower, so the longest gaps now have something new to train on. None adds a resource type:

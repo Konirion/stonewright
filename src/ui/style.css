@@ -719,6 +719,11 @@ button.chip { cursor: pointer; }
 .row.slim .name .lock { display: inline; font-weight: 400; }
 
 /* Secrets tab (tab-journal.ts): each found secret is a button that opens its sheet (secret-sheet.ts). */
-button.row.secret-row { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 0; }
+button.row.secret-row { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 0; white-space: normal; }
+button.row.secret-row > div { min-width: 0; flex: 1; }
 button.row.secret-row .caret { color: var(--muted); font-size: 20px; }
 .letter { margin: 6px 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--panel-2); font: inherit; font-size: 13px; letter-spacing: 0.02em; }
+
+/* Speed breakdown in a skill's Details sheet (speed-breakdown.ts). */
+.sk-row.bonus { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 13px; }
+.sk-row.bonus b { font-variant-numeric: tabular-nums; }
