@@ -1,6 +1,7 @@
 // Anonymous stats (2026-12-02): sends the milestones queued in the save (core/runlog.ts) to the stats Worker (stats/),
 // with a random id made on this device, the version, the run, hours into it and total level. Nothing else from the
-// save, plus a daily snapshot (core/stats.ts). Sends on start, every 15 minutes while something is waiting, and when the game goes into the background.
+// save, plus a daily snapshot (core/stats.ts). Sends on start, every 15 minutes while something is waiting, at least
+// hourly while the game is open, and when the game goes into the background.
 // Never from a local build, and not at all once it's off in Settings.
 import { SKILLS } from '../core/data';
 import { levelFromXp } from '../core/formulas';
@@ -10,8 +11,9 @@ import { state } from './store';
 
 const SERVER = 'https://stonewright-stats.stonewright-push.workers.dev/ping';
 const EVERY_MS = 15 * 60 * 1000;
-/** A ping with nothing new still goes out this often, so the player counts as active. */
-const HEARTBEAT_MS = 6 * 3600 * 1000;
+/** A ping with nothing new still goes out this often while the game is open, so hours, levels and the snapshot stay
+ *  current (hourly since 2026-12-02; was 6 hours). */
+const HEARTBEAT_MS = 3600 * 1000;
 let lastSent = 0;
 let sending = false;
 
