@@ -20,6 +20,7 @@ import { retire } from '../core/legacy';
 import { saveLocal } from '../core/state';
 import { setBanner, setState } from './store';
 import type { ChallengeId } from '../core/challenges';
+import { renderTrophyHall } from './tab-town';
 export const stepRow = (st: Step): string => {
   const [cur, goal] = st.progress(state);
   const done = cur >= goal;
@@ -67,6 +68,7 @@ export function renderJournal(): string {
   if (retirementKnown()) tabs.push(['legacy', 'Legacy', false]);
   if (ACHIEVEMENTS.some(achievementShown)) tabs.push(['achievements', 'Achievements', newOf('ach:')]);
   if (state.secrets.length) tabs.push(['secrets', 'Secrets', false]);
+  if (state.projects.includes('trophyHall')) tabs.push(['trophies', 'Trophy hall', false]);
   if (bestiaryKnown()) tabs.push(['bestiary', 'Bestiary', false]);
   if (runLogKnown()) tabs.push(['runlog', 'Run log', false]);
   if (phone) tabs.push(['log', 'Log', false]);
@@ -81,6 +83,7 @@ export function renderJournal(): string {
     : t === 'log' ? `<div class="journal-log">${renderLog().replace('<h2>Log</h2>', '')}</div>`
     : t === 'settings' ? renderSettings()
     : t === 'bestiary' ? renderBestiary()
+    : t === 'trophies' ? renderTrophyHall()
     : t === 'runlog' ? renderRunLog()
     : `${quest}${done}`;
   return `${strip}<div class="rows">${body}</div>`;

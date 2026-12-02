@@ -140,17 +140,7 @@ export function renderTown(): string {
   const L = state.legacy;
   const statue = hasHeirloom(state, 'statue')
     ? `<div class="row done"><div><div class="name">${gi('trophy')} Your statue in the square</div><div class="meta">${forgeName(state) ? `${forgeName(state)}: ` : ''}${L.retirements} retirement${L.retirements === 1 ? '' : 's'} and ${fmt(L.earned)} Legacy earned, cut into the plinth. Someone keeps fresh flowers at its feet.</div></div></div>` : '';
-  let trophies = statue;
-  if (state.projects.includes('trophyHall')) {
-    // Only sets you've forged every piece of (or already put on display), 2026-12-01.
-    const sets = METALS.filter((m) => state.trophies.includes(m.id) || trialProgress(state, m.id) === GEAR_PIECES.length);
-    trophies = '<div class="section-label">Trophy hall</div>' + (sets.length ? '' : '<p class="hint">Forge all four pieces of one metal, and the set can go on display here.</p>') + sets.map((m) => {
-      if (state.trophies.includes(m.id)) return `<div class="row done"><div><div class="name">${gi('trophy')} ${m.name} set</div><div class="meta">On display.</div></div></div>`;
-      const lock = trophyLock(state, m.id);
-      return `<div class="row"><div><div class="name">${m.name} set</div><div class="meta">${fmt(TROPHY_CROWNS)} crowns and one of each ${m.name} piece</div>
-        ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn(`trophy:${m.id}`, 'Display', { disabled: !!lock, primary: !lock })}</div>`;
-    }).join('');
-  }
+  const trophies = statue; // the Trophy hall has its own Journal tab (renderTrophyHall)
   const rl = roadLock(state);
   const rc = roadCost(state.roads);
   const roads = state.trials.includes('titanium') || state.roads > 0
@@ -186,4 +176,18 @@ export function renderTown(): string {
       ${sl === 'As big as it gets' ? '<span class="good">Done</span>' : btn('strongroom', state.strongroom ? 'Enlarge' : 'Build', { disabled: !!sl || state.crowns < sc.crowns || !canAfford(state, sc.items) })}</div>` : '';
   return `<div class="rows"><p class="hint">Town projects are one-time builds paid in crowns and materials.</p>
     ${projects || '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${outpostHtml}${roads}${strong}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}</div>`;
+}
+
+/** The Trophy hall (its own Journal tab since 2026-12-01): sets you've fully forged, to put on display. */
+export function renderTrophyHall(): string {
+  // Only sets you've forged every piece of (or already put on display), 2026-12-01.
+  const sets = METALS.filter((m) => state.trophies.includes(m.id) || trialProgress(state, m.id) === GEAR_PIECES.length);
+  const rows = sets.map((m) => {
+    if (state.trophies.includes(m.id)) return `<div class="row done"><div><div class="name">${gi('trophy')} ${m.name} set</div><div class="meta">On display.</div></div></div>`;
+    const lock = trophyLock(state, m.id);
+    return `<div class="row"><div><div class="name">${m.name} set</div><div class="meta">${fmt(TROPHY_CROWNS)} crowns and one of each ${m.name} piece</div>
+      ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn(`trophy:${m.id}`, 'Display', { disabled: !!lock, primary: !lock })}</div>`;
+  }).join('');
+  return `<div class="board-head"><span>${gi('trophy')} ${state.trophies.length} set${state.trophies.length === 1 ? '' : 's'} on display</span></div>
+    ${sets.length ? '' : '<p class="hint">Forge all four pieces of one metal, and the set can go on display here.</p>'}${rows}`;
 }
