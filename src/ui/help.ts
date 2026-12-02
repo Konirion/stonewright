@@ -50,7 +50,7 @@ const BASICS = [
   'Gathering means walking out, filling your pack and walking home. Bigger packs, carts and outposts make far places worth working.',
   'While you\'re away the game keeps going, up to a limit (a few hours at first).',
   'Each age opens with a big town project. The Journal\'s quest says what comes next.',
-  'Exploring finds new places to gather and fight. Far from home, each stretch of exploring eats some food.',
+  'Exploring finds new places to gather and fight. Far from home, each stretch of exploring uses one piece of food.',
 ];
 
 export function openHelp(): void {

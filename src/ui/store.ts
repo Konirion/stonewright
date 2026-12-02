@@ -1,10 +1,13 @@
 // Shared UI state: the game, the UI settings, and the banner. Set the game or the banner through setState and setBanner.
 import { type AttrId, type PlayerJob } from '../core/skillinfo';
 import { EnchantTarget, PoolId, SkillId } from '../core/data';
-import { GameState, loadLocal, newGame } from '../core/state';
+import { GameState } from '../core/state';
+import { loadGame } from './save';
 // ---------- State and boot ----------
 
-export let state: GameState = loadLocal() ?? newGame();
+/** How the save loaded (main.ts shows a banner if it came from a backup, couldn't be read, or is from a newer version). */
+export const bootLoad = loadGame();
+export let state: GameState = bootLoad.state;
 /** Replace the whole game (a new run, an imported save). */
 export function setState(s: GameState): void { state = s; }
 /** The banner across the top (away summary, new version, end of version). */

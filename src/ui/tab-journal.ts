@@ -17,7 +17,7 @@ import { CHALLENGES, challengeDef } from '../core/challenges';
 import { daysIn, runSeconds } from '../core/runlog';
 import { choice } from './choice';
 import { retire } from '../core/legacy';
-import { saveLocal } from '../core/state';
+import { saveGame } from './save';
 import { setBanner, setState } from './store';
 import type { ChallengeId } from '../core/challenges';
 import { renderTrophyHall } from './tab-town';
@@ -147,7 +147,7 @@ function retireChoice(): string {
     state.legacy.nextChallenge = c?.id;
     setState(retire(state));
     setBanner('');
-    saveLocal(state);
+    saveGame(state);
   }, 'Retire…');
 }
 

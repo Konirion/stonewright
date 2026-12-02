@@ -44,7 +44,7 @@ export const QUESTS: QuestDef[] = [
     ] },
   { metal: 'iron', name: 'Down the Vein', crowns: 80,
     intro: 'The hill farmers want nails for their fences. Iron takes twice the charcoal bronze does, so chop plenty of logs.',
-    outro: 'The blast furnace roars into life. A miner from Valley Head comes to sell you coal for steel.',
+    outro: 'The blast furnace is lit. A miner from Valley Head comes to sell you coal for steel.',
     steps: [made('Mine 40 iron ore', ['ironOre'], 40), made('Forge 30 iron nails', ['nails'], 30), gate('blastFurnace', 'the blast furnace')] },
   { metal: 'steel', name: 'Coal and Fire', crowns: 200,
     intro: 'Steel is iron smelted with coal. The miner says the Cinder Pits at Valley Head have plenty.',
@@ -97,7 +97,7 @@ export const QUESTS: QuestDef[] = [
   // The last age (plan: docs/PLAN_LAST_SEAM.md). No new metal: the ending is the Masterwork.
   { metal: 'lastSeam', name: 'The Last Seam', crowns: 0,
     intro: 'Behind the relit forge there is a sealed shaft. The old smiths dug their orichalcum from a seam down there, and never finished what they were making with it.',
-    outro: 'The Masterwork is finished. People walk up from the valley to look at it, and the smiths of Emberfall would have known your name. Everything keeps running: there are levels to finish, masteries to earn, and new runs to start.',
+    outro: 'The Masterwork is finished. People walk up from the valley to look at it. Everything keeps running: there are levels to finish, masteries to earn, and new runs to start.',
     steps: [
       { label: 'Explore the Last Seam', progress: (s) => [s.discovered.includes('seamOre') ? 1 : 0, 1] },
       made('Mine 500 seam ore', ['seamOre'], 500),
@@ -325,7 +325,7 @@ export const SECRETS: Record<string, { name: string; text: string; where: string
  * reach this run (`can`: you could be in the right place doing the right thing).
  */
 export const SECRET_LEADS: { id: string; hint: string; can: (s: GameState) => boolean }[] = [
-  { id: 'ringingStone', hint: 'Some say the quarry makes a sound of its own, if you listen.', can: () => true },
+  { id: 'ringingStone', hint: 'Mine the quarry early one morning, and listen.', can: () => true },
   { id: 'ghostLight', hint: 'Smiths who start before dawn sometimes have company.', can: (s) => !!s.buildings.anvil },
   { id: 'owlOak', hint: 'Stay in the oak grove late one day.', can: (s) => s.discovered.includes('hardwood') || s.discovered.includes('coastOaks') },
   { id: 'whiteStag', hint: 'Greyback Hills are worth walking in the snow.', can: (s) => s.discovered.includes('ironOre') },

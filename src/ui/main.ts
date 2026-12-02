@@ -13,7 +13,9 @@ import { assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgrad
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
 import { buildRoad, DAY_S, advance, toggleSell, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn } from '../core/town';
 import { assign, hire, payAll, payNow, turnAway } from '../core/hirelings';
-import { GameState, clearLocal, deserialize, newGame, saveLocal, serialize } from '../core/state';
+import { GameState, deserialize, newGame, serialize } from '../core/state';
+import { askToKeepStorage, damagedSave, deleteSave, keepUndo, loadKept, onSaveProblem, saveGame, setReadOnly, timeAgo } from './save';
+import type { Slot } from '../core/savesafe';
 import { doResearch } from '../core/journal';
 import { buildStrongroom, buyHeirloom, keepBook, retire, retireLock, retirePoints } from '../core/legacy';
 import { autoEquip, fightJob } from '../core/combat';
@@ -21,7 +23,7 @@ import { dur } from './helpers';
 import { offlineCatchUp, openMyPicker, renderClock, renderTopSub, renderJob, renderMobileTop, renderMyPicker, renderTop } from './job';
 import { markSeen, refreshNew, viewOf } from './reveals';
 import { openSkillSheet, renderSkillSheet, renderSkills } from './skills';
-import { banner, setBanner, setState, setUpdateReady, state, ui, updateReady } from './store';
+import { banner, setBanner, setState, setUpdateReady, state, ui, updateReady, bootLoad } from './store';
 import { builtFx, toggleFx, trackFx } from './fx';
 import { closePicker, openPicker, renderPicker } from './tab-crew';
 import { renderActions, renderBank, renderLog, renderMobileNav } from './tab-store';
@@ -34,6 +36,30 @@ import { resetTips, tipSeen, toggleTips } from './tips';
 import { startStats, toggleStats } from './stats';
 applyTheme(); // before the first draw, so the page never flashes the wrong colours
 offlineCatchUp();
+// Save safety (ui/save.ts): say how the save loaded if it wasn't the usual way, and keep the browser from clearing it.
+{
+  const ago = bootLoad.backupAt ? timeAgo(bootLoad.backupAt) : '';
+  const kept = bootLoad.keptBroken ? ' The save that couldn\'t be read is kept in Settings, under Backups.' : '';
+  const box = (h: string, p: string, btns = '<button data-act="dismiss">OK</button>') => `<div class="banner"><div><h3>${h}</h3><p>${p}</p></div>${btns}</div>`;
+  if (bootLoad.newer) {
+    setReadOnly(true);
+    setBanner(box('This save is from a newer version', 'This copy of the game is older than the one that last saved. Reload to get the newer one. Until then, nothing here is saved, so your save stays as it is.', '<button data-act="reload" class="primary">Reload</button>'));
+  } else if (bootLoad.from === 'repaired') {
+    setBanner(box('Your save was fixed', `A few numbers in your save were broken, so they were set to 0 and the rest loaded as usual.${kept}`));
+  } else if (bootLoad.from === 'hourly' || bootLoad.from === 'daily') {
+    setBanner(box('Loaded a backup', `Your save couldn't be read, so the game loaded a backup from ${ago}.${kept}`));
+  } else if (bootLoad.keptBroken) {
+    setBanner(box('Your save couldn\'t be read', `There was no backup to load, so this is a new game.${kept}`));
+  }
+  askToKeepStorage();
+}
+onSaveProblem((kind) => {
+  const box = (h: string, p: string, btns = '<button data-act="dismiss">OK</button>') => `<div class="banner"><div><h3>${h}</h3><p>${p}</p></div>${btns}</div>`;
+  if (kind === 'bad') setBanner(box('Saving stopped', 'Something in the game went wrong, so it stopped saving to keep your last good save. Reload to go back to it.', '<button data-act="reload-nosave" class="primary">Reload</button>'));
+  if (kind === 'failed') setBanner(box('The game can\'t save', 'Storage in this browser is full or blocked. Progress since the last save will be lost when you close the game. Export your save from Settings to keep it.'));
+  if (kind === 'newer') setBanner(box('A newer version saved', 'A newer copy of the game saved in another tab or window. This one won\'t save over it. Reload to carry on with the newer one.', '<button data-act="reload-nosave" class="primary">Reload</button>'));
+  render();
+});
 startStats(); // anonymous stats (ui/stats.ts); never from a local build
 autoEquip(state); // saves from before gear went on by itself
 
@@ -139,13 +165,13 @@ function frame(now: number): void {
 
 // Background tabs pause requestAnimationFrame, so catch up when the tab comes back.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { saveLocal(state); scheduleAway(forecast(state, Date.now())); return; }
+  if (document.hidden) { saveGame(state); scheduleAway(forecast(state, Date.now())); return; }
   scheduleAway([]); // back in the game: cancel the away notifications
   offlineCatchUp();
   last = performance.now();
 });
-setInterval(() => saveLocal(state), 10_000);
-window.addEventListener('beforeunload', () => saveLocal(state));
+setInterval(() => saveGame(state), 10_000);
+window.addEventListener('beforeunload', () => saveGame(state));
 
 // ---------- Input ----------
 
@@ -185,7 +211,7 @@ function act(a: string): void {
       if (!retireLock(state) && confirm(`Retire and start a new run? You keep ${p} new Legacy, your diaries, secrets, achievements and masteries. Everything else starts over.`)) {
         setState(retire(state));
         setBanner('');
-        saveLocal(state);
+        saveGame(state);
       }
       break;
     }
@@ -278,7 +304,10 @@ function act(a: string): void {
     case 'dismiss': setBanner(''); break;
     case 'laterupdate': setUpdateReady(false); break;
     case 'unsell': toggleSell(state, x as ItemId); break;
-    case 'reload': saveLocal(state); location.reload(); return;
+    case 'reload': saveGame(state); location.reload(); return;
+    case 'reload-nosave': location.reload(); return; // keep the last good save
+    case 'restore': restoreKept(x as Slot); break;
+    case 'copydamaged': copyDamaged(); break;
     case 'logf': ui.logFilter = x as typeof ui.logFilter; break;
     case 'jtab': ui.journalTab = x; break;
     case 'ctab': ui.campTab = x; break;
@@ -306,14 +335,14 @@ function act(a: string): void {
       break;
     case 'reset':
       ui.menuOpen = false;
-      if (confirm('Start over? This deletes your save in this browser and cannot be undone.')) {
-        clearLocal(); setState(newGame()); setBanner('');
+      if (confirm('Start over? Your current game is kept under Backups in Settings until your next import or reset.')) {
+        keepUndo(state); deleteSave(); setState(newGame()); setBanner('');
       }
       break;
   }
   if (err) log(state, err, Date.now());
   if (viewOf() !== viewBefore) markSeen(viewBefore);
-  saveLocal(state);
+  saveGame(state);
   render();
 }
 
@@ -325,12 +354,33 @@ function exportSave(): void {
   ) ?? prompt('Copy your save code:', code);
 }
 
+/** Load a backup (Settings). The game you had is kept for undo, so loading the undo copy swaps the two. */
+function restoreKept(slot: Slot): void {
+  const next = loadKept(slot);
+  if (!next) { alert('That backup can\'t be loaded.'); return; }
+  if (!confirm('Load this backup? The game you have now is kept under Backups, so you can switch back.')) return;
+  keepUndo(state);
+  setState(next);
+  setBanner('');
+  offlineCatchUp();
+}
+
+/** Copy the save that couldn't be read, as a save code, to keep or send for help. */
+function copyDamaged(): void {
+  const raw = damagedSave();
+  if (!raw) return;
+  const code = btoa(unescape(encodeURIComponent(raw)));
+  navigator.clipboard?.writeText(code).then(() => log(state, 'The damaged save is on the clipboard.', Date.now()), () => prompt('Copy the damaged save:', code))
+    ?? prompt('Copy the damaged save:', code);
+}
+
 function importSave(): void {
   const code = prompt('Paste a save code:');
   if (!code) return;
   let next: GameState | null = null;
   try { next = deserialize(decodeURIComponent(escape(atob(code.trim())))); } catch { next = null; }
   if (!next) { alert('That is not a valid Stonewright save.'); return; }
+  keepUndo(state); // the game you had is kept under Backups, so an import can be undone
   setState(next);
   offlineCatchUp();
 }

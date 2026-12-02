@@ -43,7 +43,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'pathfinder', name: 'Pathfinder', desc: 'Take 100 shortcuts', xp: 300, progress: (s) => [s.stats.shortcuts ?? 0, 100] },
   { id: 'collector', name: 'Collector', desc: 'Display 3 gear sets in the trophy hall', xp: 1000, progress: (s) => [s.trophies.length, 3] },
   // The four town buildings (fixed 2026-12-01: it used to count any four projects, age projects and area builds too).
-  { id: 'townBuilder', name: 'Town Builder', desc: "Build the foreman's office, the Trophy hall, the Market hall and the Bunkhouse", xp: 2000,
+  { id: 'townBuilder', name: 'Town Builder', desc: "Build the foreman's office, the trophy hall, the market hall and the bunkhouse", xp: 2000,
     progress: (s) => [(['foreman', 'trophyHall', 'marketHall', 'bunkhouse'] as const).filter((p) => s.projects.includes(p)).length, 4] },
   // Challenge runs (2026-12-01): finish one, then all of them.
   { id: 'hardRoad', name: 'The Hard Road', desc: 'Finish a challenge run', xp: 5000, progress: (s) => [Math.min(1, s.legacy.challengesDone?.length ?? 0), 1] },
@@ -284,7 +284,7 @@ export function payWages(s: GameState): void {
         s.crowns -= wage;
         h.fedDays = (h.fedDays ?? 0) - 1;
         s.stats.mealSavings = (s.stats.mealSavings ?? 0) + dailyWage(s, false, tier) - wage;
-        if (h.unpaid) log(s, `${h.name} is back at work, coin in pocket.`);
+        if (h.unpaid) log(s, `${h.name} is paid and back at work.`);
         h.unpaid = false;
         continue;
       }
@@ -308,7 +308,7 @@ export function payWages(s: GameState): void {
       }
       else if (s.buildings.kitchen) hungry++;
       s.crowns -= wage;
-      if (h.unpaid) log(s, `${h.name} is back at work, coin in pocket.`);
+      if (h.unpaid) log(s, `${h.name} is paid and back at work.`);
       h.unpaid = false;
     } else if (!h.unpaid) {
       h.dayTier = tier; // still owed at that rate
@@ -339,6 +339,6 @@ export function payNow(s: GameState, hirelingId: number): string | null {
   if (s.crowns < wage) return `Needs ${wage} crowns`;
   s.crowns -= wage;
   h.unpaid = false;
-  log(s, `${h.name} is back at work, coin in pocket.`);
+  log(s, `${h.name} is paid and back at work.`);
   return null;
 }

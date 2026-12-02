@@ -230,6 +230,8 @@ export interface GameState {
   /** Purchases and unlocks already reported (core/stats.ts scanStats). Account-wide ones ('a:' keys) are kept through
    *  retirement; the rest start again each run. */
   statsSeen?: string[];
+  /** The game version that last wrote this save (core/savesafe.ts): an older copy of the game won't write over it. */
+  savedBy?: string;
   /** Today's town event, if any. */
   event: { id: string; until: number } | null;
   /** Gathering: drop what you gather instead of hauling it home (more XP, no items). */
@@ -384,8 +386,6 @@ function defaultHolders(carts: number, hirelings: { id: number }[]): ('you' | nu
 }
 
 // Kept from the working title (Adventurescape) so existing saves still load.
-const SAVE_KEY = 'adventurescape.save.v1';
-
 export function serialize(s: GameState): string {
   return JSON.stringify(s);
 }
@@ -430,19 +430,3 @@ export function deserialize(raw: string): GameState | null {
   }
 }
 
-export function saveLocal(s: GameState): void {
-  try { localStorage.setItem(SAVE_KEY, serialize(s)); } catch { /* storage unavailable */ }
-}
-
-export function loadLocal(): GameState | null {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    return raw ? deserialize(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function clearLocal(): void {
-  try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
-}

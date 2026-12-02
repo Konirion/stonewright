@@ -19,17 +19,17 @@ export interface ChallengeDef {
 
 export const CHALLENGES: ChallengeDef[] = [
   { id: 'lone', name: 'One Pair of Hands', rule: 'No hirelings at all.', goal: 'highPass', goalName: 'Stabilise the high pass', reward: 'Your own work is 3% faster.' },
-  { id: 'light', name: 'On Foot', rule: 'You and your hirelings carry 20 at most, with no carts. Outposts can be built for the quests, but trips still go all the way home and the crews carry nothing.', goal: 'highPass', goalName: 'Stabilise the high pass', reward: 'Trips are 5% shorter.' },
+  { id: 'light', name: 'On Foot', rule: 'You and your hirelings carry 20 at most, and there are no carts. Outposts can still be built for the quests, but their crews carry nothing and every trip goes all the way home.', goal: 'highPass', goalName: 'Stabilise the high pass', reward: 'Trips are 5% shorter.' },
   { id: 'noLegacy', name: 'A Fresh Start', rule: 'Your Legacy bonus and heirlooms do nothing this run.', goal: 'ferry', goalName: 'Build the island ferry', reward: '5 Legacy, and your Legacy bonus is 5% bigger.' },
   { id: 'clock', name: 'The Deadline', rule: 'A normal run, against the calendar.', goal: 'ferry', goalName: 'Build the island ferry by day 270 of the run', byDay: 270, reward: 'Skills learn 10% faster below level 20.' },
   { id: 'peaceful', name: 'A Quiet Life', rule: 'No fighting at all.', goal: 'ashRoad', goalName: 'Build the ash road', reward: 'Smithing and Crafting are 3% faster.' },
   { id: 'winter', name: 'Climate Change', rule: 'A storm every day.', goal: 'bridge', goalName: 'Build the river bridge', reward: 'Storms no longer slow your fishing.' },
   { id: 'purses', name: 'Lean Times', rule: 'Commissions and bounties pay half.', goal: 'ferry', goalName: 'Build the island ferry', reward: 'Commissions pay 5% more.' },
-  { id: 'oldWays', name: 'By Hand and Habit', rule: 'No research and no area builds; books you kept do nothing.', goal: 'highPass', goalName: 'Stabilise the high pass', reward: 'Research costs 25% fewer crowns.' },
+  { id: 'oldWays', name: 'By Hand and Habit', rule: 'No research or area builds, and books you kept do nothing.', goal: 'highPass', goalName: 'Stabilise the high pass', reward: 'Research costs 25% fewer crowns.' },
   // Ironman modes (2026-12-01): One Pair of Hands and A Fresh Start together; hardcore adds tight stores, a short
   // offline limit and one life.
   { id: 'ironman', name: 'Ironman', rule: 'No hirelings, and your Legacy bonus and heirlooms do nothing this run.', goal: 'ashRoad', goalName: 'Build the ash road', reward: 'Every store holds 10% more.' },
-  { id: 'hardcore', name: 'Hardcore Ironman', rule: 'Everything in Ironman, and every store holds half as much, time away counts for 1 hour at most, and being knocked out in a fight ends the challenge.', goal: 'ashRoad', goalName: 'Build the ash road', reward: 'Time away counts for an hour longer, and your own work is 2% faster.' },
+  { id: 'hardcore', name: 'Hardcore Ironman', rule: 'Everything in Ironman. Every store holds half as much, and time away counts for 1 hour at most. Being knocked out in a fight ends the challenge.', goal: 'ashRoad', goalName: 'Build the ash road', reward: 'Time away counts for an hour longer, and your own work is 2% faster.' },
 ];
 export const challengeDef = (id: ChallengeId): ChallengeDef => CHALLENGES.find((c) => c.id === id)!;
 

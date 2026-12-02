@@ -33,7 +33,7 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
           // Past the valley: the coast (the Saltreach and the isle), then the high country (three bands, Areas).
           const where = n.rung >= 6 ? 'up in the high country' : n.rung >= 4 ? 'down by the coast' : skill === 'mining' ? 'deeper in the hills' : skill === 'woodcutting' ? 'further into the woods' : 'further along the shore';
           const way = n.project && !state.projects.includes(n.project) ? `Needs ${projectRef(PROJECTS.find((p) => p.id === n.project)!)}` : exploreLock(state, n.rung);
-          const need = level(state, n.skill) < n.level ? `Needs ${SKILLS.find((x) => x.id === n.skill)!.name} ${n.level}` : way ?? 'Keep going: there is more out there';
+          const need = level(state, n.skill) < n.level ? `Needs ${SKILLS.find((x) => x.id === n.skill)!.name} ${n.level}` : way ?? 'More turns up as you level up and explore';
           return `<div class="row unknown"><div><div class="name">${gi('unknown')} Something ${where}</div><div class="lock">${need}</div></div></div>`;
         }
         if (lock.startsWith('Not found yet')) {
@@ -176,7 +176,7 @@ export function renderSmithing(): string {
     : '';
   // Once you've mined coal: burn it in the Bronze and Iron age recipes too, so there's one fuel to keep stocked.
   const coal = (state.tally.coal ?? 0) > 0 || have(state, 'coal') > 0
-    ? optToggle('coalfuel', !!state.coalFuel, `${ic('coal')} Coal instead of charcoal`, 'For Bronze, Iron and silver bars and bricks: one coal in place of each charcoal.')
+    ? optToggle('coalfuel', !!state.coalFuel, `${ic('coal')} Coal instead of charcoal`, 'For bronze, iron and silver bars and bricks: one coal in place of each charcoal.')
     : '';
   return `<div class="rows">${kiln}${at('furnace', 'Furnace')}${at('anvil', 'Anvil')}
     ${gear}${opts(coal, crystals)}</div>`;
@@ -349,7 +349,7 @@ export function renderExplore(): string {
     const namesOpen = !!ui.open[`exnames-${a}`];
     const names = namesOpen && found.length ? `<div class="meta explore-names">${found.map((d) => cap(d.label)).join(' · ')}</div>` : '';
     const status = f === t ? 'fully explored' : forage ? 'nothing new yet' : lock ? '' : 'more to find';
-    const tip = forage ? `Nothing new to find here yet. Foraging turns up ${a === 1 ? 'wild berries (food you can eat raw) and ' : ''}a little of what's lying about.` : expedition(state, a) ? 'Outside the valley, each stretch eats one piece of food, the plainest first.' : '';
+    const tip = forage ? `Nothing new to find here yet. Foraging turns up ${a === 1 ? 'wild berries (food you can eat raw) and ' : ''}a little of what's lying about.` : expedition(state, a) ? 'Outside the valley, each stretch uses one piece of food, the plainest first.' : '';
     return `<div class="row slim${active === a ? ' active' : ''}${nc(`area:${a}`)}" title="${tip}"><div><div class="name">${gi('compass')} ${areaName(a)}${nt(`area:${a}`)}${status ? ` <span class="meta">· ${status}</span>` : ''}</div>
       <div class="meta explore-found">${found.length ? `<button class="explore-icons" data-act="sect:exnames-${a}:${namesOpen ? 1 : 0}" aria-expanded="${namesOpen}" aria-label="Show what you've found">${icons}</button>` : ''}${trek ? `<span>${trek.replace(/^ · /, '')}</span>` : ''}</div>${names}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active === a ? `<span class="meta">${forage ? 'Foraging' : 'Exploring'}</span>` : lock ? '' : btn(`explore:${a}`, forage ? 'Forage' : 'Explore', { primary: !forage })}</div>`;

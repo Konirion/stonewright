@@ -60,7 +60,7 @@ const FIRST_FIND: Partial<Record<ItemId, string>> = {
   bearPelt: 'You skin the bear. A pelt that thick would keep a tent warm.',
   magmaCrystal: 'A crystal glows in the cooling rock. Set in a furnace, it would burn very hot.',
   trollFat: 'You cut away a slab of troll fat. Cooks swear nothing sticks or burns in a pan greased with it.',
-  guardianCore: 'A warm core of orichalcum sits in the guardian\'s chest. The old smiths built these, and something big could use them.',
+  guardianCore: 'A warm core of orichalcum sits in the guardian\'s chest. The old smiths built these, and their great forge needs them to burn again.',
 };
 
 /** HP back per second while you're not fighting: 1 every 6 s, twice as fast with the Training Yard's cots. */

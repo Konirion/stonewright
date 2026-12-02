@@ -118,8 +118,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   cutSapphire: { id: 'cutSapphire', name: 'Cut sapphire', tab: 'crafting', icon: '🔷' },
   silverBar: { id: 'silverBar', name: 'Silver bar', tab: 'smithing', icon: '🪙' },
   goldBar: { id: 'goldBar', name: 'Gold bar', tab: 'smithing', icon: '🟡' },
-  silverJewelry: { id: 'silverJewelry', name: 'Silver jewelry', tab: 'crafting', icon: '📿' },
-  goldJewelry: { id: 'goldJewelry', name: 'Gold jewelry', tab: 'crafting', icon: '👑' },
+  silverJewelry: { id: 'silverJewelry', name: 'Silver jewellery', tab: 'crafting', icon: '📿' },
+  goldJewelry: { id: 'goldJewelry', name: 'Gold jewellery', tab: 'crafting', icon: '👑' },
   pipes: { id: 'pipes', name: 'Iron pipes', tab: 'smithing', icon: '🔧' },
   glimmerleaf: { id: 'glimmerleaf', name: 'Glimmerleaf', pool: 'farm', tab: 'farming', icon: '🌿' },
   emberthyme: { id: 'emberthyme', name: 'Emberthyme', pool: 'farm', tab: 'farming', icon: '🌱' },
@@ -451,7 +451,7 @@ export const BUILDINGS: BuildingDef[] = [
   { id: 'firepit', name: 'Firepit', desc: 'Opens Cooking: grill fish over an open fire. It burns more than a kitchen, and fish alone is a plain meal.', cost: { stone: 30, clay: 10, softwood: 20 }, skills: {}, requires: 'dock' },
   { id: 'kitchen', name: 'Kitchen', desc: 'Opens Cooking. Hirelings eat your food instead of eating at the Inn.', cost: { hinges: 16, bricks: 40, planks: 60 }, skills: { smithing: 20 }, requires: 'dock' },
   // Iron age (moved from Steel, review #38): Bench (iron bars and planks, Construction 5). Opens Crafting.
-  { id: 'bench', name: 'Bench', desc: 'Opens Crafting: packs, jewelry, gem cutting and rings.', cost: { ironBar: 4, planks: 30 }, skills: { construction: 5 }, requires: 'anvil' },
+  { id: 'bench', name: 'Bench', desc: 'Opens Crafting: packs, jewellery, gem cutting and rings.', cost: { ironBar: 4, planks: 30 }, skills: { construction: 5 }, requires: 'anvil' },
   // Still (iron pipes, Farming 10). Opens Herblore.
   { id: 'still', name: 'Still', desc: 'Opens Herblore: brew herbs into potion doses for buffs.', cost: { pipes: 20, planks: 30, stone: 30 }, skills: { farming: 10 }, requires: 'plot' },
   // Titanium age: the Sanctum (firebricks, titanium gears, a Hauler's Ring and a cut sapphire). Opens Magic.
@@ -584,7 +584,7 @@ export const RECIPES: RecipeDef[] = [
   // Crafting at the Bench: 15 s × 1.2^(rung−1).
   { id: 'bench-cord', name: 'Spin cord at the Bench', skill: 'crafting', station: 'bench', level: 1, rung: 1, base: 15, inputs: { flax: 1 }, outputs: { cord: 1 } },
   // Silver jewelry trains Crafting from level 1, so it isn't limited by how fast flax grows (review #38).
-  { id: 'silver-jewelry', name: 'Craft silver jewelry', skill: 'crafting', station: 'bench', level: 1, rung: 2, base: 15, inputs: { silverBar: 1 }, outputs: { silverJewelry: 1 }, xpMult: 4 },
+  { id: 'silver-jewelry', name: 'Craft silver jewellery', skill: 'crafting', station: 'bench', level: 1, rung: 2, base: 15, inputs: { silverBar: 1 }, outputs: { silverJewelry: 1 }, xpMult: 4 },
   // Fibers: hemp twists into rope at 0.8:1. Rubies are cut at Crafting 50.
   { id: 'twist-rope', name: 'Twist hemp rope', skill: 'crafting', station: 'bench', level: 25, rung: 4, base: 75, inputs: { hemp: 5 }, outputs: { rope: 4 }, xpMult: 5 },
   { id: 'cut-diamond', name: 'Cut a diamond', skill: 'crafting', station: 'bench', level: 60, rung: 7, base: 15, inputs: { diamond: 1 }, outputs: { cutDiamond: 1 }, xpMult: 3 },
@@ -596,7 +596,7 @@ export const RECIPES: RecipeDef[] = [
   { id: 'set-sapphire', name: 'Set a sapphire in gold', skill: 'crafting', station: 'bench', level: 70, rung: 8, base: 30, inputs: { goldBar: 1, cutSapphire: 1 }, outputs: { goldJewelry: 2 }, xpMult: 2 },
   { id: 'set-ruby', name: 'Set a ruby in gold', skill: 'crafting', station: 'bench', level: 80, rung: 9, base: 30, inputs: { goldBar: 1, cutRuby: 1 }, outputs: { goldJewelry: 2 }, xpMult: 2 },
   { id: 'set-diamond', name: 'Set a diamond in gold', skill: 'crafting', station: 'bench', level: 90, rung: 10, base: 30, inputs: { goldBar: 1, cutDiamond: 1 }, outputs: { goldJewelry: 2 }, xpMult: 2 },
-  { id: 'gold-jewelry', name: 'Craft gold jewelry', skill: 'crafting', station: 'bench', level: 38, rung: 4, base: 15, inputs: { goldBar: 1 }, outputs: { goldJewelry: 1 }, xpMult: 2 },
+  { id: 'gold-jewelry', name: 'Craft gold jewellery', skill: 'crafting', station: 'bench', level: 38, rung: 4, base: 15, inputs: { goldBar: 1 }, outputs: { goldJewelry: 1 }, xpMult: 2 },
   // Herblore at the Still: dosesPerHerb = (0.5 + 0.01 × Herblore level) × 1.2^(herb tier − 1).
   { id: 'brew-glimmerleaf', name: 'Brew glimmerleaf', skill: 'herblore', station: 'still', level: 1, rung: 2, base: 12, inputs: { glimmerleaf: 1 }, outputs: { doses: 1 }, brewTier: 2 },
   { id: 'brew-dragonroot', name: 'Brew dragonroot', skill: 'herblore', station: 'still', level: 70, rung: 9, base: 12, inputs: { dragonroot: 1 }, outputs: { doses: 1 }, brewTier: 9 },
@@ -668,7 +668,7 @@ export const PROJECTS: ProjectDef[] = [
   // Cobalt age: the way over the mountains to Mistmere, which opens the Mithril age.
   { id: 'highPass', name: 'Stabilise the high pass', desc: 'Shore up the old track over the mountains above Valley Head, the way to Mistmere and a blue-silver vein that shines by the lake.', crowns: 8000, items: { cobaltBar: 40, bearings: 60, hardPlanks: 120, firebricks: 60 }, construction: 30, smithing: 45, gate: 'cobalt', outpost: 5 },
   // Mithril age: the way up from Mistmere to the Ashen Steps.
-  { id: 'ashRoad', name: 'The ash road', desc: 'Cut a cart road up the black ash terraces above Mistmere, toward the Ashen Steps, where a dark green ore turns blades.', crowns: 15000, items: { mithrilBar: 60, springs: 90, yewPlanks: 120, firebricks: 80 }, construction: 45, smithing: 55, gate: 'mithril', outpost: 6 },
+  { id: 'ashRoad', name: 'The ash road', desc: 'Cut a cart road up the black ash terraces above Mistmere, toward the Ashen Steps and the dark green ore in their obsidian.', crowns: 15000, items: { mithrilBar: 60, springs: 90, yewPlanks: 120, firebricks: 80 }, construction: 45, smithing: 55, gate: 'mithril', outpost: 6 },
   // Adamantine age, mid-way: the bridge over the ash gorge to Hollowcrown (area 8), a step of the age's quest.
   { id: 'gorgeBridge', name: 'The gorge bridge', desc: 'A bridge of adamantine plates and yew over the ash gorge at the top of the Steps, the way on to Hollowcrown.', crowns: 18000, items: { adamantineBar: 30, plates: 60, yewPlanks: 160, firebricks: 100 }, construction: 55, smithing: 65, requires: 'ashRoad', trial: 'mithril', outpost: 7 },
   // Adamantine age's project: the old road through Hollowcrown, down to the ruins of Emberfall. Opens the Orichalcum age.

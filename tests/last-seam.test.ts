@@ -71,7 +71,7 @@ describe('The Last Seam', () => {
     s.tally.seamOre = 1000; s.bosses[10] = 1;
     const mw = PROJECTS.find((p) => p.id === 'masterwork')!;
     for (const [k, v] of Object.entries(mw.items)) s.bank[k as ItemId] = v;
-    expect(projectLock(s, 'masterwork')).toMatch(/Trophy Hall \(0 of 8\)/);
+    expect(projectLock(s, 'masterwork')).toMatch(/trophy hall \(0 of 8\)/);
     s.trophies = METALS.map((m) => m.id);
     expect(projectLock(s, 'masterwork')).toBe('Needs the Last Seam diary');
     s.diaries.push(10);

@@ -186,7 +186,7 @@ function forage(s: GameState, area: number, roll: () => number): void {
     s.tally.wildDragonroot = (s.tally.wildDragonroot ?? 0) + n;
   }
   if (area === 1 && roll() < FORAGE.berryChance) {
-    if (!s.bank.berries && !(s.tally.berries ?? 0)) hint(s, 'You find wild berries in Kettle Hollow. You can eat them raw on a fight.');
+    if (!s.bank.berries && !(s.tally.berries ?? 0)) hint(s, 'You find wild berries in Kettle Hollow. You can eat them raw in a fight.');
     const n = Math.round(between(roll, FORAGE.berries) * berryMult(s));
     addToStorehouse(s, 'berries', n);
     s.tally.berries = (s.tally.berries ?? 0) + n;

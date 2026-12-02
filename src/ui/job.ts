@@ -25,7 +25,7 @@ export function nextGoal(): string | null {
   if (!b.furnace) return `Build a Furnace: ${need(BUILDINGS.find((x) => x.id === 'furnace')!.cost)}.`;
   if (!b.sawpit) return 'Build a Sawpit so you can saw planks.';
   if (!discovered(state, 'bronzeOre')) return 'Explore Kettle Hollow to find copper and tin.';
-  if (!b.anvil) return have(state, 'planks') >= 1 || state.revealed.includes('bld:anvil') ? 'Burn some logs into charcoal, smelt a few Bronze bars, and build an Anvil.' : 'Burn some logs into charcoal and smelt a few Bronze bars. Saw some planks at the Sawpit too: the Anvil needs them.';
+  if (!b.anvil) return have(state, 'planks') >= 1 || state.revealed.includes('bld:anvil') ? 'Burn some logs into charcoal, smelt a few bronze bars, and build an Anvil.' : 'Burn some logs into charcoal and smelt a few bronze bars. Saw some planks at the Sawpit too: the Anvil needs them.';
   if (state.tools.pickaxe.tier < 1) return 'Forge a Bronze pickaxe.';
   // Something new you could use, waiting to be found close to home.
   if (b.dock && !discovered(state, 'shrimp')) return 'Explore Kettle Hollow for somewhere to fish.';
@@ -165,7 +165,7 @@ export function jobTitle(): { title: string; phase: string } {
     const e = enemyByArea(j.area);
     const foeName = j.boss ? enemyByArea(j.area).boss : null;
     const then = j.phase === 'back' && j.then !== undefined ? (j.then === null ? ', then stopping' : ', then switching jobs') : '';
-    const phase = j.phase === 'out' ? `Walking out to ${areaTo(j.area)}` : j.phase === 'fight' ? (j.wait ? 'Waiting for the next one' : foeName ? `Fighting ${foeName}!` : `Fighting a ${e.name.toLowerCase()}`)
+    const phase = j.phase === 'out' ? `Walking out to ${areaTo(j.area)}` : j.phase === 'fight' ? (j.wait ? 'Waiting for the next one' : foeName ? `Fighting ${foeName}` : `Fighting a ${e.name.toLowerCase()}`)
       : j.phase === 'rest' ? 'Resting at home' : j.ko ? 'Being carried home' : `Walking home with the spoils${then}`;
     return { title: `Fighting: ${e.name}s`, phase };
   }

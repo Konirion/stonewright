@@ -48,7 +48,7 @@ export const OUTPOSTS: OutpostDef[] = [
     crowns: 12000, items: { yewPlanks: 80, plates: 60, springs: 60, firebricks: 100 }, construction: 55,
     requires: 'ashRoad', upkeep: 40, haulPerHour: 300, levelItems: { yewPlanks: 20, plates: 10, springs: 10 },
     building: { name: 'The Bathhouse', desc: 'Built over a hot spring. Travellers pay to bathe.', perLevel: 20, crowns: 1500, items: { yewPlanks: 15, plates: 8 }, construction: 55,
-      extra: 'From level 3, you come back whole from every trip you fight on the Steps.' } },
+      extra: "From level 3, you're back to full health after every fighting trip on the Steps, with no rest at home." } },
   { area: 8, name: 'Hollowcrown outpost', desc: 'A timber hall raised on the roots of the old forest.',
     crowns: 15000, items: { ironwoodPlanks: 60, plates: 80, springs: 60, firebricks: 120 }, construction: 62,
     requires: 'gorgeBridge', upkeep: 55, haulPerHour: 300, levelItems: { ironwoodPlanks: 15, plates: 15, springs: 10 },

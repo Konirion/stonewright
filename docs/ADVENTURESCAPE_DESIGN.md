@@ -396,6 +396,15 @@ The last age, past Orichalcum (full plan: docs/PLAN_LAST_SEAM.md). Relighting th
 - **The Guide** is a Journal tab: how the game works, in 13 closed topics (getting started, gathering, making things, Camp, ages, Town and crowns, hirelings, exploring, fighting, food, time away, retiring, secrets). It describes the rules, not your save; What now? (under your job) is the one that suggests a next step.
 - **First-run tips** are the tutorial: twelve short notes, each shown once, the first time you reach a screen or a situation (your first full pack, a full Storehouse, your first visit to Camp, Smithing, the board, the Crew tab, the Journal and so on). Each has a Got it button. They're kept through retirement. Settings turns them off, or shows them all again. A save from before tips that's well under way counts them all as seen.
 
+## Saving and backups (added 2026-12-02)
+
+The save lives in the browser and is never lost to a bad write (core/savesafe.ts):
+- **Backups.** Besides the save, the browser keeps an hourly and a daily copy, each written only from a save that just passed a check. Before an import, a reset or loading a backup, the current game is kept too, so each can be undone. Settings lists them under Backups.
+- **A save that can't be read** is kept under its own key and never autosaved over. The newest good backup loads instead, with a banner saying so, and Settings can copy the damaged save as a code. With no backup, it's a new game and the damaged save is still kept.
+- **Broken numbers.** Before each write, the game checks for NaN or Infinity in time, crowns, XP, the Storehouse, Legacy and the attributes, and skips the write if any is broken, so the last good save stays. A save that reads but has broken numbers (from an old bug) has them set to 0 and loads, keeping the rest.
+- **Versions.** Each save records the version that wrote it. An older copy of the game (a stale tab or cache) won't write over a newer save, and asks you to reload.
+- **Storage.** The game asks the browser to keep its storage instead of clearing it when space runs low, and says when it can't save at all (full or blocked storage).
+
 ## Reveals and New marks (built 2026-11-28)
 
 The early game opens out as you make things, in the Kittens Game way:
