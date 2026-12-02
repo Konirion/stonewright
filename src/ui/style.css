@@ -709,9 +709,18 @@ button.chip { cursor: pointer; }
 /* Special orders and bounties on the commission board (tab-town.ts). */
 .row.comm.special, .row.comm.bounty { border-color: var(--accent); }
 
-/* Crew cards (tab-crew.ts): Job, Plots and Amount share one wrapping row. */
+/* Crew cards (tab-crew.ts, tightened 2026-12-01): one column, so the controls get the card's full width. Job has its
+   own line; Plots and Amount share the next. The Pay and Handcart buttons sit at the foot, right-aligned. */
+.row.crew-card { grid-template-columns: minmax(0, 1fr); }
+.row.crew-card > .job-btns { justify-content: flex-end; }
+.row.crew-card > .job-btns:empty { display: none; }
+/* Unpaid: the Pay button sits on the status line. */
+.row.crew-card .crew-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.row.crew-card .crew-status button { min-height: 32px; padding: 2px 12px; }
 .crew-assign { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
 .crew-assign .assign { margin-top: 4px; }
+.crew-assign .assign:first-child { flex-basis: 100%; }
+.crew-assign .assign .job-pick { flex: 1; min-width: 0; }
 
 /* Journal tabs (tab-journal.ts, 2026-12-01): one row that scrolls sideways, like the skill tabs. */
 .tabs.journal-tabs::-webkit-scrollbar { display: none; }

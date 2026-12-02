@@ -3,7 +3,7 @@ import { gi, type UiIcon } from './icons';
 import { ATTRS, type AttrId, howToTrain, nextUnlockLevels, trainingNow } from '../core/skillinfo';
 import { PROJECTS, SKILLS, SkillId } from '../core/data';
 import { agilityLevel, shortcutChance, level, leadershipLevel } from '../core/engine';
-import { levelProgress, levelFromXp, xpForLevel } from '../core/formulas';
+import { MAX_LEVEL, levelProgress, levelFromXp, xpForLevel } from '../core/formulas';
 import { SLOTS, queuedJob } from '../core/hirelings';
 import { strengthLevel } from '../core/combat';
 import { fmt, hrs } from './helpers';
@@ -82,6 +82,7 @@ export function trainingFor(id: SkillId | AttrId): number | null {
   const r = rateFor(id);
   if (!r) return null;
   const { lv, xp } = levelInfo(id);
+  if (lv >= MAX_LEVEL) return null; // at the cap: no next level
   const sec = ((xpForLevel(lv + 1) - xp) / r) * 3600;
   return Number.isFinite(sec) && sec > 0 ? sec : null;
 }
@@ -110,7 +111,7 @@ export function renderSkillSheet(): string {
   const trained = attr ? rateFor(sk) : currentTraining()?.skill === sk ? rateFor(sk) : null;
   const rate = trained;
   const now = attr ? (rate ? (sk === 'leadership' ? 'Your crew is training this now' : 'Your current job is training this') : 'Nothing is training this right now') : rate ? `Training now: ${jobTitle().title}` : 'Not training this right now';
-  const tiles = rate ? `<div class="sk-tiles"><div><small>Next level</small><b>${hrs(((hi - xp) / rate) * 3600)}</b></div><div><small>XP an hour</small><b>${fmt(rate)}</b></div></div>` : '';
+  const tiles = rate ? `<div class="sk-tiles"><div><small>Next level</small><b>${lv >= MAX_LEVEL ? 'Maxed' : hrs(((hi - xp) / rate) * 3600)}</b></div><div><small>XP an hour</small><b>${fmt(rate)}</b></div></div>` : '';
   const unlocks = unlockLevels(sk, lv).map((l) => {
     const away = rate ? ` · about ${hrs(((xpForLevel(l) - xp) / rate) * 3600)} at this rate` : '';
     return `<div class="sk-row">${gi('unknown')}<span><b>Something new at ${name} ${l}</b><small>${l - lv} level${l - lv === 1 ? '' : 's'} away${away}</small></span></div>`;

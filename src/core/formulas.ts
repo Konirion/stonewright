@@ -3,7 +3,8 @@
 
 /** Tiers: one rung every 10 levels. */
 export const RUNG_LEVELS = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90] as const;
-export const MAX_LEVEL = 100;
+/** The level cap: 99, like RuneScape (changed 2026-12-01 from 100). XP keeps counting past it. */
+export const MAX_LEVEL = 99;
 
 /** Levels and XP: levelCost(L) = 150 × 1.075^(L−1), the XP to go from L to L+1. */
 export const levelCost = (L: number): number => 150 * 1.075 ** (L - 1);
@@ -51,8 +52,8 @@ export const BASE_ACTION = { gather: 6, cooking: 10, smithing: 12, herblore: 12,
 export const EARLY_BOOST_UNTIL = 20;
 export const earlyXpBoost = (level: number): number => (level >= EARLY_BOOST_UNTIL ? 1 : 1 + (EARLY_BOOST_UNTIL - level) / (EARLY_BOOST_UNTIL - 1));
 
-/** Each skill level gives +0.25% gather yield (+25% at 100). */
-export const yieldBonus = (level: number): number => 0.0025 * level;
+/** Each skill level gives gather yield, +25% at 99 (changed 2026-12-01 from 0.25% a level, +25% at 100). */
+export const yieldBonus = (level: number): number => (0.25 * level) / MAX_LEVEL;
 
 /** Gathering, hauling and travel: round-trip time in seconds. */
 /** The valley (areas 1 to 3) is on foot and close; from the river crossing on, trips jump and then grow fast. */

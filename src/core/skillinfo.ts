@@ -9,6 +9,7 @@ import { hirelingJobs } from './hirelings';
 import { fightJob, fightLock } from './combat';
 import { deserialize, serialize, type GameState, type Job } from './state';
 import { advance } from './town';
+import { MAX_LEVEL } from './formulas';
 
 /** How long a rate sample runs. Long enough to include a few trips, short enough to run on a tap. */
 const SAMPLE_S = 1800;
@@ -50,7 +51,7 @@ export function trainingNow(state: GameState): { skill: SkillId | null; perHour:
 
 /** Seconds until the next level at `perHour`. */
 export const timeToLevel = (state: GameState, skill: SkillId, perHour: number): number =>
-  perHour > 0 ? ((xpForLevel(level(state, skill) + 1) - state.xp[skill]) / perHour) * 3600 : Infinity;
+  perHour > 0 && level(state, skill) < MAX_LEVEL ? ((xpForLevel(level(state, skill) + 1) - state.xp[skill]) / perHour) * 3600 : Infinity;
 
 /** Which skill a job trains, for picking candidates. */
 function jobSkill(job: Job): SkillId | null {

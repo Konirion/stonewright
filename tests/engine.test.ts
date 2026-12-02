@@ -157,7 +157,7 @@ describe('The 2-second action floor', () => {
     if (s.job?.kind === 'gather') s.job.t = 0;
     const before = s.tally.stone ?? 0;
     const y = gatherYield(s, n);
-    s.xp.mining = 1e12; // level 100 from the start, so the yield bonus doesn't change mid-test
+    s.xp.mining = 1e12; // level 99 (the cap) from the start, so the yield bonus doesn't change mid-test
     const y100 = gatherYield(s, n);
     tick(s, 600);
     const got = (s.tally.stone ?? 0) - before;

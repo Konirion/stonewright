@@ -95,12 +95,11 @@ export function renderHirelings(): string {
     const fed = h.fedBonus && h.lastMeal ? `ate your ${ITEMS[h.lastMeal].name.toLowerCase()}` : state.buildings.kitchen ? 'ate at the Inn' : '';
     const details = [`${Math.round(hirelingRateFor(state, h) * 100)}% speed`, fed, state.oxHolders.includes(h.id) ? `Ox cart (carries ${OXCART.carry})` : cart ? `Handcart (carries ${HANDCART.carry})` : `carries ${HIRELING_CARRY}`, `wage ${dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h))}`].filter(Boolean).join(' · ');
     // Compact card (2026-12-01): their story is in the name's tooltip, and Job, Plots and Amount share one wrapping row.
-    return `<div class="row"><div><div class="name" title="${h.name.split(' ')[0]} ${h.story}.">${gi('hireling')} ${h.name} <span class="meta">· ${hirelingTitle(h)}, level ${hirelingLevel(h)}</span></div><div class="crew-status">${status}</div>${crewOutput(h) ? `<div class="meta crew-out">${crewOutput(h)}</div>` : ''}
+    return `<div class="row crew-card"><div><div class="name" title="${h.name.split(' ')[0]} ${h.story}.">${gi('hireling')} ${h.name} <span class="meta">· ${hirelingTitle(h)}, level ${hirelingLevel(h)}</span></div><div class="crew-status">${status}${h.unpaid ? btn(`paynow:${h.id}`, `Pay ${dailyWage(state, !!mealFor(state), wageTier(h))}`, { disabled: state.crowns < dailyWage(state, !!mealFor(state), wageTier(h)), primary: state.crowns >= dailyWage(state, !!mealFor(state), wageTier(h)) }) : ''}</div>${crewOutput(h) ? `<div class="meta crew-out">${crewOutput(h)}</div>` : ''}
       <div class="bar"><i style="width:${Math.round(hirelingLevelProgress(h) * 100)}%"></i></div>
       <div class="meta">${details}</div>
       <div class="crew-assign"><div class="assign">Job ${pick}</div>${plotsPicker(h)}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}</div></div>
-      <div class="job-btns">${state.carts > 0 ? hirelingHasCart(state, state.hirelings.indexOf(h)) ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : ''}
-      ${h.unpaid ? btn(`paynow:${h.id}`, `Pay ${dailyWage(state, !!mealFor(state), wageTier(h))}`, { disabled: state.crowns < dailyWage(state, !!mealFor(state), wageTier(h)), primary: state.crowns >= dailyWage(state, !!mealFor(state), wageTier(h)) }) : ''}</div></div>`;
+      <div class="job-btns">${state.carts > 0 ? hirelingHasCart(state, state.hirelings.indexOf(h)) ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : ''}</div></div>`;
   }).join('');
   // Pay all (2026-12-01): with two or more waiting on their wage, one button pays everyone you can afford.
   const unpaid = state.hirelings.filter((h) => h.unpaid);

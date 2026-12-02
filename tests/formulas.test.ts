@@ -18,6 +18,7 @@ const r1 = (x: number) => Math.round(x * 10) / 10;
 describe('Levels and XP (matches sim2.py)', () => {
   it('total XP to 100 is about 2.57 million', () => {
     expect(Math.round(xpForLevel(100) / 10000) / 100).toBe(2.57);
+    expect(Math.round(xpForLevel(99) / 10000) / 100).toBe(2.39); // the cap: 99
   });
   it('a new tier starts at 80 actions per level', () => {
     for (const L of [1, 10, 20, 50, 90]) expect(Math.round(levelCost(L) / xpPerAction(rungForLevel(L)))).toBe(80);
@@ -33,7 +34,7 @@ describe('Levels and XP (matches sim2.py)', () => {
     expect(levelFromXp(0)).toBe(1);
     expect(levelFromXp(xpForLevel(10) - 0.01)).toBe(9);
     expect(levelFromXp(xpForLevel(10))).toBe(10);
-    expect(levelFromXp(1e12)).toBe(100);
+    expect(levelFromXp(1e12)).toBe(99); // the cap (2026-12-01)
   });
 });
 

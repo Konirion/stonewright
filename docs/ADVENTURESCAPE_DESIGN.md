@@ -359,7 +359,7 @@ The last age, past Orichalcum (full plan: docs/PLAN_LAST_SEAM.md). Relighting th
 - **The Last Seam diary:** 1,000 seam ore, 10 heartstones, the Heart of the Mountain, and mining the seam during an ashfall. Boon: 3% faster learning in every skill.
 - **The quest, *The Last Seam*:** explore the shaft, mine 500 seam ore, build the Seam Camp, beat the Heart of the Mountain, then **forge the Masterwork**.
 - **The Masterwork (the ending):** needs every metal's gear set in the Trophy Hall, the Last Seam diary, Smithing 99, Construction 95 and Crafting 90. It costs 100,000 crowns, 50 bars of every metal but Orichalcum (20), 25 each of cut diamonds, rubies and sapphires, 200 ironwood and 200 yew planks, and 25 heartstones. Finishing it gives the *Stonewright* achievement, a closing banner, and 30 Legacy toward the next retirement, paid once ever. The game keeps running afterwards.
-- Woodcutting, Fishing and Farming have no rung-10 resource: their top items carry them from 90 to 100.
+- Woodcutting, Fishing and Farming have no rung-10 resource: their top items carry them from 90 to 99.
 - **Balance (estimate on paper, 2026-11-30):** the draft asked for 60 orichalcum bars and 80 sigils for the Seam Camp and 50 bars for the Masterwork, with seam bars at 256 heats. That's about 400 hours of furnace time on paper, against about 100 for the whole Old Forge. Cut to 8 bars and 20 sigils (about half the Old Forge) and 20 bars, with seam bars four times faster. The Masterwork's length now comes mostly from its levels: on paper, Smithing 80 to 99 is about 31 hours of smithing, Construction 85 to 95 about 27, and Crafting 80 to 90 about 24 (the doc's bonuses and hirelings cut paper time to roughly a fifth). Not yet checked by a full simulated run.
 
 **Three bands (2026-11-29).** Areas 1 to 3 are **the valley**: home, on foot, short trips. Areas 4 and 5 are **the way out**, downriver to the sea: across the River Bridge to the Saltreach, then the Ferry to Bluewater Isle. Areas 6 and on are **the high country**, back up past Valley Head into the mountains, starting with Mistmere. The Cinder Pits became Valley Head (its coal seam keeps the name) and the Far Bank became the Saltreach, the river mouth, so an island past the reef makes sense.
@@ -473,15 +473,15 @@ Each skill's Details sheet shows **where your speed comes from**: every source i
 - **Herblore:** fortified brews work one tier above their herb and give that tier's XP, and make 25% more doses. Each herb has its own catalyst from a fight, one per 5 brews: glimmerleaf (10) takes wolf fangs, emberthyme (30) goblin ears, starfennel (50) lurker scales, dragonroot (70) troll fat.
 - **Menus:** a gathering spot folds into a closed "Replaced spots" section at the foot of the list once a better spot for the same item is open to you and your tool works it at full speed (the pine stand once the old hill pines are, the salmon run once the river mouth is).
 
-Each skill levels to 100 on one curve, and each material's XP is set so its first level takes 80 actions and its last level of the tier takes about 155. The curve has no linear term: with one, level 9 on Bronze took 1,284 actions in simulation and crushed early pacing.
+Each skill levels to 99 on one curve (the cap, like RuneScape; changed 2026-12-01 from 100), and each material's XP is set so its first level takes 80 actions and its last level of the tier takes about 155. The curve has no linear term: with one, level 9 on Bronze took 1,284 actions in simulation and crushed early pacing.
 
 ```latex
 levelCost(L) = 150 \times 1.075^{L-1} \qquad xpPerAction(tier) = \frac{levelCost(tierUnlockLevel)}{80}
 ```
 
-- Total XP to level 100: about 2.57 million per skill.
+- Total XP to level 99: about 2.39 million per skill (2.57 million to the old cap of 100). XP keeps counting past 99.
 - **Early boost:** skill XP is doubled at level 1 and fades evenly to normal at level 20 (`1 + (20 − level) / 19`), so the opening goes quicker without touching the long game. It isn't shown to the player. Attributes (Strength, Agility, Leadership) don't get it, and Strength's 10% share is of the unboosted XP.
-- Each skill level gives +0.25% gather yield, so +25% at level 100.
+- Each skill level gives gather yield, exactly +25% at level 99 (25% × level ÷ 99; it was 0.25% a level, +25% at 100).
 - A new tier resets the pace: actions per level drop back to 80, then climb to about 155 by the tier's last level, so moving up always feels faster.
 - Action time per item = base × 1.2^(tier−1). Base is 6 s for gathering, 10 s for Cooking, 12 s for Smithing, Herblore and Construction, 15 s for Crafting.
 
@@ -489,6 +489,8 @@ levelCost(L) = 150 \times 1.075^{L-1} \qquad xpPerAction(tier) = \frac{levelCost
 
 The early boost (added 2026-11-28) cut levels 1 to 20 by about 30% to 40% and the full run to 100 by only 1 to 3 hours. In the 200-hour sim, the same scripted player hits the Iron trial at 8.1 hours instead of 10.7 to 14.1, the Steel trial at about 29 instead of 39 to 42, and the Titanium trial mostly earlier (61 to 93 hours instead of 83 to 88 for the non-trader runs). The Bronze trial stays at about 3.5 hours because it's held back by bars and the first commissions, not levels.
 
+
+The tables here were simulated to the old cap of 100. Level 99 takes about 7% less XP than 100, so the last column runs about 7% high.
 
 | Skill group | Lv 10 | Lv 20 | Lv 30 | Lv 50 | Lv 100 |
 |---|---|---|---|---|---|
@@ -1214,7 +1216,7 @@ A full first run makes the second about 25% faster to Titanium. An early retirem
 
 **Late-game pacing (late-sim, fixed 2026-12-01).** One seed from hour 220 (just after the Cobalt age): Mistmere outpost at hour 306, the ash road (Adamantine age) at 320, the Ashen Steps outpost at 424, the gorge bridge at 623, the Hollowcrown outpost at 833, and no old way by hour 1,121. The Adamantine age's builds need about 150 adamantine bars (30,000 ore, about 100 hours of smelting). **Decided 2026-12-01:** the game should ramp up from the Mithril age, through Adamantine and Orichalcum, so a first run slows there and retiring to build bonuses is the way through. A long Adamantine age is intended. The simulated player is clumsier than a real one, so treat these hours as an upper bound.
 
-Playing one job at a time, a gathering skill reaches level 100 in about 57 hours and Crafting in about 143. The chart's slow groups cost more because their actions take longer, and the gap widens every tier because action time grows 1.2× per tier. The Smithing group is Smithing, Herblore and Construction.
+Playing one job at a time, a gathering skill reaches level 100 in about 57 hours (99, the cap since 2026-12-01, in about 53) and Crafting in about 143. The chart's slow groups cost more because their actions take longer, and the gap widens every tier because action time grows 1.2× per tier. The Smithing group is Smithing, Herblore and Construction.
 
 *[embedded diagram or chart, see the doc]*
 
@@ -1249,7 +1251,51 @@ Both take the place of a normal commission when the board fills a slot, and stay
 - **Time:** up for 3 in-game days (6 postings, about an hour of real time).
 - **Pay:** crowns worth 1.5× the fighting time, plus a pile of one of that area's spoils (about one item a minute of fighting), added to the Storehouse. Handing one in counts as a commission for achievements and Leadership.
 
+## Planned: the secret ending and the post-game (not built)
+
+Drafted 2026-12-01, to build once real play reaches the Masterwork. Nothing here adds a resource type.
+
+### The secret ending: the bell
+
+**The idea.** The old smiths weren't making a weapon. They were casting a bell, and the Masterwork is its clapper. The secrets have been pointing at it all along: the drowned bell off Bluewater Isle was their first casting, lost on the way to the island; the mural in Emberfall shows them at work on it; the ghost light on your anvil is one of their lamps. The ending hangs the finished bell in the valley.
+
+**How it's found.**
+- **Unlocks** once the Masterwork is forged and every secret has been found (secrets carry through retirement, so this can take several runs). Then a new lead shows on the Secrets tab: "The seam goes deeper than the old smiths dug." The tab still never shows a total.
+- **The deep seam:** explore the Last Seam at night during an ashfall. Each stretch has a 1 in 20 chance to find it. Ashfall only comes once the ash road is built, so it's late and uncommon.
+- **The last quest, *What They Were Making*,** with four steps:
+  1. Smelt 20 orichalcum bars from seam ore at night.
+  2. Hear the drowned bell again during a storm, fishing off Bluewater Isle.
+  3. Beat the Heart of the Mountain at night.
+  4. Cast the bell: a project at the old forge (about 50,000 crowns, 20 orichalcum bars, 40 sigils, 100 cut stone, 100 firebricks).
+- **The ending:** a closing banner in the game's plain voice, and the bell hangs over your forge. Each morning the log notes it ringing across the valley.
+
+**The bell is permanent (decided 2026-12-01).** Once cast, it hangs over your forge in every later run, like the Strongroom: it's never rebuilt.
+
+**What it gives, kept through every retirement.**
+- A title on your forge name and statue: *Bellwright*.
+- The secret achievement *What They Were Making*, which doesn't show in the list until it's done.
+- **The morning bell:** town events (fairs, the tinker, warm rain) come a little more often, 25% of mornings instead of 20%.
+- **The bell calls the crew to work:** your hirelings work 3% faster.
+
+### The post-game: after level 99
+
+Level 99 is the cap (changed in the game 2026-12-01). After it:
+
+- **XP keeps counting.** The Details sheet shows XP past 99.
+- **Stars** at 5, 10, 25 and 50 million XP in a skill. Each star makes that skill 1% faster, up to 4%, kept through retirement like masteries. A star shows beside the skill's level.
+- **Grand master:** all twelve skills at 99 (decided 2026-12-01). It's a title and an achievement, nothing more.
+- **What keeps a finished player busy:**
+  - the ten challenge runs and the two ironman modes
+  - all the secrets, then the bell
+  - masteries and stars
+  - the Strongroom and heirloom ladders
+  - beating your own fastest dates in the Run log
+
+**Later ideas, not planned:** a once-a-year winter fair with a cosmetic prize; a run log that compares this run with your best for each milestone.
+
 ## Open questions
+
+- [x] Level cap: 99 or 100? Decided 2026-12-01: 99, like RuneScape, with the yield bonus set to exactly +25% at 99. The hours tables are still to 100 (about 7% high).
 
 - [x] Is 926 hours for the ten non-combat skills (57 hours for a gathering skill) the right size? Decided 2026-11-30: yes, keep it.
 - [x] Should ascension keep camps, or reset them too? Decided 2026-11-30: retirement clears almost everything, camps included (as built). Only Legacy and what Legacy buys, diaries, secrets, achievements, trophies, masteries, the Strongroom and kept books carry over.
