@@ -239,10 +239,18 @@ export const floorMult = (t: number): number => Math.max(1, MIN_ACTION_S / t);
 const gatherRaw = (s: GameState, n: NodeDef, j: { frenzy?: number }): number => gatherTime(s, n) / (j.frenzy && biting(s, n) ? FRENZY.speed : 1);
 
 export const isSmelt = (r: RecipeDef): boolean => r.id.startsWith('smelt-');
+/**
+ * Forging at the anvil (parts, weapons and armour) is 20% faster than its listed time (2026-12-02), so the anvil gives
+ * 25% more Smithing XP an hour than smelting. Test players' Smithing fell 10+ levels behind Mining, and every age project
+ * needs a Smithing level. Prices still use the listed time (town.ts itemValueSeconds), so commissions pay the same.
+ */
+export const ANVIL_SPEED = 1.25;
+
 export function recipeTime(s: GameState, r: RecipeDef): number {
   // Smelting: a magma crystal in the furnace (1.5x), and the Ashen Steps diary's boon.
   const smelt = isSmelt(r) ? (s.crystalHeat > 0 ? MAGMA.speed : 1) * diarySmeltMult(s) * oldSmithsMult(s) : 1;
-  return actionTime(r.base, r.rung) / speedFor(s, r.skill) / smelt;
+  const anvil = r.skill === 'smithing' && r.station === 'anvil' ? ANVIL_SPEED : 1;
+  return actionTime(r.base, r.rung) / speedFor(s, r.skill) / smelt / anvil;
 }
 
 /**

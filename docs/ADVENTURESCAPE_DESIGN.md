@@ -196,6 +196,8 @@ Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder
 
 The game is played ironman: nothing is traded or sold, and every item comes from your own gathering. Smithing turns ore into bars, bars into one signature part per metal, and parts and bars into tools, vehicles and gear. Recipes use the same bar counts at every tier, and the Tiers table puts the difficulty in the bars: a higher metal needs more ore, coal and smelting time per bar. Hours count ore gathering only (one job, 85% efficiency, no bonuses) unless a column says otherwise.
 
+**Anvil work is faster (2026-12-02).** Forging at the anvil (parts, weapons and armour) takes 20% less time than its listed time, so it gives 25% more Smithing XP an hour than smelting. The first test players' Smithing fell 10 or more levels behind Mining, every age project needs a Smithing level, and the spare ore went to waste. Prices still use the listed time, so commissions pay the same.
+
 **Smelting.** A smelting action (a heat) takes 12 s × 1.2^(rung − 1) and turns a slice of ore and fuel (charcoal for Bronze and Iron, coal from Steel) into a slice of a bar. The slice is 1 over 2^(rung − 1) of a bar, so a whole bar costs the ore, coal and time in the Tiers table. The game shows the whole bar ("30 cobalt ore + 48 coal → 1 cobalt bar · 16 heats") and the heat you're on, never a fraction of a bar (changed 2026-11-30). Ore per bar is rounded to easy numbers, each within 4% of 2.5× a tier from Steel: 12, 30, 75, 200 and 1,200.
 
 | Metal | Smithing level | Actions per bar | Seconds per action |
