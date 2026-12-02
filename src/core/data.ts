@@ -282,7 +282,7 @@ export const NODES: NodeDef[] = [
   { id: 'deepIron', name: 'Deep iron vein', skill: 'mining', item: 'ironOre', level: 20, rung: 3, tool: 'pickaxe' },
   // Silver (Mining 14) and Gold (Mining 38, the Saltreach) for jewelry. Sapphires drop while mining tier-3+ nodes from Mining 26.
   { id: 'silverOre', name: 'Silver seam', skill: 'mining', item: 'silverOre', level: 14, rung: 2, tool: 'pickaxe' },
-  { id: 'goldOre', name: 'Gold sands', skill: 'mining', item: 'goldOre', level: 38, rung: 4, tool: 'pickaxe', project: 'bridge' },
+  { id: 'goldOre', name: 'Cliff gold vein', skill: 'mining', item: 'goldOre', level: 38, rung: 4, tool: 'pickaxe', project: 'bridge' },
   { id: 'titaniumOre', name: 'Cliff titanium lode', skill: 'mining', item: 'titaniumOre', level: 30, rung: 4, tool: 'pickaxe', project: 'bridge' },
   { id: 'softwood', name: 'Pine stand', skill: 'woodcutting', item: 'softwood', level: 1, rung: 1, tool: 'axe' },
   { id: 'hardwood', name: 'Oak grove', skill: 'woodcutting', item: 'hardwood', level: 20, rung: 3, tool: 'axe' },

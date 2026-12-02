@@ -87,6 +87,10 @@ export interface Stats {
   jobS?: Record<string, number>;
   /** Times you came back after the offline limit, and the seconds beyond it that didn't count. */
   capHits?: number; capLostS?: number;
+  /** Crew seconds (all hirelings added up): working, resting because the Storehouse is full, unpaid, and with no job. */
+  crewWorkS?: number; crewRestS?: number; crewUnpaidS?: number; crewIdleS?: number;
+  /** Commissions that came down without being delivered. */
+  missed?: number;
 }
 
 export interface LogEntry { at: number; msg: string; count?: number; /** A one-time in-world hint, styled apart from plain events. */ hint?: boolean }

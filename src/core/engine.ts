@@ -1320,10 +1320,14 @@ export function tick(s: GameState, dt: number): void {
   if (s.job?.kind !== 'fight') s.hp = Math.min(maxHp(s), s.hp + dt * restRate(s));
   const racks = 1 + WORKSHOP_STEP * s.workshop.racks;
   for (const h of s.hirelings) {
-    if (h.unpaid || !h.job) continue;
+    if (h.unpaid || !h.job) { // anonymous stats: crew time by state
+      if (h.unpaid) s.stats.crewUnpaidS = (s.stats.crewUnpaidS ?? 0) + dt; else s.stats.crewIdleS = (s.stats.crewIdleS ?? 0) + dt;
+      continue;
+    }
     const fedMult = h.fedBonus ? FED_LEADERSHIP_MULT : 1;
     const rungJob = h.job.kind === 'chain' ? h.step ?? h.job : h.job;
-    if (checkResting(s, h, h.name)) continue; // resting: no Leadership XP, and it doesn't raise today's wage tier
+    if (checkResting(s, h, h.name)) { s.stats.crewRestS = (s.stats.crewRestS ?? 0) + dt; continue; } // resting: no Leadership XP, and it doesn't raise today's wage tier
+    s.stats.crewWorkS = (s.stats.crewWorkS ?? 0) + dt;
     const g = hirelingGrowth(s);
     const lvBefore = hirelingLevel(h, g);
     if (h.job.kind !== 'chain' || h.step) {

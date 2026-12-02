@@ -38,5 +38,9 @@ sends a daily snapshot: levels, hours by job, items lost to full stores, knockou
 Saves from before stats send their history on the first ping (marked as time unknown where the save doesn't know). Nothing is sent from `npm run dev`, and players can turn it off in Settings. IP addresses are
 not stored and dates are kept to the day.
 
-- `cd stats && npm run report`: players, active in the last day and week, and milestones with average hours.
+- `cd stats && npm run report`: players, active in the last day and week, milestones with average hours, each player
+  on pace or behind against the sim's targets (tests/hireling-sim.test.ts), what's in the way of their current quest
+  (unfinished steps, levels and materials short), and efficiency (time walking, crew resting on full stores,
+  commissions delivered and missed, crowns an hour). Snapshots are also kept hourly (`snapshot_hours`).
+- Name known players in `stats/players.local.json` (`{ "<id>": "name" }`, git-ignored) and the report labels them.
 - `npm run deploy` after changing the Worker. `npm run schema` sets up a new database; `migrate-*.sql` updated the live one.

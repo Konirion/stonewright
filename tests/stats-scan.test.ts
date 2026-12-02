@@ -61,3 +61,31 @@ describe('Stats scan', () => {
     expect(JSON.stringify(snap).length).toBeLessThan(4000);
   });
 });
+
+describe('What\'s in the way (2026-12-02)', () => {
+  it('lists the quest\'s unfinished steps and what its age project still needs', async () => {
+    const { blockers } = await import('../src/core/stats');
+    const s = newGame(0);
+    const lines = blockers(s);
+    expect(lines[0]).toBe('Quest: First Forge');
+    expect(lines.some((l) => /^Build a Furnace and an Anvil/.test(l))).toBe(true);
+    expect(lines.some((l) => /^the smithy short: .*bronze bars/.test(l))).toBe(true);
+    expect(lines.length).toBeLessThanOrEqual(10);
+  });
+
+  it('names each level short for the project', async () => {
+    const { blockers } = await import('../src/core/stats');
+    const s = newGame(0);
+    s.trials.push('bronze'); // on to Down the Vein: the blast furnace needs Smithing 18 and Construction 10
+    const lines = blockers(s);
+    expect(lines[0]).toBe('Quest: Down the Vein');
+    expect(lines.some((l) => /the blast furnace: Smithing 1 of 18, Construction 1 of 10/.test(l))).toBe(true);
+  });
+
+  it('snapshots crew time and missed commissions', () => {
+    const s = newGame(0);
+    s.stats.crewWorkS = 7200; s.stats.crewRestS = 3600; s.stats.missed = 4; s.stats.commissions = 9;
+    const snap = statSnapshot(s);
+    expect(snap).toMatchObject({ crewWorkH: 2, crewRestH: 1, missed: 4, delivered: 9 });
+  });
+});

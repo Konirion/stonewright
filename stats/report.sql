@@ -37,5 +37,54 @@ SELECT s.pid, s.day, s.run, s.hours,
 FROM snapshots s JOIN (SELECT pid, MAX(day) AS day FROM snapshots GROUP BY pid) l ON l.pid = s.pid AND l.day = s.day
 ORDER BY s.hours DESC LIMIT 50;
 
+-- On pace? First-run milestones against the sim (tests/hireling-sim.test.ts on 2026-12-02, nine scripted runs; the
+-- Cobalt quest from the design doc). The sim plays well, so real players are expected to be somewhat slower.
+WITH targets(k, label, lo, hi) AS (VALUES
+  ('finished-first-forge', 'Bronze done (the smithy)', 8.6, 9.0),
+  ('lv:smithing:20', 'Smithing 20', 17.2, 23.4),
+  ('finished-down-the-vein', 'Iron done (the blast furnace)', 23.4, 28.1),
+  ('lv:mining:20', 'Mining 20', 23.4, 28.1),
+  ('lv:woodcutting:20', 'Woodcutting 20', 28.0, 30.8),
+  ('crew:2', 'Second hireling', 36.2, 39.8),
+  ('finished-coal-and-fire', 'Steel done (the river bridge)', 39.8, 46.4),
+  ('lv:smithing:30', 'Smithing 30', 44.6, 48.0),
+  ('lv:mining:30', 'Mining 30', 48.0, 55.0),
+  ('built-the-market-hall', 'Market hall', 52.7, 71.2),
+  ('built-the-bunkhouse', 'Bunkhouse', 55.0, 77.9),
+  ('lv:smithing:40', 'Smithing 40', 70.7, 76.7),
+  ('lv:mining:40', 'Mining 40', 76.7, 91.5),
+  ('finished-out-to-sea', 'Titanium done (the island ferry)', 98.3, 126.7),
+  ('crew:3', 'Third hireling', 108.7, 138.5),
+  ('finished-into-the-deep', 'Cobalt done (the high pass)', 150.0, 208.0)
+)
+SELECT p.pid, t.label AS milestone, printf('%.1f-%.1f', t.lo, t.hi) AS sim_hours, CASE WHEN e.bf = 1 THEN NULL ELSE e.hours END AS hours,
+  CASE
+    WHEN e.k IS NULL THEN CASE WHEN p.hours > t.hi THEN printf('not yet, at %.0f h', p.hours) ELSE 'not yet' END
+    WHEN e.bf = 1 THEN 'reached (time unknown)'
+    WHEN e.hours < t.lo THEN 'ahead'
+    WHEN e.hours <= t.hi THEN 'on pace'
+    ELSE printf('behind: %.1fx the sim', e.hours / ((t.lo + t.hi) / 2))
+  END AS verdict
+FROM players p CROSS JOIN targets t
+LEFT JOIN events e ON e.pid = p.pid AND e.run = 1 AND e.k = t.k
+WHERE p.run = 1 AND (e.k IS NOT NULL OR p.hours > t.lo)
+ORDER BY p.hours DESC, t.lo;
+
+-- What's in the way: the current quest's unfinished steps, and what its project or outpost still needs.
+SELECT s.pid, s.hours, s.stuck
+FROM snapshots s JOIN (SELECT pid, MAX(day) AS day FROM snapshots GROUP BY pid) l ON l.pid = s.pid AND l.day = s.day
+WHERE s.stuck IS NOT NULL ORDER BY s.hours DESC;
+
+-- Efficiency (counted from v0.0.83 on): share of your time walking, crew time resting because the Storehouse is
+-- full, commissions delivered and missed, and crowns an hour over the whole run.
+SELECT s.pid, s.hours,
+  printf('%.0f%%', 100.0 * COALESCE(json_extract(s.data, '$.job.walking'), 0) / NULLIF((SELECT SUM(value) FROM json_each(s.data, '$.job')), 0)) AS walking,
+  printf('%.0f%%', 100.0 * json_extract(s.data, '$.crewRestH') / NULLIF(json_extract(s.data, '$.crewWorkH') + json_extract(s.data, '$.crewRestH') + json_extract(s.data, '$.crewIdleH') + json_extract(s.data, '$.crewUnpaidH'), 0)) AS crew_resting,
+  printf('%.0f%%', 100.0 * json_extract(s.data, '$.crewIdleH') / NULLIF(json_extract(s.data, '$.crewWorkH') + json_extract(s.data, '$.crewRestH') + json_extract(s.data, '$.crewIdleH') + json_extract(s.data, '$.crewUnpaidH'), 0)) AS crew_no_job,
+  json_extract(s.data, '$.delivered') AS delivered, json_extract(s.data, '$.missed') AS missed,
+  ROUND(json_extract(s.data, '$.crownsEarned') / NULLIF(s.hours, 0)) AS crowns_an_hour
+FROM snapshots s JOIN (SELECT pid, MAX(day) AS day FROM snapshots GROUP BY pid) l ON l.pid = s.pid AND l.day = s.day
+ORDER BY s.hours DESC;
+
 -- Versions in use.
 SELECT ver, COUNT(*) AS players FROM players GROUP BY ver ORDER BY ver DESC LIMIT 10;

@@ -126,6 +126,7 @@ export function refreshBoard(s: GameState, idx: number): void {
   if (!s.board.unlocked || s.made.length === 0) { s.board.list = []; return; }
   const r = rng(s.seed ^ (idx * 2654435761));
   const list = s.board.list.filter((c) => (c.until ?? 0) > idx);
+  s.stats.missed = (s.stats.missed ?? 0) + s.board.list.length - list.length; // came down undelivered (anonymous stats)
   const fresh: Commission[] = [];
   // Gear first: weight the newest items a little higher so the board follows your progress. Nothing a build you're
   // paying into still needs (funding.ts): the town doesn't ask for what you're saving up.
@@ -513,6 +514,7 @@ export function advance(s: GameState, dt: number): void {
 function jobBucket(s: GameState): string {
   const j = s.job;
   if (!j) return 'idle';
+  if ((j.kind === 'gather' || j.kind === 'fight') && (j.phase === 'out' || j.phase === 'back')) return 'walking';
   if (j.kind === 'gather') return NODES.find((n) => n.id === j.node)?.skill ?? 'gather';
   if (j.kind === 'craft') return RECIPES.find((r) => r.id === j.recipe)?.skill ?? 'craft';
   if (j.kind === 'cook') return 'cooking';

@@ -22,5 +22,11 @@ CREATE INDEX IF NOT EXISTS events_k ON events (k);
 -- crowns, crew (JSON of plain numbers, from core/stats.ts statSnapshot).
 CREATE TABLE IF NOT EXISTS snapshots (
   pid TEXT, day TEXT, run INTEGER, hours REAL, ver TEXT, data TEXT,
+  stuck TEXT,             -- JSON list: the current quest's unfinished steps and what its project still needs
   PRIMARY KEY (pid, day)
+);
+-- The same, kept each hour (UTC "2026-12-02T21"), for XP an hour and how the job mix changes.
+CREATE TABLE IF NOT EXISTS snapshot_hours (
+  pid TEXT, hour TEXT, run INTEGER, hours REAL, ver TEXT, data TEXT, stuck TEXT,
+  PRIMARY KEY (pid, hour)
 );

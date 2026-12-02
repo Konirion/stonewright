@@ -4,10 +4,13 @@
 // - quests, projects and outposts done before the run log existed (2026-12-01), and skill levels already reached,
 //   with the time unknown (`bf`), so they count towards "how many got here" but not towards average hours.
 // No DOM. The queue is sent by ui/stats.ts.
-import { PROJECTS, SKILLS, projectRef } from './data';
+import { PROJECTS, SKILLS, itemName, projectRef, type Cost, type ItemId } from './data';
+import { have, leadershipLevel, level } from './engine';
+import { outpostKey, projectKey, stillNeeded } from './funding';
+import { QUESTS, currentQuest, questDone, stepDone } from './journal';
+import { OUTPOSTS, outpostDef, outpostLock } from './outposts';
+import { projectLock } from './town';
 import { levelFromXp } from './formulas';
-import { QUESTS, questDone } from './journal';
-import { OUTPOSTS } from './outposts';
 import { STAT_LEVELS, statKey } from './runlog';
 import type { GameState, RunEntry, StatEvent } from './state';
 
@@ -109,6 +112,8 @@ export interface StatSnapshot {
   job: Record<string, number>;
   lost: number; lostByPool: Record<string, number>; kos: number; capHits: number; capLostH: number;
   crownsEarned: number; crowns: number; crew: number; crewUnpaid: number; achievements: number; legacyHeld: number;
+  /** Efficiency (2026-12-02): crew hours by state, commissions delivered and missed. Walking is in `job.walking`. */
+  crewWorkH: number; crewRestH: number; crewUnpaidH: number; crewIdleH: number; delivered: number; missed: number;
 }
 
 export function statSnapshot(s: GameState): StatSnapshot {
@@ -123,5 +128,51 @@ export function statSnapshot(s: GameState): StatSnapshot {
     crownsEarned: Math.round(s.stats.crownsEarned), crowns: Math.round(s.crowns),
     crew: s.hirelings.length, crewUnpaid: s.hirelings.filter((h) => h.unpaid).length,
     achievements: s.achievements.length, legacyHeld: Math.round(s.legacy.held),
+    crewWorkH: hours(s.stats.crewWorkS ?? 0), crewRestH: hours(s.stats.crewRestS ?? 0), crewUnpaidH: hours(s.stats.crewUnpaidS ?? 0),
+    crewIdleH: hours(s.stats.crewIdleS ?? 0), delivered: s.stats.commissions, missed: s.stats.missed ?? 0,
   };
+}
+
+// ---------- What's in the way (2026-12-02) ----------
+// Sent with each ping, for the report: the current quest's unfinished steps with progress, and everything still
+// missing for its age project or outpost (each level short, each material short, crowns short). Game text only.
+
+const MAX_BLOCKERS = 10;
+
+/** What's left before the current quest is done, as short lines. */
+export function blockers(s: GameState): string[] {
+  const q = currentQuest(s);
+  if (!q) return [];
+  const out: string[] = [`Quest: ${q.name}`];
+  for (const st of q.steps) {
+    if (stepDone(s, st)) continue;
+    const [c, g] = st.progress(s);
+    out.push(g > 1 ? `${st.label} (${Math.floor(c)} of ${g})` : st.label);
+  }
+  const short = (crowns: number, items: Cost, what: string) => {
+    const bits = (Object.entries(items) as [ItemId, number][]).map(([k, n]) => [k, Math.ceil(n - have(s, k))] as const).filter(([, n]) => n > 0)
+      .map(([k, n]) => `${n} ${itemName(k, n).toLowerCase()}`);
+    if (crowns > s.crowns + 1e-9) bits.push(`${Math.ceil(crowns - s.crowns)} crowns`);
+    if (bits.length) out.push(`${what} short: ${bits.join(', ')}`);
+  };
+  const p = PROJECTS.find((x) => x.gate === q.metal);
+  if (p && !s.projects.includes(p.id)) {
+    const need = stillNeeded(s, projectKey(p.id), p.crowns, p.items);
+    const lv: string[] = [];
+    if (p.smithing && level(s, 'smithing') < p.smithing) lv.push(`Smithing ${level(s, 'smithing')} of ${p.smithing}`);
+    if (p.leadership && leadershipLevel(s) < p.leadership) lv.push(`Leadership ${leadershipLevel(s)} of ${p.leadership}`);
+    if (level(s, 'construction') < p.construction) lv.push(`Construction ${level(s, 'construction')} of ${p.construction}`);
+    if (lv.length) out.push(`${projectRef(p)}: ${lv.join(', ')}`);
+    const lock = projectLock(s, p.id);
+    if (lock && !/^Needs (Smithing|Leadership|Construction) /.test(lock)) out.push(`${projectRef(p)}: ${lock}`);
+    short(need.crowns, need.items, projectRef(p));
+  }
+  if (p?.outpost && !s.outposts?.[p.outpost]) {
+    const o = outpostDef(p.outpost)!;
+    const lock = outpostLock(s, p.outpost);
+    if (lock) out.push(`${o.name}: ${lock}`);
+    const need = stillNeeded(s, outpostKey(p.outpost), o.crowns, o.items);
+    short(need.crowns, need.items, o.name);
+  }
+  return out.slice(0, MAX_BLOCKERS).map((l) => l.slice(0, 160));
 }

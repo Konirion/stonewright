@@ -6,7 +6,7 @@
 import { SKILLS } from '../core/data';
 import { levelFromXp } from '../core/formulas';
 import { queueStat, runSeconds } from '../core/runlog';
-import { backfillStats, scanStats, statSnapshot } from '../core/stats';
+import { backfillStats, blockers, scanStats, statSnapshot } from '../core/stats';
 import { state } from './store';
 
 const SERVER = 'https://stonewright-stats.stonewright-push.workers.dev/ping';
@@ -49,6 +49,7 @@ export async function sendStats(force = false): Promise<void> {
     lv: SKILLS.reduce((a, k) => a + levelFromXp(state.xp[k.id]), 0),
     events: batch,
     snap: statSnapshot(state),
+    stuck: blockers(state),
   };
   sending = true;
   try {

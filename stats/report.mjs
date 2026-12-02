@@ -20,5 +20,14 @@ for (const block of blocks) {
   const out = execFileSync(process.execPath, [WRANGLER, 'd1', 'execute', 'stonewright-stats', '--remote', '--json', '--command', query], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const rows = JSON.parse(out)[0]?.results ?? [];
   console.log(`\n${title}`);
-  if (rows.length) console.table(rows.map(named)); else console.log('  (none yet)');
+  if (!rows.length) { console.log('  (none yet)'); continue; }
+  // The stuck list reads better as lines under each player than squeezed into a table cell.
+  if ('stuck' in rows[0]) {
+    for (const r of rows.map(named)) {
+      console.log(`  ${r.who} (${r.hours} h):`);
+      for (const line of JSON.parse(r.stuck ?? '[]')) console.log(`    - ${line}`);
+    }
+    continue;
+  }
+  console.table(rows.map(named));
 }

@@ -17,7 +17,7 @@ function cors(origin: string | null): Record<string, string> {
 const num = (v: unknown, max: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v * 10) / 10)) : 0);
 const int = (v: unknown, max: number): number => Math.floor(num(v, max));
 
-interface Ping { pid: string; ver: string; run: number; hours: number; lv: number; snap: string | null; events: { k: string; run: number; t: number; off: number; lv: number; bf: number }[] }
+interface Ping { pid: string; ver: string; run: number; hours: number; lv: number; snap: string | null; stuck: string | null; events: { k: string; run: number; t: number; off: number; lv: number; bf: number }[] }
 
 /** The daily snapshot: plain numbers, one level of nesting, short keys. Anything else is dropped. */
 function snapshot(v: unknown): string | null {
@@ -35,6 +35,13 @@ function snapshot(v: unknown): string | null {
   return s.length <= 4000 ? s : null;
 }
 
+/** What's in the way of the current quest (core/stats.ts blockers): up to 10 short lines of game text. */
+function stuckList(v: unknown): string | null {
+  if (!Array.isArray(v)) return null;
+  const lines = v.slice(0, 10).filter((x): x is string => typeof x === 'string').map((x) => x.replace(/[^\x20-\x7E\u00C0-\u017F]/g, '').slice(0, 160));
+  return lines.length ? JSON.stringify(lines) : null;
+}
+
 /** Check what the game sent. Bad input is dropped, not trusted. */
 function parse(body: unknown): Ping | null {
   const b = body as Record<string, unknown>;
@@ -43,7 +50,7 @@ function parse(body: unknown): Ping | null {
   const events = (Array.isArray(b.events) ? b.events : []).slice(0, MAX_EVENTS)
     .filter((e) => typeof e?.k === 'string' && /^[a-z0-9:-]{1,80}$/.test(e.k))
     .map((e) => ({ k: e.k as string, run: int(e.run, 1000), t: num(e.t, 1e6), off: num(e.off, 1e6), lv: int(e.lv, 2000), bf: e.bf === 1 ? 1 : 0 }));
-  return { pid: b.pid, ver: b.ver, run: int(b.run, 1000), hours: num(b.hours, 1e6), lv: int(b.lv, 2000), snap: snapshot(b.snap), events };
+  return { pid: b.pid, ver: b.ver, run: int(b.run, 1000), hours: num(b.hours, 1e6), lv: int(b.lv, 2000), snap: snapshot(b.snap), stuck: stuckList(b.stuck), events };
 }
 
 export default {
@@ -56,15 +63,21 @@ export default {
     let p: Ping | null = null;
     try { p = parse(await req.json()); } catch { p = null; }
     if (!p) return new Response('Bad request', { status: 400, headers });
-    const day = new Date().toISOString().slice(0, 10);
+    const now = new Date().toISOString();
+    const day = now.slice(0, 10), hour = now.slice(0, 13); // UTC: "2026-12-02", "2026-12-02T21"
     const stmts = [
       env.DB.prepare(`INSERT INTO players (pid, first_day, last_day, ver, run, hours, lv, pings) VALUES (?1, ?2, ?2, ?3, ?4, ?5, ?6, 1)
         ON CONFLICT(pid) DO UPDATE SET last_day = ?2, ver = ?3, run = ?4, hours = ?5, lv = ?6, pings = pings + 1`)
         .bind(p.pid, day, p.ver, p.run, p.hours, p.lv),
       ...p.events.map((e) => env.DB.prepare('INSERT OR IGNORE INTO events (pid, run, k, hours, off, lv, ver, day, bf) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
         .bind(p!.pid, e.run, e.k, e.t, e.off, e.lv, p!.ver, day, e.bf)),
-      ...(p.snap ? [env.DB.prepare(`INSERT INTO snapshots (pid, day, run, hours, ver, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-        ON CONFLICT(pid, day) DO UPDATE SET run = ?3, hours = ?4, ver = ?5, data = ?6`).bind(p.pid, day, p.run, p.hours, p.ver, p.snap)] : []),
+      // The latest snapshot each day, and each hour (the hourly history, 2026-12-02).
+      ...(p.snap ? [
+        env.DB.prepare(`INSERT INTO snapshots (pid, day, run, hours, ver, data, stuck) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+          ON CONFLICT(pid, day) DO UPDATE SET run = ?3, hours = ?4, ver = ?5, data = ?6, stuck = ?7`).bind(p.pid, day, p.run, p.hours, p.ver, p.snap, p.stuck),
+        env.DB.prepare(`INSERT INTO snapshot_hours (pid, hour, run, hours, ver, data, stuck) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+          ON CONFLICT(pid, hour) DO UPDATE SET run = ?3, hours = ?4, ver = ?5, data = ?6, stuck = ?7`).bind(p.pid, hour, p.run, p.hours, p.ver, p.snap, p.stuck),
+      ] : []),
     ];
     await env.DB.batch(stmts);
     return new Response(JSON.stringify({ ok: true, events: p.events.length }), { headers: { ...headers, 'Content-Type': 'application/json' } });

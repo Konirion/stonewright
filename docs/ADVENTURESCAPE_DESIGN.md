@@ -337,7 +337,7 @@ Level n costs `120 × 1.2^n` item-equivalents (it was `400 × 1.15^n`, half plan
 | 1 | Kettle Hollow | The quarry, clay bank, copper and tin, pine stand, shrimp shallows, quarry rats |
 | 2 | Greyback Hills | Iron and silver, hill boars |
 | 3 | Valley Head | The Cinder Pits coal seam, the deep iron vein, the oak grove, the salmon run, pit wolves |
-| 4 | The Saltreach | The river mouth, across the River Bridge and out of the valley: titanium in the sea cliffs, gold sands, dune goblins |
+| 4 | The Saltreach | The river mouth, across the River Bridge and out of the valley: titanium and gold veins in the sea cliffs, dune goblins |
 | 5 | Bluewater Isle | By the Ferry: the black-rock cobalt seam, the teak forest, the tuna grounds, reef lurkers |
 | 6 | Mistmere | Over the High Pass from Valley Head (added 2026-11-29): the mithril lode, the yew wood, lake char, wild cloudberries when foraging, fell bears (boss Old Greyfoot, drop fell bear pelts). Fog sometimes lies on the lake (a town event, only once the pass is open). |
 
