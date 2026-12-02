@@ -16,16 +16,15 @@ describe('Challenge runs', () => {
     for (const c of CHALLENGES) expect(['highPass', 'ferry', 'ashRoad', 'bridge']).toContain(c.goal);
   });
 
-  it('only after a first retirement; the one you pick starts with the next run', () => {
+  it('the one you pick at retirement (the first one too) starts with the next run', () => {
     const s = newGame(0);
+    expect(s.challenge).toBeUndefined(); // never the very first run
     s.legacy.nextChallenge = 'lone';
-    expect(retire(s, 0).challenge).toBeUndefined(); // a first retirement can't start one
-    s.legacy.retirements = 1;
     const next = retire(s, 0);
     expect(next.challenge).toBe('lone');
     expect(next.legacy.nextChallenge).toBeUndefined();
     next.applicant = { name: 'Mara Holt', story: 'used to quarry', slot: 0 } as never;
-    expect(hireLock(next)).toMatch(/lone smith/);
+    expect(hireLock(next)).toMatch(/One Pair of Hands/);
   });
 
   it('their rules hold', () => {
@@ -35,7 +34,7 @@ describe('Challenge runs', () => {
     s.strength = 1e9;
     expect(packCapacity(s)).toBe(20);
     expect(hirelingCarry(s)).toBe(20);
-    expect(cartLock(s)).toMatch(/light pack/);
+    expect(cartLock(s)).toMatch(/On Foot/);
     s.outposts = { 4: { stock: {} } } as never;
     expect(outpostAt(s, 4)).toBe(false);
     s.challenge = 'noLegacy';
@@ -45,11 +44,11 @@ describe('Challenge runs', () => {
     expect(heirloomLevel(s, 'inheritance')).toBe(0);
     expect(ownedHeirloomLevel(s, 'inheritance')).toBe(2);
     s.challenge = 'peaceful';
-    expect(fightLock(s, 1)).toMatch(/peaceful/);
+    expect(fightLock(s, 1)).toMatch(/Quiet Life/);
     s.challenge = 'oldWays';
     s.research = ['almanac'];
     expect(researchAmount(s, 'speed')).toBe(0);
-    expect(projectLock(s, 'quarrySteps')).toMatch(/old ways/);
+    expect(projectLock(s, 'quarrySteps')).toMatch(/By Hand and Habit/);
     s.challenge = 'winter';
     s.event = null;
     rollMorning(s, () => 0.99);

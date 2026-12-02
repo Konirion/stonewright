@@ -1158,20 +1158,20 @@ It applies after every other bonus. Held points also add 10 minutes of offline t
 
 **Why retire early, in practice.** Retiring at four skills around 40 gives about +12% (9 points held). The next run's first 40 levels then go about 12% faster, on top of the early XP boost. A second early retirement brings the total to about 18 points (+17%). With a few heirlooms and the Strongroom, the third run reaches Cobalt well before the first one did. That's the Kittens feeling of being soft-capped until you've reset a couple of times. This all needs a sim pass once it's built.
 
-**Challenge runs (added 2026-12-01).** Open after your first retirement. From then on, Retire asks how the next run should go: a normal run, or one challenge. The Legacy tab lists them all, with which ones you've finished. The next run plays under that rule until you build its goal project, then plays as normal. Finishing one gives a small reward kept through every retirement; doing it again gives nothing more. You can give up a challenge at any time, with no reward. The run log notes when each one began and ended. Achievements: *The Hard Road* (finish one, 5,000 Leadership XP) and *Glutton for Punishment* (finish all ten, including the two ironman modes, 50,000).
+**Challenge runs (added 2026-12-01; names changed the same day).** Never the very first run: every retirement, the first included, asks how the next run should go: a normal run, or one challenge. The Legacy tab lists them all, with which ones you've finished. The next run plays under that rule until you build its goal project, then plays as normal. Finishing one gives a small reward kept through every retirement; doing it again gives nothing more. You can give up a challenge at any time, with no reward. The run log notes when each one began and ended. Achievements: *The Hard Road* (finish one, 5,000 Leadership XP) and *Glutton for Punishment* (finish all ten, including the two ironman modes, 50,000).
 
 | Challenge | Rule | Goal | Reward, for good |
 |---|---|---|---|
-| The lone smith | No hirelings; no one asks for work, and a loyal hand doesn't stay | Stabilise the high pass | Your own work 3% faster |
-| Light pack | You and your hirelings carry 20 at most, with no carts (not even a good bag's Handcart); outposts can be built for the quests, but trips still go all the way home and the crews neither carry nor get paid | Stabilise the high pass | Trips 5% shorter |
-| No help from the past | Your Legacy bonus (speed, storage, XP, offline time) and heirlooms do nothing; Legacy still adds up | Build the island ferry | 5 Legacy, and the Legacy bonus 5% bigger |
-| Against the clock | A normal run | Build the island ferry by day 270 of the run (90 hours) | Skills learn 10% faster below level 20 |
-| The peaceful forge | No fighting | Build the ash road | Smithing and Crafting 3% faster |
-| A hard winter | A storm every day | Build the river bridge | Storms no longer slow your fishing |
-| Thin purses | Commissions and bounties pay half | Build the island ferry | Commissions pay 5% more |
-| Old ways only | No research, no area builds, and kept books do nothing | Stabilise the high pass | Research costs 25% fewer crowns |
-| **Ironman** | The lone smith and No help from the past together: no hirelings, no Legacy bonus, no heirlooms | Build the ash road | Every store holds 10% more |
-| **Hardcore ironman** | Everything in Ironman, and every store holds half as much, time away counts for 1 hour at most, and being knocked out in a fight ends the challenge (one life) | Build the ash road | Time away counts for an hour longer, and your own work 2% faster; it also counts as finishing Ironman |
+| One Pair of Hands | No hirelings; no one asks for work, and a loyal hand doesn't stay | Stabilise the high pass | Your own work 3% faster |
+| On Foot | You and your hirelings carry 20 at most, with no carts (not even a good bag's Handcart); outposts can be built for the quests, but trips still go all the way home and the crews neither carry nor get paid | Stabilise the high pass | Trips 5% shorter |
+| A Fresh Start | Your Legacy bonus (speed, storage, XP, offline time) and heirlooms do nothing; Legacy still adds up | Build the island ferry | 5 Legacy, and the Legacy bonus 5% bigger |
+| The Deadline | A normal run | Build the island ferry by day 270 of the run (90 hours) | Skills learn 10% faster below level 20 |
+| A Quiet Life | No fighting | Build the ash road | Smithing and Crafting 3% faster |
+| Climate Change | A storm every day | Build the river bridge | Storms no longer slow your fishing |
+| Lean Times | Commissions and bounties pay half | Build the island ferry | Commissions pay 5% more |
+| By Hand and Habit | No research, no area builds, and kept books do nothing | Stabilise the high pass | Research costs 25% fewer crowns |
+| **Ironman** | One Pair of Hands and A Fresh Start together: no hirelings, no Legacy bonus, no heirlooms | Build the ash road | Every store holds 10% more |
+| **Hardcore Ironman** | Everything in Ironman, and every store holds half as much, time away counts for 1 hour at most, and being knocked out in a fight ends the challenge (one life) | Build the ash road | Time away counts for an hour longer, and your own work 2% faster; it also counts as finishing Ironman |
 
 **Masteries (secret achievements).** Reaching 99 in a skill is a mastery, logged as "Mastery: Mining. Something about it is simply part of you now." It's kept through every retirement. That skill learns 10% faster in every later run, and each mastery adds 0.5% XP to every skill.
 

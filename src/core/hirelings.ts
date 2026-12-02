@@ -126,7 +126,7 @@ function rand(s: GameState, salt: number): number {
 /** Post an applicant at the Inn when the next slot's gates (not the fee) are all met. */
 export function checkApplicant(s: GameState, refreshIdx: number): void {
   const i = s.hirelings.length;
-  if (challengeOn(s, 'lone')) return; // the lone smith: no one comes asking
+  if (challengeOn(s, 'lone')) return; // One Pair of Hands: no one comes asking
   if (s.applicant || refreshIdx < s.applicantWait || !slotOpen(s, i)) return;
   const salt = s.nextHirelingId * 97 + refreshIdx;
   const taken = new Set(s.hirelings.map((h) => h.name));
@@ -147,7 +147,7 @@ export function remindApplicant(s: GameState): void {
 }
 
 export function hireLock(s: GameState): string | null {
-  if (challengeOn(s, 'lone')) return 'No hirelings on a lone smith run';
+  if (challengeOn(s, 'lone')) return 'No hirelings on a One Pair of Hands run';
   if (!s.applicant) return 'No one is asking for work';
   if (!slotOpen(s, s.applicant.slot)) return 'The slot is no longer open';
   const fee = hireFee(s);

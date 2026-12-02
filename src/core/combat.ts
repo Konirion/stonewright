@@ -222,7 +222,7 @@ export const areaLoot = (area: number): ItemId[] => ENEMY_LOOT[area] ?? [];
 // ---------- Areas and the fight job ----------
 
 export function fightLock(s: GameState, area: number): string | null {
-  if (challengeOn(s, 'peaceful')) return 'No fighting on a peaceful forge run';
+  if (challengeOn(s, 'peaceful')) return 'No fighting on a Quiet Life run';
   const e = enemyByArea(area);
   // Early combat: once you've forged a weapon, the quarry and the hills (areas 1 and 2) are open. The Training Yard opens the rest.
   if (!s.buildings.yard && area > 2) return 'Needs the Training Yard';
@@ -422,8 +422,8 @@ export function runFight(s: GameState, dt: number): number {
       s.stats.knockouts = (s.stats.knockouts ?? 0) + 1;
       log(s, `The ${e.name.toLowerCase()} knocked you out. You wake up at home; the spoils in your pack are gone.`);
       if (challengeOn(s, 'hardcore')) { // Hardcore ironman: one life
-        hint(s, 'Hardcore ironman is over: you were knocked out. The rest of the run plays as normal.');
-        noteMilestone(s, 'Knocked out: Hardcore ironman over');
+        hint(s, 'Hardcore Ironman is over: you were knocked out. The rest of the run plays as normal.');
+        noteMilestone(s, 'Knocked out: Hardcore Ironman over');
         s.challenge = undefined;
       }
       goHome(j);

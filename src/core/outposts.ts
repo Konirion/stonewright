@@ -134,7 +134,7 @@ export function upgradeOutpost(s: GameState, area: number): string | null {
   return null;
 }
 /** Is there a working outpost in this area (built and its crew paid)? Trips there end at it. */
-/** Is there an outpost your trips end at? (On a light pack run they don't: trips go all the way home.) */
+/** Is there an outpost your trips end at? (On an On Foot run they don't: trips go all the way home.) */
 export const outpostAt = (s: GameState, area: number): boolean => !!s.outposts?.[area] && !challengeOn(s, 'light');
 /** Items waiting at an outpost for the crew to carry home. */
 export const outpostStock = (s: GameState, area: number): number =>
@@ -177,7 +177,7 @@ export function depositAtOutpost(s: GameState, area: number, pack: Partial<Recor
 
 /** The crews carry stock home, as much as the Storehouse has room for. A full Storehouse leaves it waiting. */
 export function haulOutposts(s: GameState, dt: number): void {
-  if (challengeOn(s, 'light')) return; // a light pack run: the crews carry nothing
+  if (challengeOn(s, 'light')) return; // an On Foot run: the crews carry nothing
   for (const [a, op] of Object.entries(s.outposts ?? {})) {
     const o = outpostDef(Number(a));
     if (!o || op.unpaid) continue;

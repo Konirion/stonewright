@@ -66,7 +66,7 @@ export const itemCap = (s: GameState, item: ItemId): number | null => {
     * (challengeOn(s, 'hardcore') ? HARDCORE.storage : 1)) : null; // Hardcore ironman: half; Ironman's reward: 10% more
 };
 
-export const packCapacity = (s: GameState): number => Math.min(challengeOn(s, 'light') ? LIGHT_PACK_CARRY : Infinity, // Light pack (a challenge run)
+export const packCapacity = (s: GameState): number => Math.min(challengeOn(s, 'light') ? LIGHT_PACK_CARRY : Infinity, // On Foot (a challenge run)
   Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0, hasOxcart(s, 'you') ? OXCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (Math.min(99, strengthLevel(s)) - 1) + STRAP_CARRY * s.straps + researchAmount(s, 'carry'))));
 
 /** Strength: +0.5% pack capacity per level (Attributes). */
@@ -182,7 +182,7 @@ export const gatherYield = (s: GameState, n: NodeDef): number =>
 export function speedFor(s: GameState, skill: SkillId): number {
   const bench = (WORKBENCH_SKILLS as readonly string[]).includes(skill) ? workbenchSpeed(s.workbench[skill as WorkbenchSkill]) : 1;
   // Journal: research, the season and today's event each add a little (all small and additive).
-  // Challenge rewards: the lone smith (all your work) and the peaceful forge (Smithing and Crafting).
+  // Challenge rewards: One Pair of Hands (all your work) and A Quiet Life (Smithing and Crafting).
   const won = (challengeDone(s, 'lone') ? CHALLENGE_REWARD.loneSpeed : 0) + (challengeDone(s, 'hardcore') ? CHALLENGE_REWARD.hardcoreSpeed : 0) + (challengeDone(s, 'peaceful') && (skill === 'smithing' || skill === 'crafting') ? CHALLENGE_REWARD.craftSpeed : 0);
   return bench * (1 + researchAmount(s, 'speed', skill) + seasonSpeed(s, skill) + eventSpeed(s, skill) + won) * (1 + legacyBonus(s));
 }
@@ -1379,7 +1379,7 @@ export function wearRing(s: GameState, id: RingId | null): void {
 // ---------- Vehicles ----------
 
 export function cartLock(s: GameState): string | null {
-  if (challengeOn(s, 'light')) return 'No carts on a light pack run';
+  if (challengeOn(s, 'light')) return 'No carts on an On Foot run';
   if (!s.buildings.sawpit) return 'Needs the Sawpit';
   if (level(s, 'construction') < HANDCART.construction) return `Needs Construction ${HANDCART.construction}`;
   return null;
@@ -1391,7 +1391,7 @@ export function nextCartHolder(s: GameState): 'you' | number | null {
 }
 
 export function oxcartLock(s: GameState): string | null {
-  if (challengeOn(s, 'light')) return 'No carts on a light pack run';
+  if (challengeOn(s, 'light')) return 'No carts on an On Foot run';
   if (!s.buildings.sawpit) return 'Needs the Sawpit';
   if (level(s, 'construction') < OXCART.construction) return `Needs Construction ${OXCART.construction}`;
   return null;

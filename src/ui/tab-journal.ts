@@ -113,12 +113,12 @@ export function renderLegacy(): string {
   const mast = L.masteries.length ? `<div class="meta good">Mastered: ${L.masteries.map((k) => SKILLS.find((x) => x.id === k)!.name).join(', ')}.</div>` : '';
   const retireRow = `<div class="row"><div><div class="name">${gi('candle')} Retire</div>
       <div class="meta">Hand the forge to an apprentice and start again. Skills, items, buildings, hirelings and town reset; diaries, secrets, achievements, masteries and Legacy stay.</div>
-      <div class="meta">Retiring now earns <strong>${pts.total} Legacy</strong> (${pts.xp} for XP, ${pts.ages} for ages, ${pts.diaries} for diaries, ${pts.achievements} for achievements). Your speed bonus would go to ${pct(after)}.${L.retirements > 0 ? ' Choose a normal run or a challenge when you retire.' : ' Challenge runs open after your first retirement.'}</div>
-      ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${!lock && L.retirements > 0 ? retireChoice() : btn('retire', 'Retire…', { disabled: !!lock })}</div>`;
+      <div class="meta">Retiring now earns <strong>${pts.total} Legacy</strong> (${pts.xp} for XP, ${pts.ages} for ages, ${pts.diaries} for diaries, ${pts.achievements} for achievements). Your speed bonus would go to ${pct(after)}. Choose a normal run or a challenge when you retire.</div>
+      ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${!lock ? retireChoice() : btn('retire', 'Retire…', { disabled: true })}</div>`;
   const smiths = L.oldSmiths ? '<div class="meta good">Legacy of the Old Smiths: smelting 5% faster and Smithing XP 5% higher, in every run.</div>' : '';
   return `${smiths}<div class="board-head"><span>${gi('candle')} ${L.held} Legacy held · ${pct(legacyBonus(state))} speed, ${pct(legacyStorage(state))} storage, ${pct(legacyXp(state))} XP</span><span class="meta">${L.retirements} retirement${L.retirements === 1 ? '' : 's'}</span></div>
     <p class="hint">Points you hold make every run faster. Spending them buys a better start, but lowers the bonus.</p>${mast}${kept}
-    ${challengeNow()}${retireRow}${L.retirements > 0 ? section('challenges', 'Challenge runs', challengeRows(), false) : ''}${section('heirlooms', 'Heirlooms', heir + books, false)}`;
+    ${challengeNow()}${retireRow}${section('challenges', 'Challenge runs', challengeRows(), false)}${section('heirlooms', 'Heirlooms', heir + books, false)}`;
 }
 
 /** This run's challenge, if any: its rule, its goal and how to give up (2026-12-01). */

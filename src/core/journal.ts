@@ -208,7 +208,7 @@ export const RESEARCH: ResearchDef[] = [
 export const researched = (s: GameState, id: string): boolean => s.research.includes(id);
 export function researchLock(s: GameState, r: ResearchDef): string | null {
   if (researched(s, r.id)) return 'Done';
-  if (challengeOn(s, 'oldWays')) return 'No research on an old ways run';
+  if (challengeOn(s, 'oldWays')) return 'No research on a By Hand and Habit run';
   if (!stepDone(s, r.gate)) return `Needs ${r.gate.label}`;
   return null;
 }
@@ -224,9 +224,9 @@ export function doResearch(s: GameState, id: string): string | null {
   log(s, `Studied ${r.name}. ${r.desc}`);
   return null;
 }
-/** A research book's price in crowns (Old ways only's reward: 25% fewer). */
+/** A research book's price in crowns (By Hand and Habit's reward: 25% fewer). */
 export const researchCrowns = (s: GameState, r: ResearchDef): number => Math.round(r.crowns * (challengeDone(s, 'oldWays') ? CHALLENGE_REWARD.researchCrowns : 1));
-/** The sum of one kind of research effect you've done. On an old ways run, books do nothing. */
+/** The sum of one kind of research effect you've done. On a By Hand and Habit run, books do nothing. */
 export function researchAmount(s: GameState, kind: ResearchEffect['kind'], skill?: SkillId): number {
   if (challengeOn(s, 'oldWays')) return 0;
   let a = 0;
@@ -283,7 +283,7 @@ export function rollMorning(s: GameState, r: () => number): void {
     if (first) hint(s, 'Before dawn, a ghost light drifts in off the river and settles on your anvil. You work faster with it there.');
     else if (!s.event) { s.event = { id: 'ghostLight', until: s.time + DAY_S }; hint(s, 'The ghost light is back on your anvil this morning.'); }
   }
-  // A hard winter (a challenge run): a storm every day.
+  // Climate Change (a challenge run): a storm every day.
   if (challengeOn(s, 'winter') && !s.event) { s.event = { id: 'storm', until: s.time + DAY_S }; hint(s, EVENTS.find((e) => e.id === 'storm')!.msg); return; }
   if (s.event || r() >= EVENT_CHANCE) return;
   const pool = EVENTS.filter((x) => (x.id !== 'fog' || s.projects.includes('highPass')) && (x.id !== 'ashfall' || s.projects.includes('ashRoad')));
@@ -297,7 +297,7 @@ export function rollMorning(s: GameState, r: () => number): void {
 /** Event and secret speed bonuses for a skill (the tinker, the storm, the ghost light). */
 export const eventSpeed = (s: GameState, skill: SkillId): number =>
   (eventOn(s, 'tinker') && (skill === 'mining' || skill === 'woodcutting') ? 0.1 : 0)
-  - (eventOn(s, 'storm') && skill === 'fishing' && !challengeDone(s, 'winter') ? 0.15 : 0) // A hard winter's reward: storms don't slow you
+  - (eventOn(s, 'storm') && skill === 'fishing' && !challengeDone(s, 'winter') ? 0.15 : 0) // Climate Change's reward: storms don't slow you
   + (s.secrets.includes('ghostLight') && skill === 'smithing' ? 0.02 : 0)
   + (eventOn(s, 'ghostLight') && skill === 'smithing' ? 0.1 : 0);
 

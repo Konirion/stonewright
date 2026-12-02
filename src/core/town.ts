@@ -248,7 +248,7 @@ export function deliverLock(s: GameState, c: Commission): string | null {
   return have(s, c.item) >= c.qty ? null : `Needs ${c.qty} ${itemName(c.item, c.qty).toLowerCase()}`;
 }
 
-/** Thin purses (a challenge run): commissions and bounties pay half. Its reward: they pay 5% more for good. */
+/** Lean Times (a challenge run): commissions and bounties pay half. Its reward: they pay 5% more for good. */
 const purseMult = (s: GameState): number => (challengeOn(s, 'purses') ? 0.5 : 1);
 const purseBonus = (s: GameState): number => (challengeDone(s, 'purses') ? CHALLENGE_REWARD.purses : 0);
 
@@ -347,7 +347,7 @@ export const projectById = (id: ProjectId) => PROJECTS.find((p) => p.id === id)!
 export function projectLock(s: GameState, id: ProjectId): string | null {
   const p = projectById(id);
   if (s.projects.includes(id)) return 'Built';
-  if (p.area && challengeOn(s, 'oldWays')) return 'No area builds on an old ways run';
+  if (p.area && challengeOn(s, 'oldWays')) return 'No area builds on a By Hand and Habit run';
   if (p.discovery && !s.discovered.includes(p.discovery)) return 'Not found yet: keep exploring';
   if (p.outpost && !s.outposts?.[p.outpost] && !(p.gate && s.trials.includes(p.gate))) return `Needs the ${OUTPOSTS.find((o) => o.area === p.outpost)!.name}`;
   if (p.requires && !s.projects.includes(p.requires)) return `Needs ${projectRef(projectById(p.requires))}`;

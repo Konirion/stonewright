@@ -34,7 +34,7 @@ export function retirePoints(s: GameState): { total: number; xp: number; ages: n
  */
 export const LEGACY_PER_ROOT = { speed: 0.032, storage: 0.02, xp: 0.01 };
 /** Held Legacy's action-speed bonus (the main one). */
-// No help from the past (a challenge run) switches them all off; finishing it makes them 5% bigger.
+// A Fresh Start (a challenge run) switches them all off; finishing it makes them 5% bigger.
 const legacyOn = (s: GameState): number => (challengeOn(s, 'noLegacy') ? 0 : challengeDone(s, 'noLegacy') ? CHALLENGE_REWARD.legacyBonus : 1);
 export const legacyBonus = (s: GameState): number => LEGACY_PER_ROOT.speed * Math.sqrt(s.legacy.held) * legacyOn(s);
 export const legacyStorage = (s: GameState): number => LEGACY_PER_ROOT.storage * Math.sqrt(s.legacy.held) * legacyOn(s);
@@ -101,7 +101,7 @@ export const forgeName = (s: GameState): string | null => (hasHeirloom(s, 'name'
 /** An heirloom's level (0: not bought). Older saves kept a list of ids, which count as level 1. */
 /** The heirloom level you own (for buying and showing). */
 export const ownedHeirloomLevel = (s: GameState, id: string): number => s.legacy.heirloomLevels?.[id] ?? (s.legacy.heirlooms.includes(id) ? 1 : 0);
-/** The heirloom level in effect this run: none on a No help from the past run. */
+/** The heirloom level in effect this run: none on an A Fresh Start run. */
 export const heirloomLevel = (s: GameState, id: string): number => (challengeOn(s, 'noLegacy') ? 0 : ownedHeirloomLevel(s, id));
 export const hasHeirloom = (s: GameState, id: string): boolean => heirloomLevel(s, id) > 0;
 /** The price of the next level, or null if it's at the top. */
@@ -227,7 +227,7 @@ export function retire(s: GameState, now = Date.now()): GameState {
   next.diaries = [...s.diaries];
   next.trophies = [...s.trophies];
   // A challenge run picked for this run (challenges.ts): in force from the start, before heirlooms are handed out.
-  next.challenge = s.legacy.retirements > 0 ? s.legacy.nextChallenge : undefined; // only after a first retirement
+  next.challenge = s.legacy.nextChallenge; // any retirement can start one (never the very first run)
   next.legacy.nextChallenge = undefined;
   if (next.challenge) noteMilestone(next, `Began ${challengeDef(next.challenge).name} (a challenge run)`);
   next.time = s.time; // the calendar keeps turning
