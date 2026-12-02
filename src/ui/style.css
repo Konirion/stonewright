@@ -668,7 +668,7 @@ button.chip { cursor: pointer; }
 
 /* Commissions on phones: one line for the order (cut short if long), a smaller Deliver button. */
 .row.comm .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row.comm .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row.comm .meta { white-space: normal; } /* never cut the progress or time left short: wrap instead (2026-12-02) */
 /* A bounty's pay: crowns, and the spoils it adds, stacked in the pay column (2026-12-02). */
 .comm-pay.stack { flex-direction: column; align-items: flex-end; gap: 0; }
 .comm-pay.stack > span { display: inline-flex; align-items: center; gap: 4px; }
@@ -711,7 +711,7 @@ button.chip { cursor: pointer; }
 .row.beast .kit-icons .gi { width: 22px; height: 22px; }
 
 /* Special orders and bounties on the commission board (tab-town.ts). */
-.row.comm.special, .row.comm.bounty { border-color: var(--accent); }
+.row.comm.tagged { border-color: var(--bar-2); } /* rush, special order or bounty: one look for all three */
 
 /* Crew cards (tab-crew.ts, tightened 2026-12-01): one column, so the controls get the card's full width. Job has its
    own line; Plots and Amount share the next. The Pay and Handcart buttons sit at the foot, right-aligned. */
@@ -740,3 +740,19 @@ button.row.secret-row .caret { color: var(--muted); font-size: 20px; }
 /* Speed breakdown in a skill's Details sheet (speed-breakdown.ts). */
 .sk-row.bonus { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 13px; }
 .sk-row.bonus b { font-variant-numeric: tabular-nums; }
+
+/* Commission board tidy-up (2026-12-02): every row lines up. The pay sits in a fixed-width column, right-aligned,
+   and Deliver and Hand in are the same width, so the numbers and buttons form straight columns. Tags are small
+   pills at the start of the second line. */
+.row.comm .comm-side { display: grid; grid-template-columns: 76px 84px; align-items: center; gap: 8px; }
+.row.comm .comm-pay { min-width: 0; justify-content: flex-end; }
+.row.comm .comm-side button { width: 100%; padding-left: 4px; padding-right: 4px; }
+.row.comm .name { display: flex; align-items: center; gap: 6px; }
+.row.comm .name { white-space: normal; flex-wrap: wrap; row-gap: 2px; }
+.row.comm .name .nm { min-width: 0; } /* the full name, wrapping if it must; the pill follows it */
+.row.comm .name .badge { flex: none; font-size: 10px; padding: 0 5px; letter-spacing: 0.02em; }
+.row.comm .name { font-size: 15px; }
+@media (max-width: 640px) {
+  .row.comm .comm-side { grid-template-columns: 64px 76px; gap: 6px; }
+  .row.comm .name { font-size: 14px; }
+}

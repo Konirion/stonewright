@@ -138,12 +138,14 @@ export function refreshBoard(s: GameState, idx: number): void {
     // order instead; a repeat of one already up leaves the slot empty until a later posting.
     for (let g = 0; g < 6 && [...list, ...fresh].some((c) => c.item === pick); g++) pick = pool[Math.floor(r() * pool.length)];
     const up = [...list, ...fresh];
-    // A bounty or a special order in place of this commission, now and then (one of each on the board at most).
-    if (!up.some((c) => c.bounty) && r() < BOUNTY.chance) {
+    // A bounty or a special order in place of this commission, now and then. Only one tagged order (rush, special order
+    // or bounty) is on the board at a time (2026-12-02).
+    const tagged = up.some((c) => c.bounty || c.special || c.rush);
+    if (!tagged && r() < BOUNTY.chance) {
       const b = makeBounty(s, r, s.board.nextId, idx);
       if (b) { s.board.nextId++; fresh.push(b); continue; }
     }
-    if (s.projects.includes('marketHall') && !up.some((c) => c.special) && r() < SPECIAL.chance) {
+    if (s.projects.includes('marketHall') && !tagged && r() < SPECIAL.chance) {
       const o = makeSpecialOrder(pick, r(), s.board.nextId++);
       o.until = idx + SPECIAL.postings;
       fresh.push(o);
@@ -155,7 +157,7 @@ export function refreshBoard(s: GameState, idx: number): void {
     if (same) { same.qty += c.qty; same.reward += c.reward; } else if (!list.some((x) => x.item === pick)) fresh.push(c);
   }
   // Market hall: each morning posting adds one rush order on top of the slots, gone at evening.
-  if (s.projects.includes('marketHall') && idx % 2 === 0) {
+  if (s.projects.includes('marketHall') && idx % 2 === 0 && ![...list, ...fresh].some((c) => c.bounty || c.special)) { // not beside another tagged order
     const onBoard = [...list, ...fresh];
     let pick = pool[Math.floor(r() * pool.length)];
     for (let g = 0; g < 6 && onBoard.some((c) => c.item === pick); g++) pick = pool[Math.floor(r() * pool.length)];
@@ -176,9 +178,9 @@ export const RUSH_MULT = 1.5;
 // Each takes the place of one normal commission when a slot is filled, and at most one of each is up at a time.
 
 /** Special orders: from the Market Hall on, 1 slot-fill in 10. Big (1.5 to 2.5 hours of work), up for 7 days, 1.5× value. */
-export const SPECIAL = { chance: 0.1, minS: 5400, maxS: 9000, postings: 14, premium: 1.5 };
+export const SPECIAL = { chance: 1 / 80, minS: 5400, maxS: 9000, postings: 14, premium: 1.5 }; // 1 in 80 (was 1 in 10, 2026-12-02)
 /** Bounties: once you can fight, 1 slot-fill in 6. About 20 to 40 minutes of fighting, up for 3 days, 1.5× its worth. */
-export const BOUNTY = { chance: 1 / 6, minS: 1200, maxS: 2400, postings: 6, premium: 1.5, bossChance: 0.2 };
+export const BOUNTY = { chance: 1 / 40, minS: 1200, maxS: 2400, postings: 6, premium: 1.5, bossChance: 0.2 }; // 1 in 40 (was 1 in 6)
 
 export function makeSpecialOrder(item: ItemId, roll: number, id: number): Commission {
   const target = SPECIAL.minS + roll * (SPECIAL.maxS - SPECIAL.minS);

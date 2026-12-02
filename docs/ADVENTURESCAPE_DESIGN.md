@@ -1248,18 +1248,18 @@ These numbers ignore hirelings, potions and the Inn, so real runs will be shorte
 
 ## Special orders and bounties (built 2026-12-01)
 
-Both take the place of a normal commission when the board fills a slot, and stay up longer. At most one of each is on the board at a time. Neither has a penalty: one you don't finish simply comes down.
+Both take the place of a normal commission when the board fills a slot, and stay up longer. **Only one tagged order is on the board at a time (2026-12-02):** a rush, a special order or a bounty, never two together, and the Market Hall's morning rush is skipped while one of the others is up. On the board, every tag is a small pill after the order's name (Rush, Special, Bounty; on a narrow screen it sits just under the name), the second line is always how far along and the time left, and tagged orders share one border colour and always sit at the top of the board (a special order, then a bounty, then a rush). The pay sits in a fixed-width column and Deliver and Hand in are the same width, so the numbers and buttons line up down the board. Measured over 4,000 postings with the Market Hall: a special order is up about 11% of the time, a bounty 15% and a rush 35%. Neither has a penalty: one you don't finish simply comes down.
 
 **Special orders.** A large amount of one good you've made before, for a large sum.
 
-- **When:** from the Market Hall on, about 1 slot-fill in 10.
+- **When:** from the Market Hall on, about 1 slot-fill in 80 (1 in 10 before 2026-12-02).
 - **Size:** about 1.5 to 2.5 hours of work (normal commissions are 10 to 30 minutes).
 - **Time:** up for 7 in-game days (14 postings, about 2 hours 20 minutes of real time).
 - **Pay:** 1.5× the goods' value (normal orders pay 1.25×).
 
 **Bounties.** Beat a number of one enemy before the bounty comes down, then hand it in.
 
-- **When:** once you can fight, about 1 slot-fill in 6, for one of the three furthest hunting grounds you can fight in.
+- **When:** once you can fight, about 1 slot-fill in 40 (1 in 6 before 2026-12-02), for one of the three furthest hunting grounds you can fight in.
 - **Size:** about 20 to 40 minutes of fighting at your current strength (5 to 200 kills). Kills count from when it's posted.
 - **Boss bounties:** 1 in 5, for an area whose boss you've beaten before: beat it once more (worth 25 kills).
 - **Time:** up for 3 in-game days (6 postings, about an hour of real time).

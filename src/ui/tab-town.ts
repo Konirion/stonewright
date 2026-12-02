@@ -41,8 +41,11 @@ export function outpostBuildingRow(o: (typeof OUTPOSTS)[number]): string {
 export function renderCommissions(): string {
   const left = secondsToRefresh(state.time);
   const nextPhase = calendar(state.time + left).phase;
-  const list = state.board.list.length
-    ? state.board.list.map((c) => {
+  // Tagged orders always at the top (2026-12-02): a special order first, then a bounty, then a rush, then the rest.
+  const rank = (c: (typeof state.board.list)[number]) => (c.special ? 0 : c.bounty ? 1 : c.rush ? 2 : 3);
+  const ordered = [...state.board.list].sort((a, b) => rank(a) - rank(b));
+  const list = ordered.length
+    ? ordered.map((c) => {
       const lock = deliverLock(state, c);
       // Two lines: what's wanted, then how many you have and when it comes down; the pay sits in its own column
       // beside Deliver, so the board reads straight down.
@@ -52,13 +55,15 @@ export function renderCommissions(): string {
       const left = `<span title="Up until ${c.rush ? 'evening' : commissionUntil(state, c)}">${hrs(Math.max(0, end - state.time))} left</span>`;
       if (c.bounty) { // A bounty: what to beat, how far you've got, and what it pays on top of the crowns
         const [done, need] = bountyProgress(state, c);
-        return `<div class="row comm bounty"><div class="comm-main"><div class="name">${gi('combat')} ${bountyTask(c)}</div>
-          <div class="meta"><span class="badge">Bounty</span> <span class="${done >= need ? 'good' : ''}">${fmt(done)} of ${need}</span> · ${left}</div></div>
+        return `<div class="row comm tagged"><div class="comm-main"><div class="name"><span class="nm">${gi('combat')} ${bountyTask(c)}</span><span class="badge">Bounty</span></div>
+          <div class="meta"><span class="${done >= need ? 'good' : ''}">${fmt(done)} of ${need}</span> · ${left}</div></div>
           <div class="comm-side"><span class="comm-pay stack"><span>${gi('crown')} ${fmt(c.reward)}</span><span class="meta" title="Also pays ${c.qty} ${ITEMS[c.item].name.toLowerCase()}">+${fmt(c.qty)} ${ic(c.item)}</span></span>${btn(`deliver:${c.id}`, 'Hand in', { disabled: !!lock, primary: !lock })}</div></div>`;
       }
-      const until = c.rush ? `<span class="badge">Rush</span> ${left}` : c.special ? `<span class="badge">Special order</span> ${left}` : left;
-      return `<div class="row comm${c.rush ? ' rush' : ''}${c.special ? ' special' : ''}"><div class="comm-main"><div class="name">${ic(c.item)} ${c.qty} ${shortItemName(c.item, c.qty).toLowerCase()}</div>
-        <div class="meta"><span class="${n >= c.qty ? 'good' : ''}">${fmt(n)} of ${c.qty}</span> · ${until}</div></div>
+      // Tags read the same on every order (2026-12-02): a small pill after the order's name; the second line is how far
+      // along and the time left.
+      const tag = c.rush ? '<span class="badge">Rush</span>' : c.special ? '<span class="badge">Special</span>' : '';
+      return `<div class="row comm${tag ? ' tagged' : ''}"><div class="comm-main"><div class="name"><span class="nm">${ic(c.item)} ${c.qty} ${shortItemName(c.item, c.qty).toLowerCase()}</span>${tag}</div>
+        <div class="meta"><span class="${n >= c.qty ? 'good' : ''}">${fmt(n)} of ${c.qty}</span> · ${left}</div></div>
         <div class="comm-side"><span class="comm-pay">${gi('crown')} ${fmt(c.reward)}</span>${btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock })}</div></div>`;
     }).join('')
     : '<p class="empty">The board is empty. New commissions are posted every morning and evening.</p>';
