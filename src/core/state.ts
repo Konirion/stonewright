@@ -230,7 +230,7 @@ export interface GameState {
     /** The Masterwork's 30 Legacy has been paid (once ever). */
     masterworkPaid?: boolean;
     /** Past runs' logs (runlog.ts), newest first. */
-    runs?: { n: number; t: number; off: number; lv: number; log: RunEntry[] }[];
+    runs?: { n: number; start?: number; t: number; off: number; lv: number; log: RunEntry[] }[];
   };
   /** This run's Strongroom level (needs the deed). */
   strongroom: number;
