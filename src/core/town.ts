@@ -1,7 +1,7 @@
 // Calendar, item values, the commission board and the Inn. No DOM.
 // Design doc: "Town: calendar, commissions and crowns".
 import { ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
-import { addLeadership, addToStorehouse, addXp, canAfford, have, hirelingRate, hirelingRateFor, leadershipLevel, level, log, pay, rand01, tick } from './engine';
+import { addLeadership, addToStorehouse, addXp, canAfford, have, hint, hirelingRate, hirelingRateFor, leadershipLevel, level, log, pay, rand01, tick } from './engine';
 import { harbourSlots, haulOutposts, payOutposts, OUTPOSTS } from './outposts';
 import { checkAchievements, checkApplicant, payWages, remindApplicant } from './hirelings';
 import { QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmount, rollMorning, season, stepDone } from './journal';
@@ -13,6 +13,8 @@ import { ENEMIES } from './data';
 import { areaName } from './explore';
 import { clearFund, projectKey, savingFor, stillNeeded } from './funding';
 import { noteMilestone } from './runlog';
+import { CHALLENGE_REWARD, HARDCORE, challengeDef, challengeDone, challengeOn } from './challenges';
+import { runSeconds } from './runlog';
 
 // ---------- Calendar ----------
 
@@ -246,10 +248,14 @@ export function deliverLock(s: GameState, c: Commission): string | null {
   return have(s, c.item) >= c.qty ? null : `Needs ${c.qty} ${itemName(c.item, c.qty).toLowerCase()}`;
 }
 
+/** Thin purses (a challenge run): commissions and bounties pay half. Its reward: they pay 5% more for good. */
+const purseMult = (s: GameState): number => (challengeOn(s, 'purses') ? 0.5 : 1);
+const purseBonus = (s: GameState): number => (challengeDone(s, 'purses') ? CHALLENGE_REWARD.purses : 0);
+
 /** Hand over a commission's goods and collect `share` of its reward. */
 function settle(s: GameState, c: Commission, share: number): number {
   // Journal: Ledgers research and fair days pay a little more.
-  const paid = Math.round(c.reward * share * (1 + researchAmount(s, 'commissions') + (eventOn(s, 'fair') ? 0.15 : 0)));
+  const paid = Math.round(c.reward * share * purseMult(s) * (1 + researchAmount(s, 'commissions') + (eventOn(s, 'fair') ? 0.15 : 0) + purseBonus(s)));
   pay(s, { [c.item]: c.qty });
   s.crowns += paid;
   s.stats.commissions += 1;
@@ -265,7 +271,7 @@ export function deliver(s: GameState, id: number): string | null {
   const lock = deliverLock(s, c);
   if (lock) return lock;
   if (c.bounty) { // Hand in a bounty: crowns, and the materials it promised
-    const paid = Math.round(c.reward * (1 + researchAmount(s, 'commissions')));
+    const paid = Math.round(c.reward * purseMult(s) * (1 + researchAmount(s, 'commissions') + purseBonus(s)));
     s.crowns += paid;
     s.stats.commissions += 1;
     s.stats.crownsEarned += paid;
@@ -341,6 +347,7 @@ export const projectById = (id: ProjectId) => PROJECTS.find((p) => p.id === id)!
 export function projectLock(s: GameState, id: ProjectId): string | null {
   const p = projectById(id);
   if (s.projects.includes(id)) return 'Built';
+  if (p.area && challengeOn(s, 'oldWays')) return 'No area builds on an old ways run';
   if (p.discovery && !s.discovered.includes(p.discovery)) return 'Not found yet: keep exploring';
   if (p.outpost && !s.outposts?.[p.outpost] && !(p.gate && s.trials.includes(p.gate))) return `Needs the ${OUTPOSTS.find((o) => o.area === p.outpost)!.name}`;
   if (p.requires && !s.projects.includes(p.requires)) return `Needs ${projectRef(projectById(p.requires))}`;
@@ -378,6 +385,7 @@ export function buildProject(s: GameState, id: ProjectId): string | null {
   clearFund(s, projectKey(id));
   s.projects.push(id);
   noteMilestone(s, `Built ${p.name.replace(/^The /, 'the ')}`);
+  checkChallenge(s, id);
   // Town projects are the biggest builds: 50 actions' Construction XP at the project's level.
   addXp(s, 'construction', 50 * xpPerAction(rungForLevel(p.construction)));
   log(s, `The town finished ${projectRef(p)}. ${p.desc}`);
@@ -437,7 +445,8 @@ export const taproomIncome = (s: GameState): number => TAPROOM_PER_LEVEL * s.inn
 // ---------- Inn ----------
 
 /** Storage and offline: 4 hours, plus 6 minutes per Inn level. */
-export const offlineLimit = (s: GameState): number => Math.min(24 * 3600, OFFLINE_LIMIT_S + s.inn * 6 * 60 + legacyOffline(s));
+export const offlineLimit = (s: GameState): number => (challengeOn(s, 'hardcore') ? HARDCORE.offlineS // Hardcore ironman: 1 hour at most
+  : Math.min(24 * 3600, OFFLINE_LIMIT_S + s.inn * 6 * 60 + legacyOffline(s) + (challengeDone(s, 'hardcore') ? CHALLENGE_REWARD.hardcoreOffline : 0)));
 
 export function innLock(s: GameState): string | null {
   const c = innCost(s.inn);
@@ -506,4 +515,35 @@ export function catchUp(s: GameState, now: number): number {
   s.farmTime += elapsed - sim;
   s.lastTick = now;
   return sim;
+}
+
+// ---------- Challenge runs (challenges.ts) ----------
+
+/** Building a project may finish this run's challenge: its reward is kept for good, and the rule lifts. */
+export function checkChallenge(s: GameState, id: ProjectId): void {
+  if (!s.challenge) return;
+  const c = challengeDef(s.challenge);
+  if (c.goal !== id) return;
+  s.challenge = undefined; // the rest of the run plays as normal
+  if (c.byDay && runSeconds(s) > c.byDay * DAY_S) {
+    log(s, `${c.name}: built on day ${Math.floor(runSeconds(s) / DAY_S) + 1} of the run, too late for day ${c.byDay}. The challenge is over.`);
+    noteMilestone(s, `Missed ${c.name}`);
+    return;
+  }
+  if (challengeDone(s, c.id)) { log(s, `${c.name} done again.`); noteMilestone(s, `Finished ${c.name} again`); return; }
+  (s.legacy.challengesDone ??= []).push(c.id);
+  // Hardcore ironman includes Ironman: finishing it counts for both.
+  if (c.id === 'hardcore' && !challengeDone(s, 'ironman')) s.legacy.challengesDone.push('ironman');
+  if (c.id === 'noLegacy') { s.legacy.held += CHALLENGE_REWARD.legacyPoints; s.legacy.earned += CHALLENGE_REWARD.legacyPoints; }
+  noteMilestone(s, `Finished ${c.name}`);
+  hint(s, `Challenge finished: ${c.name}. ${c.reward} That stays with you through every retirement.`);
+  checkAchievements(s);
+}
+
+/** Give up this run's challenge: the rule lifts, and there's no reward. */
+export function giveUpChallenge(s: GameState): void {
+  if (!s.challenge) return;
+  log(s, `You give up ${challengeDef(s.challenge).name}. The rest of the run plays as normal.`);
+  noteMilestone(s, `Gave up ${challengeDef(s.challenge).name}`);
+  s.challenge = undefined;
 }

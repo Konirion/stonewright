@@ -78,15 +78,18 @@ Rungs 8 and 10 (levels 70 and 90) have no new metal; treat them as rows that reu
 | Titanium | The River Bridge | 2,000 crowns, 40 steel bars, 60 hinges, 80 hardwood planks, 200 stone | Smithing 28, Construction 15, the crossing found |
 | Cobalt | The Island Ferry | 3,000 crowns, 40 titanium bars, 60 gears, 100 hardwood planks, 40 firebricks | Smithing 38, Construction 20, the island found, the Saltreach outpost |
 | Mithril | Stabilise the High Pass | 8,000 crowns, 40 cobalt bars, 60 bearings, 120 hardwood planks, 60 firebricks | Smithing 45, Construction 30, the Bluewater outpost |
-| Adamantine | The Ash Road | 15,000 crowns, 40 mithril bars, 60 mithril springs, 120 yew planks, 80 firebricks | Smithing 55, Construction 45, the Mistmere outpost |
-| Hollowcrown (a later version) | The Gorge Bridge | 25,000 crowns, 40 adamantine bars, 60 adamantine plates, 160 yew planks, 100 firebricks | Smithing 65, Construction 55, the Ashen Steps outpost |
+| Adamantine | The Ash Road | 15,000 crowns, 60 mithril bars, 90 mithril springs, 120 yew planks, 80 firebricks | Smithing 55, Construction 45, the Mistmere outpost |
+| (a step of the Adamantine age) | The Gorge Bridge, to Hollowcrown | 18,000 crowns, 30 adamantine bars, 60 adamantine plates, 160 yew planks, 100 firebricks | Smithing 65, Construction 55, the Ashen Steps outpost, the Mithril age |
+| Orichalcum | Clear the Old Way, to Emberfall | 30,000 crowns, 30 adamantine bars, 80 plates, 120 ironwood planks, 120 firebricks | Smithing 70, Construction 65, the Hollowcrown outpost |
+| The Last Seam | Relight the Old Forge | 45,000 crowns, 8 orichalcum bars, 40 sigils, 20 guardian cores, 200 ironwood planks, 200 firebricks | Smithing 80, Construction 75, the Emberfall outpost |
+| (the ending) | The Masterwork | See The Last Seam | Smithing 99, Construction 95, Crafting 90, the Seam Camp |
 
 - **Outposts first (2026-11-29).** Outside the valley, an age's project appears only once that area's outpost is built, and the quest has a step for it just before the project: the Saltreach outpost before the Island Ferry, the Bluewater outpost before the High Pass, the Mistmere outpost before the Ash Road. To fit inside their ages, the Saltreach outpost now needs Construction 20 and costs 1,500 crowns, and the Bluewater outpost needs Construction 30, costs 3,500 crowns and uses 120 hardwood planks instead of teak (teak needs Woodcutting 45). **Sim check (200 hours, 9 runs):** the Ferry now lands at hour 95 to 141 (86 to 104 before), and the High Pass no longer arrives inside 200 hours (it used to, in three of nine runs, at about hour 200).
 - Each age's quest ends with its project. The project shows on the Town tab once its quest is current, and can be built once the quest's other steps are done. Building it finishes the quest (its crowns and story) and opens the next age.
 - Everything that checks an age (recipes, tools, hireling slots, roads, the Bunkhouse extension, retiring) checks the project. Saves call it a "trial" still, and older notes in this doc use "trial" for opening an age.
 - Old saves keep every age they've opened. If one opened an age the old way without building its project, the project can still be built, without the quest checks.
-- **The Mithril age (built 2026-11-29).** The High Pass opens Mistmere and Mithril. Its quest, *Over the Pass*: explore Mistmere for mithril, mine 300 mithril ore, forge a Mithril pickaxe, build the Mistmere outpost, then build the Ash Road, the way up to the Ashen Steps. Finishing it gives the achievement *Over the Pass* (one of hireling slot 5's gates; the slot also needs a Bunkhouse level from a later version) and the end-of-version note. Not yet sim-checked: the plan's target is the Mithril quest around hour 300 to 350.
-- **The Adamantine age (built 2026-11-29).** The Ash Road opens the Ashen Steps (area 7) and Adamantine. Its quest, *The Ashen Steps*, is the last in this version: explore the Ashen Steps for adamantine, mine 300 adamantine ore, forge an Adamantine pickaxe, build the Ashen Steps outpost, then the Gorge Bridge, the way on to Hollowcrown (a later version). Finishing it gives the achievement *The Gorge Bridge* and the end-of-version note. Rough count: about 58 adamantine bars (pickaxe, Cage Trap, outpost plates, the Bridge's bars and plates), so about 20 hours of ore at about 560 an hour with an outpost, 15 of coal and 37 of smelting (less with magma crystals), plus 39,000 crowns. Not sim-checked.
+- **The Mithril age (built 2026-11-29).** The High Pass opens Mistmere and Mithril. Its quest, *Over the Pass*: explore Mistmere for mithril, mine 300 mithril ore, forge a Mithril pickaxe, build the Mistmere outpost, then build the Ash Road, the way up to the Ashen Steps. Finishing it gives the achievement *Over the Pass* (one of hireling slot 5's gates; the slot also needs the Bunkhouse yew wing). Not yet sim-checked: the plan's target is the Mithril quest around hour 300 to 350.
+- **The Adamantine age (built 2026-11-29).** The Ash Road opens the Ashen Steps (area 7) and Adamantine. Its quest, *The Ashen Steps*, covers two areas (see Areas): the Ashen Steps, then Hollowcrown over the Gorge Bridge, and ends with Clear the Old Way, which opens the Orichalcum age. The Orichalcum age's quest, *The Old Smiths*, ends with Relighting the Old Forge, which opens the Last Seam and its quest, the ending (see The Last Seam).
 - **Sim check (200 hours):** the Iron age opens around hour 9 (3.6 before), the Steel age at 22 to 33 (about 8), the bridge at 48 to 58 (41 to 48), the ferry at 86 to 104 (68 to 99), and the High Pass at about hour 198 to 206 in three of nine runs, later in the rest (the Cobalt set used to land at 149 to 206). The projects cost about twice what the sets did, which is the point. The High Pass uses hardwood rather than teak planks, because teak needs Woodcutting 45, which the scripted player only reaches after hour 200.
 
 Gathering the ore for a 10-bar piece takes about 0.4 hours at Titanium, 3.8 at Mithril and 103 at Orichalcum (one job, no bonuses, 85% efficiency).
@@ -111,7 +114,7 @@ The Storehouse holds everything you own: one tab per skill, item icons with coun
 | Ruby | 47 | Gems |
 | Diamond | 64 | Rarest gem |
 
-**Clay recipes, fired in the Smithing furnace** (in v0.0.1: Bake bricks at Smithing 1; fire clay and firebricks at Smithing 30 after the Steel trial)
+**Clay recipes, fired in the Smithing furnace** (Bake bricks at Smithing 1; fire clay and firebricks at Smithing 30 after the Steel trial)
 
 - Brick: 2 clay + 1 charcoal gives 1 brick.
 - Fire clay: 4 clay + 1 titanium ore gives 4 fire clay, so it needs Mining 30.
@@ -216,13 +219,13 @@ The game is played ironman: nothing is traded or sold, and every item comes from
 | Steel | Hinges | 1 (makes 5) | 1 | Kitchen, Bench and Bunkhouse doors, Pack Frames |
 | Titanium | Gears | 1 (makes 4) | 3.1 | Handcart, Still and Bench mechanisms, Workshop levels |
 | Cobalt | Bearings | 1 (makes 3) | 10 | Ox cart axles, Roads |
-| Mithril | Springs | 1 (makes 3) | 26 | Mithril tool upgrades, the Mistmere outpost and its Smokehouse; later Wagon couplings and Storehouse hoists |
-| Adamantine | Plates | 1 (makes 2) | 98 | Adamantine tool upgrades, the Ashen Steps outpost, its Bathhouse and the Gorge Bridge; later Wagon armor and the Caravan frame |
-| Orichalcum | Sigils | 1 (makes 2) | 611 | Caravan fittings, last Workshop and Inn levels |
+| Mithril | Springs | 1 (makes 3) | 26 | Mithril tool upgrades, the Ash Road, the Mistmere outpost and its Smokehouse, the Ashen Steps outpost, the Bunkhouse yew wing, vent covers |
+| Adamantine | Plates | 1 (makes 3; 2 before 2026-12-01) | 67 | Adamantine tool upgrades, the Gorge Bridge, the Old Way, the Ashen Steps, Hollowcrown and Emberfall outposts and their buildings, rope walks, the harbour crane |
+| Orichalcum | Sigils | 1 (makes 2) | 611 | The Old Forge, the Seam Camp and its Lift, shaft props |
 
 Building costs in parts: Plot 50 nails (7 iron bars), Dock 80 nails (10 bars), Still 20 pipes (5 bars), Kitchen 16 hinges (4 steel bars), Bunkhouse 24 hinges (5 steel bars).
 
-**Vehicles.** Packs come from Crafting, but vehicles are built with Construction and need Smithing parts. Their metal is cheap next to gear; the planks are the long pole. **In v0.0.1 vehicles add a little carry and mostly cut travel time**, because shorter trips are what keeps far areas efficient: the Handcart carries 100 and makes trips 15% shorter. Each Handcart you build goes to you first, then to your hirelings in order, which is where most of its value is (a hireling with a cart gathers about 25 to 30% more in areas 3 and 4). The carry figures in the table below are the original draft and should be revisited the same way for later vehicles.
+**Vehicles.** Packs come from Crafting, but vehicles are built with Construction and need Smithing parts. Their metal is cheap next to gear; the planks are the long pole. **Vehicles add a little carry and mostly cut travel time**, because shorter trips are what keeps far areas efficient: the Handcart carries 100 and makes trips 15% shorter. Each Handcart you build goes to you first, then to your hirelings in order, which is where most of its value is (a hireling with a cart gathers about 25 to 30% more in areas 3 and 4). The carry figures in the table below are the original draft and should be revisited the same way for later vehicles.
 
 | Vehicle | Construction level | Recipe | Carry | Ore hours |
 |---|---|---|---|---|
@@ -275,7 +278,7 @@ Hireling rates of 25/28/30% correspond to roughly Leadership 30 to 50 plus Mento
 
 Crafting makes packs, cut gems and jewelry at the Bench. Its actions take 15 s × 1.2^(rung − 1).
 
-**The Bench comes in the Iron age** (4 iron bars, 30 planks, Construction 5), moved from Steel because the simulation showed packs arriving too late to pay back before Titanium. Crafting trains on silver jewelry from level 1 (1 silver bar each, at 4 actions' XP), so it isn't limited by how fast flax grows; cord is spun at the Bench. Silver (Mining 14, 2 ore + 1 charcoal a bar) and Gold (Mining 38, on the Saltreach, 2 ore + 2 coal a bar) are smelted at the Furnace. Sapphires drop on 1 in 400 actions at tier-3+ mining nodes from Mining 26, guaranteed by the 800th (pity counter; changed 2026-11-30 from 1 in 40, which gave about 10 an hour against about 21 needed before the Cobalt age), and are cut at Crafting 30. In v0.0.1 the Hauler's, Wayfarer's and Prospector's rings exist; Ruby and Diamond rings come with their gems.
+**The Bench comes in the Iron age** (4 iron bars, 30 planks, Construction 5), moved from Steel because the simulation showed packs arriving too late to pay back before Titanium. Crafting trains on silver jewelry from level 1 (1 silver bar each, at 4 actions' XP), so it isn't limited by how fast flax grows; cord is spun at the Bench. Silver (Mining 14, 2 ore + 1 charcoal a bar) and Gold (Mining 38, on the Saltreach, 2 ore + 2 coal a bar) are smelted at the Furnace. Sapphires drop on 1 in 400 actions at tier-3+ mining nodes from Mining 26, guaranteed by the 800th (pity counter; changed 2026-11-30 from 1 in 40, which gave about 10 an hour against about 21 needed before the Cobalt age), and are cut at Crafting 30. Four rings exist: the Hauler's (Crafting 14), the Wayfarer's (32, with a cut sapphire), the Prospector's (38) and the Warrior's (52, with a cut ruby).
 
 **Packs.**
 
@@ -330,7 +333,7 @@ The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds t
 
 | 7 | The Ashen Steps | Up the Ash Road from Mistmere (added 2026-11-29): black terraces of old ash, warm underfoot, with steam vents, hot springs and obsidian. The adamantine seam, the **cinder seam** (Mining 60, added 2026-11-29: the same coal as the Cinder Pits, 3 a swing at tier-7 XP, because late-game coal at the tier-3 pits paid a tenth of the age's Mining XP), diamonds (Mining 64, 1 in 400 actions there, cut at Crafting 60), hot-spring crayfish, wild starfennel when foraging, magma elementals (drop magma crystals) and their boss, the Ash Wyrm, a different creature. No new wood. Salamanders are a secret, seen only while foraging there at Night (1 stretch in 150, then 1 in 30); after that, dishes burn 2 points less. Ashfall is a town event once the Ash Road is built: mining on the Steps 10% faster, trips there 10% longer. |
 
-**Magma crystals** work like bonemeal for the furnace: with the toggle on, a smelt that starts with the furnace cold sets one in the fire, and the next 16 smelting actions are 1.5× as fast. **The Ashen Steps outpost** costs 14,000 crowns, 80 yew planks, 60 plates, 60 springs and 100 firebricks at Construction 55, with a crew at 80 crowns a day; its building, the Bathhouse, pays 20 crowns a day a level toward the crew, and from level 3 you come back whole from every fighting trip on the Steps. **The Ashen Steps diary:** 500 adamantine ore, 100 crayfish, the Ash Wyrm, and seeing salamanders; its boon makes every smelt 2% faster.
+**Magma crystals** work like bonemeal for the furnace: with the toggle on, a smelt that starts with the furnace cold sets one in the fire, and the next 16 smelting actions are 1.5× as fast. **The Ashen Steps outpost** costs 12,000 crowns, 80 yew planks, 60 plates, 60 springs and 100 firebricks at Construction 55, with a crew at 40 crowns a day (halved 2026-12-01 with the other high-country crews); its building, the Bathhouse, pays 20 crowns a day a level toward the crew, and from level 3 you come back whole from every fighting trip on the Steps. **The Ashen Steps diary:** 500 adamantine ore, 100 crayfish, the Ash Wyrm, and seeing salamanders; its boon makes every smelt 2% faster.
 
 | 8 | Hollowcrown | Over the Gorge Bridge from the Ashen Steps (added 2026-11-29): old forest so tall the light barely reaches the ground. The ironwood stand (Woodcutting 70; an Adamantine axe is its axe, since level 70 has no metal), moss trolls (drop troll fat) and their boss Old Mossback. |
 | 10 | The Last Seam | Behind the relit Old Forge (added 2026-11-30): seam ore, seam crawlers (drop heartstones) and the Heart of the Mountain. See The Last Seam. |
@@ -338,11 +341,11 @@ The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds t
 
 **Orichalcum is salvaged, not mined from a seam (2026-11-29).** The old smiths of Emberfall worked it; what's left lies in their ruins, half-melted and full of slag. That's why a bar takes 1,200 scrap, 1,280 coal and 3.7 hours of smelting (the Tiers table): you're winning back old metal, not refining ore.
 
-**The Adamantine age has two areas** (level 70 has no metal). Its quest, *The Ashen Steps*: explore the Steps, mine 300 adamantine ore, forge an Adamantine pickaxe, build the Ashen Steps outpost, build the Gorge Bridge (now a step, not the age's project), chop 200 ironwood logs in Hollowcrown, build the Hollowcrown outpost, then **Clear the Old Way** (40,000 crowns, 40 adamantine bars, 80 plates, 120 ironwood planks, 120 firebricks; Smithing 70, Construction 65), which opens the Orichalcum age.
+**The Adamantine age has two areas** (level 70 has no metal). Its quest, *The Ashen Steps*: explore the Steps, mine 300 adamantine ore, forge an Adamantine pickaxe, build the Ashen Steps outpost, build the Gorge Bridge (now a step, not the age's project), chop 200 ironwood logs in Hollowcrown, build the Hollowcrown outpost, then **Clear the Old Way** (30,000 crowns, 30 adamantine bars, 80 plates, 120 ironwood planks, 120 firebricks; Smithing 70, Construction 65), which opens the Orichalcum age.
 
-**The Orichalcum age.** Its quest, *The Old Smiths*: explore Emberfall for orichalcum, dig 500 scrap, forge an Orichalcum pickaxe, build the Emberfall outpost, then **Relight the Old Forge** (60,000 crowns, 8 orichalcum bars, 40 sigils, 20 guardian cores, 200 ironwood planks, 200 firebricks; Smithing 80, Construction 75). Sigils are Orichalcum's part. Gear takes a cut diamond a piece. Relighting the forge opens the Last Seam.
+**The Orichalcum age.** Its quest, *The Old Smiths*: explore Emberfall for orichalcum, dig 500 scrap, forge an Orichalcum pickaxe, build the Emberfall outpost, then **Relight the Old Forge** (45,000 crowns, 8 orichalcum bars, 40 sigils, 20 guardian cores, 200 ironwood planks, 200 firebricks; Smithing 80, Construction 75). Sigils are Orichalcum's part. Gear takes a cut diamond a piece. Relighting the forge opens the Last Seam.
 
-**Hollowcrown and Emberfall extras.** Troll fat works like magma crystals for the kitchen: with the toggle on, one keeps the next 10 cooks from burning. Ironwood planks are sawn at Construction 60 (0.26 a log). Dragonroot brews at Herblore 70. The Hollowcrown outpost (20,000 crowns, Construction 62) has the Woodsmen's Lodge, which from level 3 sends ironwood logs each Morning; the Emberfall outpost (30,000 crowns, Construction 72) has the Coal Wharf, which from level 3 sends 100 coal each Morning (50 more a level), for Orichalcum's coal. Diaries: Hollowcrown (400 ironwood, 100 ironwood planks, Old Mossback, chop ironwood in a warm rain; boon: planks 2% bigger) and Emberfall (1,000 scrap, 100 sharks, the Last Warden, dig during an ashfall; boon: Smithing XP 3% higher).
+**Hollowcrown and Emberfall extras.** Troll fat works like magma crystals for the kitchen: with the toggle on, one keeps the next 10 cooks from burning. Ironwood planks are sawn at Construction 60 (0.26 a log). Dragonroot brews at Herblore 70. The Hollowcrown outpost (15,000 crowns, Construction 62, a crew at 55 crowns a day) has the Woodsmen's Lodge, which from level 3 sends ironwood logs each Morning; the Emberfall outpost (24,000 crowns, Construction 72, a crew at 75 crowns a day) has the Coal Wharf, which from level 3 sends 100 coal each Morning (50 more a level), for Orichalcum's coal. Diaries: Hollowcrown (400 ironwood, 100 ironwood planks, Old Mossback, chop ironwood in a warm rain; boon: planks 2% bigger) and Emberfall (1,000 scrap, 100 sharks, the Last Warden, dig during an ashfall; boon: Smithing XP 3% higher).
 
 **Tools past rung 7.** A tool's power uses its metal's rung (Orichalcum is tier 8 but rung 9: power 3.06), and a node needs the newest metal at or below its rung for full speed, so an Adamantine axe chops rung-8 ironwood at full speed.
 
@@ -352,7 +355,7 @@ The last age, past Orichalcum (full plan: docs/PLAN_LAST_SEAM.md). Relighting th
 
 - **Seam ore (Mining 90):** orichalcum as ore, the only rung-10 node. It smelts into ordinary orichalcum bars at Smithing 85: **200 ore and 400 coal a bar in 64 heats** (about 1.1 hours) instead of 1,200 scrap and 1,280 coal in 256 heats (3.7 hours). That's the age's payoff: its builds need dozens of bars.
 - **Seam crawlers** (level 95, drop **heartstones**) and their boss, **the Heart of the Mountain**.
-- **Seam Camp outpost:** 45,000 crowns, 8 orichalcum bars, 20 sigils, 200 ironwood planks and 200 firebricks at Construction 85, with a crew at 200 crowns a day. Its building, **the Lift**, sends 40 seam ore up each Morning from level 3 (20 more a level).
+- **Seam Camp outpost:** 45,000 crowns, 8 orichalcum bars, 20 sigils, 200 ironwood planks and 200 firebricks at Construction 85, with a crew at 100 crowns a day. Its building, **the Lift**, sends 40 seam ore up each Morning from level 3 (20 more a level).
 - **The Last Seam diary:** 1,000 seam ore, 10 heartstones, the Heart of the Mountain, and mining the seam during an ashfall. Boon: 3% faster learning in every skill.
 - **The quest, *The Last Seam*:** explore the shaft, mine 500 seam ore, build the Seam Camp, beat the Heart of the Mountain, then **forge the Masterwork**.
 - **The Masterwork (the ending):** needs every metal's gear set in the Trophy Hall, the Last Seam diary, Smithing 99, Construction 95 and Crafting 90. It costs 100,000 crowns, 50 bars of every metal but Orichalcum (20), 25 each of cut diamonds, rubies and sapphires, 200 ironwood and 200 yew planks, and 25 heartstones. Finishing it gives the *Stonewright* achievement, a closing banner, and 30 Legacy toward the next retirement, paid once ever. The game keeps running afterwards.
@@ -388,7 +391,7 @@ The fifth tier, unlocked by the Titanium trial at level 40, on Bluewater Isle (a
 
 - **Cobalt:** the black-rock cobalt seam at Mining 40. A bar is 16 heats, 30 ore and 48 coal in all (Smithing 40). Bearings are forged 3 from a bar.
 - **Tools:** a Cobalt pickaxe and axe cost 4 bars each, and +n upgrades are paid in bearings.
-- **Gear:** a Cobalt set (24 bars plus 25% of the Titanium bars per piece) needs **one cut sapphire per piece**, or three rough sapphires and 1.5× the Cobalt bars if you haven't trained Crafting (soft gates). The full set is the Cobalt trial, which is the last tier in this version.
+- **Gear:** a Cobalt set (24 bars plus 25% of the Titanium bars per piece) needs **one cut sapphire per piece**, or three rough sapphires and 1.5× the Cobalt bars if you haven't trained Crafting (soft gates). (A full set no longer opens an age: the age project does; see Tiers.)
 - **Teak:** the Teak grove at Woodcutting 45 needs a Cobalt axe. Teak saws into teak planks at 0.512 a log (Construction 35).
 - **Tuna:** the Tuna banks at Fishing 40 need a **Cobalt Drift Net** (2 cobalt bars and 20 rope). Rope is twisted from **hemp** (Farming 35) at the Bench, 5 hemp to 4 rope (Crafting 25). Tuna Croquettes, Tuna Flatbread and Tomato-Seared Tuna are Cooking 40.
 - **Rubies:** 1 in 400 actions at tier-5 mining nodes from Mining 47, guaranteed by the 800th. They're cut at Crafting 50 and set into the **Warrior's Ring** (Crafting 52: 3 gold bars and a cut ruby, +4% melee damage). Combat area 5 drops rubies instead of sapphires.
@@ -440,7 +443,7 @@ Bonuses have diminishing returns, shown here as a share of the cap:
 | Packs | +25% carry | Adds to Strength |
 | Gear | +25% weapon and armor power | Matters once Combat exists |
 
-In v0.0.1 the Sanctum (30 firebricks, 20 titanium gears, a cut sapphire, Crafting 30, Construction 20) takes the Hauler's Ring as part of its cost, so you give the ring up. Magic's +0.25% of base per level applies to rings only once the Sanctum is built, and the Gear target waits for Combat. Tools, packs and the three rings can be enchanted. The design intent is that enchanting spends raw materials, so it is where surplus goes when a pool is capped or you are away and the offline limit has filled the Storehouse. Gathering time per item and E per action both grow 1.2× per tier, so effort per point of E stays the same at every tier. Old tiers stay useful for E, and higher tiers are needed to level Magic at the usual pace. Hirelings cannot enchant.
+The Sanctum (30 firebricks, 20 titanium gears, a cut sapphire, Crafting 30, Construction 20) takes the Hauler's Ring as part of its cost, so you give the ring up. Magic's +0.25% of base per level applies to rings only once the Sanctum is built, and the Gear target waits for Combat. Tools, packs and the three rings can be enchanted. The design intent is that enchanting spends raw materials, so it is where surplus goes when a pool is capped or you are away and the offline limit has filled the Storehouse. Gathering time per item and E per action both grow 1.2× per tier, so effort per point of E stays the same at every tier. Old tiers stay useful for E, and higher tiers are needed to level Magic at the usual pace. Hirelings cannot enchant.
 
 **Overflow altar.** Once the Sanctum is built you can point its altar at one target. Raw items that would be lost at a full Storehouse (from your trips, hirelings' trips, the farm, and offline time) are drawn into the altar instead, at half the rate of enchanting by hand: 40 items per 1.2^(tier−1) E, with no Magic XP. Only tiers your Magic level can channel are drawn in; anything else is still lost. The altar is the away-from-keyboard sink for surplus, not the main way to enchant: about 70 items an hour overflow late in the sim, about 2 E an hour, while enchanting by hand runs about 300 actions an hour and levels Magic. In-game it says only that the altar is "weaker than enchanting by hand and teaches you nothing".
 
@@ -505,7 +508,7 @@ Trips are short in the valley (×1.3 an area) and jump when you leave it: the Sa
 | 10 | 50 min | 17% | 29% | 45% | 61% | 84% | 94% |
 
 - A satchel or backpack covers the valley. The Saltreach needs a backpack, Bluewater Isle a pack frame, Mistmere a Handcart, and the high country an Ox cart or an Outpost.
-- **Outposts (added 2026-11-29):** an expensive camp in an area outside the valley. Once built, trips there end at the Outpost (Valley Head's 34 s walk) for you, your hirelings and your fights, and packs are left there. A paid crew carries the stock home, about 300 items an hour, as the Storehouse has room. The crew is paid each Morning, about a skilled hireling's wage (15 crowns a game day at the Saltreach, 30 on the Isle), and stops carrying if you can't pay. The Saltreach outpost costs 1,500 crowns, 120 hardwood planks, 60 hinges, 30 titanium bars and 40 firebricks at Construction 20; the Bluewater outpost costs 3,500 crowns, 120 hardwood planks, 60 bearings, 60 gears and 60 firebricks at Construction 30 (lowered twice: from 6,000 and 12,000 crowns, then again on 2026-11-29 when outposts became part of each age's gate). **Levels (added 2026-11-29):** up to 5, each making the crew carry 50% more and the walk 10% shorter, with upkeep up by half the base each level. Level n costs a quarter of the build's crowns × 1.5^(n − 1), plus the area's own materials × n (hardwood planks, hinges and titanium bars on the Saltreach; teak planks, bearings and gears on the Isle), at the build's Construction + 2n. **Mistmere outpost and pelts (added 2026-11-29):** the Mistmere outpost costs 9,000 crowns, 60 yew planks, 60 mithril springs, 60 bearings and 80 firebricks at Construction 45, with a crew at 50 crowns a day; its building, the Smokehouse, pays 12 crowns a day a level toward the crew and from level 3 sends 4 lake char home each Morning (2 more a level). Any outpost's tents can be lined with fell bear pelts: 5 levels, each making the crew carry 10% more, level n costing 4n pelts and 5n rope. The Mistmere diary's boon adds another 10% to every crew.
+- **Outposts (added 2026-11-29):** an expensive camp in an area outside the valley. Once built, trips there end at the Outpost (Valley Head's 34 s walk) for you, your hirelings and your fights, and packs are left there. A paid crew carries the stock home, about 300 items an hour, as the Storehouse has room. The crew is paid each Morning, about a skilled hireling's wage (15 crowns a game day at the Saltreach, 30 on the Isle), and stops carrying if you can't pay. The Saltreach outpost costs 1,500 crowns, 120 hardwood planks, 60 hinges, 30 titanium bars and 40 firebricks at Construction 20; the Bluewater outpost costs 3,500 crowns, 120 hardwood planks, 60 bearings, 60 gears and 60 firebricks at Construction 30 (lowered twice: from 6,000 and 12,000 crowns, then again on 2026-11-29 when outposts became part of each age's gate). **Levels (added 2026-11-29):** up to 5, each making the crew carry 50% more and the walk 10% shorter, with upkeep up by half the base each level. Level n costs a quarter of the build's crowns × 1.5^(n − 1), plus the area's own materials × n (hardwood planks, hinges and titanium bars on the Saltreach; teak planks, bearings and gears on the Isle), at the build's Construction + 2n. **Mistmere outpost and pelts (added 2026-11-29):** the Mistmere outpost costs 9,000 crowns, 60 yew planks, 90 mithril springs, 60 bearings and 80 firebricks at Construction 45, with a crew at 25 crowns a day; its building, the Smokehouse, pays 12 crowns a day a level toward the crew and from level 3 sends 4 lake char home each Morning (2 more a level). Any outpost's tents can be lined with fell bear pelts: 5 levels, each making the crew carry 10% more, level n costing 4n pelts and 5n rope. The Mistmere diary's boon adds another 10% to every crew.
 - **Outpost buildings (added 2026-11-29):** each outpost has a building of its own, up to level 5, that pays toward its crew's wage, never more than 80% of it, so transit gets cheaper but is never free, and never pays for your hirelings. **The Harbour** (Saltreach): boats pay to tie up, 4 crowns a game day per level; from level 3, coastal traders post one more commission on the board. **The Dive Crew** (Bluewater Isle): 8 crowns a game day per level; divers bring up a sapphire about 1 day in 2 at level 1 (to about 1 a day at level 5), and from level 3 a ruby 1 day in 10 (1 in 5 at level 5). Level n costs 300 (Harbour) or 600 (Dive Crew) crowns × 1.5^(n − 1), plus hardwood planks and hinges or teak planks and bearings × n.
 - **Sim check (200 hours, with the new trips, expeditions and berry foraging):** the Titanium trial lands at hours 68 to 99, the Ferry at 94 to 138 and the Cobalt trial at 149 to 206, about where they were (150 to 208). The quicker valley pays for the longer trips outside it. The scripted player doesn't build Outposts yet.
 - Ox carts, wagons and caravans (4,000) are for hirelings and streaming income, where 94%+ efficiency is the goal.
@@ -561,7 +564,7 @@ cap(n) = 200 \times 1.09^n \qquad \text{storage binds while } cap(n) < itemsPerH
 
 Items per hour assume 85% efficiency. Bronze storage binds for 27 upgrades, but Orichalcum is limited by the offline cap after only 11. Tune the base cap per pool if you want that crossover earlier or later.
 
-**Away alerts (added 2026-11-29).** With alerts on (gear menu), leaving the game sends a small push server the times things are expected to happen in the next four hours: a Storehouse item fills, your job stops, a hireling stops, and time away stops counting. Coming back cancels them. The farm gets one alert of its own for the next bed to be ready, counting any beds that finish within 15 minutes after it, so a full farm doesn't send five alerts. It can be later than four hours, since crops keep growing, and there's none while you, a farmhand or the kitchen hand is tending the farm.
+**Away alerts (added 2026-11-29).** With alerts on (Settings, in the Journal), leaving the game sends a small push server the times things are expected to happen in the next four hours: a Storehouse item fills, your job stops, a hireling stops, and time away stops counting. Coming back cancels them. The farm gets one alert of its own for the next bed to be ready, counting any beds that finish within 15 minutes after it, so a full farm doesn't send five alerts. It can be later than four hours, since crops keep growing, and there's none while you, a farmhand or the kitchen hand is tending the farm.
 
 ## Camps, tools, Workshop and hirelings
 
@@ -639,7 +642,7 @@ Each level is paid in items of tier T(n) and of every lower tier, with the lower
 | Trophy Hall | 1,000 crowns, 40 planks, 80 stone, 20 bricks | 5 | Display each metal's full gear set (1,000 crowns and the four pieces per set). Cosmetic: a record of what you've earned. |
 | Market Hall | 1,500 crowns, 60 planks, 100 stone, 30 nails, 40 bricks | 10 | Every Morning one extra commission is posted as a rush order: 1.5× reward, gone at Evening. |
 | River Bridge | 2,000 crowns, 60 hardwood planks, 30 hinges, 60 nails, 150 stone | 15 | Opens the Saltreach (area 4 and beyond), where Titanium ore is. Mining 30 is still needed. |
-| Bunkhouse | 3,000 crowns, 40 hardwood planks, 24 hinges, 30 firebricks, 100 stone | 20 | Lodges hirelings 3 to 5 (level 1 opens slot 3; levels 2 and 3 come later). |
+| Bunkhouse | 3,000 crowns, 40 hardwood planks, 24 hinges, 30 firebricks, 100 stone | 20 | Opens hireling slot 3. Slots 4 and 5 come from two more projects, the Bunkhouse extension (teak) and the yew wing. |
 
 **Area builds (added 2026-12-01).** One smaller build in each area, on the Town tab with the other projects, about a quarter of that age's project. Each shows once you've found the area's main resource. Every one does the same small thing: **gathering in that area is 10% faster and trips there are 10% shorter**, for you and your hirelings (the trip cut adds to research, the diary and roads). Cut stone comes in from Valley Head on.
 
@@ -808,7 +811,7 @@ Growth runs from 2 h (tier 1) through 4.9 h (tier 5) to 14.9 h (tier 10). Total 
 | 8 | 96 | 48 | 32 | 24 |
 | 12 | 144 | 72 | 48 | 36 |
 
-**Herblore and potions.** Farming level 10 unlocks herb seeds and Herblore, and you build a cheap Still (in v0.0.1: 20 iron pipes, 30 planks, 30 stone; pipes are forged 4 per iron bar). Glimmerleaf (Farming 10) and Emberthyme (Farming 30) grow on the farm beds. Haste speeds your own actions only, not hirelings'; Learning applies to your skills, not Leadership. Herbs become doses in one shared Potions pool. A buff is a toggle that uses doses while it's on (counted per hour), and when the pool hits 0 every buff switches off. Farming level raises herb yield, and Herblore level raises how many doses each herb gives.
+**Herblore and potions.** Farming level 10 unlocks herb seeds and Herblore, and you build a cheap Still (20 iron pipes, 30 planks, 30 stone; pipes are forged 4 per iron bar). Glimmerleaf (Farming 10) and Emberthyme (Farming 30) grow on the farm beds. Haste speeds your own actions only, not hirelings'; Learning applies to your skills, not Leadership. Herbs become doses in one shared Potions pool. A buff is a toggle that uses doses while it's on (counted per hour), and when the pool hits 0 every buff switches off. Farming level raises herb yield, and Herblore level raises how many doses each herb gives.
 
 ```latex
 dosesPerHerb = (0.5 + 0.01 \times herbloreLevel) \times 1.2^{herbTier-1}
@@ -980,30 +983,29 @@ At about 15 signature drops an hour, an hour of fighting goblins keeps Fury runn
 - **Result:** the Training Yard lands around hour 115, Attack 10 around hour 170, and combat level 20 by hour 200 with about 7 hours of fighting and 6 of cooking. Strength from gathering alone is 28 to 31 by hour 200, so a new fighter hits harder than their Attack suggests. That's intended. The other runs' milestones (hirelings, trials, projects) are unchanged.
 - **Still open:** hirelings eat 450 to 500 meals by hour 200 and compete with combat for dishes. The farm pool loses more to its cap now (about 22,000 to 28,000 items over 200 hours), which the overflow altar and Storehouse levels absorb.
 
-**In v0.0.1** areas 1 to 4 are open: the Quarry rat, Hill boar, Pit wolf and dune goblin (across the River Bridge). You bring up to half your pack in your best dishes. The engine's kill rates land close to the sim (136 kills an hour in area 2 against 133, before the food retune). Strength's +0.5% carry per level is live too.
+All ten areas have an enemy and a boss (see the Bestiary, a Journal tab). You bring up to half your pack in your best dishes. The engine's kill rates land close to the sim (136 kills an hour in area 2 against 133, before the food retune). Strength's +0.5% carry per level is live too.
 
-**Later.** Hooks only for now:
-
-- A boss for each area after enough kills there, with a trophy for the Trophy Hall and a guaranteed gem.
-- Hirelings as guards.
-- Ranged.
-- Herblore's Haste and Learning potions working in combat.
+**Decided 2026-12-01:** every area has a boss (built); no hireling guards and no ranged, so combat stays your own job. Haste shortens fighting trips like gathering ones.
 
 ## The Journal (built 2026-11-28)
 
 **Run log (added 2026-12-01).** A Journal tab listing when each quest was finished (which opens the next age), each town project and each outpost was built in this run, by the in-game calendar: the date it landed (a day is 20 minutes, so 3 days make an hour), the day of the run it was, and the total level at the time. The copied text also says how many of those days were offline catch-up. Past runs (the last 10) are kept through retirement, each in its own folded section. **Copy** puts the whole log on the clipboard as plain text, so real play can be checked against the targets in Tiers (about 150, 300 and 600 hours to the Mithril, Adamantine and Orichalcum ages). Saves from before the log start logging from the next milestone; a later run that began before the log starts its clock on load.
 
-A Journal tab replaces the Achievements tab. It holds the quest you're on, area diaries, research, secrets, and the achievements (folded). Tallies of what you and your crew gather, make, cook and beat drive the quests and diaries; your hirelings' work counts, since it's your operation. Saves from before the Journal start the tally from what's in the Storehouse.
+A Journal tab replaces the Achievements tab. Its tabs: the quest you're on, area diaries, research, Legacy (once retiring is near), achievements (grouped), secrets (once one is found), the Bestiary (once you've fought), the run log, the log on phones, and Settings. Tallies of what you and your crew gather, make, cook and beat drive the quests and diaries; your hirelings' work counts, since it's your operation. Saves from before the Journal start the tally from what's in the Storehouse.
 
-**Tier quests.** Each tier's trial is now a short quest with a few main-line steps, finished in order. Each quest ends with the full gear set and pays a few crowns.
+**Tier quests.** Each age is a short quest with a few main-line steps, finished in order. Each ends with its age project (Tiers, Age projects; it used to be the full gear set) and pays crowns.
 
-| Quest | Steps | Unlocks |
-|---|---|---|
-| First Forge | Build a Furnace and an Anvil; forge a Bronze pickaxe; forge every Bronze piece | Iron |
-| Down the Vein | Mine 40 iron ore; forge 30 nails; forge every Iron piece | Steel |
-| Coal and Fire | Mine 100 coal; smelt 10 steel bars; forge every Steel piece | Titanium |
-| Across the River | Build the River Bridge; forge a Titanium pickaxe; forge every Titanium piece | Cobalt |
-| Into the Deep | Forge 40 bearings; forge a Cobalt pickaxe; forge every Cobalt piece | (end of this version) |
+| Quest | Steps | Crowns | Opens |
+|---|---|---|---|
+| First Forge | Explore Kettle Hollow for copper and tin; build a Furnace and an Anvil; forge a Bronze pickaxe; forge a Bronze weapon; build the smithy | 30 | Iron |
+| Down the Vein | Mine 40 iron ore; forge 30 nails; build the blast furnace | 80 | Steel |
+| Coal and Fire | Mine 100 coal; smelt 10 steel bars; build the river bridge | 200 | Titanium |
+| Out to Sea | Mine 100 titanium ore; forge a Titanium pickaxe; build the Saltreach outpost; build the island ferry | 500 | Cobalt |
+| Into the Deep | Forge 40 bearings; forge a Cobalt pickaxe; build the Bluewater outpost; stabilise the high pass | 1,200 | Mithril |
+| Over the Pass | Explore Mistmere for mithril; mine 300 mithril ore; forge a Mithril pickaxe; build the Mistmere outpost; build the ash road | 3,000 | Adamantine |
+| The Ashen Steps | Explore the Ashen Steps for adamantine; mine 300 adamantine ore; forge an Adamantine pickaxe; build the Ashen Steps outpost; build the gorge bridge; chop 200 ironwood logs; build the Hollowcrown outpost; clear the old way | 6,000 | Orichalcum |
+| The Old Smiths | Explore Emberfall for orichalcum; dig 500 scrap; forge an Orichalcum pickaxe; build the Emberfall outpost; relight the old forge | 10,000 | The Last Seam |
+| The Last Seam | Explore the Last Seam; mine 500 seam ore; build the Seam Camp; beat the Heart of the Mountain; forge the Masterwork | 0 | The ending |
 
 Steps stay on the main line (soft gates). In the sim the quests cost a little time: the Steel trial moved from about 29 to 29–35 hours and Titanium from about 70–86 to 73–99.
 
@@ -1156,6 +1158,21 @@ It applies after every other bonus. Held points also add 10 minutes of offline t
 
 **Why retire early, in practice.** Retiring at four skills around 40 gives about +12% (9 points held). The next run's first 40 levels then go about 12% faster, on top of the early XP boost. A second early retirement brings the total to about 18 points (+17%). With a few heirlooms and the Strongroom, the third run reaches Cobalt well before the first one did. That's the Kittens feeling of being soft-capped until you've reset a couple of times. This all needs a sim pass once it's built.
 
+**Challenge runs (added 2026-12-01).** Open after your first retirement. From then on, Retire asks how the next run should go: a normal run, or one challenge. The Legacy tab lists them all, with which ones you've finished. The next run plays under that rule until you build its goal project, then plays as normal. Finishing one gives a small reward kept through every retirement; doing it again gives nothing more. You can give up a challenge at any time, with no reward. The run log notes when each one began and ended. Achievements: *The Hard Road* (finish one, 5,000 Leadership XP) and *Glutton for Punishment* (finish all ten, including the two ironman modes, 50,000).
+
+| Challenge | Rule | Goal | Reward, for good |
+|---|---|---|---|
+| The lone smith | No hirelings; no one asks for work, and a loyal hand doesn't stay | Stabilise the high pass | Your own work 3% faster |
+| Light pack | You and your hirelings carry 20 at most, with no carts (not even a good bag's Handcart); outposts can be built for the quests, but trips still go all the way home and the crews neither carry nor get paid | Stabilise the high pass | Trips 5% shorter |
+| No help from the past | Your Legacy bonus (speed, storage, XP, offline time) and heirlooms do nothing; Legacy still adds up | Build the island ferry | 5 Legacy, and the Legacy bonus 5% bigger |
+| Against the clock | A normal run | Build the island ferry by day 270 of the run (90 hours) | Skills learn 10% faster below level 20 |
+| The peaceful forge | No fighting | Build the ash road | Smithing and Crafting 3% faster |
+| A hard winter | A storm every day | Build the river bridge | Storms no longer slow your fishing |
+| Thin purses | Commissions and bounties pay half | Build the island ferry | Commissions pay 5% more |
+| Old ways only | No research, no area builds, and kept books do nothing | Stabilise the high pass | Research costs 25% fewer crowns |
+| **Ironman** | The lone smith and No help from the past together: no hirelings, no Legacy bonus, no heirlooms | Build the ash road | Every store holds 10% more |
+| **Hardcore ironman** | Everything in Ironman, and every store holds half as much, time away counts for 1 hour at most, and being knocked out in a fight ends the challenge (one life) | Build the ash road | Time away counts for an hour longer, and your own work 2% faster; it also counts as finishing Ironman |
+
 **Masteries (secret achievements).** Reaching 99 in a skill is a mastery, logged as "Mastery: Mining. Something about it is simply part of you now." It's kept through every retirement. That skill learns 10% faster in every later run, and each mastery adds 0.5% XP to every skill.
 
 **What's built (2026-11-28):**
@@ -1177,8 +1194,8 @@ A full first run makes the second about 25% faster to Titanium. An early retirem
 
 **Open questions:**
 - Is 4% × √points the right size? Decided 2026-12-01: 3.2%, so a first retirement gives +15 to 20%.
-- Should retiring before the Iron quest be allowed at all, for nothing?
-- Should the Strongroom also keep crowns, capped at, say, 1,000?
+- Should retiring before the Iron quest be allowed at all, for nothing? Decided (as built): a first retirement needs the island ferry; after that you can retire any time.
+- Should the Strongroom also keep crowns, capped at, say, 1,000? Not built: it keeps raw items, bars and parts only (see above).
 
 ## Simulation results and tuning notes
 

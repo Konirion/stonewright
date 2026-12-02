@@ -5,6 +5,7 @@ import { GameState } from './state';
 import { addXp, canAfford, hint, leadershipLevel, level, log, pay } from './engine';
 import { xpPerAction } from './formulas';
 import { noteMilestone } from './runlog';
+import { CHALLENGE_REWARD, challengeDone, challengeOn } from './challenges';
 
 const DAY_S = 1200;
 
@@ -207,6 +208,7 @@ export const RESEARCH: ResearchDef[] = [
 export const researched = (s: GameState, id: string): boolean => s.research.includes(id);
 export function researchLock(s: GameState, r: ResearchDef): string | null {
   if (researched(s, r.id)) return 'Done';
+  if (challengeOn(s, 'oldWays')) return 'No research on an old ways run';
   if (!stepDone(s, r.gate)) return `Needs ${r.gate.label}`;
   return null;
 }
@@ -214,16 +216,19 @@ export function doResearch(s: GameState, id: string): string | null {
   const r = RESEARCH.find((x) => x.id === id)!;
   const lock = researchLock(s, r);
   if (lock) return lock;
-  if (s.crowns < r.crowns || !canAfford(s, r.items)) return 'Not enough crowns or materials';
-  s.crowns -= r.crowns;
+  if (s.crowns < researchCrowns(s, r) || !canAfford(s, r.items)) return 'Not enough crowns or materials';
+  s.crowns -= researchCrowns(s, r);
   pay(s, r.items);
   s.research.push(id);
   addXp(s, 'construction', 10 * xpPerAction(1));
   log(s, `Studied ${r.name}. ${r.desc}`);
   return null;
 }
-/** The sum of one kind of research effect you've done. */
+/** A research book's price in crowns (Old ways only's reward: 25% fewer). */
+export const researchCrowns = (s: GameState, r: ResearchDef): number => Math.round(r.crowns * (challengeDone(s, 'oldWays') ? CHALLENGE_REWARD.researchCrowns : 1));
+/** The sum of one kind of research effect you've done. On an old ways run, books do nothing. */
 export function researchAmount(s: GameState, kind: ResearchEffect['kind'], skill?: SkillId): number {
+  if (challengeOn(s, 'oldWays')) return 0;
   let a = 0;
   for (const r of RESEARCH) {
     if (!researched(s, r.id) || r.effect.kind !== kind) continue;
@@ -278,6 +283,8 @@ export function rollMorning(s: GameState, r: () => number): void {
     if (first) hint(s, 'Before dawn, a ghost light drifts in off the river and settles on your anvil. You work faster with it there.');
     else if (!s.event) { s.event = { id: 'ghostLight', until: s.time + DAY_S }; hint(s, 'The ghost light is back on your anvil this morning.'); }
   }
+  // A hard winter (a challenge run): a storm every day.
+  if (challengeOn(s, 'winter') && !s.event) { s.event = { id: 'storm', until: s.time + DAY_S }; hint(s, EVENTS.find((e) => e.id === 'storm')!.msg); return; }
   if (s.event || r() >= EVENT_CHANCE) return;
   const pool = EVENTS.filter((x) => (x.id !== 'fog' || s.projects.includes('highPass')) && (x.id !== 'ashfall' || s.projects.includes('ashRoad')));
   let pick = r() * pool.reduce((a, e) => a + e.weight, 0);
@@ -290,7 +297,7 @@ export function rollMorning(s: GameState, r: () => number): void {
 /** Event and secret speed bonuses for a skill (the tinker, the storm, the ghost light). */
 export const eventSpeed = (s: GameState, skill: SkillId): number =>
   (eventOn(s, 'tinker') && (skill === 'mining' || skill === 'woodcutting') ? 0.1 : 0)
-  - (eventOn(s, 'storm') && skill === 'fishing' ? 0.15 : 0)
+  - (eventOn(s, 'storm') && skill === 'fishing' && !challengeDone(s, 'winter') ? 0.15 : 0) // A hard winter's reward: storms don't slow you
   + (s.secrets.includes('ghostLight') && skill === 'smithing' ? 0.02 : 0)
   + (eventOn(s, 'ghostLight') && skill === 'smithing' ? 0.1 : 0);
 
@@ -359,7 +366,7 @@ export const secretChance = (s: GameState, id: string, first: number, again: num
 // Diary boons are account-wide (small, and kept through retirement); research adds to them.
 /** Is this area's area build built? */
 export const areaBuilt = (s: GameState, area: number): boolean => { const p = areaBuild(area); return !!p && s.projects.includes(p.id); };
-export const areaTripMult = (s: GameState, area: number): number => 1 - researchAmount(s, 'trips') - (diaryDone(s, 1) ? 0.02 : 0) - (areaBuilt(s, area) ? AREA_BUILD_TRIP : 0) + (area === 7 && eventOn(s, 'ashfall') ? 0.1 : 0);
+export const areaTripMult = (s: GameState, area: number): number => 1 - researchAmount(s, 'trips') - (diaryDone(s, 1) ? 0.02 : 0) - (areaBuilt(s, area) ? AREA_BUILD_TRIP : 0) - (challengeDone(s, 'light') ? CHALLENGE_REWARD.lightTrips : 0) + (area === 7 && eventOn(s, 'ashfall') ? 0.1 : 0);
 /** The Ashen Steps diary's boon: every smelt is 2% faster. */
 export const diarySmeltMult = (s: GameState): number => (diaryDone(s, 7) ? 1.02 : 1);
 /** The Hollowcrown diary's boon: planks 2% bigger. The Emberfall diary's: Smithing XP 3% higher. */

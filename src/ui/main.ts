@@ -29,6 +29,7 @@ import { putIn } from '../core/funding';
 import { forgeName } from '../core/legacy';
 import { applyTheme, nextTheme } from './theme';
 import { runLogText } from '../core/runlog';
+import { giveUpChallenge } from '../core/town';
 applyTheme(); // before the first draw, so the page never flashes the wrong colours
 offlineCatchUp();
 autoEquip(state); // saves from before gear went on by itself
@@ -174,6 +175,7 @@ function act(a: string): void {
       break;
     }
     case 'keepbook': err = keepBook(state, x); break;
+    case 'giveup': if (confirm('Give up this challenge? The rest of the run plays as normal, with no reward.')) giveUpChallenge(state); break;
     case 'strongroom': err = buildStrongroom(state); break;
     case 'retire': {
       const p = retirePoints(state).total;

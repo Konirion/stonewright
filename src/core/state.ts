@@ -1,6 +1,7 @@
 import { STARTING_DISCOVERIES, migrateDiscoveries } from './explore';
 import { levelFromXp } from './formulas';
 import { BuffId, BuildingId, EnchantTarget, MetalDef, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId, RECIPES, SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
+import type { ChallengeId } from './challenges';
 
 export type Job =
   /** Gathering: walk out (half the round trip), gather until the pack is full, walk back and deposit. */
@@ -132,6 +133,8 @@ export interface GameState {
   time: number;
   /** The run log (runlog.ts): `time` when this run began (the calendar keeps turning through retirement), and its milestones. */
   runStart?: number;
+  /** A challenge run (challenges.ts): its rule is in force this run until its project is built or you give up. */
+  challenge?: ChallengeId;
   runLog?: RunEntry[];
   crowns: number;
   /** Sellable items you've made at least once; commissions only ask for these. */
@@ -231,6 +234,8 @@ export interface GameState {
     masterworkPaid?: boolean;
     /** Past runs' logs (runlog.ts), newest first. */
     runs?: { n: number; start?: number; t: number; off: number; lv: number; log: RunEntry[] }[];
+    /** Challenge runs (challenges.ts): the one picked for the next run, and every one ever finished. */
+    nextChallenge?: ChallengeId; challengesDone?: ChallengeId[];
   };
   /** This run's Strongroom level (needs the deed). */
   strongroom: number;

@@ -10,6 +10,8 @@ import { itemValueSeconds } from './town';
 import { DISCOVERIES, EXPLORE } from './explore';
 import { xpPerAction } from './formulas';
 import { RUNS_KEPT, finishedRun } from './runlog';
+import { CHALLENGE_REWARD, challengeDef, challengeDone, challengeOn } from './challenges';
+import { noteMilestone } from './runlog';
 
 // ---------- Legacy points ----------
 
@@ -32,11 +34,13 @@ export function retirePoints(s: GameState): { total: number; xp: number; ages: n
  */
 export const LEGACY_PER_ROOT = { speed: 0.032, storage: 0.02, xp: 0.01 };
 /** Held Legacy's action-speed bonus (the main one). */
-export const legacyBonus = (s: GameState): number => LEGACY_PER_ROOT.speed * Math.sqrt(s.legacy.held);
-export const legacyStorage = (s: GameState): number => LEGACY_PER_ROOT.storage * Math.sqrt(s.legacy.held);
-export const legacyXp = (s: GameState): number => LEGACY_PER_ROOT.xp * Math.sqrt(s.legacy.held);
+// No help from the past (a challenge run) switches them all off; finishing it makes them 5% bigger.
+const legacyOn = (s: GameState): number => (challengeOn(s, 'noLegacy') ? 0 : challengeDone(s, 'noLegacy') ? CHALLENGE_REWARD.legacyBonus : 1);
+export const legacyBonus = (s: GameState): number => LEGACY_PER_ROOT.speed * Math.sqrt(s.legacy.held) * legacyOn(s);
+export const legacyStorage = (s: GameState): number => LEGACY_PER_ROOT.storage * Math.sqrt(s.legacy.held) * legacyOn(s);
+export const legacyXp = (s: GameState): number => LEGACY_PER_ROOT.xp * Math.sqrt(s.legacy.held) * legacyOn(s);
 /** ...and adds 10 minutes of offline time per 10 points held. */
-export const legacyOffline = (s: GameState): number => Math.floor(s.legacy.held / 10) * 600;
+export const legacyOffline = (s: GameState): number => (challengeOn(s, 'noLegacy') ? 0 : Math.floor(s.legacy.held / 10) * 600);
 
 // ---------- Masteries: a skill at 99 ----------
 
@@ -95,10 +99,13 @@ export const masonsCut = (s: GameState): number => 0.2 * heirloomLevel(s, 'mason
 /** The forge's family name, once bought ("Ashgrove's Forge"), or null. */
 export const forgeName = (s: GameState): string | null => (hasHeirloom(s, 'name') && s.legacy.forgeName ? s.legacy.forgeName : null);
 /** An heirloom's level (0: not bought). Older saves kept a list of ids, which count as level 1. */
-export const heirloomLevel = (s: GameState, id: string): number => s.legacy.heirloomLevels?.[id] ?? (s.legacy.heirlooms.includes(id) ? 1 : 0);
+/** The heirloom level you own (for buying and showing). */
+export const ownedHeirloomLevel = (s: GameState, id: string): number => s.legacy.heirloomLevels?.[id] ?? (s.legacy.heirlooms.includes(id) ? 1 : 0);
+/** The heirloom level in effect this run: none on a No help from the past run. */
+export const heirloomLevel = (s: GameState, id: string): number => (challengeOn(s, 'noLegacy') ? 0 : ownedHeirloomLevel(s, id));
 export const hasHeirloom = (s: GameState, id: string): boolean => heirloomLevel(s, id) > 0;
 /** The price of the next level, or null if it's at the top. */
-export const heirloomNextCost = (s: GameState, id: string): number | null => HEIRLOOMS.find((h) => h.id === id)!.costs[heirloomLevel(s, id)] ?? null;
+export const heirloomNextCost = (s: GameState, id: string): number | null => HEIRLOOMS.find((h) => h.id === id)!.costs[ownedHeirloomLevel(s, id)] ?? null;
 /** A family plot, level 4: good soil, every plot gives 2 more at harvest (2026-12-01; was faster growth). */
 export const goodSoil = (s: GameState): number => (heirloomLevel(s, 'extraBed') >= 4 ? 2 : 0);
 
@@ -114,7 +121,7 @@ export const keepBookCost = (id: string): number => 2 * 3 ** ((RESEARCH_TIER[id]
 
 export function buyHeirloom(s: GameState, id: string): string | null {
   const h = HEIRLOOMS.find((x) => x.id === id)!;
-  const lv = heirloomLevel(s, id);
+  const lv = ownedHeirloomLevel(s, id);
   const cost = h.costs[lv];
   if (cost === undefined) return 'As good as it gets';
   if (s.legacy.held < cost) return `Needs ${cost} Legacy`;
@@ -219,6 +226,10 @@ export function retire(s: GameState, now = Date.now()): GameState {
   next.secrets = [...s.secrets];
   next.diaries = [...s.diaries];
   next.trophies = [...s.trophies];
+  // A challenge run picked for this run (challenges.ts): in force from the start, before heirlooms are handed out.
+  next.challenge = s.legacy.retirements > 0 ? s.legacy.nextChallenge : undefined; // only after a first retirement
+  next.legacy.nextChallenge = undefined;
+  if (next.challenge) noteMilestone(next, `Began ${challengeDef(next.challenge).name} (a challenge run)`);
   next.time = s.time; // the calendar keeps turning
   next.runStart = s.time; // ...and the run log's clock starts again
   next.wageDay = s.wageDay;
@@ -230,7 +241,7 @@ export function retire(s: GameState, now = Date.now()): GameState {
   // A good bag: a Satchel, Backpack or Pack Frame to start, and from level 4 a Handcart too.
   const bag = heirloomLevel(next, 'satchel');
   if (bag) next.packId = (['satchel', 'backpack', 'packFrame', 'packFrame'] as const)[bag - 1];
-  if (bag >= 4) { next.carts = 1; next.cartHolders = ['you']; }
+  if (bag >= 4 && !challengeOn(next, 'light')) { next.carts = 1; next.cartHolders = ['you']; }
   // The family map: start with the valley (and at level 2 the coast) explored, with the Agility that exploring gives.
   const map = heirloomLevel(next, 'familyMap');
   if (map) {
@@ -243,7 +254,7 @@ export function retire(s: GameState, now = Date.now()): GameState {
   next.crowns += [0, 500, 2000, 6000][heirloomLevel(next, 'inheritance')] ?? 6000;
   // A loyal hand: your best hireling (two at level 2) stays, level and all.
   const loyal = heirloomLevel(next, 'keepHireling');
-  if (loyal && s.hirelings.length) {
+  if (loyal && s.hirelings.length && !challengeOn(next, 'lone')) {
     const best = [...s.hirelings].sort((a, b) => (b.workHours ?? 0) - (a.workHours ?? 0)).slice(0, loyal);
     next.hirelings = best.map((b, i): Hireling => ({ id: i + 1, name: b.name, story: b.story, job: null, pack: {}, unpaid: false, workHours: b.workHours, jobHours: b.jobHours }));
     next.nextHirelingId = next.hirelings.length + 1;

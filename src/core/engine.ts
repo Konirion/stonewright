@@ -17,6 +17,7 @@ import { cellarsBonus, goodSoil, checkMastery, heirloomLevel, yardBase, legacyBo
 import { areaTo, eatRation, expedition, exploreLock, exploreSeconds, finishStretch } from './explore';
 import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
 import { SECRET_EFFECT, hasSecret, secretSeen, areaBuilt, areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
+import { CHALLENGE_REWARD, HARDCORE, LIGHT_PACK_CARRY, challengeDone, challengeOn } from './challenges';
 
 const LOG_MAX = 60;
 
@@ -39,7 +40,8 @@ export const level = (s: GameState, skill: SkillId): number => levelFromXp(s.xp[
 
 export function addXp(s: GameState, skill: SkillId, amount: number): void {
   const before = level(s, skill);
-  s.xp[skill] += amount * (1 + buffEffect(s, 'learning')) * earlyXpBoost(before) * diaryXpMult(s) * masteryXpMult(s, skill) * (1 + legacyXp(s));
+  s.xp[skill] += amount * (1 + buffEffect(s, 'learning')) * earlyXpBoost(before) * diaryXpMult(s) * masteryXpMult(s, skill) * (1 + legacyXp(s))
+    * (before < 20 && challengeDone(s, 'clock') ? CHALLENGE_REWARD.earlyXp : 1); // Against the clock's reward
   checkMastery(s, skill);
   const after = level(s, skill);
   if (after > before) log(s, `${skill[0].toUpperCase()}${skill.slice(1)} level ${after}!`);
@@ -60,11 +62,12 @@ export function pay(s: GameState, cost: Cost): void {
 
 export const itemCap = (s: GameState, item: ItemId): number | null => {
   const pool = ITEMS[item].pool;
-  return pool ? Math.floor((storageCap(s.storehouse[pool]) + yardBase(s)) * (1 + researchAmount(s, 'storage') + legacyStorage(s) + cellarsBonus(s))) : null;
+  return pool ? Math.floor((storageCap(s.storehouse[pool]) + yardBase(s)) * (1 + researchAmount(s, 'storage') + legacyStorage(s) + cellarsBonus(s) + (challengeDone(s, 'ironman') ? CHALLENGE_REWARD.ironmanStorage : 0))
+    * (challengeOn(s, 'hardcore') ? HARDCORE.storage : 1)) : null; // Hardcore ironman: half; Ironman's reward: 10% more
 };
 
-export const packCapacity = (s: GameState): number =>
-  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0, hasOxcart(s, 'you') ? OXCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (Math.min(99, strengthLevel(s)) - 1) + STRAP_CARRY * s.straps + researchAmount(s, 'carry')));
+export const packCapacity = (s: GameState): number => Math.min(challengeOn(s, 'light') ? LIGHT_PACK_CARRY : Infinity, // Light pack (a challenge run)
+  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0, hasOxcart(s, 'you') ? OXCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (Math.min(99, strengthLevel(s)) - 1) + STRAP_CARRY * s.straps + researchAmount(s, 'carry'))));
 
 /** Strength: +0.5% pack capacity per level (Attributes). */
 export const STRENGTH_CARRY = 0.5 / 98; // +50% carry at level 99 exactly (changed 2026-11-30 from 0.5%, which gave +49%)
@@ -179,7 +182,9 @@ export const gatherYield = (s: GameState, n: NodeDef): number =>
 export function speedFor(s: GameState, skill: SkillId): number {
   const bench = (WORKBENCH_SKILLS as readonly string[]).includes(skill) ? workbenchSpeed(s.workbench[skill as WorkbenchSkill]) : 1;
   // Journal: research, the season and today's event each add a little (all small and additive).
-  return bench * (1 + researchAmount(s, 'speed', skill) + seasonSpeed(s, skill) + eventSpeed(s, skill)) * (1 + legacyBonus(s));
+  // Challenge rewards: the lone smith (all your work) and the peaceful forge (Smithing and Crafting).
+  const won = (challengeDone(s, 'lone') ? CHALLENGE_REWARD.loneSpeed : 0) + (challengeDone(s, 'hardcore') ? CHALLENGE_REWARD.hardcoreSpeed : 0) + (challengeDone(s, 'peaceful') && (skill === 'smithing' || skill === 'crafting') ? CHALLENGE_REWARD.craftSpeed : 0);
+  return bench * (1 + researchAmount(s, 'speed', skill) + seasonSpeed(s, skill) + eventSpeed(s, skill) + won) * (1 + legacyBonus(s));
 }
 
 // ---------- Station recipes (smelt, forge, saw, charcoal) ----------
@@ -254,7 +259,7 @@ export interface WorkerRules { name: string | null; carry: number; player: boole
 export const HIRELING_CARRY = 20;
 /** Workshop: each level is +0.25% (hireling speed, carry), or +0.25 points of rate for Mentors. */
 export const WORKSHOP_STEP = 0.0025;
-export const hirelingCarry = (s: GameState): number => Math.floor(HIRELING_CARRY * (1 + WORKSHOP_STEP * s.workshop.harness));
+export const hirelingCarry = (s: GameState): number => (challengeOn(s, 'light') ? LIGHT_PACK_CARRY : Math.floor(HIRELING_CARRY * (1 + WORKSHOP_STEP * s.workshop.harness)));
 const playerRules = (s: GameState): WorkerRules => ({ name: null, carry: packCapacity(s), player: true, tripMult: vehicleTripMult(s, 'you') });
 /** Who has an Ox cart (it's used instead of a Handcart). */
 export const hasOxcart = (s: GameState, holder: 'you' | number): boolean => s.oxHolders.includes(holder);
@@ -287,7 +292,7 @@ const hirelingRules = (s: GameState, i: number, quiet = false): WorkerRules => {
   const ox = hasOxcart(s, h.id);
   return {
     name: h.name, player: false, quiet, id: h.id,
-    carry: ox || cart ? Math.floor((ox ? OXCART.carry : HANDCART.carry) * (1 + WORKSHOP_STEP * s.workshop.harness)) : hirelingCarry(s),
+    carry: (ox || cart) && !challengeOn(s, 'light') ? Math.floor((ox ? OXCART.carry : HANDCART.carry) * (1 + WORKSHOP_STEP * s.workshop.harness)) : hirelingCarry(s),
     tripMult: vehicleTripMult(s, h.id),
   };
 };
@@ -1374,6 +1379,7 @@ export function wearRing(s: GameState, id: RingId | null): void {
 // ---------- Vehicles ----------
 
 export function cartLock(s: GameState): string | null {
+  if (challengeOn(s, 'light')) return 'No carts on a light pack run';
   if (!s.buildings.sawpit) return 'Needs the Sawpit';
   if (level(s, 'construction') < HANDCART.construction) return `Needs Construction ${HANDCART.construction}`;
   return null;
@@ -1385,6 +1391,7 @@ export function nextCartHolder(s: GameState): 'you' | number | null {
 }
 
 export function oxcartLock(s: GameState): string | null {
+  if (challengeOn(s, 'light')) return 'No carts on a light pack run';
   if (!s.buildings.sawpit) return 'Needs the Sawpit';
   if (level(s, 'construction') < OXCART.construction) return `Needs Construction ${OXCART.construction}`;
   return null;

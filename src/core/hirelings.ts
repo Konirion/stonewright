@@ -4,6 +4,7 @@ import { addLeadership, chainLock, hint, cookLock, fedBonusFor, have, hirelingRa
 import { GameState, Hireling, Job } from './state';
 import { hasHeirloom, heirloomLevel } from './legacy';
 import { SECRETS } from './journal';
+import { CHALLENGES, challengeOn } from './challenges';
 
 // ---------- Achievements ----------
 
@@ -44,6 +45,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   // The four town buildings (fixed 2026-12-01: it used to count any four projects, age projects and area builds too).
   { id: 'townBuilder', name: 'Town Builder', desc: "Build the foreman's office, the Trophy hall, the Market hall and the Bunkhouse", xp: 2000,
     progress: (s) => [(['foreman', 'trophyHall', 'marketHall', 'bunkhouse'] as const).filter((p) => s.projects.includes(p)).length, 4] },
+  // Challenge runs (2026-12-01): finish one, then all of them.
+  { id: 'hardRoad', name: 'The Hard Road', desc: 'Finish a challenge run', xp: 5000, progress: (s) => [Math.min(1, s.legacy.challengesDone?.length ?? 0), 1] },
+  { id: 'allChallenges', name: 'Glutton for Punishment', desc: 'Finish every challenge run', xp: 50000, progress: (s) => [s.legacy.challengesDone?.length ?? 0, CHALLENGES.length] },
   // Every secret in the game (2026-12-01). It shows once you've found your first.
   { id: 'allSecrets', name: 'Keeper of Secrets', desc: 'Find every secret', xp: 20000, progress: (s) => [s.secrets.filter((x) => x in SECRETS).length, Object.keys(SECRETS).length] },
   { id: 'yearOne', name: 'Year One', desc: 'Reach Year 2 on the calendar', xp: 500, progress: (s) => [Math.floor(s.time / (1200 * 365)), 1] },
@@ -122,6 +126,7 @@ function rand(s: GameState, salt: number): number {
 /** Post an applicant at the Inn when the next slot's gates (not the fee) are all met. */
 export function checkApplicant(s: GameState, refreshIdx: number): void {
   const i = s.hirelings.length;
+  if (challengeOn(s, 'lone')) return; // the lone smith: no one comes asking
   if (s.applicant || refreshIdx < s.applicantWait || !slotOpen(s, i)) return;
   const salt = s.nextHirelingId * 97 + refreshIdx;
   const taken = new Set(s.hirelings.map((h) => h.name));
@@ -142,6 +147,7 @@ export function remindApplicant(s: GameState): void {
 }
 
 export function hireLock(s: GameState): string | null {
+  if (challengeOn(s, 'lone')) return 'No hirelings on a lone smith run';
   if (!s.applicant) return 'No one is asking for work';
   if (!slotOpen(s, s.applicant.slot)) return 'The slot is no longer open';
   const fee = hireFee(s);

@@ -4,7 +4,7 @@ import { METALS, NODES, SKILLS } from '../core/data';
 import { canAfford, nodeLock } from '../core/engine';
 import { ACHIEVEMENTS } from '../core/hirelings';
 import { DIARIES, QUESTS, RESEARCH, SECRETS, nextSecretLead, Step, currentQuest, diaryDone, questDone, researchLock, researched, stepDone } from '../core/journal';
-import { HEIRLOOMS, LEGACY_PER_ROOT, heirloomLevel, heirloomNextCost, keepBookCost, legacyBonus, legacyStorage, legacyXp, retireLock, retirePoints } from '../core/legacy';
+import { HEIRLOOMS, LEGACY_PER_ROOT, ownedHeirloomLevel, heirloomNextCost, keepBookCost, legacyBonus, legacyStorage, legacyXp, retireLock, retirePoints } from '../core/legacy';
 import { btn, costHtml, fmt, section } from './helpers';
 import { achievementShown, isNew, nc, ndot, newKeys, nt } from './reveals';
 import { renderLog } from './tab-store';
@@ -13,6 +13,13 @@ import { state, ui } from './store';
 import { renderSettings } from './settings';
 import { bestiaryKnown, renderBestiary } from './bestiary';
 import { renderRunLog, runLogKnown } from './runlog-tab';
+import { CHALLENGES, challengeDef } from '../core/challenges';
+import { daysIn, runSeconds } from '../core/runlog';
+import { choice } from './choice';
+import { retire } from '../core/legacy';
+import { saveLocal } from '../core/state';
+import { setBanner, setState } from './store';
+import type { ChallengeId } from '../core/challenges';
 export const stepRow = (st: Step): string => {
   const [cur, goal] = st.progress(state);
   const done = cur >= goal;
@@ -92,7 +99,7 @@ export function renderLegacy(): string {
   const after = LEGACY_PER_ROOT.speed * Math.sqrt(L.held + pts.total); // the speed bonus after retiring
   const heir = HEIRLOOMS.map((h) => {
     // A ladder: what you have now, what the next level gives, and its price.
-    const lv = heirloomLevel(state, h.id);
+    const lv = ownedHeirloomLevel(state, h.id);
     const next = heirloomNextCost(state, h.id);
     const steps = h.costs.length > 1 ? ` <span class="meta">· level ${lv} of ${h.costs.length}</span>` : '';
     const now = lv ? `<div class="meta good">${h.levels[lv - 1]}</div>` : '';
@@ -106,12 +113,47 @@ export function renderLegacy(): string {
   const mast = L.masteries.length ? `<div class="meta good">Mastered: ${L.masteries.map((k) => SKILLS.find((x) => x.id === k)!.name).join(', ')}.</div>` : '';
   const retireRow = `<div class="row"><div><div class="name">${gi('candle')} Retire</div>
       <div class="meta">Hand the forge to an apprentice and start again. Skills, items, buildings, hirelings and town reset; diaries, secrets, achievements, masteries and Legacy stay.</div>
-      <div class="meta">Retiring now earns <strong>${pts.total} Legacy</strong> (${pts.xp} for XP, ${pts.ages} for ages, ${pts.diaries} for diaries, ${pts.achievements} for achievements). Your speed bonus would go to ${pct(after)}.</div>
-      ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn('retire', 'Retire…', { disabled: !!lock })}</div>`;
+      <div class="meta">Retiring now earns <strong>${pts.total} Legacy</strong> (${pts.xp} for XP, ${pts.ages} for ages, ${pts.diaries} for diaries, ${pts.achievements} for achievements). Your speed bonus would go to ${pct(after)}.${L.retirements > 0 ? ' Choose a normal run or a challenge when you retire.' : ' Challenge runs open after your first retirement.'}</div>
+      ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${!lock && L.retirements > 0 ? retireChoice() : btn('retire', 'Retire…', { disabled: !!lock })}</div>`;
   const smiths = L.oldSmiths ? '<div class="meta good">Legacy of the Old Smiths: smelting 5% faster and Smithing XP 5% higher, in every run.</div>' : '';
   return `${smiths}<div class="board-head"><span>${gi('candle')} ${L.held} Legacy held · ${pct(legacyBonus(state))} speed, ${pct(legacyStorage(state))} storage, ${pct(legacyXp(state))} XP</span><span class="meta">${L.retirements} retirement${L.retirements === 1 ? '' : 's'}</span></div>
     <p class="hint">Points you hold make every run faster. Spending them buys a better start, but lowers the bonus.</p>${mast}${kept}
-    ${retireRow}${section('heirlooms', 'Heirlooms', heir + books, false)}`;
+    ${challengeNow()}${retireRow}${L.retirements > 0 ? section('challenges', 'Challenge runs', challengeRows(), false) : ''}${section('heirlooms', 'Heirlooms', heir + books, false)}`;
+}
+
+/** This run's challenge, if any: its rule, its goal and how to give up (2026-12-01). */
+function challengeNow(): string {
+  if (!state.challenge) return '';
+  const c = challengeDef(state.challenge);
+  const left = c.byDay ? ` · day ${daysIn(runSeconds(state)) + 1} of ${c.byDay}` : '';
+  return `<div class="row active"><div><div class="name">${gi('combat')} This run: ${c.name}</div>
+    <div class="meta">${c.rule}</div><div class="meta">Goal: ${c.goalName}${left}. Reward: ${c.reward}</div></div>${btn('giveup', 'Give up')}</div>`;
+}
+
+/** Every challenge: its rule, goal and reward, and which ones you've finished. You pick one when you retire. */
+function challengeRows(): string {
+  const L = state.legacy;
+  return '<p class="hint">When you retire you can choose a challenge for the next run. It plays under that rule until you build its goal, and the reward stays with you for good.</p>'
+    + CHALLENGES.map((c) => {
+      const done = L.challengesDone?.includes(c.id);
+      return `<div class="row${done ? ' done' : ''}"><div><div class="name">${c.name}${done ? ' <span class="good">· done</span>' : ''}</div>
+        <div class="meta">${c.rule}</div><div class="meta">Goal: ${c.goalName}. Reward: ${c.reward}</div></div></div>`;
+    }).join('');
+}
+
+/** Retire (after a first retirement): choose how the next run goes, then confirm. */
+function retireChoice(): string {
+  const pts = retirePoints(state).total;
+  const opts = [{ value: '', label: 'A normal run', note: 'No extra rules.' },
+    ...CHALLENGES.map((c) => ({ value: c.id, label: c.name, note: `${c.rule} Goal: ${c.goalName}.${state.legacy.challengesDone?.includes(c.id) ? ' (Done before.)' : ''}` }))];
+  return choice('retirerun', 'Retire: how should the next run go?', '__none', opts, (v) => {
+    const c = v ? challengeDef(v as ChallengeId) : null;
+    if (!confirm(`Retire and start a new run${c ? ` as ${c.name}` : ''}? You keep ${pts} new Legacy, your diaries, secrets, achievements and masteries. Everything else starts over.`)) return;
+    state.legacy.nextChallenge = c?.id;
+    setState(retire(state));
+    setBanner('');
+    saveLocal(state);
+  }, 'Retire…');
 }
 
 /** Achievement groups (2026-12-01), in the order they show. Anything not listed goes under Work. */
@@ -121,6 +163,7 @@ const ACH_GROUPS: [string, (id: string) => boolean][] = [
   ['Town and trade', (id) => ['firstDeal', 'regularSupplier', 'trustedName', 'builder', 'townBuilder', 'collector', 'yearOne'].includes(id)],
   ['Crew', (id) => ['employer', 'fullHouse'].includes(id)],
   ['Secrets', (id) => id === 'allSecrets'],
+  ['Challenges', (id) => id === 'hardRoad' || id === 'allChallenges'],
   ['Work', () => true],
 ];
 
