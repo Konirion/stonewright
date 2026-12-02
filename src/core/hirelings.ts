@@ -273,6 +273,7 @@ export const VARIETY_BONUS = 0.02;
 /** Pay every hireling's wage for one day, each morning: each eats one of your dishes if there is one. */
 export function payWages(s: GameState): void {
   let hungry = 0;
+  const sameDish: string[] = []; // who ate the same dish again: one line for all of them (2026-12-02)
   for (const h of s.hirelings) {
     // A dish lasts MEAL_DAYS days: between meals the hireling stays fed on the last one.
     const tier = wageTier(h);
@@ -297,7 +298,7 @@ export function payWages(s: GameState): void {
       h.fedDays = meal ? MEAL_DAYS - 1 : 0;
       if (meal && !wasFed) hint(s, `${h.name} works harder after a proper meal.`);
       if (varied) hint(s, `${h.name} is excited to eat ${ITEMS[meal!].name.toLowerCase()} for a change.`);
-      if (meal && h.lastMeal === meal) hint(s, `${h.name} sighs at the same dish again.`);
+      if (meal && h.lastMeal === meal) sameDish.push(h.name.split(' ')[0]);
       if (meal) h.lastMeal = meal;
       if (!meal && s.buildings.kitchen) hint(s, `${h.name} ate at the Inn and grumbles about the prices.`);
       if (meal) {
@@ -314,6 +315,13 @@ export function payWages(s: GameState): void {
       h.unpaid = true;
       log(s, `${h.name} refuses to pick up a tool until they're paid.`);
     }
+  }
+  // The same dish again: one line for the whole crew, and at most every third day, so it doesn't fill the log.
+  const day = Math.floor(s.time / 1200);
+  if (sameDish.length && day - (s.tally.sameDishDay ?? -99) >= 3) {
+    s.tally.sameDishDay = day;
+    const who = sameDish.length === 1 ? sameDish[0] : `${sameDish.slice(0, -1).join(', ')} and ${sameDish[sameDish.length - 1]}`;
+    hint(s, `${who} ${sameDish.length === 1 ? 'is' : 'are'} tired of the same dish. A different one each time makes them work a little harder.`);
   }
 }
 

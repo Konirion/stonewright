@@ -336,10 +336,17 @@ export function renderExplore(): string {
     const lock = exploreLock(state, a);
     const forage = foraging(state, a);
     const food = foods().reduce((n, f) => n + Math.floor(have(state, f)), 0);
-    const trek = expedition(state, a) ? `<div class="meta">Outside the valley: each stretch eats one piece of food, the plainest first. You have ${fmt(food)}.</div>` : '';
-    const found = DISCOVERIES[a].filter((d) => discovered(state, d.id)).map((d) => d.label).join(', ');
-    return `<div class="row${active === a ? ' active' : ''}${nc(`area:${a}`)}"><div><div class="name">${gi('compass')} ${areaName(a)}${nt(`area:${a}`)}${f === t ? ' <span class="meta">· fully explored</span>' : !forage && !lock ? ' <span class="meta">· more to find</span>' : ''}</div>
-      ${found ? `<div class="meta">Found ${found}.</div>` : ''}${trek}${forage ? `<div class="meta">Nothing new to find here yet. Foraging turns up ${a === 1 ? 'wild berries (food you can eat raw) and ' : ''}a little of what's lying about.</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    // Slim rows (2026-12-02): what you've found as icons (names in the tooltips), and the rest in the row's tooltip.
+    const trek = expedition(state, a) ? ` · 1 food a stretch, ${fmt(food)} left` : '';
+    const icons = DISCOVERIES[a].filter((d) => discovered(state, d.id)).map((d) => {
+      const n = NODES.find((x) => x.id === d.id);
+      const icon = n ? ic(n.item) : d.id.startsWith('enemy:') ? gi('combat') : gi('compass');
+      return `<span class="amt" title="${d.label[0].toUpperCase()}${d.label.slice(1)}">${icon}</span>`;
+    }).join('');
+    const status = f === t ? 'fully explored' : forage ? 'nothing new yet' : lock ? '' : `${f} of ${t} found`;
+    const tip = forage ? `Nothing new to find here yet. Foraging turns up ${a === 1 ? 'wild berries (food you can eat raw) and ' : ''}a little of what's lying about.` : expedition(state, a) ? 'Outside the valley, each stretch eats one piece of food, the plainest first.' : '';
+    return `<div class="row slim${active === a ? ' active' : ''}${nc(`area:${a}`)}" title="${tip}"><div><div class="name">${gi('compass')} ${areaName(a)}${nt(`area:${a}`)}${status ? ` <span class="meta">· ${status}</span>` : ''}</div>
+      <div class="meta explore-found">${icons}${trek ? `<span>${trek.replace(/^ · /, '')}</span>` : ''}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active === a ? `<span class="meta">${forage ? 'Foraging' : 'Exploring'}</span>` : lock ? '' : btn(`explore:${a}`, forage ? 'Forage' : 'Explore', { primary: !forage })}</div>`;
   }).join('');
   return `<div class="rows">${rows}</div>`;

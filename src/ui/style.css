@@ -801,3 +801,7 @@ button.row.secret-row .caret { color: var(--muted); font-size: 20px; }
 .tip .gi { width: 20px; height: 20px; }
 .tip p { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink); }
 .tip button { min-height: 32px; padding: 4px 10px; }
+
+/* Explore (tab-work.ts renderExplore, 2026-12-02): what you've found in an area, as a line of icons. */
+.explore-found { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; }
+.explore-found .gi { width: 18px; height: 18px; }

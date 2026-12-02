@@ -386,7 +386,7 @@ export function buildProject(s: GameState, id: ProjectId): string | null {
   pay(s, need.items);
   clearFund(s, projectKey(id));
   s.projects.push(id);
-  noteMilestone(s, `Built ${p.name.replace(/^The /, 'the ')}`);
+  noteMilestone(s, `Built ${projectRef(p)}`); // "Built the river bridge", the same wording as the rest of the game
   checkChallenge(s, id);
   // Town projects are the biggest builds: 50 actions' Construction XP at the project's level.
   addXp(s, 'construction', 50 * xpPerAction(rungForLevel(p.construction)));

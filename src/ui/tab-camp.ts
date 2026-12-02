@@ -118,7 +118,7 @@ export function renderConstruction(): string {
     .map((x) => `<div class="built-item" title="${x.desc}"><span class="good" aria-hidden="true">✓</span>${x.name}</div>`).join('')}</div>` : '';
   const pages: [string, string, string][] = [
     ['build', 'Build', `${b ? `<div class="section-label">To build</div>${b}` : teaser || '<p class="hint">Nothing new to build yet.</p>'}${builtList}`],
-    ['storage', 'Storage', storehouse],
+    ['storage', 'Storage', storehouse ? `<div class="section-label">Storehouse capacity</div>${storehouse}` : ''],
     ['benches', 'Benches', `${nBench ? `<div class="section-label">Skill camps</div>${benchRows}` : ''}${renderWorkshop()}`],
     ['tools', 'Tools', `${renderTools()}${vehicles}`],
   ];
