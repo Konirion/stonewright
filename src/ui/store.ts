@@ -39,6 +39,8 @@ export const ui = {
   choice: null as string | null,
   /** The What now? sheet is open. */
   help: false,
+  /** A secret's sheet is open (secret-sheet.ts). */
+  secret: null as string | null,
   /** The Active effects sheet (buffs, ring, town event) is open. */
   effects: false,
 };

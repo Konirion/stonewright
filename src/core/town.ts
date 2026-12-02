@@ -12,6 +12,7 @@ import { areaLoot, enemyByArea, fightLock, hitChance, maxHit, RESPAWN, SWING } f
 import { ENEMIES } from './data';
 import { areaName } from './explore';
 import { clearFund, projectKey, savingFor, stillNeeded } from './funding';
+import { noteMilestone } from './runlog';
 
 // ---------- Calendar ----------
 
@@ -376,6 +377,7 @@ export function buildProject(s: GameState, id: ProjectId): string | null {
   pay(s, need.items);
   clearFund(s, projectKey(id));
   s.projects.push(id);
+  noteMilestone(s, `Built ${p.name.replace(/^The /, 'the ')}`);
   // Town projects are the biggest builds: 50 actions' Construction XP at the project's level.
   addXp(s, 'construction', 50 * xpPerAction(rungForLevel(p.construction)));
   log(s, `The town finished ${projectRef(p)}. ${p.desc}`);
@@ -498,6 +500,7 @@ export function advance(s: GameState, dt: number): void {
 export function catchUp(s: GameState, now: number): number {
   const elapsed = Math.max(0, (now - s.lastTick) / 1000);
   const sim = Math.min(elapsed, offlineLimit(s));
+  s.stats.offlineS = (s.stats.offlineS ?? 0) + sim; // the run log's time away
   advance(s, sim);
   // Farming: crops keep growing on the clock past the offline limit, then wait, never spoiling.
   s.farmTime += elapsed - sim;

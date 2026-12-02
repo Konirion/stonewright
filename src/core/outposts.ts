@@ -8,6 +8,7 @@ import { diaryDone, tally } from './journal';
 import { rungForLevel, xpPerAction } from './formulas';
 import { GameState } from './state';
 import { clearFund, outpostKey, stillNeeded } from './funding';
+import { noteMilestone } from './runlog';
 
 export interface OutpostDef {
   area: number; name: string; desc: string;
@@ -160,6 +161,7 @@ export function buildOutpost(s: GameState, area: number): string | null {
   pay(s, need.items);
   clearFund(s, outpostKey(area));
   s.outposts = { ...s.outposts, [area]: { stock: {} } };
+  noteMilestone(s, `Built the ${o.name}`);
   addXp(s, 'construction', 50 * xpPerAction(rungForLevel(o.construction)));
   log(s, `The ${o.name} is built. Your trips there end at the outpost, and a crew carries the stock home.`);
   return null;

@@ -3,7 +3,7 @@ import { gi } from './icons';
 import { METALS, NODES, SKILLS } from '../core/data';
 import { canAfford, nodeLock } from '../core/engine';
 import { ACHIEVEMENTS } from '../core/hirelings';
-import { DIARIES, QUESTS, RESEARCH, SECRETS, Step, currentQuest, diaryDone, questDone, researchLock, researched, stepDone } from '../core/journal';
+import { DIARIES, QUESTS, RESEARCH, SECRETS, nextSecretLead, Step, currentQuest, diaryDone, questDone, researchLock, researched, stepDone } from '../core/journal';
 import { HEIRLOOMS, LEGACY_PER_ROOT, heirloomLevel, heirloomNextCost, keepBookCost, legacyBonus, legacyStorage, legacyXp, retireLock, retirePoints } from '../core/legacy';
 import { btn, costHtml, fmt, section } from './helpers';
 import { achievementShown, isNew, nc, ndot, newKeys, nt } from './reveals';
@@ -12,6 +12,7 @@ import { renderLog } from './tab-store';
 import { state, ui } from './store';
 import { renderSettings } from './settings';
 import { bestiaryKnown, renderBestiary } from './bestiary';
+import { renderRunLog, runLogKnown } from './runlog-tab';
 export const stepRow = (st: Step): string => {
   const [cur, goal] = st.progress(state);
   const done = cur >= goal;
@@ -44,17 +45,23 @@ export function renderJournal(): string {
       <div class="cost"><span class="${state.crowns < r.crowns ? 'short' : ''}">${fmt(r.crowns)} crowns</span>, ${costHtml(r.items)}</div></div>${btn(`study:${r.id}`, 'Study', { disabled: !ok, primary: ok })}</div>`;
   }).join('') + (locked.length ? `<div class="row unknown"><div><div class="name">${gi('unknown')} More to learn</div><div class="lock">Next: ${locked[0].gate.label}</div></div></div>` : '')
     + (studied.length ? section('studied', `Studied (${studied.length})`, studied.map((r) => `<div class="row done"><div><div class="name">${gi('book')} ${r.name}</div><div class="meta">${r.desc}</div></div></div>`).join(''), false) : '');
-  const secrets = state.secrets.length
-    ? `<div class="section-label">Secrets (${state.secrets.length} found)</div>${state.secrets.map((id) => `<div class="row done"><div><div class="name">${gi('sparkle')} ${SECRETS[id].name}${(state.tally[`secret:${id}`] ?? 1) > 1 ? ` <span class="meta">· seen ${fmt(state.tally[`secret:${id}`]!)} times</span>` : ''}</div><div class="meta">${SECRETS[id].text}</div></div></div>`).join('')}`
-    : '';
+  // Secrets (their own tab since 2026-12-01): what you've found, in the order you found it. How many there are in
+  // all is never shown.
+  const secrets = `<div class="board-head"><span>${gi('sparkle')} ${state.secrets.length} secret${state.secrets.length === 1 ? '' : 's'} found</span></div>
+    <p class="hint">Rare things seen in certain places at certain times. Each one stays with you through every retirement.</p>`
+    + state.secrets.filter((id) => SECRETS[id]).map((id) => `<button class="row done secret-row" data-act="secret:${id}" aria-haspopup="dialog"><div><div class="name">${gi('sparkle')} ${SECRETS[id].name}${(state.tally[`secret:${id}`] ?? 1) > 1 ? ` <span class="meta">· seen ${fmt(state.tally[`secret:${id}`]!)} times</span>` : ''}</div><div class="meta">${SECRETS[id].text}</div></div><span class="caret" aria-hidden="true">›</span></button>`).join('')
+    // A lead to the next secret in reach (2026-12-01), once you've found at least one (this tab only exists then).
+    + (nextSecretLead(state) ? `<div class="row unknown"><div><div class="name">${gi('unknown')} A lead</div><div class="meta">${nextSecretLead(state)}</div></div></div>` : '');
   // One section at a time, each on its own tab. On phones the log is a tab too (on wider screens it has its own panel).
   const phone = window.matchMedia('(max-width: 640px)').matches;
   const newOf = (prefix: string) => [...newKeys.keys()].some((k) => k.startsWith(prefix) && isNew(k));
   const tabs: [string, string, boolean][] = [['quest', 'Quest', false], ['diaries', 'Diaries', false]];
   if (open.length || studied.length) tabs.push(['research', 'Research', newOf('study:')]);
   if (retirementKnown()) tabs.push(['legacy', 'Legacy', false]);
-  if (ACHIEVEMENTS.some(achievementShown) || state.secrets.length) tabs.push(['achievements', 'Achievements', newOf('ach:')]);
+  if (ACHIEVEMENTS.some(achievementShown)) tabs.push(['achievements', 'Achievements', newOf('ach:')]);
+  if (state.secrets.length) tabs.push(['secrets', 'Secrets', false]);
   if (bestiaryKnown()) tabs.push(['bestiary', 'Bestiary', false]);
+  if (runLogKnown()) tabs.push(['runlog', 'Run log', false]);
   if (phone) tabs.push(['log', 'Log', false]);
   tabs.push(['settings', 'Settings', false]); // the gear menu's old contents
   const t = tabs.some(([id]) => id === ui.journalTab) ? ui.journalTab : 'quest';
@@ -62,10 +69,12 @@ export function renderJournal(): string {
   const body = t === 'diaries' ? diaries
     : t === 'research' ? research
     : t === 'legacy' ? renderLegacy()
-    : t === 'achievements' ? `${ACHIEVEMENTS.some(achievementShown) ? `<div class="section-label">Achievements (${state.achievements.length} done)</div>${renderAchievements()}` : ''}${secrets}`
+    : t === 'achievements' ? `<div class="section-label">Achievements (${state.achievements.length} done)</div>${renderAchievements()}`
+    : t === 'secrets' ? secrets
     : t === 'log' ? `<div class="journal-log">${renderLog().replace('<h2>Log</h2>', '')}</div>`
     : t === 'settings' ? renderSettings()
     : t === 'bestiary' ? renderBestiary()
+    : t === 'runlog' ? renderRunLog()
     : `${quest}${done}`;
   return `${strip}<div class="rows">${body}</div>`;
 }
@@ -111,20 +120,21 @@ const ACH_GROUPS: [string, (id: string) => boolean][] = [
   ['Skills', (id) => ['apprentice', 'journeyman', 'master'].includes(id)],
   ['Town and trade', (id) => ['firstDeal', 'regularSupplier', 'trustedName', 'builder', 'townBuilder', 'collector', 'yearOne'].includes(id)],
   ['Crew', (id) => ['employer', 'fullHouse'].includes(id)],
+  ['Secrets', (id) => id === 'allSecrets'],
   ['Work', () => true],
 ];
 
 export function renderAchievements(): string {
   const shown = ACHIEVEMENTS.filter(achievementShown);
   const isDone = (id: string) => state.achievements.includes(id);
-  const frac = (a: (typeof ACHIEVEMENTS)[number]) => { const [cur, goal] = a.progress(state); return Math.min(1, cur / goal); };
+  const frac = (a: (typeof ACHIEVEMENTS)[number]) => { if (a.id === 'allSecrets') return 0; const [cur, goal] = a.progress(state); return Math.min(1, cur / goal); };
   const row = (a: (typeof ACHIEVEMENTS)[number]) => {
     const done = isDone(a.id);
     const [cur, goal] = a.progress(state);
     const pct = Math.min(100, (cur / goal) * 100);
     return `<div class="row${done ? ' done slim' : ''}${nc(`ach:${a.id}`)}"><div><div class="name">${done ? gi('trophy') : '·'} ${a.name}${nt(`ach:${a.id}`)}</div>
       <div class="meta">${a.desc}</div>
-      ${done ? '' : `<div class="bar ach"><i style="width:${pct}%"></i></div><div class="meta">${fmt(Math.min(cur, goal))} / ${fmt(goal)}</div>`}</div>
+      ${done || a.id === 'allSecrets' ? '' : `<div class="bar ach"><i style="width:${pct}%"></i></div><div class="meta">${fmt(Math.min(cur, goal))} / ${fmt(goal)}</div>`}</div>
       ${done ? '<span class="good">Done</span>' : ''}</div>`;
   };
   // Each group: what's in progress first (closest to done at the top), then what's done.

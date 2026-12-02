@@ -33,11 +33,15 @@ export const ARMOUR_SHARE: Record<Exclude<GearSlot, 'Weapon'>, number> = { Body:
 /** Gem drops in combat: sapphires from area 3, with a pity counter. */
 /** Goblin mail: the stash is 2% of the crowns you've earned this run. */
 export const GOBLIN_MAIL_SHARE = 0.02;
-const GOBLIN_LETTERS = [
+/** Goblin mail (a secret). The first letter is always Grumlik's; you keep every one you find, to read in the Journal. */
+export const FIRST_GOBLIN_LETTER = 'DEER GRUMLIK. TREZZURE UNDER BIG ROK BY RIVVER. DO NOT TELL ANYWUN. ESPESHULLY NOT HUMANS.';
+export const GOBLIN_LETTERS = [
   'GRUMLIK. I MOOVD THE TREZZURE. IT IS NOW UNDER A DIFFRUNT ROK.',
   'MUM, I AM FINE. HID SHINYS IN THE HOLLO TREE. PLEES SEND SOX.',
   'TO WHOEVER FINDS THIS: IT IS NOT A TRAP. (IT IS A BIT OF A TRAP.)',
   'NOTE TO SELF: TREZZURE IS WHERE THE SMELLY BUSH IS. NOT THE OTHER SMELLY BUSH.',
+  'SKABBLE SAYS NO MORE HIDING SHINYS IN BOOTS. BOOTS ARE FOR FEET. SHINYS GO UNDER THE BOAT.',
+  'GRUMLIK, YOU OWE ME 3 SHINYS. I HAVE TAKEN THEM FROM UNDER YOUR ROK. YOUR FREND, NOT GRUMLIK.',
 ];
 
 /** Chance a kill drops crowns (the area's number of them). */
@@ -304,9 +308,11 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
     secretFound(s, 'goblinMail');
     const found = Math.max(25, Math.round(GOBLIN_MAIL_SHARE * s.stats.crownsEarned));
     s.crowns += found;
+    const i = first ? 0 : 1 + Math.floor(rand01(s) * GOBLIN_LETTERS.length); // 0 is Grumlik's first letter
+    tally(s, `goblinLetter:${i}`);
     hint(s, first
-      ? `The goblin was carrying a letter: "DEER GRUMLIK. TREZZURE UNDER BIG ROK BY RIVVER. DO NOT TELL ANYWUN. ESPESHULLY NOT HUMANS." You tell no one, and find ${found} crowns under the big rock.`
-      : `More goblin mail: "${GOBLIN_LETTERS[Math.floor(rand01(s) * GOBLIN_LETTERS.length)]}" It leads to ${found} crowns.`);
+      ? `The goblin was carrying a letter: "${FIRST_GOBLIN_LETTER}" You tell no one, and find ${found} crowns under the big rock.`
+      : `More goblin mail: "${GOBLIN_LETTERS[i - 1]}" It leads to ${found} crowns.`);
   }
   const loot = areaLoot(j.area);
   const item = loot[Math.floor(rand01(s) * loot.length)];

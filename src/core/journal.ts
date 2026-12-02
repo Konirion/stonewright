@@ -4,6 +4,7 @@ import { AREA_BUILD_TRIP, ItemId, METALS, MetalDef, NodeDef, ProjectId, SkillId,
 import { GameState } from './state';
 import { addXp, canAfford, hint, leadershipLevel, level, log, pay } from './engine';
 import { xpPerAction } from './formulas';
+import { noteMilestone } from './runlog';
 
 const DAY_S = 1200;
 
@@ -115,6 +116,7 @@ export function checkQuests(s: GameState): void {
   const q = currentQuest(s);
   if (!q || !q.steps.every((st) => stepDone(s, st))) return;
   s.trials.push(q.metal);
+  noteMilestone(s, `Finished ${q.name}`);
   s.crowns += q.crowns;
   if (q.metal === 'orichalcum' && !s.legacy.oldSmiths) {
     s.legacy.oldSmiths = true;
@@ -294,15 +296,59 @@ export const eventSpeed = (s: GameState, skill: SkillId): number =>
 
 // ---------- Secrets: rare things, found by chance ----------
 
-export const SECRETS: Record<string, { name: string; text: string }> = {
-  ghostLight: { name: 'The ghost light', text: 'Smithing has been a little faster since, and much faster on the mornings it comes back.' },
-  moonpearl: { name: 'Moonpearls', text: 'Caught in night frenzies. They glow in the Storehouse.' },
-  goblinMail: { name: 'Goblin mail', text: "Letters carried by dune goblins. Each one says where a stash is hidden." },
-  salamanders: { name: 'Salamanders', text: 'Seen at night in the hot springs on the Ashen Steps. Since then your dishes burn a little less.' },
+/** Each secret: its name, what it did for you, and where and when it turns up (shown once found). */
+export const SECRETS: Record<string, { name: string; text: string; where: string }> = {
+  ghostLight: { name: 'The ghost light', text: 'Smithing has been a little faster since, and much faster on the mornings it comes back.', where: 'At your anvil, in the morning.' },
+  moonpearl: { name: 'Moonpearls', text: 'Caught in night frenzies. They glow in the Storehouse.', where: 'Fishing in a frenzy, at night.' },
+  goblinMail: { name: 'Goblin mail', text: "Letters carried by dune goblins. Each one says where a stash is hidden.", where: 'In the pockets of dune goblins on the Saltreach.' },
+  salamanders: { name: 'Salamanders', text: 'Seen at night in the hot springs on the Ashen Steps. Since then your dishes burn a little less.', where: 'Exploring the Ashen Steps at night, in the hot springs.' },
+  // Eight more (2026-12-01), one for each skill or area that had none.
+  ringingStone: { name: 'The ringing stone', text: 'A stone in the quarry that rings when struck in the morning. Since then you find gems a little more often.', where: 'Mining the quarry in Kettle Hollow, in the morning.' },
+  owlOak: { name: 'The owl in the oak', text: 'An owl nests in a hollow oak in the grove. Following its flights, you find shortcuts a little more often.', where: 'Chopping oak, in the evening.' },
+  fairyRing: { name: 'A fairy ring', text: 'Mushrooms came up in a ring round one of your plots on an autumn night. That plot gives one more at every harvest.', where: 'Harvesting your plots at night, in autumn.' },
+  whiteStag: { name: 'The white stag', text: 'Seen on a winter morning in Greyback Hills. You have explored a little faster since.', where: 'Exploring Greyback Hills on a winter morning.' },
+  drownedBell: { name: 'The drowned bell', text: 'A bell rings under the water off Bluewater Isle in a storm. Frenzies come a little more often since you heard it.', where: 'Fishing off Bluewater Isle during a storm.' },
+  mistLights: { name: 'Lights over Mistmere', text: 'Green lights move across the sky over Mistmere on winter nights. Your enchanting has been a little stronger since.', where: 'Working at Mistmere on a winter night.' },
+  riverBottle: { name: 'A bottle at the river mouth', text: 'Bottles wash down to the river mouth with notes inside. Each one says where a few cut sapphires are hidden.', where: 'Fishing for salmon at the river mouth on the Saltreach.' },
+  smithMural: { name: "The old smiths' mural", text: 'A painted wall in the ruins of Emberfall shows the old smiths at work. You learn a little more from every forging since.', where: 'Exploring the ruins of Emberfall at night.' },
 };
+/**
+ * Leads (2026-12-01): one vague hint per secret, giving away one of the things it needs (a place, a time or the
+ * weather), in the order you're likely to reach them. The Secrets tab shows the first one not found yet that's in
+ * reach this run (`can`: you could be in the right place doing the right thing).
+ */
+export const SECRET_LEADS: { id: string; hint: string; can: (s: GameState) => boolean }[] = [
+  { id: 'ringingStone', hint: 'Some say the quarry makes a sound of its own, if you listen.', can: () => true },
+  { id: 'ghostLight', hint: 'Smiths who start before dawn sometimes have company.', can: (s) => !!s.buildings.anvil },
+  { id: 'owlOak', hint: 'Stay in the oak grove late one day.', can: (s) => s.discovered.includes('hardwood') || s.discovered.includes('coastOaks') },
+  { id: 'whiteStag', hint: 'Greyback Hills are worth walking in the snow.', can: (s) => s.discovered.includes('ironOre') },
+  { id: 'fairyRing', hint: 'Keep an eye on your plots in the autumn.', can: (s) => !!s.buildings.plot },
+  { id: 'moonpearl', hint: 'A frenzy after dark can bring up more than fish.', can: (s) => !!s.buildings.dock },
+  { id: 'riverBottle', hint: 'Things wash down to the river mouth.', can: (s) => s.discovered.includes('mouthSalmon') },
+  { id: 'goblinMail', hint: "Check a dune goblin's pockets.", can: (s) => s.discovered.includes('enemy:4') },
+  { id: 'drownedBell', hint: 'Fish off Bluewater Isle when the weather turns.', can: (s) => s.projects.includes('ferry') && !!s.buildings.dock },
+  { id: 'mistLights', hint: 'Look up over Mistmere in the winter.', can: (s) => s.projects.includes('highPass') },
+  { id: 'salamanders', hint: 'The hot springs on the Ashen Steps are worth a look after dark.', can: (s) => s.projects.includes('ashRoad') },
+  { id: 'smithMural', hint: 'Walk the ruins of Emberfall by lamplight.', can: (s) => s.projects.includes('oldWay') },
+];
+/** The next lead to show: the first secret not found yet that's in reach this run, or null. */
+export const nextSecretLead = (s: GameState): string | null => SECRET_LEADS.find((l) => !s.secrets.includes(l.id) && l.can(s))?.hint ?? null;
+
+/** Have you found this secret (in any run)? */
+export const hasSecret = (s: GameState, id: string): boolean => s.secrets.includes(id);
+/** Secret effects (2026-12-01): small, permanent and earned, like every other bonus. */
+export const SECRET_EFFECT = { gems: 0.05, shortcuts: 1.1, explore: 1.05, frenzy: 1.1, enchant: 1.02, smithXp: 1.01, bottleSapphires: 2 } as const;
+
+/** A secret turns up: log it the first time in full, then briefly. Returns true if it was the first time. */
+export function secretSeen(s: GameState, id: string, first: string, again: string): boolean {
+  const isFirst = !hasSecret(s, id);
+  secretFound(s, id);
+  hint(s, isFirst ? first : again);
+  return isFirst;
+}
 
 export function secretFound(s: GameState, id: string): void {
-  if (!s.secrets.includes(id)) s.secrets.push(id);
+  if (!s.secrets.includes(id)) { s.secrets.push(id); s.tally[`secretAt:${id}`] = s.time; } // when, for its sheet
   tally(s, `secret:${id}`);
 }
 /** A secret's chance: rare the first time, then moderately common once you know what to look for. */
@@ -318,10 +364,10 @@ export const areaTripMult = (s: GameState, area: number): number => 1 - research
 export const diarySmeltMult = (s: GameState): number => (diaryDone(s, 7) ? 1.02 : 1);
 /** The Hollowcrown diary's boon: planks 2% bigger. The Emberfall diary's: Smithing XP 3% higher. */
 export const diaryPlankMult = (s: GameState): number => (diaryDone(s, 8) ? 1.02 : 1);
-export const diarySmithXp = (s: GameState): number => (diaryDone(s, 9) ? 1.03 : 1);
+export const diarySmithXp = (s: GameState): number => (diaryDone(s, 9) ? 1.03 : 1) * (hasSecret(s, 'smithMural') ? SECRET_EFFECT.smithXp : 1);
 export const areaYieldMult = (s: GameState, _n: NodeDef): number => (diaryDone(s, 2) ? 1.01 : 1);
 export const diaryXpMult = (s: GameState): number => (diaryDone(s, 3) ? 1.01 : 1) * (diaryDone(s, 10) ? 1.03 : 1);
 export const diaryHireRate = (s: GameState): number => (diaryDone(s, 4) ? 0.01 : 0);
-export const gemMult = (s: GameState, _rung: number, _gem: 'sapphire' | 'ruby'): number => 1 + researchAmount(s, 'gems') + (diaryDone(s, 5) ? 0.1 : 0);
+export const gemMult = (s: GameState, _rung: number, _gem: 'sapphire' | 'ruby'): number => 1 + researchAmount(s, 'gems') + (diaryDone(s, 5) ? 0.1 : 0) + (hasSecret(s, 'ringingStone') ? SECRET_EFFECT.gems : 0);
 export const hirelingAreaMult = (_s: GameState, _rung: number): number => 1;
-export const frenzyMult = (_s: GameState, _n: NodeDef): number => 1;
+export const frenzyMult = (s: GameState, _n: NodeDef): number => (hasSecret(s, 'drownedBell') ? SECRET_EFFECT.frenzy : 1);

@@ -991,6 +991,8 @@ At about 15 signature drops an hour, an hour of fighting goblins keeps Fury runn
 
 ## The Journal (built 2026-11-28)
 
+**Run log (added 2026-12-01).** A Journal tab listing when each quest was finished (which opens the next age), each town project and each outpost was built in this run: hours since the run began, how much of that was offline catch-up, and the total level at the time. Past runs (the last 10) are kept through retirement, each in its own folded section. **Copy** puts the whole log on the clipboard as plain text, so real play can be checked against the targets in Tiers (about 150, 300 and 600 hours to the Mithril, Adamantine and Orichalcum ages). Saves from before the log start logging from the next milestone; a later run that began before the log starts its clock on load.
+
 A Journal tab replaces the Achievements tab. It holds the quest you're on, area diaries, research, secrets, and the achievements (folded). Tallies of what you and your crew gather, make, cook and beat drive the quests and diaries; your hirelings' work counts, since it's your operation. Saves from before the Journal start the tally from what's in the Storehouse.
 
 **Tier quests.** Each tier's trial is now a short quest with a few main-line steps, finished in order. Each quest ends with the full gear set and pays a few crowns.
@@ -1070,6 +1072,19 @@ Steps stay on the main line (soft gates). In the sim the quests cost a little ti
 
 Each goblin-mail stash is worth 2% of the crowns you've earned from commissions this run (at least 25), so it stays a decent chunk at any stage without being silly.
 | Goblin mail | 1 dune goblin kill in 3,000: a badly spelled letter to a stash | 1 in 300: another letter |
+
+**Eight more secrets (added 2026-12-01)**, one for each skill or area that had none. Since then secrets have their own Journal tab, which lists the ones you've found and never says how many there are in all (the achievement shows no count either). Once you've found one, the tab also shows **a lead**: a vague hint at the next secret not found yet that's in reach this run, giving away one thing it needs (a place, a time or the weather). Tapping a found secret opens its sheet: what it does, where and when it turns up, the day you first saw it and how often since. Goblin mail's sheet also lists every letter you've found, to read again (six letters in all). And the achievement *Keeper of Secrets* (20,000 Leadership XP) is for finding them all.
+
+| Secret | Where and when (first time, then after) | Effect, for good |
+|---|---|---|
+| The ringing stone | Mining the quarry in the Morning (1 in 300, then 1 in 40) | Gems 5% more often |
+| The owl in the oak | Chopping oak (either spot) in the Evening (1 in 300, then 1 in 40) | Shortcuts 10% more often |
+| A fairy ring | Harvesting at Night in Autumn (1 in 150, then 1 in 30) | That plot gives 1 more at every planting |
+| The white stag | Exploring Greyback Hills on a Winter Morning (1 stretch in 100, then 1 in 20) | Exploring 5% faster |
+| The drowned bell | Fishing on Bluewater Isle during a storm (1 in 200, then 1 in 30) | Frenzies 10% more often |
+| Lights over Mistmere | Gathering at Mistmere on a Winter Night (1 in 300, then 1 in 40) | Enchanting 2% stronger |
+| A bottle at the river mouth | Fishing the river mouth salmon (1 in 400, then 1 in 60) | 2 cut sapphires each time |
+| The old smiths' mural | Exploring Emberfall at Night (1 stretch in 150, then 1 in 30) | Smithing XP 1% higher |
 
 **Training trade-off: drop as you go.** Each gathering tab has a Haul / Drop toggle. Dropping means you never fill your pack and never walk home, so all your time goes into gathering. You get more XP an hour, especially in far areas where trips are long, but nothing to keep. Your gathering still counts for quests and diaries, and gems still drop. This is the RuneScape "power-mining" choice. With some room left at home you take a pack home and fill the Storehouse first. Once it's full (and the overflow altar can't take it), you keep the pack, keep working and drop what you gather (added 2026-11-30), and head home again once half a pack fits (a hireling used some). The switch is a small two-way control under the gathering list. Other trade-offs already in the game:
 - The deep iron vein (tier-3 XP, slower ore) against the iron vein.

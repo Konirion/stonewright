@@ -9,6 +9,7 @@ import { levelFromXp } from './formulas';
 import { itemValueSeconds } from './town';
 import { DISCOVERIES, EXPLORE } from './explore';
 import { xpPerAction } from './formulas';
+import { RUNS_KEPT, finishedRun } from './runlog';
 
 // ---------- Legacy points ----------
 
@@ -212,16 +213,18 @@ export function retire(s: GameState, now = Date.now()): GameState {
     diariesCounted: s.diaries.length,
     achievementsCounted: Math.floor(s.achievements.length / 5),
     masterworkPaid: s.legacy.masterworkPaid || s.trials.includes('lastSeam'),
+    runs: [finishedRun(s), ...(s.legacy.runs ?? [])].slice(0, RUNS_KEPT),
   };
   next.achievements = [...s.achievements];
   next.secrets = [...s.secrets];
   next.diaries = [...s.diaries];
   next.trophies = [...s.trophies];
   next.time = s.time; // the calendar keeps turning
+  next.runStart = s.time; // ...and the run log's clock starts again
   next.wageDay = s.wageDay;
   next.lastTick = s.lastTick;
   next.seenEnd = s.seenEnd;
-  next.tally = Object.fromEntries(Object.entries(s.tally).filter(([k]) => k.startsWith('secret:')));
+  next.tally = Object.fromEntries(Object.entries(s.tally).filter(([k]) => k.startsWith('secret:') || k.startsWith('secretAt:') || k.startsWith('goblinLetter:')));
   // Heirlooms.
   next.research = [...s.legacy.keptResearch];
   // A good bag: a Satchel, Backpack or Pack Frame to start, and from level 4 a Handcart too.

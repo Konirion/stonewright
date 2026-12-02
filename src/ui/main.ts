@@ -1,6 +1,7 @@
 import './style.css';
 import { openHelp, renderHelp } from './help';
 import { openEffects, renderEffects } from './effects';
+import { openSecret, renderSecretSheet } from './secret-sheet';
 import { installIconSprite } from './icons';
 import { openChoice, pickChoice, renderChoice } from './choice';
 import { notifyOn, enableNotify, disableNotify, loadPush, scheduleAway } from './push';
@@ -27,12 +28,13 @@ import { renderActions, renderBank, renderLog, renderMobileNav } from './tab-sto
 import { putIn } from '../core/funding';
 import { forgeName } from '../core/legacy';
 import { applyTheme, nextTheme } from './theme';
+import { runLogText } from '../core/runlog';
 applyTheme(); // before the first draw, so the page never flashes the wrong colours
 offlineCatchUp();
 autoEquip(state); // saves from before gear went on by itself
 
-window.addEventListener('popstate', () => { if (ui.picker || ui.skillSheet || ui.myPicker || ui.choice || ui.help || ui.effects) { closePicker(true); render(); } });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (ui.picker || ui.skillSheet || ui.myPicker || ui.choice || ui.help || ui.effects)) { closePicker(); render(); } });
+window.addEventListener('popstate', () => { if (ui.picker || ui.skillSheet || ui.myPicker || ui.choice || ui.help || ui.effects || ui.secret) { closePicker(true); render(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (ui.picker || ui.skillSheet || ui.myPicker || ui.choice || ui.help || ui.effects || ui.secret)) { closePicker(); render(); } });
 
 // ---------- Render loop ----------
 
@@ -79,7 +81,7 @@ function render(): void {
   put('log', renderLog());
   put('mnav', renderMobileNav());
   put('mtop', renderMobileTop());
-  put('picker', renderPicker() || renderSkillSheet() || renderMyPicker() || renderChoice() || renderHelp() || renderEffects());
+  put('picker', renderPicker() || renderSkillSheet() || renderMyPicker() || renderChoice() || renderHelp() || renderEffects() || renderSecretSheet());
   document.body.dataset.mtab = ui.mobileStore ? 'store' : ui.actionsTab === 'journal' ? 'more' : ui.actionsTab;
   renderLive();
 }
@@ -203,6 +205,7 @@ function act(a: string): void {
     case 'pickclose': closePicker(); break;
     case 'help': openHelp(); break;
     case 'effects': openEffects(); break;
+    case 'secret': openSecret(x); break;
     case 'helpgo': { closePicker(); const rest = a.slice('helpgo:'.length); if (rest === 'mypick') openMyPicker(); else { const [c2, x2] = rest.split(':'); if (c2 === 'atab') { ui.actionsTab = x2; ui.mobileStore = false; } else if (c2 === 'skill') { ui.explorePage = false; ui.skill = x2 as SkillId; ui.actionsTab = 'work'; ui.mobileStore = false; } } break; }
     case 'mypick': openMyPicker(); break;
     case 'choose': openChoice(a.slice('choose:'.length)); break;
@@ -274,6 +277,11 @@ function act(a: string): void {
     case 'logf': ui.logFilter = x as typeof ui.logFilter; break;
     case 'jtab': ui.journalTab = x; break;
     case 'export': ui.menuOpen = false; exportSave(); break;
+    case 'copyrunlog':
+      navigator.clipboard?.writeText(runLogText(state)).then(
+        () => { log(state, 'Run log copied to the clipboard.', Date.now()); render(); },
+        () => { prompt('Copy the run log:', runLogText(state)); });
+      break;
     case 'import': ui.menuOpen = false; importSave(); break;
     case 'fx': ui.menuOpen = false; toggleFx(); break;
     case 'theme': nextTheme(); break;

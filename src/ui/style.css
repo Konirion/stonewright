@@ -717,3 +717,8 @@ button.chip { cursor: pointer; }
 .tabs.journal-tabs::-webkit-scrollbar { display: none; }
 .tabs.journal-tabs button { white-space: nowrap; flex: 0 0 auto; }
 .row.slim .name .lock { display: inline; font-weight: 400; }
+
+/* Secrets tab (tab-journal.ts): each found secret is a button that opens its sheet (secret-sheet.ts). */
+button.row.secret-row { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 0; }
+button.row.secret-row .caret { color: var(--muted); font-size: 20px; }
+.letter { margin: 6px 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--panel-2); font: inherit; font-size: 13px; letter-spacing: 0.02em; }

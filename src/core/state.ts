@@ -26,6 +26,9 @@ export type Job =
 /** A farm bed: its chosen crop, when it was planted (game seconds) and how many items are left to harvest. */
 export interface Bed { crop: ItemId; plantedAt: number | null; left: number; /** The crop to sow next, picked while this one grows. */ next?: ItemId; /** A hireling's plot: only they tend it, and they pick its crop. */ owner?: number }
 
+/** A run log entry (runlog.ts): seconds into the run, of which offline, total level, and what happened. */
+export interface RunEntry { label: string; t: number; off: number; lv: number }
+
 export interface Commission { id: number; item: ItemId; qty: number; reward: number; /** Market hall rush order: 1.5× reward, gone at evening. */ rush?: boolean; /** The posting (refresh index) that takes it down. Missing on old saves: gone at the next posting. */ until?: number;
   /** A special order (2026-12-01): a big order of one good, up for 7 days at 1.5× value. */
   special?: boolean;
@@ -77,6 +80,8 @@ export interface Stats {
   /** The same, by item, for the away summary's "Didn't fit" line. */
   lostByItem?: Partial<Record<ItemId, number>>;
   shortcuts?: number;
+  /** Seconds of this run simulated as offline catch-up (the run log). */
+  offlineS?: number;
 }
 
 export interface LogEntry { at: number; msg: string; count?: number; /** A one-time in-world hint, styled apart from plain events. */ hint?: boolean }
@@ -125,6 +130,9 @@ export interface GameState {
   trials: string[];
   /** In-game seconds played, including offline catch-up. Drives the calendar. */
   time: number;
+  /** The run log (runlog.ts): `time` when this run began (the calendar keeps turning through retirement), and its milestones. */
+  runStart?: number;
+  runLog?: RunEntry[];
   crowns: number;
   /** Sellable items you've made at least once; commissions only ask for these. */
   made: ItemId[];
@@ -221,6 +229,8 @@ export interface GameState {
     oldSmiths?: boolean; achievementsCounted: number;
     /** The Masterwork's 30 Legacy has been paid (once ever). */
     masterworkPaid?: boolean;
+    /** Past runs' logs (runlog.ts), newest first. */
+    runs?: { n: number; t: number; off: number; lv: number; log: RunEntry[] }[];
   };
   /** This run's Strongroom level (needs the deed). */
   strongroom: number;
@@ -280,7 +290,7 @@ export function newGame(now = Date.now()): GameState {
     applicantWait: -1,
     nextHirelingId: 1,
     achievements: [],
-    stats: { commissions: 0, crownsEarned: 0, planks: 0, trips: 0, crops: 0, fish: 0, dishes: 0 },
+    stats: { commissions: 0, crownsEarned: 0, planks: 0, trips: 0, crops: 0, fish: 0, dishes: 0, offlineS: 0 },
     wageDay: 0,
     sellList: [],
     projects: [],
@@ -392,6 +402,8 @@ export function deserialize(raw: string): GameState | null {
     if ((data.hirelings ?? []).some((h: any) => h.job?.kind === 'chain') && !out.projects.includes('foreman')) out.projects = [...out.projects, 'foreman'];
     // Saves from before exploration: count everything already reached as found.
     if (!data.discovered) out.discovered = migrateDiscoveries(out, (k) => levelFromXp(out.xp[k as SkillId] ?? 0), NODES);
+    // Saves from before the run log (2026-12-01): a later run's clock starts now (the first run's started at 0).
+    if (data.runStart === undefined && out.legacy.retirements > 0) out.runStart = out.time;
     return out;
   } catch {
     return null;

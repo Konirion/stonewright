@@ -208,10 +208,11 @@ export function openPicker(id: number): void {
 }
 
 export function closePicker(fromBack = false): void {
-  if (!ui.picker && !ui.skillSheet && !ui.myPicker && !ui.choice && !ui.help && !ui.effects) return;
+  if (!ui.picker && !ui.skillSheet && !ui.myPicker && !ui.choice && !ui.help && !ui.effects && !ui.secret) return;
   ui.picker = null;
   ui.help = false;
   ui.effects = false;
+  ui.secret = null;
   ui.skillSheet = null;
   ui.myPicker = null;
   ui.choice = null;

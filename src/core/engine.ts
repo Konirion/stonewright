@@ -16,7 +16,7 @@ import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFigh
 import { cellarsBonus, goodSoil, checkMastery, heirloomLevel, yardBase, legacyBonus, legacyStorage, legacyXp, masteryXpMult, oldSmithsMult } from './legacy';
 import { areaTo, eatRation, expedition, exploreLock, exploreSeconds, finishStretch } from './explore';
 import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
-import { areaBuilt, areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
+import { SECRET_EFFECT, hasSecret, secretSeen, areaBuilt, areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
 
 const LOG_MAX = 60;
 
@@ -146,6 +146,17 @@ export const dayPhase = (s: GameState): 'Morning' | 'Day' | 'Evening' | 'Night' 
 
 /** Fishing: is this fish biting right now? */
 export const biting = (s: GameState, n: NodeDef): boolean => !!n.bite && dayPhase(s) === n.bite;
+
+/** Secrets you can come across while gathering (2026-12-01). */
+function gatherSecrets(s: GameState, n: NodeDef): void {
+  const ph = dayPhase(s);
+  if (n.id === 'stone' && ph === 'Morning' && rollUnder(s, secretChance(s, 'ringingStone', 1 / 300, 1 / 40)))
+    secretSeen(s, 'ringingStone', 'One stone in the quarry rings like a bell when you strike it. You stop and listen until it fades.', 'The ringing stone sounds again.');
+  if (n.item === 'hardwood' && ph === 'Evening' && rollUnder(s, secretChance(s, 'owlOak', 1 / 300, 1 / 40)))
+    secretSeen(s, 'owlOak', 'An owl comes out of a hollow oak at dusk and flies low between the trees. You follow it and find a quicker path.', 'The owl is out over the oaks again.');
+  if (n.rung === 6 && ph === 'Night' && season(s) === 'Winter' && rollUnder(s, secretChance(s, 'mistLights', 1 / 300, 1 / 40)))
+    secretSeen(s, 'mistLights', 'Green lights move slowly across the sky over Mistmere. You watch until your hands are cold.', 'The lights are over Mistmere again tonight.');
+}
 
 export function gatherTime(s: GameState, n: NodeDef): number {
   if (isFishTool(n.tool)) {
@@ -283,7 +294,7 @@ const hirelingRules = (s: GameState, i: number, quiet = false): WorkerRules => {
 
 export const agilityLevel = (s: GameState): number => Math.min(99, levelFromXp(s.agility));
 /** Chance per trip leg to find a shortcut that halves it. */
-export const shortcutChance = (s: GameState): number => SHORTCUT_PER_LEVEL * Math.min(99, agilityLevel(s));
+export const shortcutChance = (s: GameState): number => SHORTCUT_PER_LEVEL * Math.min(99, agilityLevel(s)) * (hasSecret(s, 'owlOak') ? SECRET_EFFECT.shortcuts : 1);
 
 export function addAgility(s: GameState, xp: number): void {
   const before = agilityLevel(s);
@@ -427,7 +438,7 @@ function baseStepDuration(s: GameState, job: Job): number {
     case 'fight':
       return fightStep(s, job);
     case 'explore':
-      return exploreSeconds(job.area);
+      return exploreSeconds(job.area) / (hasSecret(s, 'whiteStag') ? SECRET_EFFECT.explore : 1);
   }
 }
 
@@ -510,6 +521,11 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         bed.left -= 1;
         // Farming XP is per bed: 5 actions per harvested item and 12 for planting (review #4).
         if (rules.player) addXp(s, 'farming', 5 * xpPerAction(crop.rung));
+        // A secret: on an autumn night, mushrooms come up in a ring round this plot (it gives one more ever after).
+        if (rules.player && dayPhase(s) === 'Night' && season(s) === 'Autumn' && rollUnder(s, secretChance(s, 'fairyRing', 1 / 150, 1 / 30))) {
+          const first = secretSeen(s, 'fairyRing', `Mushrooms have come up in a ring round plot ${j.bed + 1} in the night. It looks like good ground.`, 'The fairy ring is back round your plot.');
+          if (first) s.tally.fairyBed = j.bed + 1;
+        }
         if (bed.left <= 0) { bed.plantedAt = null; bed.left = 0; if (bed.next) { bed.crop = bed.next; delete bed.next; } }
       } else {
         // A hireling's plot grows what their job needs.
@@ -517,7 +533,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         delete bed.next;
         if (want && want !== bed.crop && level(s, 'farming') >= cropById(want).level) { bed.crop = want; crop = cropById(want); }
         bed.plantedAt = s.farmTime;
-        bed.left = BED_YIELD + (season(s) === 'Spring' ? 1 : 0) + goodSoil(s); // Seasons: spring gives one more; good soil (an heirloom) two
+        bed.left = BED_YIELD + (season(s) === 'Spring' ? 1 : 0) + goodSoil(s) + (s.tally.fairyBed === j.bed + 1 ? 1 : 0); // Seasons: spring gives one more; good soil (an heirloom) two
         if (season(s) === 'Spring') bed.plantedAt! -= 0.1 * growthSeconds(crop.id); // ...and grow 10% faster
         if (s.useBonemeal && have(s, 'bonemeal') >= 1) { s.bank.bonemeal = have(s, 'bonemeal') - 1; bed.left += BONEMEAL_EXTRA; }
         if (rules.player) addXp(s, 'farming', 12 * xpPerAction(crop.rung));
@@ -547,6 +563,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       spendForEnchant(s, j.pool, j.tier);
       let gain = 1.2 ** (j.tier - 1);
       if (j.scale && have(s, 'lurkerScale') >= 1) { s.bank.lurkerScale = have(s, 'lurkerScale') - 1; gain *= SCALE_ENCHANT_MULT; }
+      if (hasSecret(s, 'mistLights')) gain *= SECRET_EFFECT.enchant;
       s.enchant[j.target] = (s.enchant[j.target] ?? 0) + gain;
       if (rules.player) addXp(s, 'magic', xpPerAction(j.tier));
       continue;
@@ -624,6 +641,13 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
             secretFound(s, 'moonpearl');
             s.bank.moonpearl = have(s, 'moonpearl') + 1;
           }
+          // Secrets (2026-12-01): the drowned bell in a storm off Bluewater Isle, and bottles at the river mouth.
+          if (rules.player && n.rung === 5 && eventOn(s, 'storm') && rollUnder(s, secretChance(s, 'drownedBell', 1 / 200, 1 / 30)))
+            secretSeen(s, 'drownedBell', 'Under the storm, a bell rings somewhere beneath the water off Bluewater Isle.', 'The drowned bell is ringing again.');
+          if (rules.player && n.id === 'mouthSalmon' && rollUnder(s, secretChance(s, 'riverBottle', 1 / 400, 1 / 60))) {
+            secretSeen(s, 'riverBottle', 'A bottle comes up in your net with a note inside. It says where to dig, and you find two cut sapphires.', 'Another bottle at the river mouth: two more cut sapphires.');
+            s.bank.cutSapphire = have(s, 'cutSapphire') + SECRET_EFFECT.bottleSapphires;
+          }
           // Frenzies happen only while they're biting.
           if (j.frenzy && (!b || --j.frenzy <= 0)) {
             j.frenzy = undefined;
@@ -663,6 +687,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
             log(s, `${rules.name ? `${rules.name} found` : 'You found'} a diamond!`);
           }
         }
+        if (rules.player) gatherSecrets(s, n);
         if (rules.player) {
           addXp(s, n.skill, xpPerAction(n.rung) * extra);
           addStrength(s, 0.1 * xpPerAction(n.rung) * extra); // Strength: 10% of every gathering action's XP

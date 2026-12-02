@@ -3,6 +3,7 @@ import { DISHES, ITEMS, ItemId, METALS, NODES, RECIPES, SKILLS } from './data';
 import { addLeadership, chainLock, hint, cookLock, fedBonusFor, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob } from './engine';
 import { GameState, Hireling, Job } from './state';
 import { hasHeirloom, heirloomLevel } from './legacy';
+import { SECRETS } from './journal';
 
 // ---------- Achievements ----------
 
@@ -43,6 +44,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   // The four town buildings (fixed 2026-12-01: it used to count any four projects, age projects and area builds too).
   { id: 'townBuilder', name: 'Town Builder', desc: "Build the foreman's office, the Trophy hall, the Market hall and the Bunkhouse", xp: 2000,
     progress: (s) => [(['foreman', 'trophyHall', 'marketHall', 'bunkhouse'] as const).filter((p) => s.projects.includes(p)).length, 4] },
+  // Every secret in the game (2026-12-01). It shows once you've found your first.
+  { id: 'allSecrets', name: 'Keeper of Secrets', desc: 'Find every secret', xp: 20000, progress: (s) => [s.secrets.filter((x) => x in SECRETS).length, Object.keys(SECRETS).length] },
   { id: 'yearOne', name: 'Year One', desc: 'Reach Year 2 on the calendar', xp: 500, progress: (s) => [Math.floor(s.time / (1200 * 365)), 1] },
 ];
 
