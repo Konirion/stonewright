@@ -112,7 +112,7 @@ export function renderCooking(): string {
     return `<div class="rows"><p class="hint">Build a Firepit to start Cooking${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
   const cl = level(state, 'cooking');
-  const rows = nextLockedOnly(DISHES, (d) => !!cookLock(state, d)).map((d) => {
+  const rows = nextLockedOnly(DISHES, (d) => !!cookLock(state, d), (d) => d.level).map((d) => {
     const lock = cookLock(state, d);
     const gate = lock && lock.startsWith('Needs Cooking') ? moreToLearn([['cooking', d.level]]) : null;
     if (gate) return gate;
@@ -187,7 +187,7 @@ export function renderCrafting(): string {
     const lock = buildingLock(state, 'bench');
     return `<div class="rows"><p class="hint">Build the Bench to start Crafting${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
-  const recipes = nextLockedOnly(RECIPES.filter((r) => r.skill === 'crafting' && (!r.needsFound || found(state, r.needsFound))), (r) => !!recipeLock(state, r)).map(recipeRow);
+  const recipes = nextLockedOnly(RECIPES.filter((r) => r.skill === 'crafting' && (!r.needsFound || found(state, r.needsFound))), (r) => !!recipeLock(state, r), (r) => r.level).map(recipeRow);
   const rings = nextLockedOnly(RINGS, (r) => !state.rings[r.id] && !!ringLock(state, r.id)).map((r) => {
     const made = state.rings[r.id];
     const worn = state.ringOn === r.id;
@@ -389,7 +389,7 @@ export function renderSawing(): string {
     const lock = buildingLock(state, 'sawpit');
     return `<div class="rows"><p class="hint">Build a Sawpit to start sawing planks${lock && lock !== 'Built' ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
-  const rows = (station: string) => learnLast(nextLockedOnly(RECIPES.filter((r) => r.skill === 'construction' && r.station === station), (r) => !!recipeLock(state, r)).map(recipeRow));
+  const rows = (station: string) => learnLast(nextLockedOnly(RECIPES.filter((r) => r.skill === 'construction' && r.station === station), (r) => !!recipeLock(state, r), (r) => r.level).map(recipeRow));
   // The Mason's yard (2026-12-01): cut stone, once it's built.
   const masons = state.buildings.masons ? section('masons', "Mason's yard", rows('masons')) : '';
   return `<div class="rows">${section('saw', 'Sawpit', rows('sawpit'))}${masons}</div>`;

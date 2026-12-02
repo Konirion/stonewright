@@ -13,14 +13,12 @@ import { state, ui } from './store';
 /** "Needs the river bridge" → "needs the river bridge": lower-case the first letter only, so names keep their capitals. */
 export const lcFirst = (t: string): string => t[0].toLowerCase() + t.slice(1);
 
-export function nextLockedOnly<T>(items: T[], locked: (x: T) => boolean): T[] {
-  let shown = false;
-  return items.filter((x) => {
-    if (!locked(x)) return true;
-    if (shown) return false;
-    shown = true;
-    return true;
-  });
+export function nextLockedOnly<T>(items: T[], locked: (x: T) => boolean, rank?: (x: T) => number): T[] {
+  // With `rank`, the locked item shown is the one with the lowest rank (the soonest level), not the first in the list
+  // (2026-12-02: Cooking showed Grilled salmon at 20 ahead of Shrimp Dumplings at 15).
+  const lockedOnes = items.filter(locked);
+  const next = rank ? lockedOnes.reduce<T | undefined>((m, x) => (m === undefined || rank(x) < rank(m) ? x : m), undefined) : lockedOnes[0];
+  return items.filter((x) => !locked(x) || x === next);
 }
 
 /** Storehouse capacity: each pool's own kind of storage. */
