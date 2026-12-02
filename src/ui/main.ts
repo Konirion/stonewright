@@ -30,6 +30,7 @@ import { forgeName } from '../core/legacy';
 import { applyTheme, nextTheme } from './theme';
 import { runLogText } from '../core/runlog';
 import { giveUpChallenge } from '../core/town';
+import { resetTips, tipSeen, toggleTips } from './tips';
 applyTheme(); // before the first draw, so the page never flashes the wrong colours
 offlineCatchUp();
 autoEquip(state); // saves from before gear went on by itself
@@ -288,6 +289,9 @@ function act(a: string): void {
       break;
     case 'import': ui.menuOpen = false; importSave(); break;
     case 'fx': ui.menuOpen = false; toggleFx(); break;
+    case 'tipseen': tipSeen(x); break;
+    case 'tips': toggleTips(); break;
+    case 'tipsreset': resetTips(); break;
     case 'theme': nextTheme(); break;
     case 'notify':
       ui.menuOpen = false;

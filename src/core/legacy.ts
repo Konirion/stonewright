@@ -224,6 +224,7 @@ export function retire(s: GameState, now = Date.now()): GameState {
   };
   next.achievements = [...s.achievements];
   next.secrets = [...s.secrets];
+  next.tipsSeen = [...(s.tipsSeen ?? [])]; next.tipsOff = s.tipsOff; // tips you've seen stay seen
   next.diaries = [...s.diaries];
   next.trophies = [...s.trophies];
   // A challenge run picked for this run (challenges.ts): in force from the start, before heirlooms are handed out.

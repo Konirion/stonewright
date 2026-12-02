@@ -5,7 +5,7 @@ import { section } from './helpers';
 
 const TOPICS: [string, string, string[]][] = [
   ['start', 'Getting started', [
-    'Pick a job on the Work tab: gather, make, cook or fight. You do one job at a time, and it keeps going while the game is open.',
+    'Pick a job on the Work tab: gather, make, cook or fight. You do one job at a time, and it keeps going even when the game is closed, for up to 4 hours to start.',
     'Your first goal is the quest on the Journal\'s Quest tab. Each age has one, and each ends with a big build in Town.',
     'The Next line under your job says what to do next. Tap it, or What now?, for a few suggestions.',
   ]],

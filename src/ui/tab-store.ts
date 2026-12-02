@@ -13,6 +13,7 @@ import { renderHirelings } from './tab-crew';
 import { renderJournal } from './tab-journal';
 import { renderTownPage } from './tab-town';
 import { renderWork } from './tab-work';
+import { renderTip } from './tips';
 /** Phones only (CSS hides it on wider screens): the current job in one line, then the bottom bar. */
 export function renderMobileNav(): string {
   const active = ui.mobileStore ? 'store' : ui.actionsTab === 'journal' ? 'more' : ui.actionsTab;
@@ -46,7 +47,7 @@ export function renderActions(): string {
   const tabHtml = `<div class="tabs" role="tablist">${tabs.map(([id, l]) => `<button role="tab" aria-selected="${ui.actionsTab === id}" class="${ui.actionsTab === id ? 'on' : ''}" data-act="atab:${id}">${l}${id === 'work' ? '' : ndot(hasNew((v) => viewIs(v, id)))}</button>`).join('')}</div>`;
   const t = ui.actionsTab;
   const body = t === 'skills' ? renderSkillGrid() : t === 'build' ? renderCampPage() : t === 'town' ? renderTownPage() : t === 'crew' ? renderHirelings() : t === 'journal' ? renderJournal() : renderWork();
-  return tabHtml + (t === 'work' ? renderSkillChips() : '') + body;
+  return tabHtml + (t === 'work' ? renderSkillChips() : '') + renderTip() + body;
 }
 
 export function renderBank(): string {

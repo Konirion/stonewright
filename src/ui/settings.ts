@@ -4,6 +4,7 @@ import { ICON_CREDITS, gi } from './icons';
 import { fxOn } from './fx';
 import { THEME_LABEL, getTheme } from './theme';
 import { notifyOn, pushSupported } from './push';
+import { tipsOn } from './tips';
 
 const row = (name: string, meta: string, button: string) =>
   `<div class="row"><div><div class="name">${name}</div><div class="meta">${meta}</div></div>${button}</div>`;
@@ -15,6 +16,8 @@ export function renderSettings(): string {
     row('Import save', 'Paste a save code. It replaces the game in this browser.', '<button data-act="import">Import</button>'),
     `<div class="section-label">Display</div>`,
     row('Colours', 'Dark, light, or whatever your device uses.', `<button data-act="theme">${THEME_LABEL[getTheme()]}</button>`),
+    row('Tips', 'Short notes the first time you reach a screen. They each show once.', `<button data-act="tips">${tipsOn() ? 'On' : 'Off'}</button>`),
+    row('Show tips again', "Bring back every tip you've dismissed.", '<button data-act="tipsreset">Show again</button>'),
     row('XP numbers', 'Rising XP numbers while you work, and a card when a skill levels up.', `<button data-act="fx">${fxOn() ? 'On' : 'Off'}</button>`),
     pushSupported()
       ? row('Away alerts', 'Your phone tells you when the Storehouse fills, someone stops working, or time away stops counting.', `<button data-act="notify">${notifyOn() ? 'On' : 'Off'}</button>`)

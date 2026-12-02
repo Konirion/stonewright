@@ -391,6 +391,11 @@ The last age, past Orichalcum (full plan: docs/PLAN_LAST_SEAM.md). Relighting th
 - **Camp:** Build (what to build next, then a tidy two-column list of what you've built), Storage (Storehouse levels), Benches (skill workbenches and the Workshop) and Tools (tools, the fishing tool belt, packs and vehicles).
 - **Town:** Board (commissions and the market stall), Projects (town projects, area builds, roads and the statue), Outposts, Research (moved from the Journal, so it's next to the other spending) and Inn (the Inn and the Strongroom).
 
+## Help: the Guide and first-run tips (added 2026-12-02)
+
+- **The Guide** is a Journal tab: how the game works, in 13 closed topics (getting started, gathering, making things, Camp, ages, Town and crowns, hirelings, exploring, fighting, food, time away, retiring, secrets). It describes the rules, not your save; What now? (under your job) is the one that suggests a next step.
+- **First-run tips** are the tutorial: twelve short notes, each shown once, the first time you reach a screen or a situation (your first full pack, a full Storehouse, your first visit to Camp, Smithing, the board, the Crew tab, the Journal and so on). Each has a Got it button. They're kept through retirement. Settings turns them off, or shows them all again. A save from before tips that's well under way counts them all as seen.
+
 ## Reveals and New marks (built 2026-11-28)
 
 The early game opens out as you make things, in the Kittens Game way:

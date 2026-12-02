@@ -215,6 +215,8 @@ export interface GameState {
   research: string[];
   diaries: number[];
   secrets: string[];
+  /** First-run tips (ui/tips.ts): the ones you've dismissed, and whether tips are off. Kept through retirement. */
+  tipsSeen?: string[]; tipsOff?: boolean;
   /** Today's town event, if any. */
   event: { id: string; until: number } | null;
   /** Gathering: drop what you gather instead of hauling it home (more XP, no items). */
