@@ -805,3 +805,7 @@ button.row.secret-row .caret { color: var(--muted); font-size: 20px; }
 /* Explore (tab-work.ts renderExplore, 2026-12-02): what you've found in an area, as a line of icons. */
 .explore-found { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; }
 .explore-found .gi { width: 18px; height: 18px; }
+
+.row.slim .explore-icons, .row .explore-icons, .explore-icons { all: unset; padding: 0; margin: 0; min-height: 0; background: none; border: 0; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; cursor: pointer; border-radius: 6px; }
+.explore-icons:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.explore-names { margin-top: 3px; }
