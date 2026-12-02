@@ -187,13 +187,15 @@ describe('Signature drops', () => {
     expect(have(s, 'doses')).toBeCloseTo(5 * (0.5 + 0.01 * 10) * 1.2 * 1.25, 6);
     expect(setBuff(s, 'fury', 0)).toBe('Not discovered yet');
     s.found.push('goblinEar');
+    expect(setBuff(s, 'fury', 0)).toBe('Needs Herblore 30'); // Fury opens at Herblore 30 (2026-12-02)
+    s.xp.herblore = xpForLevel(30);
     expect(setBuff(s, 'fury', 0)).toMatch(/goblin ears/);
     s.bank.goblinEar = 2;
     s.bank.doses = 100;
     expect(setBuff(s, 'fury', 0)).toBeNull();
     const f = fighter(6);
     const base = maxHit(f);
-    f.buffs.fury = 4; f.bank.doses = 100; f.bank.goblinEar = 1;
+    f.buffs.fury = 4; f.bank.doses = 100; f.bank.goblinEar = 1; f.xp.herblore = xpForLevel(30);
     expect(maxHit(f)).toBeGreaterThanOrEqual(base);
     tick(f, 301);
     expect(f.buffs.fury).toBeUndefined();

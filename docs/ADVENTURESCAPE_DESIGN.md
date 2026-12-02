@@ -843,7 +843,19 @@ dosesPerHerb = (0.5 + 0.01 \times herbloreLevel) \times 1.2^{herbTier-1}
 
 Four tiers, one per herb's brewing level (changed 2026-11-30 from five tiers at +1% to +5% that drained 1 to 6.6 doses a **minute**). The old drain cost 33 to 94 minutes of your own work an hour and 17 to 70 herb plots to keep one buff on, so no buff was worth running. Now a buff costs roughly a quarter to a half of what it gives: about half a minute of work an hour at tier I and a minute at tier IV, and one or two herb plots each (`tests/crafting.test.ts`).
 
-The buff families are Learning (XP), Harvest (yield), Haste (action speed), Burden (pack size) and, from combat, Fury (accuracy and max hit, which also uses goblin ears). Several can run at once and their doses add up. Herbs compete with food crops for plots, but only a plot or two per buff.
+The buff families are Learning (XP), Harvest (yield), Haste (action speed), Burden (pack size) and, from combat, Fury (accuracy and max hit, which also uses goblin ears). **They open one by one, and so do their tiers (2026-12-02; every buff used to open at Herblore 1, with tiers shared at 1, 30, 50 and 70).** The strongest buffs come last at each step (Harvest, then Learning, Burden and Haste, with Fury, which is combat only, in between), so there's something new every few levels:
+
+| Buff | Tier I | II | III | IV |
+|---|---|---|---|---|
+| Learning (XP) | 1 | 24 | 44 | 68 |
+| Harvest (yield) | 8 | 20 | 40 | 62 |
+| Haste (speed, trips too) | 15 | 33 | 56 | 86 |
+| Burden (carry) | 22 | 28 | 48 | 74 |
+| Fury (combat; needs a goblin ear found) | 30 | 35 | 52 | 80 |
+
+Tier II comes between Herblore 20 and 35, tier III between 40 and 56, and tier IV between 62 and 86 (moved earlier the same day).
+
+Each tier's effect and dose cost are unchanged (+2% to +5%, 1 to 4 doses an hour). The next buff shows as More to learn, and each buff's row says when its next tier opens. A buff left on from before it was locked does nothing and uses no doses, and one set above what your Herblore allows runs at the highest tier you have. Several can run at once and their doses add up. Herbs compete with food crops for plots, but only a plot or two per buff.
 
 **Cooking.** The Kitchen unlocks Cooking. A dish is one fish serving plus one crop (food crops give 3 per pick at harvest), and any fish tier mixes with any crop tier. Dish level is the higher of the fish's and the crop's levels, and XP per action is `levelCost(dish level) ÷ 80`. Food heals HP and feeds hirelings.
 

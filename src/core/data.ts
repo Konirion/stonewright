@@ -850,19 +850,27 @@ export function workshopCost(track: WorkshopTrack, n: number): Cost {
 
 /** Herblore buffs: a toggle uses potion doses while it's on; at 0 doses every buff switches off. */
 export type BuffId = 'learning' | 'harvest' | 'haste' | 'burden' | 'fury';
-export const BUFFS: { id: BuffId; name: string; effect: string }[] = [
-  { id: 'learning', name: 'Learning', effect: 'XP' },
-  { id: 'harvest', name: 'Harvest', effect: 'gather yield' },
-  { id: 'haste', name: 'Haste', effect: 'action speed' },
-  { id: 'burden', name: 'Burden', effect: 'pack size' },
+/**
+ * Each buff opens at its own Herblore level, spread over the first 30, and each of its four tiers has its own level
+ * too (2026-12-02; every buff used to open at 1 and share tiers at 1, 30, 50 and 70). The strongest buffs come last
+ * at each step: Harvest, then Learning, Burden and Haste, with Fury (combat only) in between. Something new about
+ * few levels: tier II from 20 to 35, tier III from 40 to 56, tier IV from 62 to 86 (moved earlier 2026-12-02).
+ */
+export const BUFFS: { id: BuffId; name: string; effect: string; herblore: number; tiers: [number, number, number, number] }[] = [
+  { id: 'learning', name: 'Learning', effect: 'XP', herblore: 1, tiers: [1, 24, 44, 68] },
+  { id: 'harvest', name: 'Harvest', effect: 'gather yield', herblore: 8, tiers: [8, 20, 40, 62] },
+  { id: 'haste', name: 'Haste', effect: 'action speed', herblore: 15, tiers: [15, 33, 56, 86] },
+  { id: 'burden', name: 'Burden', effect: 'pack size', herblore: 22, tiers: [22, 28, 48, 74] },
   // Fury: steeped with goblin ears. It drains doses like the others and one goblin ear every 5 minutes.
-  { id: 'fury', name: 'Fury', effect: 'accuracy and max hit in combat; uses goblin ears' },
+  { id: 'fury', name: 'Fury', effect: 'accuracy and max hit in combat; uses goblin ears', herblore: 30, tiers: [30, 35, 52, 80] },
 ];
 /**
  * Buff tiers I to IV, one per herb's Herblore level: effect, and doses used per hour (changed 2026-11-30 from five
  * tiers draining 1 to 6.6 doses a minute, which cost 33 to 94 minutes of your work an hour for +1% to +5%).
  * Now a buff costs about a quarter to a half of what it gives: tier I is about half a minute of work an hour.
  */
+// `herblore` here is the old shared level for each tier, kept for the cost check in tests; each buff now has its own
+// tier levels (BUFFS[].tiers, 2026-12-02).
 export const BUFF_TIERS = [
   { herblore: 1, effect: 0.02, perHour: 1 },
   { herblore: 30, effect: 0.03, perHour: 2 },
@@ -871,6 +879,8 @@ export const BUFF_TIERS = [
 ];
 /** A saved tier from before 2026-11-30 (up to V) counts as the top tier now. */
 export const buffTier = (t: number) => BUFF_TIERS[Math.min(t, BUFF_TIERS.length - 1)];
+/** The Herblore level a buff's tier (0 to 3) opens at. */
+export const buffTierLevel = (id: BuffId, tier: number): number => BUFFS.find((b) => b.id === id)!.tiers[Math.min(tier, 3)];
 
 /** Storehouse levels per pool. Review #3: materials only, no crowns. */
 export function storehouseCost(pool: PoolId, n: number): Cost {

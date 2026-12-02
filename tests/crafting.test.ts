@@ -111,7 +111,7 @@ describe('Herblore', () => {
     const s = herbalist();
     s.bank.doses = 3;
     expect(setBuff(s, 'learning', 0)).toBeNull();
-    expect(setBuff(s, 'haste', 1)).toMatch(/Herblore 30/);
+    expect(setBuff(s, 'haste', 1)).toMatch(/Needs Herblore (15|55)/); // Haste opens at 15, tier II at 55 (2026-12-02)
     s.xp.herblore = 1e6;
     expect(setBuff(s, 'haste', 1)).toBeNull();
     const job = { kind: 'craft' as const, recipe: 'saw-softwood', t: 0 };

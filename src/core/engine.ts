@@ -1,7 +1,7 @@
 // Game rules that change state. No DOM.
-import { AREA_BUILD_SPEED, projectRef, PROJECTS, DIAMOND, MAGMA, OXCART, TROLL_FAT } from './data';
+import { AREA_BUILD_SPEED, BUFFS, projectRef, PROJECTS, DIAMOND, MAGMA, OXCART, TROLL_FAT } from './data';
 import {
-  ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, buffTier, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RingId,
+  ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, buffTier, buffTierLevel, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RingId,
   BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
   WorkshopTrack, ringUpgradeCost, workshopCost, Cost, MetalDef, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WORKBENCH_SKILLS, WorkbenchSkill, storehouseCost, workbenchCost,
@@ -91,10 +91,18 @@ export function enchantBonus(s: GameState, target: EnchantTarget): number {
 }
 
 /** A Herblore buff's effect while it's on (and there are doses left). */
+/** Is this buff open to you (its Herblore level)? A buff left on from before it was locked does nothing. */
+export const buffOpen = (s: GameState, id: BuffId): boolean => level(s, 'herblore') >= BUFFS.find((b) => b.id === id)!.herblore;
+/** The tier a buff actually runs at: the one set, or the highest your Herblore allows (for a save from before tiers moved). */
+export const buffRunTier = (s: GameState, id: BuffId): number => {
+  let t = s.buffs[id] ?? 0;
+  while (t > 0 && level(s, 'herblore') < buffTierLevel(id, t)) t--;
+  return t;
+};
 export function buffEffect(s: GameState, id: BuffId): number {
   const tier = s.buffs[id];
-  if (tier === undefined || have(s, 'doses') <= 0) return 0;
-  return buffTier(tier).effect;
+  if (tier === undefined || have(s, 'doses') <= 0 || !buffOpen(s, id)) return 0;
+  return buffTier(buffRunTier(s, id)).effect;
 }
 
 // ---------- Gathering ----------
@@ -160,6 +168,14 @@ function gatherSecrets(s: GameState, n: NodeDef): void {
   if (n.rung === 6 && ph === 'Night' && season(s) === 'Winter' && rollUnder(s, secretChance(s, 'mistLights', 1 / 300, 1 / 40)))
     secretSeen(s, 'mistLights', 'Green lights move slowly across the sky over Mistmere. You watch until your hands are cold.', 'The lights are over Mistmere again tonight.');
 }
+
+/**
+ * What one action of a recipe makes. Brewing makes doses by formula (Herblore and potions): (0.5 + 0.01 × Herblore)
+ * × 1.2^(herb tier − 1), so a brew makes part of a dose early on (0.61 glimmerleaf at Herblore 1) and more as you level.
+ */
+export const brewOutputs = (s: GameState, r: RecipeDef): Cost => (r.brewTier
+  ? { doses: (0.5 + 0.01 * level(s, 'herblore')) * 1.2 ** (r.brewTier - 1) * (r.brewMult ?? 1) * (1 + researchAmount(s, 'doses')) }
+  : r.outputs);
 
 export function gatherTime(s: GameState, n: NodeDef): number {
   if (isFishTool(n.tool)) {
@@ -754,9 +770,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       const afford = Math.min(...(Object.entries(inputsOf(s, r)) as [ItemId, number][]).map(([k, v]) => (v > 0 ? have(s, k) / v : Infinity)));
       const batch = Math.max(1, Math.min(floorMult(recipeTime(s, r)), afford));
       pay(s, Object.fromEntries((Object.entries(inputsOf(s, r)) as [ItemId, number][]).map(([k, v]) => [k, v * batch])));
-      const one = r.brewTier
-        ? { doses: (0.5 + 0.01 * level(s, 'herblore')) * 1.2 ** (r.brewTier - 1) * (r.brewMult ?? 1) * (1 + researchAmount(s, 'doses')) }
-        : r.outputs;
+      const one = brewOutputs(s, r);
       const planks = r.id.startsWith('saw-') ? diaryPlankMult(s) : 1; // the Hollowcrown diary's boon
       const outputs = Object.fromEntries((Object.entries(one) as [ItemId, number][]).map(([k, v]) => [k, v * batch * planks]));
       for (const [k, v] of Object.entries(outputs) as [ItemId, number][]) {
@@ -1310,7 +1324,7 @@ export function tick(s: GameState, dt: number): void {
 
 /** Doses used per hour by every buff that's on. */
 export const buffDrain = (s: GameState): number =>
-  (Object.values(s.buffs) as number[]).reduce((a, t) => a + buffTier(t).perHour, 0);
+  (Object.keys(s.buffs) as BuffId[]).filter((id) => buffOpen(s, id)).reduce((a, id) => a + buffTier(buffRunTier(s, id)).perHour, 0);
 
 function drainBuffs(s: GameState, dt: number): void {
   const drain = buffDrain(s);
@@ -1330,9 +1344,11 @@ function drainBuffs(s: GameState, dt: number): void {
 export function buffLock(s: GameState, id: BuffId, tier: number): string | null {
   if (!s.buildings.still) return 'Needs the Still';
   if (!BUFF_TIERS[tier]) return 'No such tier';
-  if (level(s, 'herblore') < BUFF_TIERS[tier].herblore) return `Needs Herblore ${BUFF_TIERS[tier].herblore}`;
   if (have(s, 'doses') <= 0) return 'No potion doses';
   if (id === 'fury' && !found(s, 'goblinEar')) return 'Not discovered yet';
+  const def = BUFFS.find((x) => x.id === id)!; // each buff opens at its own Herblore level (2026-12-02)
+  if (level(s, 'herblore') < def.herblore) return `Needs Herblore ${def.herblore}`;
+  if (level(s, 'herblore') < buffTierLevel(id, tier)) return `Needs Herblore ${buffTierLevel(id, tier)}`; // each buff's tiers open at their own levels
   if (id === 'fury' && have(s, 'goblinEar') < 1) return 'Needs goblin ears';
   return null;
 }

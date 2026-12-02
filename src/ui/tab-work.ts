@@ -1,7 +1,7 @@
 // The Work tab: each skill's page (gathering, smithing, farming, cooking, crafting, herblore, magic, combat) and exploring.
 import { choice } from './choice';
 import { ic, gi } from './icons';
-import { altarCost, PROJECTS, projectRef, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RingId, ringUpgradeCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, TROLL_FAT } from '../core/data';
+import { altarCost, PROJECTS, projectRef, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RingId, ringUpgradeCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, TROLL_FAT , buffTierLevel } from '../core/data';
 import { UNDER_TIER_PENALTY, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeById, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
 import { burnChance, foodPerFish, FIREPIT_BURN, FIREPIT_BURN_CAP, levelCost, xpPerAction } from '../core/formulas';
 
@@ -306,18 +306,24 @@ export function renderHerblore(): string {
   }
   const hl = level(state, 'herblore');
   const brews = learnLast(RECIPES.filter((r) => r.skill === 'herblore' && (!r.needsFound || found(state, r.needsFound))).sort((a, b) => a.level - b.level).map(recipeRow));
-  const buffs = BUFFS.filter((b) => b.id !== 'fury' || found(state, 'goblinEar')).map((b) => {
+  // Buffs open one by one over Herblore 1 to 30; the next locked one shows as More to learn (2026-12-02).
+  const openBuffs = BUFFS.filter((b) => (b.id !== 'fury' || found(state, 'goblinEar')) && hl >= b.herblore);
+  const nextBuff = BUFFS.find((b) => (b.id !== 'fury' || found(state, 'goblinEar')) && hl < b.herblore);
+  const buffs = openBuffs.map((b) => {
     const cur = state.buffs[b.id];
-    const opts = [{ value: '', label: 'Off' }, ...BUFF_TIERS.map((t, i) => ({ value: String(i), label: `Tier ${'I II III IV'.split(' ')[i]}: +${t.effect * 100}%`, note: `${t.perHour} dose${t.perHour > 1 ? 's' : ''} an hour`, ok: hl >= t.herblore || i === cur }))
+    const opts = [{ value: '', label: 'Off' }, ...BUFF_TIERS.map((t, i) => ({ value: String(i), label: `Tier ${'I II III IV'.split(' ')[i]}: +${t.effect * 100}%`, note: `${t.perHour} dose${t.perHour > 1 ? 's' : ''} an hour`, ok: hl >= buffTierLevel(b.id, i) || i === cur }))
       .filter((o) => o.ok).map(({ ok: _ok, ...o }) => o)]; // only tiers your Herblore can brew
+    // The next tier, so there's always something to work towards (2026-12-02).
+    const nextTier = b.tiers.findIndex((lv) => hl < lv);
+    const next = nextTier > 0 ? ` · tier ${'I II III IV'.split(' ')[nextTier]} at ${b.tiers[nextTier]}` : '';
     // Slim (2026-12-01): name and effect on one line, the tier picker beside it.
-    return `<div class="row slim${cur !== undefined ? ' active' : ''}"><div><div class="name">${gi('potion')} ${b.name}</div><div class="meta io">${b.effect}</div></div>
+    return `<div class="row slim${cur !== undefined ? ' active' : ''}"><div><div class="name">${gi('potion')} ${b.name}</div><div class="meta io">${b.effect}${next}</div></div>
       ${choice(`buff:${b.id}`, `${b.name} buff`, cur === undefined ? '' : String(cur), opts, (v) => { const err = setBuff(state, b.id, v === '' ? null : Number(v)); if (err) log(state, err, Date.now()); }, 'Off')}</div>`;
   }).join('');
   const drain = buffDrain(state);
   return `<div class="rows"><p class="hint">Brew herbs into potion doses. Buffs use them up while they're on.</p>
-    <div class="board-head"><span>${gi('potion')} ${fmt(have(state, 'doses'), 1)} doses</span><span class="meta">${drain ? `using ${fmt(drain)} an hour` : 'no buffs on'}</span></div>
-    ${brews}<div class="section-label">Buffs</div>${buffs}</div>`;
+    <div class="board-head"><span>${gi('potion')} ${fmt(have(state, 'doses'))} doses</span><span class="meta">${drain ? `using ${fmt(drain)} an hour` : 'no buffs on'}</span></div>
+    ${brews}<div class="section-label">Buffs</div>${buffs}${nextBuff ? moreToLearn([['herblore', nextBuff.herblore]]) ?? '' : ''}</div>`;
 }
 
 /** Exploring: each known area, how much of it you've found, and a button to explore it. */

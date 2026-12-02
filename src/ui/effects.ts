@@ -39,7 +39,7 @@ export function renderEffects(): string {
       const t = buffTier(state.buffs[b]!);
       rows.push(`<div class="fx-row"><div>${gi('potion')} <b>${def.name} ${TIER[Math.min(state.buffs[b]!, BUFF_TIERS.length - 1)]}</b><div class="meta">${pct(t.effect)} ${def.effect} · ${t.perHour} dose${t.perHour > 1 ? 's' : ''} an hour</div></div></div>`);
     }
-    rows.push(`<p class="meta">${fmt(doses, 1)} doses left: about ${hrs((doses / drain) * 3600)} at ${fmt(drain)} an hour. Change tiers on the Herblore page.</p>`);
+    rows.push(`<p class="meta">${fmt(doses)} doses left: about ${hrs((doses / drain) * 3600)} at ${fmt(drain)} an hour. Change tiers on the Herblore page.</p>`);
   } else if (state.buildings.still) {
     rows.push('<p class="meta">No potion buffs on. Turn them on from the Herblore page.</p>');
   }

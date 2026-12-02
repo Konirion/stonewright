@@ -1,7 +1,7 @@
 // Small pieces every panel uses: number formats, buttons, sections, costs and recipe rows.
 import { ic, gi } from './icons';
 import { BuildingId, CROPS, Cost, ITEMS, itemName, ItemId, NODES, PoolId, RECIPES, RecipeDef, SKILLS, SkillId } from '../core/data';
-import { have, inputsOf, level, recipeLock, recipeShort, recipeTime } from '../core/engine';
+import { brewOutputs, have, inputsOf, level, recipeLock, recipeShort, recipeTime } from '../core/engine';
 import { xpPerAction } from '../core/formulas';
 import { Phase } from '../core/town';
 import { GearSlot } from '../core/combat';
@@ -143,8 +143,8 @@ export function recipeRow(r: RecipeDef): string {
   // One line of icons with numbers; the names, XP and any note are in the tooltip.
   const inOut = r.heats
     ? `${iconAmounts(times(inputsOf(state, r), r.heats), need)} → ${iconAmounts(times(r.outputs, r.heats))} · ${r.heats} × ${recipeTime(state, r).toFixed(1)} s`
-    : `${iconAmounts(inputsOf(state, r), need)} → ${iconAmounts(r.outputs)} · ${recipeTime(state, r).toFixed(1)} s`;
-  const tip = `${amounts(r.heats ? times(inputsOf(state, r), r.heats) : inputsOf(state, r))} → ${amounts(r.heats ? times(r.outputs, r.heats) : r.outputs)}${r.heats ? ` in ${r.heats} heats` : ''} · Lv ${r.level} · ${xp.toFixed(1)} XP each${r.note ? ` · ${r.note}` : ''}`;
+    : `${iconAmounts(inputsOf(state, r), need)} → ${iconAmounts(brewOutputs(state, r))} · ${recipeTime(state, r).toFixed(1)} s`; // brews show their real doses
+  const tip = `${amounts(r.heats ? times(inputsOf(state, r), r.heats) : inputsOf(state, r))} → ${amounts(r.heats ? times(r.outputs, r.heats) : brewOutputs(state, r))}${r.heats ? ` in ${r.heats} heats` : ''} · Lv ${r.level} · ${xp.toFixed(1)} XP each${r.note ? ` · ${r.note}` : ''}`;
   return `<div class="row slim${active ? ' active' : ''}${nc(`recipe:${r.id}`)}" title="${tip}"><div><div class="name">${ic(Object.keys(r.outputs)[0] as ItemId)} ${r.name}${nt(`recipe:${r.id}`)}</div>
     <div class="meta io">${inOut}</div>${altLine}
     ${short ? `<div class="meta short">${short[0].toUpperCase()}${short.slice(1)}</div>` : ''}

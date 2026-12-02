@@ -30,3 +30,19 @@ it('every herb has a fortified brew, one tier above it for XP', () => {
   const cats = RECIPES.filter((x) => x.brewMult).map((x) => x.needsFound);
   expect(new Set(cats)).toEqual(new Set(['wolfFang', 'goblinEar', 'lurkerScale', 'trollFat']));
 });
+
+it('potion buffs open one by one over Herblore 1 to 30, Learning first', async () => {
+  const { BUFFS } = await import('../src/core/data');
+  expect(BUFFS[0]).toMatchObject({ id: 'learning', herblore: 1 });
+  const lv = BUFFS.map((b) => b.herblore);
+  expect([...lv].sort((a, b) => a - b)).toEqual(lv);
+  expect(Math.max(...lv)).toBe(30);
+});
+
+it('each buff tier has its own level, spread so something opens every few levels', async () => {
+  const { BUFFS } = await import('../src/core/data');
+  const all = BUFFS.flatMap((b) => b.tiers).sort((a, b) => a - b);
+  expect(new Set(all).size).toBe(all.length); // no two on the same level
+  for (let i = 1; i < all.length; i++) expect(all[i] - all[i - 1]).toBeLessThanOrEqual(8);
+  for (const b of BUFFS) expect(b.tiers[0]).toBe(b.herblore);
+});
