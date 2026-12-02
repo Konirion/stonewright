@@ -31,8 +31,10 @@ import { applyTheme, nextTheme } from './theme';
 import { runLogText } from '../core/runlog';
 import { giveUpChallenge } from '../core/town';
 import { resetTips, tipSeen, toggleTips } from './tips';
+import { startStats, toggleStats } from './stats';
 applyTheme(); // before the first draw, so the page never flashes the wrong colours
 offlineCatchUp();
+startStats(); // anonymous stats (ui/stats.ts); never from a local build
 autoEquip(state); // saves from before gear went on by itself
 
 window.addEventListener('popstate', () => { if (ui.picker || ui.skillSheet || ui.myPicker || ui.choice || ui.help || ui.effects || ui.secret) { closePicker(true); render(); } });
@@ -291,6 +293,7 @@ function act(a: string): void {
     case 'fx': ui.menuOpen = false; toggleFx(); break;
     case 'tipseen': tipSeen(x); break;
     case 'tips': toggleTips(); break;
+    case 'stats': toggleStats(); break;
     case 'tipsreset': resetTips(); break;
     case 'theme': nextTheme(); break;
     case 'notify':

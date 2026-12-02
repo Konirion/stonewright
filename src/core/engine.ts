@@ -1,5 +1,6 @@
 // Game rules that change state. No DOM.
 import { AREA_BUILD_SPEED, BUFFS, projectRef, PROJECTS, DIAMOND, MAGMA, OXCART, TROLL_FAT } from './data';
+import { STAT_LEVELS, queueStat } from './runlog';
 import {
   ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, buffTier, buffTierLevel, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RingId,
   BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
@@ -45,6 +46,7 @@ export function addXp(s: GameState, skill: SkillId, amount: number): void {
   checkMastery(s, skill);
   const after = level(s, skill);
   if (after > before) log(s, `${skill[0].toUpperCase()}${skill.slice(1)} level ${after}!`);
+  for (const L of STAT_LEVELS) if (before < L && after >= L) queueStat(s, `lv:${skill}:${L}`); // anonymous stats
   if (after > before && (skill === 'attack' || skill === 'defence')) autoEquip(s); // gear you've been saving can go on now
 }
 

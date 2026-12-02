@@ -9,7 +9,7 @@ import { levelFromXp } from './formulas';
 import { itemValueSeconds } from './town';
 import { DISCOVERIES, EXPLORE } from './explore';
 import { xpPerAction } from './formulas';
-import { RUNS_KEPT, finishedRun } from './runlog';
+import { RUNS_KEPT, finishedRun, queueStat } from './runlog';
 import { CHALLENGE_REWARD, challengeDef, challengeDone, challengeOn } from './challenges';
 import { noteMilestone } from './runlog';
 
@@ -225,6 +225,8 @@ export function retire(s: GameState, now = Date.now()): GameState {
   next.achievements = [...s.achievements];
   next.secrets = [...s.secrets];
   next.tipsSeen = [...(s.tipsSeen ?? [])]; next.tipsOff = s.tipsOff; // tips you've seen stay seen
+  queueStat(s, 'retired'); // anonymous stats: the id, the setting and anything not yet sent carry on
+  next.statsId = s.statsId; next.statsOff = s.statsOff; next.statsQueue = [...(s.statsQueue ?? [])];
   next.diaries = [...s.diaries];
   next.trophies = [...s.trophies];
   // A challenge run picked for this run (challenges.ts): in force from the start, before heirlooms are handed out.

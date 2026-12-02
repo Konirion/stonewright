@@ -1,0 +1,8 @@
+name = "stonewright-stats"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "stonewright-stats"
+database_id = "ec7abe3f-0a88-4095-b9b2-8e9fe1bcafef"

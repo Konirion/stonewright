@@ -27,3 +27,13 @@ The site is an installable web app. Open https://konirion.github.io/stonewright/
 On an iPhone or iPad, open the same address in Safari, tap Share → **Add to Home Screen**. It works the same way, except that iOS gives the home-screen app its own storage: use Export save in Safari and Import save in the app to bring a game across.
 
 A service worker (`sw.js`, written by `vite.config.ts` at build time) saves this build's files. Each deploy gets a new cache; the next time the app opens online it fetches the new version and offers a Reload.
+
+## Anonymous stats
+
+`stats/` is a Cloudflare Worker with a D1 database (`stonewright-stats`). The game (`src/ui/stats.ts`) sends a random
+device id, the version, hours into the run, total level and run log milestones (ages, projects, outposts, skill levels
+10 to 99, retirements). Nothing is sent from `npm run dev`, and players can turn it off in Settings. IP addresses are
+not stored and dates are kept to the day.
+
+- `cd stats && npm run report`: players, active in the last day and week, and milestones with average hours.
+- `npm run deploy` after changing the Worker; `npm run schema` is safe to rerun.

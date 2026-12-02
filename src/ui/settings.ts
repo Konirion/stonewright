@@ -5,6 +5,7 @@ import { fxOn } from './fx';
 import { THEME_LABEL, getTheme } from './theme';
 import { notifyOn, pushSupported } from './push';
 import { tipsOn } from './tips';
+import { statsOn } from './stats';
 
 const row = (name: string, meta: string, button: string) =>
   `<div class="row"><div><div class="name">${name}</div><div class="meta">${meta}</div></div>${button}</div>`;
@@ -22,6 +23,8 @@ export function renderSettings(): string {
     pushSupported()
       ? row('Away alerts', 'Your phone tells you when the Storehouse fills, someone stops working, or time away stops counting.', `<button data-act="notify">${notifyOn() ? 'On' : 'Off'}</button>`)
       : '',
+    `<div class="section-label">Stats</div>`,
+    row('Share progress', 'Sends milestones, like reaching an age, with hours played and the game version, to help balance the game. A random id from this device, no account, nothing personal.', `<button data-act="stats">${statsOn() ? 'On' : 'Off'}</button>`),
     `<div class="section-label">Start over</div>`,
     row('Reset game', 'Deletes your save in this browser. This can\'t be undone.', '<button data-act="reset" class="danger">Reset…</button>'),
     `<p class="credits">${gi('book')} Stonewright v${__APP_VERSION__}</p>`,

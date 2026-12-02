@@ -1,0 +1,67 @@
+// Anonymous stats (2026-12-02): sends the milestones queued in the save (core/runlog.ts) to the stats Worker (stats/),
+// with a random id made on this device, the version, the run, hours into it and total level. Nothing else from the
+// save. Sends on start, every 15 minutes while something is waiting, and when the game goes into the background.
+// Never from a local build, and not at all once it's off in Settings.
+import { SKILLS } from '../core/data';
+import { levelFromXp } from '../core/formulas';
+import { queueStat, runSeconds } from '../core/runlog';
+import { backfillStats } from '../core/stats';
+import { state } from './store';
+
+const SERVER = 'https://stonewright-stats.stonewright-push.workers.dev/ping';
+const EVERY_MS = 15 * 60 * 1000;
+/** A ping with nothing new still goes out this often, so the player counts as active. */
+const HEARTBEAT_MS = 6 * 3600 * 1000;
+let lastSent = 0;
+let sending = false;
+
+export const statsOn = (): boolean => !state.statsOff;
+
+/** Turn sharing on or off. Off clears anything waiting. */
+export function toggleStats(): void {
+  state.statsOff = !state.statsOff;
+  if (state.statsOff) state.statsQueue = [];
+}
+
+/** Make this device's id the first time. A save that's already under way queues everything it has done so far. */
+function ensureId(): void {
+  if (state.statsId) return;
+  state.statsId = crypto.randomUUID();
+  const fresh = state.stats.trips === 0 && !state.legacy.retirements;
+  if (!fresh) backfillStats(state);
+  queueStat(state, fresh ? 'start' : 'start-existing-save');
+}
+
+export async function sendStats(force = false): Promise<void> {
+  if (import.meta.env.DEV || state.statsOff || sending || !navigator.onLine) return;
+  ensureId();
+  const queue = state.statsQueue ?? [];
+  const now = Date.now();
+  if (!force && !queue.length && now - lastSent < HEARTBEAT_MS) return;
+  const batch = queue.slice(0, 50);
+  let more = false;
+  const body = {
+    pid: state.statsId, ver: __APP_VERSION__, run: state.legacy.retirements + 1,
+    hours: Math.round(runSeconds(state) / 360) / 10,
+    lv: SKILLS.reduce((a, k) => a + levelFromXp(state.xp[k.id]), 0),
+    events: batch,
+  };
+  sending = true;
+  try {
+    const r = await fetch(SERVER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true });
+    if (r.ok) {
+      lastSent = now;
+      // Drop what was sent (new ones may have been queued meanwhile, at the end).
+      if (state.statsQueue) state.statsQueue = state.statsQueue.filter((e) => !batch.includes(e));
+      more = !!state.statsQueue?.length; // more waiting (a backfill): keep going
+    }
+  } catch { /* offline or blocked: try again later */ } finally { sending = false; }
+  if (more) void sendStats();
+}
+
+/** Start sending: once now, then on a timer and whenever the game goes into the background. */
+export function startStats(): void {
+  void sendStats(true);
+  setInterval(() => { void sendStats(); }, EVERY_MS);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) void sendStats(); });
+}

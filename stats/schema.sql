@@ -1,0 +1,20 @@
+-- Stonewright stats (2026-12-02). One row per device id, one row per milestone per run.
+CREATE TABLE IF NOT EXISTS players (
+  pid TEXT PRIMARY KEY,   -- random id made on the device
+  first_day TEXT,         -- UTC date of the first ping
+  last_day TEXT,          -- UTC date of the latest ping
+  ver TEXT,               -- game version at the latest ping
+  run INTEGER,            -- 1 for the first run, 2 after one retirement, ...
+  hours REAL,             -- hours into the current run (offline time included)
+  lv INTEGER,             -- total level
+  pings INTEGER
+);
+CREATE TABLE IF NOT EXISTS events (
+  pid TEXT, run INTEGER,
+  k TEXT,                 -- milestone key, e.g. finished-the-iron-age, built-the-river-bridge, lv:mining:30
+  hours REAL, off REAL,   -- hours into the run when it happened, and how many of them were away
+  lv INTEGER, ver TEXT, day TEXT,
+  bf INTEGER DEFAULT 0,   -- 1: backfilled from an existing save, time unknown (hours is 0)
+  PRIMARY KEY (pid, run, k)
+);
+CREATE INDEX IF NOT EXISTS events_k ON events (k);

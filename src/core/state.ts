@@ -87,6 +87,9 @@ export interface Stats {
 
 export interface LogEntry { at: number; msg: string; count?: number; /** A one-time in-world hint, styled apart from plain events. */ hint?: boolean }
 
+/** A milestone waiting to be sent to the stats server: its key, the run, hours in (and away), total level. */
+export interface StatEvent { k: string; run: number; t: number; off: number; lv: number; /** Backfilled: reached before stats or the run log, time unknown. */ bf?: 1 }
+
 export interface GameState {
   version: 1;
   xp: Record<SkillId, number>;
@@ -217,6 +220,9 @@ export interface GameState {
   secrets: string[];
   /** First-run tips (ui/tips.ts): the ones you've dismissed, and whether tips are off. Kept through retirement. */
   tipsSeen?: string[]; tipsOff?: boolean;
+  /** Anonymous stats (core/runlog.ts, ui/stats.ts): a random id made on this device, whether sharing is off, and
+   *  milestones waiting to be sent. Kept through retirement. */
+  statsId?: string; statsOff?: boolean; statsQueue?: StatEvent[];
   /** Today's town event, if any. */
   event: { id: string; until: number } | null;
   /** Gathering: drop what you gather instead of hauling it home (more XP, no items). */
