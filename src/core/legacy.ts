@@ -227,6 +227,7 @@ export function retire(s: GameState, now = Date.now()): GameState {
   next.tipsSeen = [...(s.tipsSeen ?? [])]; next.tipsOff = s.tipsOff; // tips you've seen stay seen
   queueStat(s, 'retired'); // anonymous stats: the id, the setting and anything not yet sent carry on
   next.statsId = s.statsId; next.statsOff = s.statsOff; next.statsQueue = [...(s.statsQueue ?? [])];
+  next.statsSeen = (s.statsSeen ?? []).filter((k) => k.startsWith('a:')); // achievements and the like stay reported
   next.diaries = [...s.diaries];
   next.trophies = [...s.trophies];
   // A challenge run picked for this run (challenges.ts): in force from the start, before heirlooms are handed out.

@@ -83,6 +83,10 @@ export interface Stats {
   shortcuts?: number;
   /** Seconds of this run simulated as offline catch-up (the run log). */
   offlineS?: number;
+  /** Anonymous stats' daily snapshot: seconds of your own job by skill or kind ('mining', 'explore', 'idle'). */
+  jobS?: Record<string, number>;
+  /** Times you came back after the offline limit, and the seconds beyond it that didn't count. */
+  capHits?: number; capLostS?: number;
 }
 
 export interface LogEntry { at: number; msg: string; count?: number; /** A one-time in-world hint, styled apart from plain events. */ hint?: boolean }
@@ -223,6 +227,9 @@ export interface GameState {
   /** Anonymous stats (core/runlog.ts, ui/stats.ts): a random id made on this device, whether sharing is off, and
    *  milestones waiting to be sent. Kept through retirement. */
   statsId?: string; statsOff?: boolean; statsQueue?: StatEvent[];
+  /** Purchases and unlocks already reported (core/stats.ts scanStats). Account-wide ones ('a:' keys) are kept through
+   *  retirement; the rest start again each run. */
+  statsSeen?: string[];
   /** Today's town event, if any. */
   event: { id: string; until: number } | null;
   /** Gathering: drop what you gather instead of hauling it home (more XP, no items). */

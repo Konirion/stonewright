@@ -18,3 +18,9 @@ CREATE TABLE IF NOT EXISTS events (
   PRIMARY KEY (pid, run, k)
 );
 CREATE INDEX IF NOT EXISTS events_k ON events (k);
+-- The latest snapshot each day: skill levels, hours by job, items lost to full stores, knockouts, offline-limit hits,
+-- crowns, crew (JSON of plain numbers, from core/stats.ts statSnapshot).
+CREATE TABLE IF NOT EXISTS snapshots (
+  pid TEXT, day TEXT, run INTEGER, hours REAL, ver TEXT, data TEXT,
+  PRIMARY KEY (pid, day)
+);

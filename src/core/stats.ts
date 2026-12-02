@@ -17,8 +17,10 @@ export function backfillStats(s: GameState): void {
   if (s.statsOff) return;
   const q: StatEvent[] = [];
   const run = s.legacy.retirements + 1;
+  // Run logs from before v0.0.74 said "Built River bridge" (the project's name); now it's "Built the river bridge".
+  const oldName = new Map(PROJECTS.map((p) => [`Built ${p.name}`, `Built ${projectRef(p)}`]));
   const fromLog = (n: number, log: RunEntry[]) => {
-    for (const e of log) q.push({ k: statKey(e.label), run: n, t: hours(e.t), off: hours(e.off), lv: e.lv });
+    for (const e of log) q.push({ k: statKey(oldName.get(e.label) ?? e.label), run: n, t: hours(e.t), off: hours(e.off), lv: e.lv });
   };
   for (const r of s.legacy.runs ?? []) {
     fromLog(r.n, r.log);
@@ -38,4 +40,88 @@ export function backfillStats(s: GameState): void {
   }
   // Anything queued already (since the id) goes after; the server ignores repeats.
   s.statsQueue = [...q, ...(s.statsQueue ?? [])];
+}
+
+// ---------- Purchases, unlocks and achievements (2026-12-02) ----------
+// Rather than a hook in every buy function, the save is scanned now and then (ui/stats.ts, every minute) for what it
+// has, and anything not reported yet is queued. 'a:' keys are account-wide (achievements, diaries, secrets,
+// masteries, heirlooms): sent once ever, as run 0. The rest are this run's. The first scan of a save that's already
+// under way marks everything it finds as backfilled (time unknown).
+
+const id = (x: string | number): string => String(x).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+
+/** Everything the save has that's worth a stat, as keys. */
+export function statsHave(s: GameState): string[] {
+  const k: string[] = [];
+  for (const [b, on] of Object.entries(s.buildings)) if (on) k.push(`bld:${id(b)}`);
+  for (const [slot, t] of Object.entries(s.tools)) for (let i = 1; i <= t.tier; i++) k.push(`tool:${id(slot)}:${i}`);
+  k.push(`pack:${id(s.packId)}`);
+  for (let i = 1; i <= s.carts; i++) k.push(`cart:${i}`);
+  for (let i = 1; i <= s.oxcarts; i++) k.push(`oxcart:${i}`);
+  for (let i = 1; i <= s.tackle; i++) k.push(`tackle:${i}`);
+  for (let i = 1; i <= s.straps; i++) k.push(`straps:${i}`);
+  for (const [p, n] of Object.entries(s.storehouse)) for (let i = 1; i <= n; i++) k.push(`store:${id(p)}:${i}`);
+  for (const [w, n] of Object.entries(s.workbench)) for (let i = 1; i <= n; i++) k.push(`bench:${id(w)}:${i}`);
+  for (const [w, n] of Object.entries(s.workshop)) for (let i = 1; i <= n; i++) k.push(`workshop:${id(w)}:${i}`);
+  for (const r of Object.keys(s.rings)) k.push(`ring:${id(r)}`);
+  for (const r of s.research) k.push(`research:${id(r)}`);
+  for (let i = 1; i <= s.hirelings.length; i++) k.push(`crew:${i}`);
+  for (let i = 1; i <= s.inn; i++) k.push(`inn:${i}`);
+  for (let i = 1; i <= s.roads; i++) k.push(`roads:${i}`);
+  for (let i = 1; i <= s.altarLevel; i++) k.push(`altar:${i}`);
+  for (const [a, o] of Object.entries(s.outposts)) {
+    for (let i = 1; i <= (o.level ?? 0); i++) k.push(`outpost:${a}:${i}`);
+    for (let i = 1; i <= (o.building ?? 0); i++) k.push(`outpost:${a}:bld:${i}`);
+  }
+  for (const a of s.achievements) k.push(`a:ach:${id(a)}`);
+  for (const d of s.diaries) k.push(`a:diary:${d}`);
+  for (const x of s.secrets) k.push(`a:secret:${id(x)}`);
+  for (const m of s.legacy.masteries) k.push(`a:mastery:${id(m)}`);
+  for (const h of s.legacy.heirlooms) { const n = s.legacy.heirloomLevels?.[h] ?? 1; for (let i = 1; i <= n; i++) k.push(`a:heirloom:${id(h)}:${i}`); }
+  return k;
+}
+
+/** Queue whatever the save has that hasn't been reported. */
+export function scanStats(s: GameState): void {
+  if (s.statsOff) return;
+  const first = s.statsSeen === undefined && (s.stats.trips > 0 || s.legacy.retirements > 0); // a save already under way
+  const seen = new Set(s.statsSeen ?? []);
+  const fresh = statsHave(s).filter((k) => !seen.has(k));
+  if (!fresh.length && s.statsSeen) return;
+  const q = (s.statsQueue ??= []);
+  const run = s.legacy.retirements + 1;
+  const lv = SKILLS.reduce((a, sk) => a + levelFromXp(s.xp[sk.id]), 0);
+  for (const k of fresh) {
+    q.push({ k, run: k.startsWith('a:') ? 0 : run, t: hours(s.time - (s.runStart ?? 0)), off: hours(s.stats.offlineS ?? 0), lv, ...(first ? { bf: 1 as const } : {}) });
+    seen.add(k);
+  }
+  s.statsSeen = [...seen];
+}
+
+// ---------- The daily snapshot (2026-12-02) ----------
+// Sent with every ping; the server keeps the latest one per player per day. Plain numbers only.
+
+export interface StatSnapshot {
+  run: number; hours: number; away: number;
+  /** Each skill's level. */
+  lv: Record<string, number>;
+  /** Hours of your own job, by skill or kind. */
+  job: Record<string, number>;
+  lost: number; lostByPool: Record<string, number>; kos: number; capHits: number; capLostH: number;
+  crownsEarned: number; crowns: number; crew: number; crewUnpaid: number; achievements: number; legacyHeld: number;
+}
+
+export function statSnapshot(s: GameState): StatSnapshot {
+  const lost = s.stats.lostByPool ?? {};
+  return {
+    run: s.legacy.retirements + 1, hours: hours(s.time - (s.runStart ?? 0)), away: hours(s.stats.offlineS ?? 0),
+    lv: Object.fromEntries(SKILLS.map((sk) => [sk.id, levelFromXp(s.xp[sk.id])])),
+    job: Object.fromEntries(Object.entries(s.stats.jobS ?? {}).map(([k, v]) => [k, hours(v)])),
+    lost: Math.round(Object.values(lost).reduce((a, b) => a + (b ?? 0), 0)),
+    lostByPool: Object.fromEntries(Object.entries(lost).map(([k, v]) => [k, Math.round(v ?? 0)])),
+    kos: s.stats.knockouts ?? 0, capHits: s.stats.capHits ?? 0, capLostH: hours(s.stats.capLostS ?? 0),
+    crownsEarned: Math.round(s.stats.crownsEarned), crowns: Math.round(s.crowns),
+    crew: s.hirelings.length, crewUnpaid: s.hirelings.filter((h) => h.unpaid).length,
+    achievements: s.achievements.length, legacyHeld: Math.round(s.legacy.held),
+  };
 }

@@ -480,6 +480,8 @@ export function advance(s: GameState, dt: number): void {
   let guard = 0;
   while (dt > 1e-9 && guard++ < 100_000) {
     const step = Math.min(dt, REFRESH_S - (s.time % REFRESH_S));
+    const jb = jobBucket(s);
+    const js = (s.stats.jobS ??= {}); js[jb] = (js[jb] ?? 0) + step; // anonymous stats: where your time goes
     tick(s, step);
     haulOutposts(s, step);
     s.time += step;
@@ -507,10 +509,23 @@ export function advance(s: GameState, dt: number): void {
   }
 }
 
+/** Your job for the stats' time split: the skill it trains, or its kind ('explore', 'idle'). */
+function jobBucket(s: GameState): string {
+  const j = s.job;
+  if (!j) return 'idle';
+  if (j.kind === 'gather') return NODES.find((n) => n.id === j.node)?.skill ?? 'gather';
+  if (j.kind === 'craft') return RECIPES.find((r) => r.id === j.recipe)?.skill ?? 'craft';
+  if (j.kind === 'cook') return 'cooking';
+  if (j.kind === 'farm') return 'farming';
+  if (j.kind === 'enchant') return 'magic';
+  return j.kind; // explore, fight, chain, trade
+}
+
 /** Catch up after time away, capped at the offline limit. Returns the seconds simulated. */
 export function catchUp(s: GameState, now: number): number {
   const elapsed = Math.max(0, (now - s.lastTick) / 1000);
   const sim = Math.min(elapsed, offlineLimit(s));
+  if (elapsed - sim > 60) { s.stats.capHits = (s.stats.capHits ?? 0) + 1; s.stats.capLostS = (s.stats.capLostS ?? 0) + elapsed - sim; }
   s.stats.offlineS = (s.stats.offlineS ?? 0) + sim; // the run log's time away
   advance(s, sim);
   // Farming: crops keep growing on the clock past the offline limit, then wait, never spoiling.
