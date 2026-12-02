@@ -310,8 +310,9 @@ export function renderHerblore(): string {
     const cur = state.buffs[b.id];
     const opts = [{ value: '', label: 'Off' }, ...BUFF_TIERS.map((t, i) => ({ value: String(i), label: `Tier ${'I II III IV'.split(' ')[i]}: +${t.effect * 100}%`, note: `${t.perHour} dose${t.perHour > 1 ? 's' : ''} an hour`, ok: hl >= t.herblore || i === cur }))
       .filter((o) => o.ok).map(({ ok: _ok, ...o }) => o)]; // only tiers your Herblore can brew
-    return `<div class="row${cur !== undefined ? ' active' : ''}"><div><div class="name">${gi('potion')} ${b.name}</div><div class="meta">${b.effect}</div>
-      <div class="assign">Tier ${choice(`buff:${b.id}`, `${b.name} buff`, cur === undefined ? '' : String(cur), opts, (v) => { const err = setBuff(state, b.id, v === '' ? null : Number(v)); if (err) log(state, err, Date.now()); })}</div></div></div>`;
+    // Slim (2026-12-01): name and effect on one line, the tier picker beside it.
+    return `<div class="row slim${cur !== undefined ? ' active' : ''}"><div><div class="name">${gi('potion')} ${b.name}</div><div class="meta io">${b.effect}</div></div>
+      ${choice(`buff:${b.id}`, `${b.name} buff`, cur === undefined ? '' : String(cur), opts, (v) => { const err = setBuff(state, b.id, v === '' ? null : Number(v)); if (err) log(state, err, Date.now()); }, 'Off')}</div>`;
   }).join('');
   const drain = buffDrain(state);
   return `<div class="rows"><p class="hint">Brew herbs into potion doses. Buffs use them up while they're on.</p>
