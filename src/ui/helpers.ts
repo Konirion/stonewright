@@ -47,7 +47,8 @@ export function dur(s: number): string {
   return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
 }
 export const isBar = (k: ItemId) => k.endsWith('Bar') || k === 'hardPlanks'; // items that come in fractions
-export const fmtItem = (k: ItemId, n: number) => (isBar(k) ? fmt(n, 2) : fmt(n));
+/** A count you hold: whole items, rounded down (bars too since 2026-12-01: a part-smelted bar isn't a bar yet). */
+export const fmtItem = (_k: ItemId, n: number) => fmt(n);
 
 /** A cost's items in one fixed order everywhere (the item list's order: raw first, then bars, then parts). */
 export const ITEM_ORDER = new Map(Object.keys(ITEMS).map((k, i) => [k, i]));
