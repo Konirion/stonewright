@@ -3,6 +3,7 @@ import { ic, gi } from './icons';
 import { ITEMS, ItemId, SKILLS } from '../core/data';
 import { have, itemCap } from '../core/engine';
 import { deliverLock } from '../core/town';
+import { applicantShown } from '../core/hirelings';
 import { fmt, fmtItem } from './helpers';
 import { STORE_GROUPS, groupItems, type StoreGroup, type StoreRow } from './store-groups';
 import { hasNew, ndot, viewIs } from './reveals';
@@ -24,7 +25,7 @@ export function renderMobileNav(): string {
     ['skills', gi('skills'), 'Skills', false],
     ...(state.board.unlocked ? [
       ['town', gi('tabTown'), 'Town', state.board.list.some((c) => !deliverLock(state, c))] as [string, string, string, boolean],
-      ['crew', gi('tabCrew'), 'Crew', !!state.applicant] as [string, string, string, boolean],
+      ['crew', gi('tabCrew'), 'Crew', applicantShown(state)] as [string, string, string, boolean],
     ] : []),
     ['store', gi('tabStore'), 'Storage', false],
     ['more', gi('tabMore'), 'More', false],
@@ -40,7 +41,7 @@ export function renderActions(): string {
   const tabs: [string, string][] = [['work', skillName], ['build', 'Camp']];
   if (state.board.unlocked) {
     tabs.push(['town', `Town${state.board.list.some((c) => !deliverLock(state, c)) ? ' •' : ''}`]);
-    tabs.push(['crew', `Crew${state.applicant ? ' •' : ''}`]);
+    tabs.push(['crew', `Crew${applicantShown(state) ? ' •' : ''}`]);
   }
   tabs.push(['journal', 'Journal']);
   if (!tabs.some(([id]) => id === ui.actionsTab) && ui.actionsTab !== 'skills') ui.actionsTab = 'work';

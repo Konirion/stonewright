@@ -78,7 +78,11 @@ export function renderFarming(): string {
   const beds = state.beds.map((b, i) => {
     const crop = cropById(b.crop);
     // Only crops you can grow now (and whatever is in the plot), so the list doesn't show what's ahead.
-    const opts = CROPS.filter((c) => fl >= c.level || c.id === b.crop || c.id === b.next).map((c) => ({ value: c.id, label: c.name, icon: ic(c.id), note: c.use }));
+    // Grouped: food, then herbs, then crops for crafting (flax and hemp), each by level (2026-12-03).
+    const cropGroup = (c: (typeof CROPS)[number]) => (c.use === 'Food' ? 0 : c.use === 'Potions' ? 1 : 2);
+    const opts = CROPS.filter((c) => fl >= c.level || c.id === b.crop || c.id === b.next)
+      .sort((x, y) => cropGroup(x) - cropGroup(y) || x.level - y.level)
+      .map((c) => ({ value: c.id, label: c.name, icon: ic(c.id), note: c.use, group: ['Food', 'Herbs', 'Crafting'][cropGroup(c)] }));
     const ready = bedReadyAt(b);
     const status = b.plantedAt === null ? '<span class="meta">Empty</span>'
       : state.farmTime >= ready! ? `<span class="good">Ready: ${b.left} to harvest</span>`

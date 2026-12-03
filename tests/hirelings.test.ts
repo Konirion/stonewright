@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEADERSHIP_ACTIONS_PER_HOUR, have, hirelingRate, leadershipLevel } from '../src/core/engine';
-import { SLOTS, assign, dailyWage, hire, hireLock, slotGates, turnAway } from '../src/core/hirelings';
+import { SLOTS, assign, dailyWage, hire, hireLock, applicantShown, slotGates, turnAway } from '../src/core/hirelings';
 import { GameState, newGame as freshGame } from '../src/core/state';
 import { DAY_S, LEADERSHIP_PER_CROWN, advance, deliver, taproomIncome } from '../src/core/town';
 import { ALL_DISCOVERIES } from '../src/core/explore';
@@ -41,15 +41,22 @@ describe('Hireling slot 1', () => {
     expect(leadershipLevel(s)).toBeGreaterThanOrEqual(2);
     expect(slotGates(s, 0).every((g) => g.met)).toBe(true);
     advance(s, 1);
+    expect(s.applicant).toBeNull(); // no one comes until you have the fee (2026-12-03)
+    s.crowns = SLOTS[0].fee + 100;
+    advance(s, 1);
     expect(s.applicant).not.toBeNull();
-    expect(hireLock(s)).toMatch(new RegExp(`${SLOTS[0].fee} crowns`));
 
     turnAway(s, Math.floor(s.time / 600));
     advance(s, 1);
     expect(s.applicant).toBeNull(); // waits for Morning
     advance(s, DAY_S);
     expect(s.applicant).not.toBeNull();
-
+    const c = s.crowns;
+    s.crowns = 0;
+    expect(applicantShown(s)).toBe(false); // spent the fee: they wait out of sight
+    expect(hireLock(s)).toMatch(new RegExp(`${SLOTS[0].fee} crowns`));
+    s.crowns = c;
+    expect(applicantShown(s)).toBe(true);
     s.crowns = SLOTS[0].fee + 100;
     expect(hire(s)).toBeNull();
     expect(s.crowns).toBe(100);
@@ -67,6 +74,7 @@ describe('Hireling slot 1', () => {
 describe('Hirelings at work', () => {
   function withHireling(): GameState {
     const s = readyForSlot1();
+    s.crowns = SLOTS[0].fee;
     advance(s, 1);
     s.crowns = SLOTS[0].fee;
     expect(hire(s)).toBeNull();

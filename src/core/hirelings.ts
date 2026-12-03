@@ -154,11 +154,13 @@ function rand(s: GameState, salt: number): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-/** Post an applicant at the Inn when the next slot's gates (not the fee) are all met. */
+/** Post an applicant at the Inn when the next slot's gates are met and you have the crowns for the fee
+ *  (the fee check added 2026-12-03: applicants used to wait at the Inn before you could pay them). */
 export function checkApplicant(s: GameState, refreshIdx: number): void {
   const i = s.hirelings.length;
   if (challengeOn(s, 'lone')) return; // One Pair of Hands: no one comes asking
   if (s.applicant || refreshIdx < s.applicantWait || !slotOpen(s, i)) return;
+  if (s.crowns < (freeHiresLeft(s) > 0 ? 0 : SLOTS[i].fee)) return;
   const salt = s.nextHirelingId * 97 + refreshIdx;
   const taken = new Set(s.hirelings.map((h) => h.name));
   const free = NAMES.filter((n) => !taken.has(n));
@@ -176,6 +178,9 @@ export function remindApplicant(s: GameState): void {
   a.told = true;
   log(s, `${a.name} is still waiting at the Inn, and you have the crowns to hire them.`);
 }
+
+/** The applicant shows (card, tab dot) only while you can hire them: a free slot and the crowns for the fee. */
+export const applicantShown = (s: GameState): boolean => !!s.applicant && !hireLock(s);
 
 export function hireLock(s: GameState): string | null {
   if (challengeOn(s, 'lone')) return 'No hirelings on a One Pair of Hands run';

@@ -5,7 +5,7 @@ import { ic, gi } from './icons';
 import { hirelingOutput } from '../core/skillinfo';
 import { GEAR_TARGET, HANDCART, CHAINS, DISHES, ITEMS, itemName, ItemId, RECIPES, SKILLS, OXCART } from '../core/data';
 import { freeCarts, hirelingGrowth, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, HIRELING_CARRY, nodeById, recipeById } from '../core/engine';
-import { SLOTS, dailyWage, wageTier, mealFor, hireLock, hirelingJobs, jobId, queuedJob, slotGates, type Gate } from '../core/hirelings';
+import { SLOTS, dailyWage, wageTier, mealFor, hireLock, applicantShown, hirelingJobs, jobId, queuedJob, slotGates, type Gate } from '../core/hirelings';
 import { GameState } from '../core/state';
 import { btn, fmt, hrs } from './helpers';
 import { CREW_REST_NUDGE_S, nudgesOn } from '../core/nudges';
@@ -123,8 +123,8 @@ export function renderHirelings(): string {
   const payAll = unpaid.length >= 2
     ? `<div class="board-head"><span>${unpaid.length} waiting on their wage</span>${btn('payall', `Pay all ${fmt(owed)}`, { disabled: state.crowns < owed, primary: state.crowns >= owed })}</div>` : '';
   let applicant = '';
-  if (state.applicant) {
-    const a = state.applicant;
+  if (applicantShown(state)) { // hidden while there's no free slot or not enough crowns (2026-12-03)
+    const a = state.applicant!;
     const lock = hireLock(state);
     applicant = `<div class="row active"><div><div class="name">${a.name} is asking for work</div><div class="meta">${a.name.split(' ')[0]} ${a.story}.</div>
       <div class="meta">Hiring fee ${fmt(SLOTS[a.slot].fee)} crowns, then from ${wage} crowns a day (more for skilled work).</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>

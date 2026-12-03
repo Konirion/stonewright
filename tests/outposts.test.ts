@@ -169,3 +169,28 @@ describe('Outpost buildings', () => {
     expect(have(s, 'ruby')).toBeGreaterThan(8); // about 1 in 5 days, so about 18
   });
 });
+
+it('outpost crews share their carrying equally, and the smallest pile is home first (2026-12-03)', async () => {
+  const { haulOutposts, outpostWaiting } = await import('../src/core/outposts');
+  const { itemCap } = await import('../src/core/engine');
+  const s = newGame(0);
+  s.outposts = { 4: { stock: { titaniumOre: 180, coal: 60, hardwood: 120 } } };
+  s.bank = {};
+  // 300 an hour = 5 a minute. Three piles: coal (60) clears at 36 min, logs (120) at 60, ore (180) at 72.
+  const w = outpostWaiting(s, 4);
+  expect(w.items.map((x) => x.item)).toEqual(['titaniumOre', 'hardwood', 'coal']);
+  expect(w.items.map((x) => Math.round(x.mins!))).toEqual([72, 60, 36]);
+  expect(Math.round(w.mins!)).toBe(72);
+  haulOutposts(s, 36 * 60);
+  expect(have(s, 'coal')).toBeCloseTo(60, 6);
+  expect(have(s, 'hardwood')).toBeCloseTo(60, 6);
+  expect(have(s, 'titaniumOre')).toBeCloseTo(60, 6);
+  // A full store waits, and its share goes to the rest.
+  s.bank.hardwood = itemCap(s, 'hardwood')!;
+  const before = have(s, 'titaniumOre');
+  haulOutposts(s, 60);
+  expect(have(s, 'titaniumOre') - before).toBeCloseTo(5, 6);
+  expect(outpostWaiting(s, 4).items.find((x) => x.item === 'hardwood')!.full).toBe(true);
+  s.outposts[4].unpaid = true;
+  expect(outpostWaiting(s, 4).mins).toBeNull();
+});

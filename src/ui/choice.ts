@@ -12,6 +12,8 @@ export interface ChoiceOpt {
   locked?: string;
   /** Icon markup (an item or interface icon). */
   icon?: string;
+  /** A heading: options are listed in the order given, with the heading shown where the group changes. */
+  group?: string;
 }
 interface ChoiceDef { title: string; opts: ChoiceOpt[]; current: string; apply: (value: string) => void }
 
@@ -41,6 +43,7 @@ export function renderChoice(): string {
   const d = ui.choice ? registry.get(ui.choice) : undefined;
   if (!d) return '';
   const rows = d.opts.map((o, i) =>
+    (o.group && o.group !== d.opts[i - 1]?.group ? `<div class="pick-sec">${o.group}</div>` : '') +
     `<button class="pick-row${o.value === d.current ? ' on' : ''}" data-act="choosepick:${i}"${o.locked ? ' disabled' : ''}>${o.icon ? `<span class="pic">${o.icon}</span>` : ''}<span class="txt"><b>${o.label}</b>${o.locked || o.note ? `<small>${o.locked ?? o.note}</small>` : ''}</span>${o.value === d.current ? '<span class="now">Current</span>' : ''}</button>`).join('');
   return `<button class="sheet-back" data-act="pickclose" aria-label="Close" tabindex="-1"></button>
     <div class="sheet" role="dialog" aria-modal="true" aria-label="${d.title}">

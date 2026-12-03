@@ -175,24 +175,58 @@ export function depositAtOutpost(s: GameState, area: number, pack: Partial<Recor
   for (const [k, v] of Object.entries(pack) as [ItemId, number][]) op.stock[k] = (op.stock[k] ?? 0) + v;
 }
 
-/** The crews carry stock home, as much as the Storehouse has room for. A full Storehouse leaves it waiting. */
+/**
+ * The crews carry stock home, as much as the Storehouse has room for. A full Storehouse leaves that item waiting.
+ * Each moment's carrying is shared equally between the items that can go home (2026-12-03; it used to work down the
+ * items in the order they were first left there, so the first item ever left always went first). A share an item
+ * can't use (it runs out, or its store fills) goes to the others.
+ */
 export function haulOutposts(s: GameState, dt: number): void {
   if (challengeOn(s, 'light')) return; // an On Foot run: the crews carry nothing
   for (const [a, op] of Object.entries(s.outposts ?? {})) {
     const o = outpostDef(Number(a));
     if (!o || op.unpaid) continue;
     let budget = (haulRate(s, o) * dt) / 3600;
-    for (const [k, v] of Object.entries(op.stock) as [ItemId, number][]) {
-      if (budget <= 1e-9) break;
-      const cap = itemCap(s, k) ?? Infinity;
-      const move = Math.min(v, Math.max(0, cap - have(s, k)), budget);
-      if (move <= 0) continue;
-      s.bank[k] = have(s, k) + move;
-      op.stock[k] = v - move;
-      if (op.stock[k]! <= 1e-9) delete op.stock[k];
-      budget -= move;
+    for (let pass = 0; pass < 20 && budget > 1e-9; pass++) {
+      const room = (k: ItemId) => Math.max(0, (itemCap(s, k) ?? Infinity) - have(s, k));
+      const movable = (Object.keys(op.stock) as ItemId[]).filter((k) => (op.stock[k] ?? 0) > 1e-9 && room(k) > 1e-9);
+      if (!movable.length) break;
+      const share = budget / movable.length;
+      for (const k of movable) {
+        const move = Math.min(op.stock[k]!, room(k), share);
+        s.bank[k] = have(s, k) + move;
+        op.stock[k] = op.stock[k]! - move;
+        if (op.stock[k]! <= 1e-9) delete op.stock[k];
+        budget -= move;
+      }
     }
   }
+}
+
+/** One item waiting at an outpost: how many, and minutes until it's all home (null when its store is full or the crew has stopped). */
+export interface WaitingItem { item: ItemId; n: number; mins: number | null; full: boolean }
+
+/**
+ * What's waiting at an outpost and when each item will be home, with the shares above: k items each get 1/k of the
+ * crew's rate, so the smallest pile clears first and the rest speed up. Stores filling partway are not counted.
+ */
+export function outpostWaiting(s: GameState, area: number): { items: WaitingItem[]; mins: number | null } {
+  const o = outpostDef(area);
+  const op = s.outposts?.[area];
+  if (!o || !op) return { items: [], mins: null };
+  const stopped = !!op.unpaid || challengeOn(s, 'light');
+  const items: WaitingItem[] = (Object.entries(op.stock) as [ItemId, number][]).filter(([, n]) => n >= 1)
+    .map(([item, n]) => ({ item, n, mins: null, full: (itemCap(s, item) ?? Infinity) - have(s, item) < 1 }));
+  const going = items.filter((x) => !x.full).sort((a, b) => a.n - b.n);
+  const perMin = haulRate(s, o) / 60;
+  let t = 0; let prev = 0; let k = going.length;
+  for (const x of going) {
+    t += ((x.n - prev) * k) / perMin;
+    if (!stopped) x.mins = t;
+    prev = x.n; k--;
+  }
+  items.sort((a, b) => b.n - a.n);
+  return { items, mins: stopped || !going.length ? null : t };
 }
 
 // ---------- The outpost buildings: the Harbour and the Dive Crew ----------
