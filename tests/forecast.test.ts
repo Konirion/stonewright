@@ -131,3 +131,16 @@ it('the runway names what ran out even when a hireling brings more in soon after
   expect(r.kind).toBe('out');
   expect(r.short).toBe('titaniumOre');
 });
+
+it('a fight has no runway, and its key ignores the foe, so a hit never sets off a new look ahead (2026-12-03)', async () => {
+  const { jobRunway, runwayKey } = await import('../src/core/forecast');
+  const { newGame: fresh } = await import('../src/core/state');
+  const s = fresh(0);
+  s.job = { kind: 'fight', area: 3, phase: 'fight', t: 1, foe: 20, packed: true };
+  expect(jobRunway(s)).toBeNull();
+  const a = runwayKey(s.job);
+  s.job.foe = 12; s.job.eating = true; s.job.t = 0.3;
+  expect(runwayKey(s.job)).toBe(a);
+  s.job.area = 4;
+  expect(runwayKey(s.job)).not.toBe(a);
+});

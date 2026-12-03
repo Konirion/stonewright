@@ -145,6 +145,11 @@ function jobItem(s: GameState, job: GameState['job']): ItemId | null {
 const jobKey = (job: GameState['job']): string =>
   !job ? '' : job.kind === 'gather' ? `g:${job.node}` : job.kind === 'craft' ? `c:${job.recipe}` : job.kind === 'cook' ? `k:${job.dish}` : job.kind;
 
+/** Which job a runway was worked out for: jobKey, plus the area for fights and exploring and the settings of an enchant. */
+export const runwayKey = (job: GameState['job']): string =>
+  !job ? '' : job.kind === 'fight' || job.kind === 'explore' ? `${job.kind}:${job.area}`
+    : job.kind === 'enchant' ? `e:${JSON.stringify([job.target, job.pool, job.tier, !!job.scale])}` : jobKey(job);
+
 export interface Runway {
   /** Seconds until it happens, or null if not within the horizon. */
   seconds: number | null;
@@ -168,6 +173,8 @@ function shortInput(s: GameState, job: GameState['job']): ItemId | null {
 
 export function jobRunway(state: GameState, horizonS = 24 * 3600, stepS = 120): Runway | null {
   if (!state.job) return null;
+  // A fight fills no store and never runs out (you rest and go again), and simulating one is slow (2026-12-03).
+  if (state.job.kind === 'fight') return null;
   if (state.job.kind === 'explore' && !foraging(state, state.job.area)) return null; // it stops when it finds something
   const item = jobItem(state, state.job);
   const cap = item ? itemCap(state, item) : null;

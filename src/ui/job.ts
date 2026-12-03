@@ -2,7 +2,7 @@
 import { playerJobs } from '../core/skillinfo';
 import { gi, ic } from './icons';
 import type { GameState } from '../core/state';
-import { jobRunway, type Runway } from '../core/forecast';
+import { jobRunway, runwayKey, type Runway } from '../core/forecast';
 import { outpostAt } from '../core/outposts';
 import { ENCHANT_TARGETS, BUILDINGS, Cost, ITEMS, itemName, ItemId, SKILLS } from '../core/data';
 import { gatherTime, gatherYield, have, itemCap, tripFor, level, nodeById, packCapacity, packCount, recipeById } from '../core/engine';
@@ -200,7 +200,9 @@ export function jobTitle(): { title: string; phase: string } {
 // frame, so it's worked out again every 15 seconds, or at once when the job changes.
 export let runway: { key: string; at: number; r: Runway | null } = { key: '', at: 0, r: null };
 export function currentRunway(): Runway | null {
-  const key = state.job ? JSON.stringify({ ...state.job, t: 0, phase: 0, resting: 0, short: 0, biting: 0, frenzy: 0, then: 0 }) : '';
+  // Keyed on the job alone (2026-12-03): it used to include every field of the job, so in a fight each hit (the foe's
+  // HP) set off a fresh 24-hour look ahead, which froze phones for most of a second.
+  const key = runwayKey(state.job);
   const now = performance.now();
   if (key !== runway.key || now - runway.at > 15_000) runway = { key, at: now, r: key ? jobRunway(state) : null };
   return runway.r;
