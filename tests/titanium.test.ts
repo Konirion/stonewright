@@ -66,6 +66,18 @@ describe('Town projects', () => {
     expect(RUSH_MULT).toBe(1.5);
   });
 
+  it('rush orders never stack up over time away: at most one, gone at evening (2026-12-03)', async () => {
+    const { catchUp } = await import('../src/core/town');
+    const s = rich();
+    s.board.unlocked = true;
+    s.made = ['planks', 'bricks', 'nails', 'rivets', 'ironBar', 'steelBar'];
+    buildProject(s, 'marketHall');
+    for (let away = 0; away < 40; away++) { // many short times away: each used to give every order 2 more postings
+      catchUp(s, s.lastTick + (away % 3 === 0 ? 4 * 3600 : 15 * 60) * 1000);
+      expect(s.board.list.filter((c) => c.rush).length).toBeLessThanOrEqual(1);
+    }
+  });
+
   it('the Trophy Hall takes a full set and 1,000 crowns per metal', () => {
     const s = rich();
     s.trials = ['bronze'];

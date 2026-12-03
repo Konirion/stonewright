@@ -137,7 +137,7 @@ export function refreshBoard(s: GameState, idx: number): void {
   // Time away (2026-12-02): order timers run at half speed, so what's up when you come back is mostly recent orders
   // with time left, and bounties and special orders (longer to begin with) usually survive a few hours away. Older
   // orders still come down, so leaving the game idle doesn't stack up a full board.
-  if (catchingUp && prev >= 0 && idx > prev) for (const c of s.board.list) c.until = (c.until ?? prev + 1) + AWAY_ORDER_SLOWDOWN * (idx - prev);
+  if (catchingUp && prev >= 0 && idx > prev) for (const c of s.board.list) if (!c.rush) c.until = (c.until ?? prev + 1) + AWAY_ORDER_SLOWDOWN * (idx - prev); // a rush still comes down at evening (2026-12-03)
   const r = rng(s.seed ^ (idx * 2654435761));
   const list = s.board.list.filter((c) => (c.until ?? 0) > idx);
   s.stats.missed = (s.stats.missed ?? 0) + s.board.list.length - list.length; // came down undelivered (anonymous stats)
@@ -172,7 +172,7 @@ export function refreshBoard(s: GameState, idx: number): void {
     if (same) { same.qty += c.qty; same.reward += c.reward; } else if (!list.some((x) => x.item === pick)) fresh.push(c);
   }
   // Market hall: each morning posting adds one rush order on top of the slots, gone at evening.
-  if (s.projects.includes('marketHall') && idx % 2 === 0 && ![...list, ...fresh].some((c) => c.bounty || c.special)) { // not beside another tagged order
+  if (s.projects.includes('marketHall') && idx % 2 === 0 && ![...list, ...fresh].some((c) => c.bounty || c.special || c.rush)) { // not beside another tagged order, or another rush (2026-12-03: they stacked up over time away)
     const onBoard = [...list, ...fresh];
     let pick = pool[Math.floor(r() * pool.length)];
     for (let g = 0; g < 6 && onBoard.some((c) => c.item === pick); g++) pick = pool[Math.floor(r() * pool.length)];
@@ -614,7 +614,7 @@ export function catchUp(s: GameState, now: number): number {
   try { advance(s, sim); } finally { catchingUp = false; }
   // Back from a while away: every order up gets at least two postings (10 minutes) from now, so a board of old
   // orders doesn't empty the moment you look at it.
-  if (sim >= REFRESH_S) { const idx = refreshIndex(s.time + 1e-6); for (const c of s.board.list) c.until = Math.max(c.until ?? 0, idx + AWAY_MIN_POSTINGS); }
+  if (sim >= REFRESH_S) { const idx = refreshIndex(s.time + 1e-6); for (const c of s.board.list) if (!c.rush) c.until = Math.max(c.until ?? 0, idx + AWAY_MIN_POSTINGS); } // a rush keeps its evening end (2026-12-03)
   s.stats.missedAway = (s.stats.missedAway ?? 0) + (s.stats.missed ?? 0) - missed; // orders that came down while you were away (none now)
   // Farming: crops keep growing on the clock past the offline limit, then wait, never spoiling.
   s.farmTime += elapsed - sim;

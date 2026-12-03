@@ -715,7 +715,7 @@ At n = 40 a tool is about ×2.4 its base power, so the exponential part only sho
 | Project | Cost | Construction | What it gives |
 |---|---|---|---|
 | Trophy Hall | 1,000 crowns, 40 planks, 80 stone, 20 bricks | 5 | Display each metal's full gear set (1,000 crowns and the four pieces per set). Cosmetic: a record of what you've earned. |
-| Market Hall | 1,500 crowns, 60 planks, 100 stone, 30 nails, 40 bricks | 10 | Every Morning one extra commission is posted as a rush order: 1.5× reward, gone at Evening. |
+| Market Hall | 1,500 crowns, 60 planks, 100 stone, 30 nails, 40 bricks | 10 | Every Morning one extra commission is posted as a rush order: 1.5× reward, gone at Evening, even over time away. Only one rush order is up at a time (2026-12-03). |
 | River Bridge | 2,000 crowns, 60 hardwood planks, 30 hinges, 60 nails, 150 stone | 15 | Opens the Saltreach (area 4 and beyond), where Titanium ore is. Mining 30 is still needed. |
 | Bunkhouse | 3,000 crowns, 40 hardwood planks, 24 hinges, 30 firebricks, 100 stone | 20 | Opens hireling slot 3. Slots 4 and 5 come from two more projects, the Bunkhouse extension (teak) and the yew wing. |
 
