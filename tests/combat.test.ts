@@ -162,7 +162,7 @@ describe('Signature drops', () => {
     expect(have(s, 'bonemeal')).toBe(0);
   });
 
-  it('leather straps add 2% carry each, need Crafting 15 + 5n, and stop at 5', async () => {
+  it('leather straps add 2% carry each, need Crafting 15 + 5n, and stop at 10 (2026-12-03; was 5)', async () => {
     const { addStrap } = await import('../src/core/engine');
     const s = newGame(0);
     s.buildings = { bench: true };
@@ -171,9 +171,16 @@ describe('Signature drops', () => {
     expect(addStrap(s)).toMatch(/Crafting 15/);
     s.xp.crafting = xpForLevel(40);
     for (let i = 0; i < 5; i++) expect(addStrap(s)).toBeNull();
-    expect(addStrap(s)).toBe('Maxed');
     expect(have(s, 'leather')).toBe(1000 - 75);
     expect(packCapacity(s)).toBe(Math.floor(80 * 1.1));
+    s.xp.crafting = xpForLevel(60);
+    expect(addStrap(s)).toBe('Not enough materials'); // rope from the 6th
+    s.bank.rope = 100; s.bank.bearPelt = 100;
+    for (let i = 0; i < 5; i++) expect(addStrap(s)).toBeNull();
+    expect(addStrap(s)).toBe('Maxed');
+    expect(have(s, 'leather')).toBe(1000 - 275);
+    expect(have(s, 'bearPelt')).toBe(100 - 12);
+    expect(packCapacity(s)).toBe(Math.floor(80 * 1.2));
   });
 
   it('a wolf fang fortifies five brews (+25% doses); Fury needs goblin ears and burns one every 5 minutes', async () => {

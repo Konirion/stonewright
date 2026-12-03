@@ -51,7 +51,7 @@ describe('Early nudges (2026-12-03)', () => {
     for (let i = 0; i < 20 * 60; i++) tick(s, 1);
     const lines = s.log.filter((l) => l.msg.startsWith('Bram has rested for 15 minutes'));
     expect(lines).toHaveLength(1);
-    expect(lines[0].msg).toMatch(/no room for more clay.*give Bram another job\.$/);
+    expect(lines[0].msg).toMatch(/no room for more clay.*give Bram a job that makes something: made goods have no limit\.$/);
   });
 });
 

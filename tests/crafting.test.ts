@@ -192,3 +192,19 @@ it("emeralds: Mining 36 at tier-4 spots, cut at Crafting 40; the Scholar's Ring 
   addXp(s, 'mining', 100);
   expect(s.xp.mining - x0).toBeCloseTo(101, 6); // +1% XP
 });
+
+it('Smithing levels sometimes save a smelt its fuel; Crafting levels sometimes double a craft and its XP (2026-12-03)', async () => {
+  const { fuelSaveChance, craftDoubleChance, setJob, tick, level } = await import('../src/core/engine');
+  const s = crafter();
+  expect(fuelSaveChance(s)).toBeCloseTo(0.0025 * level(s, 'smithing'), 9);
+  expect(craftDoubleChance(s)).toBeCloseTo(0.0025 * level(s, 'crafting'), 9);
+  s.bank = { bronzeOre: 1000, charcoal: 1000 };
+  setJob(s, { kind: 'craft', recipe: 'smelt-bronze', t: 0 });
+  tick(s, 8 * 400 + 1); // 400 heats
+  const bars = have(s, 'bronzeBar');
+  const used = 1000 - have(s, 'charcoal');
+  expect(bars).toBeGreaterThan(390);
+  const save = fuelSaveChance(s);
+  expect(used / bars).toBeGreaterThan(1 - save - 0.07); // about that share of heats burn nothing
+  expect(used / bars).toBeLessThan(1 - save + 0.07);
+});

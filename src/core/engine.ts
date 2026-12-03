@@ -258,6 +258,15 @@ export const ANVIL_SPEED = 1.25;
  * twice the ore an hour of smelting could use, so ore was lost to full stores. Prices still use the listed time.
  */
 export const SMELT_SPEED = 1.5;
+/**
+ * What a Smithing or Crafting level gives (2026-12-03; before, only new recipes): each Smithing level is a 0.25% chance
+ * a smelt burns no fuel (coal or charcoal), 25% at 99, which matters most later when every bar takes several coal; each
+ * Crafting level is a 0.25% chance a craft makes twice as much, for twice the XP, on top of Leather Aprons research.
+ */
+export const SMITH_FUEL_SAVE = 0.0025;
+export const CRAFT_DOUBLE = 0.0025;
+export const fuelSaveChance = (s: GameState): number => SMITH_FUEL_SAVE * level(s, 'smithing');
+export const craftDoubleChance = (s: GameState): number => CRAFT_DOUBLE * level(s, 'crafting') + researchAmount(s, 'extra', 'crafting');
 export const FORGE_XP = 1.2;
 
 export function recipeTime(s: GameState, r: RecipeDef): number {
@@ -818,13 +827,17 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       // Past the 2 s floor one action works a bigger batch, as far as the materials go.
       const afford = Math.min(...(Object.entries(inputsOf(s, r)) as [ItemId, number][]).map(([k, v]) => (v > 0 ? have(s, k) / v : Infinity)));
       const batch = Math.max(1, Math.min(floorMult(recipeTime(s, r)), afford));
-      pay(s, Object.fromEntries((Object.entries(inputsOf(s, r)) as [ItemId, number][]).map(([k, v]) => [k, v * batch])));
+      const paid = Object.fromEntries((Object.entries(inputsOf(s, r)) as [ItemId, number][]).map(([k, v]) => [k, v * batch])) as Cost;
+      pay(s, paid);
+      // Smithing levels: sometimes a smelt burns no fuel (it's given back).
+      if (isSmelt(r) && rand01(s) < fuelSaveChance(s)) for (const k of ['coal', 'charcoal'] as const) if (paid[k]) s.bank[k] = have(s, k) + paid[k]!;
       const one = brewOutputs(s, r);
       const planks = r.id.startsWith('saw-') ? diaryPlankMult(s) : 1; // the Hollowcrown diary's boon
       // Research (2026-12-02): the Crystal-Lined Furnace gives more bars; Leather Aprons sometimes a second craft.
       const bars = isSmelt(r) ? 1 + researchAmount(s, 'bars') : 1;
-      const twice = r.skill === 'crafting' && researchAmount(s, 'extra', 'crafting') > 0 && rand01(s) < researchAmount(s, 'extra', 'crafting') ? 1 : 0;
-      const outputs = Object.fromEntries((Object.entries(one) as [ItemId, number][]).map(([k, v]) => [k, v * (batch * planks * bars + twice)]));
+      // Crafting levels and Leather Aprons: sometimes a craft makes twice as much, for twice the XP.
+      const twice = r.skill === 'crafting' && rand01(s) < craftDoubleChance(s) ? 1 : 0;
+      const outputs = Object.fromEntries((Object.entries(one) as [ItemId, number][]).map(([k, v]) => [k, v * batch * planks * bars * (1 + twice)]));
       for (const [k, v] of Object.entries(outputs) as [ItemId, number][]) {
         s.bank[k] = have(s, k) + v;
         tally(s, k, v);
@@ -836,7 +849,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         s.board.refreshIdx = -1; // the clock posts the first commissions on its next step
         log(s, `A trader in town admires your ${ITEMS[Object.keys(r.outputs)[0] as ItemId].name.toLowerCase()}. The commission board is open.`);
       }
-      if (rules.player) addXp(s, r.skill, xpPerAction(r.rung) * (r.xpMult ?? 1) * batch * (r.skill === 'smithing' ? diarySmithXp(s) * oldSmithsMult(s) * (r.station === 'anvil' ? FORGE_XP : 1) : 1));
+      if (rules.player) addXp(s, r.skill, xpPerAction(r.rung) * (r.xpMult ?? 1) * batch * (1 + twice) * (r.skill === 'smithing' ? diarySmithXp(s) * oldSmithsMult(s) * (r.station === 'anvil' ? FORGE_XP : 1) : 1));
       if (isSmelt(r) && s.crystalHeat > 0) s.crystalHeat = Math.max(0, s.crystalHeat - batch);
       if (r.group === 'gear') { checkQuests(s); if (rules.player) autoEquip(s); }
     }
@@ -1426,7 +1439,7 @@ export function tick(s: GameState, dt: number): void {
       // The early nudge (nudges.ts): once, after 15 minutes in a row, until the blast furnace is built.
       if (was < CREW_REST_NUDGE_S && h.restS >= CREW_REST_NUDGE_S && nudgesOn(s) && h.job.kind === 'gather') {
         const first = h.name.split(' ')[0];
-        hint(s, `${first} has rested for 15 minutes: the Storehouse has no room for more ${ITEMS[nodeById(h.job.node).item].name.toLowerCase()}. Raise its limit on Camp's Storage tab, use some up, or give ${first} another job.`);
+        hint(s, `${first} has rested for 15 minutes: the Storehouse has no room for more ${ITEMS[nodeById(h.job.node).item].name.toLowerCase()}. Raise its limit on Camp's Storage tab, or give ${first} a job that makes something: made goods have no limit.`);
       }
       continue;
     }

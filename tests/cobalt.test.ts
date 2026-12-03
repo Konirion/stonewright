@@ -28,7 +28,10 @@ describe('Cobalt age', () => {
     tick(s, (16 * 12 * 1.2 ** 4) / 1.5 + 1); // smelting is a third faster than listed (2026-12-03)
     expect(have(s, 'cobaltBar')).toBeCloseTo(1, 9);
     expect(100 - have(s, 'cobaltOre')).toBeCloseTo(30, 6);
-    expect(100 - have(s, 'coal')).toBeCloseTo(48, 6);
+    // 48 coal, less any heats that burned none (a Smithing level's chance, 2026-12-03): 3 a heat.
+    const coal = 100 - have(s, 'coal');
+    expect(coal).toBeLessThanOrEqual(48 + 1e-6);
+    expect(coal % 3).toBeCloseTo(0, 6);
   });
 
   it('Cobalt gear takes a cut sapphire per piece, and a full set no longer opens an age', () => {

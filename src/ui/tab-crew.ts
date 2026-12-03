@@ -24,7 +24,7 @@ export function crewStatus(h: GameState['hirelings'][number]): { text: string; t
   if (h.job.kind === 'gather' && h.job.resting) {
     const what = ITEMS[nodeById(h.job.node).item].name.toLowerCase();
     // The early nudge (nudges.ts): after 15 minutes, say what to do about it.
-    if (nudgesOn(state) && (h.restS ?? 0) >= CREW_REST_NUDGE_S) return { text: `Resting: no room for more ${what}. Raise the limit on Camp's Storage tab, or change the job`, tone: 'lock' };
+    if (nudgesOn(state) && (h.restS ?? 0) >= CREW_REST_NUDGE_S) return { text: `Resting: no room for more ${what}. Raise the limit on Camp's Storage tab, or give them a job that makes something: made goods have no limit`, tone: 'lock' };
     return { text: `Resting: no room for more ${what}`, tone: 'meta' };
   }
   if (h.job.kind === 'chain') {

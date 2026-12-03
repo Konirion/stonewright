@@ -1039,9 +1039,18 @@ export const SIGNATURE_DROP = { chance: 1 / 8, pity: 16 };
  */
 export const BOSS = { chance: 0.04, hp: 5, hit: 1.5, accuracy: 1.5, defence: 10, drops: 3, crowns: 10 };
 /** Leather straps (Crafting): +2% carry each, up to 5. Strap n + 1 costs 5(n + 1) leather and needs Crafting 15 + 5n. */
-export const STRAPS_MAX = 5;
+/**
+ * Leather straps on your pack: +2% carry each. Up to 10 (2026-12-03; was 5): straps 6 to 10 need Crafting 40 to 60,
+ * take rope instead of cord, and from the 8th a few fell bear pelts (3, 4, 5). All ten: 275 leather, +20% carry.
+ */
+export const STRAPS_MAX = 10;
 export const STRAP_CARRY = 0.02;
-export const strapCost = (n: number): Cost => ({ leather: 5 * (n + 1), cord: 4 });
+export function strapCost(n: number): Cost {
+  const c: Cost = { leather: 5 * (n + 1) };
+  if (n < 5) c.cord = 4; else c.rope = 4;
+  if (n >= 7) c.bearPelt = n - 4;
+  return c;
+}
 export const strapLevel = (n: number): number => 15 + 5 * n;
 /** Magma crystals: with the toggle on, starting a smelt sets one in the fire, and the next 16 smelting actions are 1.5x as fast. */
 export const MAGMA = { smelts: 16, speed: 1.5 };

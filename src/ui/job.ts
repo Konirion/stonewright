@@ -85,7 +85,7 @@ function awayNudges(before: { crewRest?: number; idle?: number; hadJob?: boolean
   const out: [string, string][] = [];
   // Only when it's bad (2026-12-03): half or more of the time away lost, for the crew (all of them added up) or for you.
   const rest = (state.stats.crewRestS ?? 0) - (before.crewRest ?? 0);
-  if (state.hirelings.length && rest >= 0.5 * sim * state.hirelings.length) out.push(['Your crew', `Your hirelings rested for ${dur(rest)} between them, because the Storehouse had no room. Raise its limits on Camp's Storage tab, or give them jobs that use up what's there.`]);
+  if (state.hirelings.length && rest >= 0.5 * sim * state.hirelings.length) out.push(['Your crew', `Your hirelings rested for ${dur(rest)} between them, because the Storehouse was full. Before a long time away, give them jobs that make things: made goods have no limit.`]);
   const idle = (state.stats.jobAwayS?.idle ?? 0) - (before.idle ?? 0);
   if (before.hadJob && idle >= 0.5 * sim) out.push(['Your job', `Your job stopped, and you had nothing to do for ${dur(idle)}.`]);
   if (awayS > offlineLimit(state)) out.push(['Time away', `You were gone ${dur(awayS)}, and only ${dur(offlineLimit(state))} counted. Each Inn level adds ${INN_OFFLINE_S / 60} minutes.`]);

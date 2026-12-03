@@ -200,6 +200,8 @@ The game is played ironman: nothing is traded or sold, and every item comes from
 
 **Faster smelting, more forging XP (2026-12-03).** Smelting takes a third less than its listed time (8 s for a 12 s heat), and forging at the anvil gives 20% more XP. Each smelt or forge gave the same XP as one pickaxe swing but took twice as long, and used up ore and fuel besides, so Smithing earned about half of Mining's XP an hour, and an hour of mining made twice the ore an hour of smelting could use. Now smelting earns about 0.75 of Mining's XP an hour and forging about 0.95, and smelting uses ore half again as fast. In the hireling sim (nine runs, averages): Smithing 30 at 36 h (was 43), Smithing 40 at 66 h (was 73), the Titanium trial at 127 h (was 134). Prices still use the listed time.
 
+**What Smithing and Crafting levels give (2026-12-03).** Before, these were the only skills whose levels gave nothing but new recipes. Each Smithing level is now a 0.25% chance that a smelt burns no fuel (its coal or charcoal is given back): 10% at Smithing 40, about 25% at 99. It matters most later, when a bar takes several coal a heat; saving ore would matter less. Each Crafting level is a 0.25% chance that a craft makes twice as much for twice the XP, added to Leather Aprons research's chance. Hirelings get the same chances, from your levels.
+
 **Smelting.** A smelting action (a heat) takes 12 s × 1.2^(rung − 1) and turns a slice of ore and fuel (charcoal for Bronze and Iron, coal from Steel) into a slice of a bar. The slice is 1 over 2^(rung − 1) of a bar, so a whole bar costs the ore, coal and time in the Tiers table. The game shows the whole bar ("30 cobalt ore + 48 coal → 1 cobalt bar · 16 heats") and the heat you're on, never a fraction of a bar (changed 2026-11-30). Ore per bar is rounded to easy numbers, each within 4% of 2.5× a tier from Steel: 12, 30, 75, 200 and 1,200.
 
 | Metal | Smithing level | Actions per bar | Seconds per action |
@@ -1042,11 +1044,11 @@ Nothing new to gather or sell is added.
 | Area | Enemy | Drop | Use |
 |---|---|---|---|
 | 1 | Quarry rat | Bones | Grind into bonemeal at the Plot (Farming). A bed planted with bonemeal yields 13 instead of 12. On by default; toggle in Farming. |
-| 2 | Hill boar | Boar hide | Tan into leather at the Bench (Crafting 10). Leather straps on your pack give +2% carry each, up to 5 (+10%). Strap n + 1 costs 5(n + 1) leather and 4 cord and needs Crafting 15 + 5n, so 75 leather in all. |
+| 2 | Hill boar | Boar hide | Tan into leather at the Bench (Crafting 10). Leather straps on your pack give +2% carry each, up to 10 (+20%; was 5 until 2026-12-03). Strap n + 1 costs 5(n + 1) leather and 4 cord and needs Crafting 15 + 5n, so 75 leather for the first five. Straps 6 to 10 (Crafting 40 to 60) take rope instead of cord, and straps 8 to 10 also 3, 4 and 5 fell bear pelts: 275 leather in all. |
 | 3 | Pit wolf | Wolf fang | A fortified glimmerleaf brew (Herblore) uses a fifth of a fang, makes 25% more doses and gives the next tier's XP. Goblin ears, lurker scales and troll fat do the same for emberthyme, starfennel and dragonroot (2026-12-01). |
 | 4 | dune goblin | Goblin ear | The Fury potion buff: +1% to +5% accuracy and max hit by tier. It drains doses like the other buffs plus one goblin ear every 5 minutes. |
 
-At about 15 signature drops an hour, an hour of fighting goblins keeps Fury running for about an hour, and the 75 leather for all five straps takes about 5 hours of boars.
+At about 15 signature drops an hour, an hour of fighting goblins keeps Fury running for about an hour, and the 75 leather for the first five straps takes about 5 hours of boars.
 
 **Discovering drops.** A drop's uses stay hidden until you find it the first time: Grind bonemeal and the bonemeal switch, Tan leather and the straps, the fortified brews, and the Fury buff. The first find logs an in-world hint ("Herbalists use these in brews.").
 
