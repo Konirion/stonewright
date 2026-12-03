@@ -808,6 +808,8 @@ button.row.secret-row .caret { color: var(--muted); font-size: 20px; }
 .nudge .gi { width: 18px; height: 18px; margin-top: 1px; }
 .nudge p { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink); }
 .nudge-line { color: var(--ink); }
+.nudges-m { display: none; margin-bottom: 8px; }
+@media (max-width: 640px) { .nudges-m { display: block; } }
 
 /* Explore (tab-work.ts renderExplore, 2026-12-02): what you've found in an area, as a line of icons. */
 .explore-found { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; }

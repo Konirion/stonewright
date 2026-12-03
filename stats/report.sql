@@ -31,7 +31,6 @@ FROM events WHERE run = 0 GROUP BY k ORDER BY players DESC;
 -- The latest snapshot per player: where they are, what's going wrong, where the time goes.
 SELECT s.pid, s.day, s.run, s.hours,
   json_extract(s.data, '$.lost') AS lost_to_full_stores, json_extract(s.data, '$.kos') AS knockouts,
-  json_extract(s.data, '$.capHits') AS offline_cap_hits, json_extract(s.data, '$.capLostH') AS hours_past_cap,
   json_extract(s.data, '$.crew') AS crew, json_extract(s.data, '$.crewUnpaid') AS unpaid,
   json_extract(s.data, '$.lv') AS levels, json_extract(s.data, '$.job') AS job_hours
 FROM snapshots s JOIN (SELECT pid, MAX(day) AS day FROM snapshots GROUP BY pid) l ON l.pid = s.pid AND l.day = s.day
@@ -88,9 +87,10 @@ FROM snapshots s JOIN (SELECT pid, MAX(day) AS day FROM snapshots GROUP BY pid) 
 ORDER BY s.hours DESC;
 
 -- Idle time, split (2026-12-03): with no job while playing (worth a look) and with no job during time away (expected:
--- nobody sets a job before bed every night). Away time past the offline limit isn't in the game's hours at all; it
--- shows as hours_past_cap. The split starts at v0.0.88, so older idle hours show "not split yet".
-SELECT s.pid, s.hours, json_extract(s.data, '$.away') AS away_h, json_extract(s.data, '$.capLostH') AS past_cap_h,
+-- nobody sets a job before bed every night). Time away past the offline limit is left out of the report (2026-12-03):
+-- nothing happens in it, and it isn't in the game's hours either. The split starts at v0.0.88, so older idle hours
+-- show "not split yet".
+SELECT s.pid, s.hours, json_extract(s.data, '$.away') AS away_h,
   json_extract(s.data, '$.job.idle') AS idle_h,
   CASE WHEN json_extract(s.data, '$.jobAway') IS NULL THEN 'not split yet' ELSE ROUND(COALESCE(json_extract(s.data, '$.job.idle'), 0) - COALESCE(json_extract(s.data, '$.jobAway.idle'), 0), 1) END AS idle_playing,
   json_extract(s.data, '$.jobAway.idle') AS idle_away

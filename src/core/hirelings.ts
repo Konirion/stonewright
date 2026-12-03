@@ -1,6 +1,6 @@
 // Hirelings, Leadership and achievements. Design doc: "Hirelings, Leadership and achievements". No DOM.
 import { DISHES, ITEMS, ItemId, METALS, NODES, PROJECTS, RECIPES, SKILLS, itemName } from './data';
-import { addLeadership, chainLock, hint, itemKnown, cookLock, fedBonusFor, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob } from './engine';
+import { addLeadership, chainLock, hint, itemKnown, cookLock, fedBonusFor, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob, type Worker } from './engine';
 import { GameState, Hireling, Job } from './state';
 import { hasHeirloom, heirloomLevel } from './legacy';
 import { SECRETS } from './journal';
@@ -270,7 +270,16 @@ export function assign(s: GameState, hirelingId: number, id: string): string | n
   if (!id) { setWorkerJob(h, null, s); return null; }
   const opt = hirelingJobs(s).find((o) => o.id === id);
   if (!opt) return 'That job is locked';
-  if (jobId(opt.job) !== jobId(h.job)) h.chainTarget = undefined; // a new product starts at its own default
+  if (jobId(opt.job) !== jobId(h.job)) {
+    h.chainTarget = undefined; // a new product starts at its own default
+    // The old job's step ends too (2026-12-03): a trip out turns for home and deposits, a craft stops. It used to
+    // run on, so a hireling moved from planks to steel kept chopping logs, or kept sawing until the logs ran out.
+    if (h.step) {
+      const w: Worker = { job: h.step, pack: h.pack };
+      setWorkerJob(w, null, s);
+      h.step = w.job; h.pack = w.pack; h.stepGoal = null;
+    }
+  }
   setWorkerJob(h, opt.job, s);
   return null;
 }

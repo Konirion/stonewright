@@ -299,3 +299,25 @@ describe('A cook with nothing to cook keeps the stores topped up', () => {
     expect(s.hirelings[0].step).toBeFalsy(); // everything full: now they wait
   });
 });
+
+it('changing a make job ends the old step: a trip turns home, a craft stops (2026-12-03)', () => {
+  const s = base();
+  expect(assign(s, 1, 'chain:make:planks')).toBeNull();
+  advance(s, 5);
+  const h = s.hirelings[0];
+  expect(h.step).toMatchObject({ kind: 'gather', node: 'softwood' });
+  s.bank.bronzeOre = 50; s.bank.charcoal = 50;
+  expect(assign(s, 1, 'chain:make:bronzeBar')).toBeNull();
+  expect(h.step).toMatchObject({ kind: 'gather', phase: 'back', then: null }); // walks home with what it has
+  advance(s, 120);
+  expect(h.step).toMatchObject({ kind: 'craft', recipe: 'smelt-bronze' });
+  // Now sawing, with logs for days: switching stops the saw at once.
+  s.bank.softwood = 200;
+  expect(assign(s, 1, 'chain:make:planks')).toBeNull();
+  advance(s, 30);
+  expect(h.step).toMatchObject({ kind: 'craft' });
+  expect(assign(s, 1, 'chain:make:bronzeBar')).toBeNull();
+  expect(h.step).toBeNull();
+  advance(s, 1);
+  expect(h.step).toMatchObject({ kind: 'craft', recipe: 'smelt-bronze' });
+});

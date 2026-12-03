@@ -79,7 +79,7 @@ export function offlineCatchUp(now = Date.now()): void {
   setBanner(awaySummary(before, awayS, sim));
 }
 
-/** Early nudges for the away summary (nudges.ts; until the blast furnace is built): what the time away cost. */
+/** Nudges for the away summary (nudges.ts; first run, until the Steel age is finished): what the time away cost. */
 function awayNudges(before: { crewRest?: number; idle?: number; hadJob?: boolean }, awayS: number, sim: number): [string, string][] {
   if (!nudgesOn(state)) return [];
   const out: [string, string][] = [];
@@ -263,10 +263,24 @@ export function renderJob(): string {
   const next = goal ? `<button class="next-goal" data-act="help" title="What now?"><span>Next</span> ${goal}</button>`
     : '<div class="help-link"><button class="ghost-btn" data-act="help">What now?</button></div>';
   const train = trainingLine();
-  // Early nudges (nudges.ts), under the Next line until the blast furnace is built.
-  const nudges = workNudges(state).slice(0, 2).map((n) => `<div class="nudge" role="note">${gi('book')}<p>${n}</p></div>`).join('');
+  // Nudges (nudges.ts) under the Next line. Phones hide this panel, so they show at the top of the Work tab there.
+  const nudges = renderNudges();
   return `<h2>Current job</h2><div class="job-head"><span class="job-title${j ? '' : ' idle'}">${title}</span><span class="job-phase">${phase}</span></div>${train ? `<div class="job-train">${train}</div>` : ''}${runwayHtml()}${body}
     ${next}${nudges}${strip}`;
+}
+
+/** When you last had no job while playing (real time), for the idle nudge; null while you have one. */
+let idleSince: number | null = null;
+/** Seconds you've had no job while playing. */
+export function idleSeconds(): number {
+  if (state.job) { idleSince = null; return 0; }
+  idleSince ??= Date.now();
+  return (Date.now() - idleSince) / 1000;
+}
+
+/** Up to two nudges (nudges.ts), most useful first. */
+export function renderNudges(): string {
+  return workNudges(state, idleSeconds()).slice(0, 2).map((n) => `<div class="nudge" role="note">${gi('book')}<p>${n}</p></div>`).join('');
 }
 
 /** Phones only (CSS hides it elsewhere): a small second header row with the date and your crowns. */

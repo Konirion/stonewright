@@ -1,14 +1,16 @@
 // Early-game nudges (2026-12-03): plain pointers for the stretch where players get stuck, found from the anonymous
 // stats (a crew resting beside full stores, an age project waiting on planks and bricks nobody is making). They stop
-// once the blast furnace is built: by then you know how the game works. Text follows docs/WRITING_STYLE.md.
+// once the Steel age is finished (the river bridge), and only on a first run: by then you know how the game works.
+// (Until the blast furnace before 2026-12-03; a player past it still had their hireling resting beside full stores 42%
+// of the time.) Text follows docs/WRITING_STYLE.md.
 import { BUILDINGS, ITEMS, NODES, PROJECTS, RECIPES, SKILLS, itemName, projectRef, type ItemId, type ProjectDef, type SkillId } from './data';
 import { have, itemCap, level, nodeLock, recipeLock } from './engine';
 import { projectKey, stillNeeded } from './funding';
 import { currentQuest } from './journal';
 import type { GameState } from './state';
 
-/** Nudges show until the blast furnace is built. */
-export const nudgesOn = (s: GameState): boolean => !s.projects.includes('blastFurnace');
+/** Nudges show on a first run until the Steel age is finished. */
+export const nudgesOn = (s: GameState): boolean => s.legacy.retirements === 0 && !s.trials.includes('steel');
 
 /** How long a hireling rests beside a full store before the nudge (15 minutes). */
 export const CREW_REST_NUDGE_S = 15 * 60;
@@ -81,7 +83,68 @@ export function skillNudge(s: GameState): string | null {
   return `${name[0].toUpperCase()}${name.slice(1)} needs ${list(gaps.map(([id, n]) => `${sk(id)} ${n}`))}. You're at ${list(gaps.map(([id]) => `${sk(id)} ${level(s, id)}`))}.`;
 }
 
-/** The nudges for the Work screen, most useful first. */
-export function workNudges(s: GameState): string[] {
-  return [projectNudge(s), storeNudge(s), skillNudge(s)].filter((x): x is string => !!x);
+/** The skill that makes or gathers an item, or null. */
+function makerSkill(item: ItemId): SkillId | null {
+  const r = RECIPES.find((x) => (x.outputs as Record<string, number>)[item]);
+  if (r) return r.skill;
+  return NODES.find((x) => x.item === item)?.skill ?? null;
+}
+
+/** The skill your job trains, or null for jobs that aren't one skill (exploring, fighting, a chain, trading). */
+function jobSkill(s: GameState): SkillId | null {
+  const j = s.job;
+  if (!j) return null;
+  if (j.kind === 'gather') return NODES.find((n) => n.id === j.node)?.skill ?? null;
+  if (j.kind === 'craft') return RECIPES.find((r) => r.id === j.recipe)?.skill ?? null;
+  if (j.kind === 'cook') return 'cooking';
+  if (j.kind === 'farm') return 'farming';
+  return null;
+}
+
+/** Every skill the current quest still uses: its unfinished "make N" steps, what its project is short of, and the levels it needs. */
+function questSkills(s: GameState): Set<SkillId> {
+  const out = new Set<SkillId>();
+  const q = currentQuest(s);
+  for (const st of q?.steps ?? []) {
+    const [d, n] = st.progress(s);
+    if (d < n && st.need?.kind === 'tally') for (const k of st.need.keys) { const sk = makerSkill(k as ItemId); if (sk) out.add(sk); }
+  }
+  const p = currentProject(s);
+  if (p) {
+    for (const [k] of projectShort(s, p)) { const sk = makerSkill(k); if (sk) out.add(sk); }
+    if (level(s, 'smithing') < (p.smithing ?? 0)) out.add('smithing');
+    if (level(s, 'construction') < p.construction) out.add('construction');
+  }
+  return out;
+}
+
+/** How long you've had no job while playing before the idle nudge shows (2026-12-03, from the stats: one player had 6 hours of it). */
+export const IDLE_NUDGE_S = 2 * 60;
+
+/**
+ * Nudge 6 (2026-12-03): the quest's next "make N" step, when you could do it now and your job isn't helping
+ * the quest at all (no job, or training a skill the quest doesn't use). Found from the stats: a player chopping wood for
+ * hours with the quest waiting on a bronze weapon.
+ */
+export function questNudge(s: GameState, idleS = 0): string | null {
+  if (!nudgesOn(s)) return null;
+  const q = currentQuest(s);
+  if (!q) return null;
+  const sk = jobSkill(s);
+  if (s.job && (!sk || questSkills(s).has(sk))) return null; // working toward it, or a job that isn't one skill
+  if (!s.job && idleS < IDLE_NUDGE_S) return null;
+  for (const st of q.steps) {
+    const [d, n] = st.progress(s);
+    if (d >= n || st.need?.kind !== 'tally') continue;
+    const where = whereNow(s, st.need.keys[0] as ItemId);
+    if (!where) continue;
+    const step = `${st.label[0].toLowerCase()}${st.label.slice(1)}${n > 1 ? ` (${Math.floor(d)} of ${n})` : ''}`;
+    return `${s.job ? '' : "You've had no job for a while. "}${q.name}: ${step}. You can do it now ${where}.`;
+  }
+  return null;
+}
+
+/** The nudges for the Work screen, most useful first. `idleS` is how long you've had no job while playing. */
+export function workNudges(s: GameState, idleS = 0): string[] {
+  return [questNudge(s, idleS), projectNudge(s), storeNudge(s), skillNudge(s)].filter((x): x is string => !!x);
 }

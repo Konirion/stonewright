@@ -403,6 +403,7 @@ The last age, past Orichalcum (full plan: docs/PLAN_LAST_SEAM.md). Relighting th
 
 - **The Guide** is a Journal tab: how the game works, in 13 closed topics (getting started, gathering, making things, Camp, ages, Town and crowns, hirelings, exploring, fighting, food, time away, retiring, secrets). It describes the rules, not your save; What now? (under your job) is the one that suggests a next step.
 - **First-run tips** are the tutorial: twelve short notes, each shown once, the first time you reach a screen or a situation (your first full pack, a full Storehouse, your first visit to Camp, Smithing, the board, the Crew tab, the Journal and so on). Each has a Got it button. They're kept through retirement. Settings turns them off, or shows them all again. A save from before tips that's well under way counts them all as seen.
+- **Nudges (added 2026-12-03)** are up to two short notes under the Next line (at the top of the Work tab on phones), found from the anonymous stats. They show on a first run only, until the Steel age is finished: what the age project is short of and where to make it, a full store whose item the project needs, a level the project needs, the quest's next "make N" step and where to do it (when your job does nothing for the quest, or you've had no job for two minutes while playing), and a hireling resting beside a full store for 15 minutes (one log line, their card, and the away summary).
 
 ## Saving and backups (added 2026-12-02)
 

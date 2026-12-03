@@ -303,7 +303,7 @@ function act(a: string): void {
       break;
     case 'sect': ui.open[x] = y !== '1'; break; // y is whether it was open
     case 'btab': ui.bankTab = x; break;
-    case 'dismiss': setBanner(''); break;
+    case 'dismiss': setBanner(''); if (reloadAfterBanner) { saveGame(state); location.reload(); return; } break;
     case 'laterupdate': setUpdateReady(false); break;
     case 'tradecat': toggleTradeCat(state, x as TradeCat); break;
     case 'reload': saveGame(state); location.reload(); return;
@@ -411,8 +411,11 @@ installIconSprite();
 render();
 requestAnimationFrame(frame);
 
+/** A new version arrived while the away summary was up: reload once it's closed. */
+let reloadAfterBanner = false;
+
 // Installable web app: the service worker (built by vite.config.ts) keeps a copy for playing offline.
-// When a new version arrives it takes over at once; the banner offers a reload to start using it.
+// When a new version arrives it takes over at once, and the page reloads to start using it.
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   const sw = navigator.serviceWorker;
   const hadOne = !!sw.controller;
@@ -425,10 +428,17 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   setInterval(check, 30 * 60 * 1000);
   // A new version took over. Offer a reload only if this page is older than it: after a manual refresh the
   // page is already new, and the banner would just ask for a second reload.
+  // 2026-12-03: reload at once instead of asking (players stayed on old versions for days). If the "While you were
+  // away" summary is up, wait until it's closed so it isn't lost. Only once per version a session: if a reload
+  // somehow brings back the old page, the strip offers it instead of reloading over and over.
   sw.addEventListener('message', (e) => {
     if (e.data?.type !== 'version' || e.data.version === __APP_VERSION__) return;
-    setUpdateReady(true);
-    render();
+    let again = false;
+    try { again = sessionStorage.getItem('reloadedFor') === e.data.version; sessionStorage.setItem('reloadedFor', e.data.version); } catch { /* no storage: just reload */ }
+    if (again) { setUpdateReady(true); render(); return; }
+    if (banner) { reloadAfterBanner = true; return; }
+    saveGame(state);
+    location.reload();
   });
   sw.addEventListener('controllerchange', () => {
     if (!hadOne) return; // the first install, not an update
