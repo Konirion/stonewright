@@ -190,6 +190,7 @@ export function haulOutposts(s: GameState, dt: number): void {
       s.bank[k] = have(s, k) + move;
       op.stock[k] = v - move;
       if (op.stock[k]! <= 1e-9) delete op.stock[k];
+      op.carried = (op.carried ?? 0) + move;
       budget -= move;
     }
   }
@@ -247,13 +248,18 @@ function smokeFinds(s: GameState): void {
   s.bank.lakeChar = Math.min(cap, have(s, 'lakeChar') + n);
 }
 
+/** An idle crew's share of its wage (2026-12-03). */
+export const IDLE_RETAINER = 0.25;
 /** Each morning: pay the crews (less what the outpost's building brings in). Unpaid, a crew stops carrying until the next morning you can pay. */
 export function payOutposts(s: GameState, roll: () => number = Math.random): void {
   if (challengeOn(s, 'light')) return; // ...and aren't paid to stand about
   for (const [a, op] of Object.entries(s.outposts ?? {})) {
     const o = outpostDef(Number(a));
     if (!o) continue;
-    const wage = upkeepFor(s, o) - crewOffset(s, o);
+    // A crew with nothing to carry since yesterday takes a quarter of its wage as a retainer (2026-12-03).
+    const full = upkeepFor(s, o) - crewOffset(s, o);
+    const wage = (op.carried ?? 0) >= 1 ? full : Math.round(IDLE_RETAINER * full);
+    op.carried = 0;
     if (s.crowns >= wage) {
       s.crowns -= wage;
       if (op.unpaid) log(s, `The ${o.name} crew is paid and carrying again.`);

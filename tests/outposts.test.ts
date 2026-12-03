@@ -142,9 +142,14 @@ describe('Outpost buildings', () => {
     expect(boardSlots(s)).toBe(slots + 1);
     upgradeBuilding(s, 4); upgradeBuilding(s, 4);
     expect(crewOffset(s, o)).toBe(Math.floor(0.8 * upkeepFor(s, o))); // 20 a day, capped at 80% of 15
+    s.outposts[4].stock = { titaniumOre: 20 }; // something to carry today
     const before = s.crowns;
     advance(s, DAY_S);
     expect(before - s.crowns).toBe(upkeepFor(s, o) - crewOffset(s, o)); // the crew still costs something
+    expect(s.ledger?.crews).toBe(upkeepFor(s, o) - crewOffset(s, o)); // the Board's ledger (2026-12-03)
+    const before2 = s.crowns; // nothing to carry the next day: a quarter as a retainer (2026-12-03)
+    advance(s, DAY_S);
+    expect(before2 - s.crowns).toBe(Math.round(0.25 * (upkeepFor(s, o) - crewOffset(s, o))));
   });
 
   it('the Dive Crew brings up sapphires, and rubies from level 3', async () => {

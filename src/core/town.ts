@@ -533,11 +533,20 @@ export function advance(s: GameState, dt: number): void {
     if (day > s.wageDay) {
       // Each morning: traders sell from the fresh board, the taproom pays out, then wages are due.
       for (let d = s.wageDay; d < day; d++) {
+        // The ledger (2026-12-03): what each part of the morning brought in or cost, for the Board.
+        let c = s.crowns;
+        const step = () => { const d0 = s.crowns - c; c = s.crowns; return d0; };
         runTraders(s);
+        const stall = step();
         s.crowns += taproomIncome(s) * (eventOn(s, 'caravan') ? 2 : 1) * (season(s) === 'Winter' ? 1.5 : 1);
+        const taproom = step();
         rollMorning(s, rng(s.seed ^ Math.imul(d + 1, 40503)));
+        const other = step();
         payWages(s);
+        const wages = -step();
         payOutposts(s, () => rand01(s));
+        const crews = -step();
+        s.ledger = { taproom, stall, other, wages, crews };
         remindApplicant(s);
       }
       s.wageDay = day;

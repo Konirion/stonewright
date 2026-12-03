@@ -86,7 +86,27 @@ export function renderCommissions(): string {
   return `<div class="rows"><div class="board-head">
       <span class="meta">New commissions at ${nextPhase.toLowerCase()}, in <span data-refresh-left></span> · ${boardSlots(state)} slots</span></div>
     ${list}
-    ${sellBox}</div>`;
+    ${sellBox}${ledgerHtml()}</div>`;
+}
+
+/**
+ * The ledger (2026-12-03): the last morning's crowns in and out before commissions: the taproom, the market stall and
+ * town events in; hireling wages and outpost crews out. Only lines with something in them show.
+ */
+function ledgerHtml(): string {
+  const l = state.ledger;
+  if (!l || (!state.hirelings.length && !Object.keys(state.outposts ?? {}).length && !state.inn)) return '';
+  const r = (x: number) => Math.round(x);
+  const lines: [string, number][] = ([
+    ['Taproom', r(l.taproom)], ['Market stall', r(l.stall)], ['Town events', r(l.other)],
+    ['Hireling wages', -r(l.wages)], ['Outpost crews', -r(l.crews)],
+  ] as [string, number][]).filter(([, v]) => v !== 0);
+  if (!lines.length) return '';
+  const net = lines.reduce((a, [, v]) => a + v, 0);
+  const sign = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(Math.abs(v))}`;
+  return `<div class="section-label">This morning's ledger</div><p class="hint">Crowns in and out each morning, before commissions.</p>
+    <div class="row slim"><div>${lines.map(([k, v]) => `<div class="meta">${k}: <span class="${v < 0 ? 'short' : 'good'}">${sign(v)}</span></div>`).join('')}
+    <div class="name">Each day: <span class="${net < 0 ? 'short' : 'good'}">${sign(net)} crowns</span></div></div></div>`;
 }
 /** The Inn tab: the Inn's next level (and the Strongroom, added by renderTownPage). */
 export const renderInn = (): string => `<div class="section-label">Inn</div>${innCostView()}`;
@@ -135,7 +155,7 @@ function fundButtons(key: string, crowns: number, items: Cost, lock: string | nu
   return btn(buildAct, 'Build', { disabled: !!lock, primary: !lock });
 }
 
-export function renderTown(): { projects: string; outposts: string; strong: string } {
+export function renderTown(): { projects: string; outposts: string; strong: string; yard: string; roads: string } {
   const shownProjects = townProjects();
   const builtRows = shownProjects.filter((p) => state.projects.includes(p.id))
     .map((p) => `<div class="row done"><div><div class="name">${gi('built')} ${p.name}</div><div class="meta">${p.desc}</div></div><span class="good">Built</span></div>`).join('');
@@ -204,8 +224,8 @@ export function renderTown(): { projects: string; outposts: string; strong: stri
       ${sl === 'As big as it gets' ? '<span class="good">Done</span>' : btn('strongroom', state.strongroom ? 'Enlarge' : 'Build', { disabled: !!sl || state.crowns < sc.crowns || !canAfford(state, sc.items) })}</div>` : '';
   return {
     projects: `<p class="hint">Town projects are one-time builds paid in crowns and materials.</p>
-    ${projects || placeholder ? projects + placeholder : '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${yardRow}${roads}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}`,
-    outposts: outpostHtml, strong,
+    ${projects || placeholder ? projects + placeholder : '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}`,
+    outposts: outpostHtml, strong, yard: yardRow, roads, // built town things you upgrade sit on the Inn tab (2026-12-03)
   };
 }
 
@@ -222,7 +242,7 @@ export function renderTownPage(): string {
     ['projects', 'Projects', `<div class="rows">${parts.projects}</div>`],
     ['outposts', 'Outposts', parts.outposts ? `<div class="rows">${parts.outposts}</div>` : ''],
     ['research', 'Research', research ? `<div class="rows">${research}</div>` : ''],
-    ['inn', 'Inn', `<div class="rows">${renderInn()}${parts.strong}</div>`],
+    ['inn', 'Inn', `<div class="rows">${renderInn()}${parts.yard}${parts.roads}${parts.strong}</div>`],
   ];
   const shown = pages.filter(([, , html]) => html.trim());
   const cur = shown.some(([id]) => id === ui.townTab) ? ui.townTab : 'board';
