@@ -54,6 +54,7 @@ export const STORE_GROUPS: StoreGroup[] = [
     id: 'gems', name: 'Gems', icon: 'skCrafting',
     rows: [
       chain('Sapphire', 'sapphire', 'cutSapphire'),
+      chain('Emerald', 'emerald', 'cutEmerald'),
       chain('Ruby', 'ruby', 'cutRuby'),
       chain('Diamond', 'diamond', 'cutDiamond'),
       tiles(['moonpearl', 'silverJewelry', 'goldJewelry', 'lures']),

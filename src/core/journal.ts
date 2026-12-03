@@ -327,7 +327,7 @@ export const SECRETS: Record<string, { name: string; text: string; where: string
   // Eight more (2026-12-01), one for each skill or area that had none.
   ringingStone: { name: 'The ringing stone', text: 'A stone in the quarry that rings when struck in the morning. Since then you find gems a little more often.', where: 'Mining the quarry in Kettle Hollow, in the morning.' },
   owlOak: { name: 'The owl in the oak', text: 'An owl nests in a hollow oak in the grove. Following its flights, you find shortcuts a little more often.', where: 'Chopping oak, in the evening.' },
-  fairyRing: { name: 'A fairy ring', text: 'Mushrooms came up in a ring round one of your plots on an autumn night. That plot gives one more at every harvest.', where: 'Harvesting your plots at night, in autumn.' },
+  fairyRing: { name: 'A fairy ring', text: 'Mushrooms came up in a ring round one of your plots on an autumn night. A ringed plot gives one more at every harvest, and each time the ring comes back it circles another plot.', where: 'Harvesting your plots at night, in autumn.' },
   whiteStag: { name: 'The white stag', text: 'Seen on a winter morning in Greyback Hills. You have explored a little faster since.', where: 'Exploring Greyback Hills on a winter morning.' },
   drownedBell: { name: 'The drowned bell', text: 'A bell rings under the water off Bluewater Isle in a storm. Frenzies come a little more often since you heard it.', where: 'Fishing off Bluewater Isle during a storm.' },
   mistLights: { name: 'Lights over Mistmere', text: 'Green lights move across the sky over Mistmere on winter nights. Your enchanting has been a little stronger since.', where: 'Working at Mistmere on a winter night.' },

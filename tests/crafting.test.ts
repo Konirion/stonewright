@@ -17,7 +17,7 @@ function crafter(): GameState {
   s.buildings = { furnace: true, anvil: true, sawpit: true, plot: true };
   s.xp.construction = s.xp.crafting = s.xp.mining = s.xp.smithing = s.xp.farming = 1e6;
   s.bank = {
-    steelBar: 10, ironBar: 10, hardPlanks: 100, cord: 200, rivets: 5000, hinges: 100, silverBar: 50, goldBar: 50, cutSapphire: 2,
+    steelBar: 10, ironBar: 10, hardPlanks: 100, cord: 200, rivets: 5000, hinges: 100, silverBar: 50, goldBar: 50, cutSapphire: 2, cutEmerald: 1,
     planks: 5000, nails: 5000, gears: 5000, bricks: 100, pipes: 40, stone: 200,
   };
   return s;
@@ -51,10 +51,12 @@ describe('Crafting', () => {
     expect(stepDuration(s, job)).toBeCloseTo((tripTime(1) / 2) * 0.98, 6);
     wearRing(s, 'prospector');
     const y0 = gatherYield(s, nodeById('stone'));
+    s.bank.coal = 100; // +1 also takes coal (2026-12-03)
     expect(upgradeRing(s, 'prospector')).toBeNull();
     expect(s.bank.goldBar).toBe(50 - 3 - ringUpgradeCost(0));
-    expect(gatherYield(s, nodeById('stone')) - y0).toBeCloseTo(0.02 * 0.05, 9);
-    expect(ringUpgradeCost(0)).toBe(2);
+    expect(gatherYield(s, nodeById('stone')) - y0).toBeCloseTo(0.02 * 0.15, 9); // 15% of base a level (2026-12-03)
+    expect(ringUpgradeCost(0)).toBe(4);
+    expect(ringUpgradeCost(10)).toBe(Math.ceil(4 * 1.25 ** 10));
   });
 
   it('sapphires drop while mining tier-3 nodes from Mining 26, guaranteed by the 800th action', () => {
@@ -162,4 +164,31 @@ describe('Herblore buffs are worth running', () => {
       expect(share).toBeLessThan(t.effect / 2);
     }
   });
+});
+
+it("ring levels take the ring's metal, a gem and a material that fits it (2026-12-03)", async () => {
+  const { RINGS, ringPlusCost, ringUpgradeCost } = await import('../src/core/data');
+  const r = (id: string) => RINGS.find((x) => x.id === id)!;
+  expect(ringPlusCost(r('hauler'), 0)).toEqual({ silverBar: 4, leather: 2 }); // +1: no gem
+  expect(ringPlusCost(r('hauler'), 1)).toEqual({ silverBar: 5, leather: 3, cutSapphire: 1 }); // +2
+  expect(ringPlusCost(r('wayfarer'), 10)).toEqual({ silverBar: ringUpgradeCost(10), rope: Math.ceil(3 * 1.2 ** 10), cutSapphire: 1 }); // +11
+  expect(ringPlusCost(r('prospector'), 12).coal).toBe(Math.ceil(10 * 1.2 ** 12));
+  expect(ringPlusCost(r('warrior'), 19)).toEqual({ goldBar: ringUpgradeCost(19), goblinEar: Math.ceil(2 * 1.2 ** 19), cutRuby: 1 });
+});
+
+it("emeralds: Mining 36 at tier-4 spots, cut at Crafting 40; the Scholar's Ring adds XP (2026-12-03)", async () => {
+  const { EMERALD, RECIPES, RINGS, ringPlusCost } = await import('../src/core/data');
+  const { addXp, craftRing } = await import('../src/core/engine');
+  expect(EMERALD).toMatchObject({ mining: 36, minRung: 4 });
+  expect(RECIPES.find((r) => r.id === 'cut-emerald')).toMatchObject({ level: 40, inputs: { emerald: 1 }, outputs: { cutEmerald: 1 } });
+  expect(RINGS.find((r) => r.id === 'prospector')!.cost).toEqual({ goldBar: 3, cutEmerald: 1 });
+  expect(ringPlusCost(RINGS.find((r) => r.id === 'prospector')!, 1).cutEmerald).toBe(1);
+  expect(ringPlusCost(RINGS.find((r) => r.id === 'scholar')!, 1)).toEqual({ goldBar: 5, cutStone: 5, cutDiamond: 1 });
+  const s = crafter();
+  build(s, 'bench');
+  s.bank.cutDiamond = 1;
+  expect(craftRing(s, 'scholar')).toBeNull();
+  const x0 = s.xp.mining;
+  addXp(s, 'mining', 100);
+  expect(s.xp.mining - x0).toBeCloseTo(101, 6); // +1% XP
 });

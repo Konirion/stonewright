@@ -136,8 +136,10 @@ it('slot 4 needs the high pass stabilised, Leadership 50 and the Bunkhouse exten
   const { slotGates } = await import('../src/core/hirelings');
   const { projectLock } = await import('../src/core/town');
   const s = newGame(0);
-  const labels = slotGates(s, 3).map((g) => g.label);
-  expect(labels).toEqual(expect.arrayContaining(['Stabilise the high pass', 'Leadership 50', 'Bunkhouse extension']));
+  expect(slotGates(s, 3).map((g) => g.label)).toEqual(['Stabilise the high pass', 'Leadership 50', '???']); // hidden in Town yet (2026-12-03)
+  s.projects = ['bunkhouse']; s.revealed.push('proj:bunkhouse2');
+  expect(slotGates(s, 3).map((g) => g.label)).toEqual(expect.arrayContaining(['Bunkhouse extension']));
+  s.projects = [];
   expect(projectLock(s, 'bunkhouse2')).toMatch(/bunkhouse/);
   s.projects = ['bunkhouse'];
   expect(projectLock(s, 'bunkhouse2')).toMatch(/island ferry/);

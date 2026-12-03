@@ -18,9 +18,9 @@ it("a building's level and other bonuses add together, and the parts explain the
 });
 
 describe('Anvil work is faster (2026-12-02)', () => {
-  it('forging takes 20% less time than listed, smelting is unchanged, and prices stay the same', async () => {
+  it('forging takes 20% less time than listed, smelting a third less (2026-12-03), and prices stay the same', async () => {
     const { RECIPES } = await import('../src/core/data');
-    const { ANVIL_SPEED, recipeTime } = await import('../src/core/engine');
+    const { ANVIL_SPEED, SMELT_SPEED, recipeTime } = await import('../src/core/engine');
     const { actionTime } = await import('../src/core/formulas');
     const { itemValueSeconds } = await import('../src/core/town');
     const { newGame } = await import('../src/core/state');
@@ -28,7 +28,7 @@ describe('Anvil work is faster (2026-12-02)', () => {
     const nails = RECIPES.find((r) => r.id === 'forge-nails')!;
     const smelt = RECIPES.find((r) => r.id === 'smelt-iron')!;
     expect(recipeTime(s, nails)).toBeCloseTo(actionTime(nails.base, nails.rung) / ANVIL_SPEED, 6);
-    expect(recipeTime(s, smelt)).toBeCloseTo(actionTime(smelt.base, smelt.rung), 6);
+    expect(recipeTime(s, smelt)).toBeCloseTo(actionTime(smelt.base, smelt.rung) / SMELT_SPEED, 6);
     const ironBar = itemValueSeconds('ironBar');
     expect(itemValueSeconds('nails')).toBeCloseTo((nails.inputs.ironBar! * ironBar + actionTime(nails.base, nails.rung)) / nails.outputs.nails!, 6);
   });

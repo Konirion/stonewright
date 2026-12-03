@@ -26,7 +26,7 @@ export type ItemId =
   | 'berries'
   | 'bones' | 'boarHide' | 'wolfFang' | 'goblinEar' | 'bonemeal' | 'leather'
   | 'cobaltOre' | 'cobaltBar' | 'bearings' | 'cobaltWeapon' | 'cobaltBody' | 'cobaltShield' | 'cobaltHelm'
-  | 'exotic' | 'exoticPlanks' | 'tuna' | 'hemp' | 'rope' | 'ruby' | 'cutRuby' | 'lurkerScale'
+  | 'exotic' | 'exoticPlanks' | 'tuna' | 'hemp' | 'rope' | 'ruby' | 'cutRuby' | 'emerald' | 'cutEmerald' | 'lurkerScale'
   | 'tunaCroquettes' | 'tunaFlatbread' | 'tunaTomato' | 'lures' | 'moonpearl'
   | 'stone' | 'clay' | 'coal' | 'bronzeOre' | 'ironOre' | 'softwood' | 'hardwood' | 'charcoal'
   | 'steelBar' | 'hinges' | 'hardPlanks' | 'cutStone'
@@ -146,6 +146,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   rope: { id: 'rope', name: 'Rope', tab: 'crafting', icon: '🪢' },
   ruby: { id: 'ruby', name: 'Ruby', tab: 'mining', icon: '♦️' },
   cutRuby: { id: 'cutRuby', name: 'Cut ruby', tab: 'crafting', icon: '🔴' },
+  // Emeralds (2026-12-03): the gem between sapphires and rubies, for the Prospector's Ring.
+  emerald: { id: 'emerald', name: 'Emerald', tab: 'mining', icon: '💚' },
+  cutEmerald: { id: 'cutEmerald', name: 'Cut emerald', tab: 'crafting', icon: '✳️' },
   lurkerScale: { id: 'lurkerScale', name: 'Lurker scale', tab: 'attack', icon: '🐚' },
   tunaCroquettes: { id: 'tunaCroquettes', name: 'Tuna Croquettes', tab: 'cooking', icon: '🍘' },
   tunaFlatbread: { id: 'tunaFlatbread', name: 'Tuna Flatbread', tab: 'cooking', icon: '🫓' },
@@ -353,6 +356,8 @@ export const CROPS: CropDef[] = [
 export const SAPPHIRE = { mining: 26, minRung: 3, chance: 1 / 400, pity: 800 };
 /** Rubies: 1 in 400 actions at tier-5 mining nodes from Mining 47, guaranteed by the 800th (Gem cutting). */
 export const RUBY = { mining: 47, minRung: 5, chance: 1 / 400, pity: 800 };
+/** Emeralds (2026-12-03): 1 in 400 actions at tier-4 mining nodes from Mining 36, guaranteed by the 800th. Cut at Crafting 40. */
+export const EMERALD = { mining: 36, minRung: 4, chance: 1 / 400, pity: 800 };
 /** Diamonds: 1 in 400 actions at tier-7 mining nodes from Mining 64, guaranteed by the 800th. Cut at Crafting 60. */
 export const DIAMOND = { mining: 64, minRung: 7, chance: 1 / 400, pity: 800 };
 /** A bed yields 12 items. Planting takes 20 s (2026-12-03; was 30, with the same XP). */
@@ -606,6 +611,7 @@ export const RECIPES: RecipeDef[] = [
   // Fibers: hemp twists into rope at 0.8:1. Rubies are cut at Crafting 50.
   { id: 'twist-rope', name: 'Twist hemp rope', skill: 'crafting', station: 'bench', level: 25, rung: 4, base: 75, inputs: { hemp: 5 }, outputs: { rope: 4 }, xpMult: 5 },
   { id: 'cut-diamond', name: 'Cut a diamond', skill: 'crafting', station: 'bench', level: 60, rung: 7, base: 15, inputs: { diamond: 1 }, outputs: { cutDiamond: 1 }, xpMult: 3 },
+  { id: 'cut-emerald', name: 'Cut an emerald', skill: 'crafting', station: 'bench', level: 40, rung: 5, base: 15, inputs: { emerald: 1 }, outputs: { cutEmerald: 1 }, xpMult: 3 },
   { id: 'cut-ruby', name: 'Cut a ruby', skill: 'crafting', station: 'bench', level: 50, rung: 6, base: 15, inputs: { ruby: 1 }, outputs: { cutRuby: 1 }, xpMult: 3 },
   // Lures (Crafting 20): a mid-level Crafting item. Owning one makes fishing frenzies likelier; each frenzy uses one.
   { id: 'craft-lures', name: 'Craft silver lures', skill: 'crafting', station: 'bench', level: 20, rung: 3, base: 15, inputs: { silverBar: 1, cord: 2 }, outputs: { lures: 5 }, xpMult: 3 },
@@ -861,7 +867,7 @@ export const ALTAR_MAX = 5;
 export const altarEfficiency = (lv: number): number => 0.5 + 0.05 * lv;
 /** Cost of going from level n to n + 1: cut sapphires and titanium bars. */
 export const altarCost = (n: number): Partial<Record<ItemId, number>> => ({ cutSapphire: n + 1, titaniumBar: 10 * (n + 1) });
-export type EnchantTarget = 'ring:hauler' | 'ring:wayfarer' | 'ring:prospector' | 'ring:warrior' | 'tool:pickaxe' | 'tool:axe' | 'pack' | 'gear';
+export type EnchantTarget = 'ring:hauler' | 'ring:wayfarer' | 'ring:prospector' | 'ring:warrior' | 'ring:scholar' | 'tool:pickaxe' | 'tool:axe' | 'pack' | 'gear';
 export const ENCHANT_TARGETS: { id: EnchantTarget; name: string; cap: number; effect: string }[] = [
   { id: 'tool:pickaxe', name: 'Pickaxe', cap: 0.25, effect: 'tool power' },
   { id: 'tool:axe', name: 'Axe', cap: 0.25, effect: 'tool power' },
@@ -871,19 +877,44 @@ export const ENCHANT_TARGETS: { id: EnchantTarget; name: string; cap: number; ef
   { id: 'ring:wayfarer', name: "Wayfarer's Ring", cap: 0.5, effect: "of the ring's base effect" },
   { id: 'ring:prospector', name: "Prospector's Ring", cap: 0.5, effect: "of the ring's base effect" },
   { id: 'ring:warrior', name: "Warrior's Ring", cap: 0.5, effect: "of the ring's base effect" },
+  { id: 'ring:scholar', name: "Scholar's Ring", cap: 0.5, effect: "of the ring's base effect" },
 ];
 
 /** Jewelry: one ring per stone; wear one at a time and swap freely. +n upgrades (to +20) add 5% of the base each. */
-export type RingId = 'hauler' | 'wayfarer' | 'prospector' | 'warrior';
+export type RingId = 'hauler' | 'wayfarer' | 'prospector' | 'warrior' | 'scholar';
 export interface RingDef { id: RingId; name: string; crafting: number; cost: Cost; bar: ItemId; base: number; effect: string }
 export const RINGS: RingDef[] = [
   { id: 'hauler', name: "Hauler's Ring", crafting: 14, cost: { silverBar: 2 }, bar: 'silverBar', base: 0.02, effect: 'carry' },
   { id: 'wayfarer', name: "Wayfarer's Ring", crafting: 32, cost: { silverBar: 2, cutSapphire: 1 }, bar: 'silverBar', base: 0.02, effect: 'trip time' },
-  { id: 'prospector', name: "Prospector's Ring", crafting: 38, cost: { goldBar: 3 }, bar: 'goldBar', base: 0.02, effect: 'gather yield' },
+  // One gem per ring (2026-12-03): the Prospector's Ring takes an emerald now, and the Scholar's Ring is built.
+  { id: 'prospector', name: "Prospector's Ring", crafting: 38, cost: { goldBar: 3, cutEmerald: 1 }, bar: 'goldBar', base: 0.02, effect: 'gather yield' },
   { id: 'warrior', name: "Warrior's Ring", crafting: 52, cost: { goldBar: 3, cutRuby: 1 }, bar: 'goldBar', base: 0.04, effect: 'melee damage' },
+  { id: 'scholar', name: "Scholar's Ring", crafting: 72, cost: { goldBar: 4, cutDiamond: 1 }, bar: 'goldBar', base: 0.01, effect: 'XP in every skill' },
 ];
 export const RING_MAX_PLUS = 20;
-export const ringUpgradeCost = (n: number): number => Math.ceil(2 * 1.2 ** n);
+/** Ring +levels (2026-12-03; were 5% of base at 2 × 1.2^n bars): each adds 15% of the ring's base, at 4 × 1.25^n bars. */
+export const RING_PLUS_STEP = 0.15;
+export const ringUpgradeCost = (n: number): number => Math.ceil(4 * 1.25 ** n);
+/**
+ * A ring's +level cost in full (2026-12-03; no crowns): its metal, a gem and a material that fits what the ring does.
+ * Cut gems (so the gem levels wait for Crafting 30): one at every even level to +10, then one every level (15 to +20).
+ * Hauler's (carry): leather. Wayfarer's (trips): cord, then rope from +11. Prospector's (yield): coal. Warrior's
+ * (damage): wolf fangs, then goblin ears from +11. Scholar's (XP): cut stone. Each ring's own gem: sapphires for the
+ * two silver rings, emeralds for the Prospector's, rubies for the Warrior's, diamonds for the Scholar's. `n` is the
+ * current level, so this is the cost of +n+1.
+ */
+export const RING_GEM: Record<RingId, ItemId> = { hauler: 'cutSapphire', wayfarer: 'cutSapphire', prospector: 'cutEmerald', warrior: 'cutRuby', scholar: 'cutDiamond' };
+const RING_MATERIAL: Record<RingId, [ItemId, ItemId, number]> = {
+  hauler: ['leather', 'leather', 2], wayfarer: ['cord', 'rope', 3], prospector: ['coal', 'coal', 10], warrior: ['wolfFang', 'goblinEar', 2],
+  scholar: ['cutStone', 'cutStone', 4], // a study's walls
+};
+export function ringPlusCost(r: RingDef, n: number): Cost {
+  const L = n + 1;
+  const [early, late, base] = RING_MATERIAL[r.id];
+  const c: Cost = { [r.bar]: ringUpgradeCost(n), [L > 10 ? late : early]: Math.ceil(base * 1.2 ** n) };
+  if (L > 10 || L % 2 === 0) c[RING_GEM[r.id]] = 1;
+  return c;
+}
 
 /** Workshop (reworked 2026-12-01): three tracks of 40 levels, +0.5% each (+20% at the top), each paid in its own materials. */
 export type WorkshopTrack = 'racks' | 'harness' | 'mentors';

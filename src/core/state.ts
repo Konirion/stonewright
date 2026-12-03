@@ -212,6 +212,8 @@ export interface GameState {
   bosses: Record<number, number>;
   /** Mining actions at tier-5 nodes since the last ruby. */
   rubyPity: number;
+  /** Mining actions since the last emerald (2026-12-03). */
+  emeraldPity?: number;
   /** Mining actions at tier-7 nodes since the last diamond. */
   diamondPity: number;
   /** Smelting actions left on the magma crystal in the furnace (0: none burning). */

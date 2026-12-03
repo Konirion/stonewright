@@ -150,6 +150,7 @@ describe('The Ox cart', () => {
 describe('Hireling slot 5 and retirement', () => {
   it('slot 5 opens with the Bunkhouse yew wing instead of a level that never existed', () => {
     const s = atEmberfall();
+    s.revealed.push('proj:bunkhouse3'); if (!s.projects.includes('bunkhouse2')) s.projects.push('bunkhouse2'); // its name shows once it's in Town (2026-12-03)
     const gate = slotGates(s, 4).find((g) => /Bunkhouse/.test(g.label))!;
     expect(gate.label).toMatch(/yew wing/);
     expect(gate.met).toBe(false);

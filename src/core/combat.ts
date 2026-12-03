@@ -281,7 +281,7 @@ function goHome(j: FightJob): void {
   j.wait = undefined;
 }
 
-const combatGem = (area: number): ItemId => (area >= 7 ? 'diamond' : area >= 5 ? 'ruby' : 'sapphire');
+const combatGem = (area: number): ItemId => (area >= 7 ? 'diamond' : area >= 5 ? 'ruby' : area === 4 ? 'emerald' : 'sapphire');
 
 function killBoss(s: GameState, j: FightJob, e: EnemyDef): void {
   const base = enemyByArea(j.area);

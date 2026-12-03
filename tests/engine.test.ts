@@ -29,7 +29,7 @@ describe('Bronze age bootstrap', () => {
       setJob(s, null);
     }
     expect(have(s, 'bronzeBar')).toBe(0);
-    expect(s.xp.smithing - xp0).toBeCloseTo(24 * 150 / 80, 6);
+    expect(s.xp.smithing - xp0).toBeCloseTo(24 * 150 / 80 * 1.2, 6); // forging gives 20% more XP (2026-12-03)
     expect(s.trials).not.toContain('bronze'); // a set is just gear now
     s.discovered.push('bronzeOre');
     s.bank = { bronzeBar: 30, rivets: 40, planks: 60, bricks: 40, stone: 100 };
@@ -98,7 +98,7 @@ describe('Bronze age bootstrap', () => {
     tick(s, 12 * 6);
     expect(have(s, 'charcoal')).toBe(30);
     setJob(s, { kind: 'craft', recipe: 'smelt-bronze', t: 0 });
-    tick(s, 12 * 20);
+    tick(s, 8 * 20); // 8 s a heat: smelting is a third faster than listed (2026-12-03)
     expect(Math.floor(have(s, 'bronzeBar'))).toBe(20);
     expect(build(s, 'anvil')).toBeNull();
     expect(craftTool(s, 'pickaxe', 1)).toBeNull();

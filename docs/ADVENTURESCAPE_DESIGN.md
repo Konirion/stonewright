@@ -198,6 +198,8 @@ The game is played ironman: nothing is traded or sold, and every item comes from
 
 **Anvil work is faster (2026-12-02).** Forging at the anvil (parts, weapons and armour) takes 20% less time than its listed time, so it gives 25% more Smithing XP an hour than smelting. The first test players' Smithing fell 10 or more levels behind Mining, every age project needs a Smithing level, and the spare ore went to waste. Prices still use the listed time, so commissions pay the same.
 
+**Faster smelting, more forging XP (2026-12-03).** Smelting takes a third less than its listed time (8 s for a 12 s heat), and forging at the anvil gives 20% more XP. Each smelt or forge gave the same XP as one pickaxe swing but took twice as long, and used up ore and fuel besides, so Smithing earned about half of Mining's XP an hour, and an hour of mining made twice the ore an hour of smelting could use. Now smelting earns about 0.75 of Mining's XP an hour and forging about 0.95, and smelting uses ore half again as fast. In the hireling sim (nine runs, averages): Smithing 30 at 36 h (was 43), Smithing 40 at 66 h (was 73), the Titanium trial at 127 h (was 134). Prices still use the listed time.
+
 **Smelting.** A smelting action (a heat) takes 12 s × 1.2^(rung − 1) and turns a slice of ore and fuel (charcoal for Bronze and Iron, coal from Steel) into a slice of a bar. The slice is 1 over 2^(rung − 1) of a bar, so a whole bar costs the ore, coal and time in the Tiers table. The game shows the whole bar ("30 cobalt ore + 48 coal → 1 cobalt bar · 16 heats") and the heat you're on, never a fraction of a bar (changed 2026-11-30). Ore per bar is rounded to easy numbers, each within 4% of 2.5× a tier from Steel: 12, 30, 75, 200 and 1,200.
 
 | Metal | Smithing level | Actions per bar | Seconds per action |
@@ -295,6 +297,7 @@ Crafting makes packs, cut gems and jewelry at the Bench. Its actions take 15 s �
 | Gem | Mined at | Cut at Crafting | Seconds per cut |
 |---|---|---|---|
 | Sapphire | Mining 26 | 30 | 25.9 |
+| Emerald (added 2026-12-03) | Mining 36, tier-4 spots | 40 | 31.1 |
 | Ruby | Mining 47 | 50 | 37.3 |
 | Diamond | Mining 64 | 70 | 53.7 |
 
@@ -304,17 +307,17 @@ Crafting makes packs, cut gems and jewelry at the Bench. Its actions take 15 s �
 |---|---|---|---|---|---|
 | Silver | Hauler's Ring | 14 | 2 silver bars | Hauling | +2% carry |
 | Sapphire | Wayfarer's Ring | 32 | 2 silver bars, 1 sapphire | Travel | −2% trip time |
-| Gold | Prospector's Ring | 38 | 3 gold bars | Gathering | +2% gather yield |
+| Emerald | Prospector's Ring | 38 | 3 gold bars, 1 emerald (the emerald added 2026-12-03) | Gathering | +2% gather yield |
 | Ruby | Warrior's Ring | 52 | 3 gold bars, 1 ruby | Combat | +4% melee damage |
-| Diamond | Scholar's Ring | 72 | 4 gold bars, 1 diamond | Learning | +1% XP in every skill |
+| Diamond | Scholar's Ring | 72 | 4 gold bars, 1 diamond (built 2026-12-03) | Learning | +1% XP in every skill |
 
-**Upgrades.** Every ring takes +n upgrades up to +20, each paid in bars of its metal (silver for the Hauler's and Wayfarer's rings, gold for the rest) at `ceil(2 × 1.2^n)` bars. Each upgrade adds 5% of the ring's base effect, so +20 doubles it. Taking a ring to +10 costs 56 bars and to +20 costs 381, which makes bars a sink. All bonuses on a ring add up in multiples of its base effect, where n is the upgrade level and E is the ring's enchantment (see Magic and enchanting):
+**Upgrades.** Every ring takes +n upgrades up to +20. Each costs the ring's metal (silver for the Hauler's and Wayfarer's rings, gold for the rest) at `ceil(4 × 1.25^n)` bars, the ring's own cut gem at every even level to +10 and then every level (15 to +20: sapphires for the Hauler's and Wayfarer's, emeralds for the Prospector's, rubies for the Warrior's, diamonds for the Scholar's), and a material that fits what the ring does at `ceil(base × 1.2^n)`: leather for the Hauler's (base 2), cord then rope from +11 for the Wayfarer's (3), coal for the Prospector's (10), wolf fangs then goblin ears from +11 for the Warrior's (2), cut stone for the Scholar's (4). Each upgrade adds 15% of the ring's base effect, so +10 is 2.5× and +20 is 4× (changed 2026-12-03 from 5% a level at `ceil(2 × 1.2^n)` bars alone: +10 took the Hauler's Ring from 2% to only 3%, and silver bars alone were cheap). To +20 a ring takes 1,381 bars, 15 gems and, for the Hauler's, 381 leather, so +20 is a big expense; gems, at 1 in 400 mining actions, are the slow part. All bonuses on a ring add up in multiples of its base effect, where n is the upgrade level and E is the ring's enchantment (see Magic and enchanting):
 
 ```latex
-effect = base \times \left(1 + 0.05n + 0.0025 \times (magicLevel - 1) + 0.5 \times (1 - 0.99^{E})\right)
+effect = base \times \left(1 + 0.15n + 0.0025 \times (magicLevel - 1) + 0.5 \times (1 - 0.99^{E})\right)
 ```
 
-The most a ring can reach is about 2.75× its base, so the Hauler's Ring tops out near +5.5% carry and the Warrior's Ring near +11% melee damage. The base effects are placeholders and deliberately small next to Strength and Agility. The rings are sidegrades, so swapping is a real choice: Hauler's or Wayfarer's while hauling, Prospector's while gathering, Scholar's while training. Each ring keeps its own upgrades and enchantment when you swap. Crafting level 70 has no new metal, so the Diamond ring fills the first gap.
+The most a ring can reach is about 4.75× its base, so the Hauler's Ring tops out near +9.5% carry and the Warrior's Ring near +19% melee damage. The base effects are placeholders and deliberately small next to Strength and Agility. The rings are sidegrades, so swapping is a real choice: Hauler's or Wayfarer's while hauling, Prospector's while gathering, Scholar's while training. Each ring keeps its own upgrades and enchantment when you swap. Crafting level 70 has no new metal, so the Diamond ring fills the first gap.
 
 ## Workshop (built)
 
@@ -1163,7 +1166,7 @@ Each goblin-mail stash is worth 2% of the crowns you've earned from commissions 
 |---|---|---|
 | The ringing stone | Mining the quarry in the Morning (1 in 300, then 1 in 40) | Gems 5% more often |
 | The owl in the oak | Chopping oak (either spot) in the Evening (1 in 300, then 1 in 40) | Shortcuts 10% more often |
-| A fairy ring | Harvesting at Night in Autumn (1 in 150, then 1 in 30) | That plot gives 1 more at every planting |
+| A fairy ring | Harvesting at Night in Autumn (1 in 150, then 1 in 30) | That plot gives 1 more at every planting. Each time it comes back it circles a plot that hasn't got one yet (2026-12-03) |
 | The white stag | Exploring Greyback Hills on a Winter Morning (1 stretch in 100, then 1 in 20) | Exploring 5% faster |
 | The drowned bell | Fishing on Bluewater Isle during a storm (1 in 200, then 1 in 30) | Frenzies 10% more often |
 | Lights over Mistmere | Gathering at Mistmere on a Winter Night (1 in 300, then 1 in 40) | Enchanting 2% stronger |

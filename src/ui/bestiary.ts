@@ -16,7 +16,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
  * then too, so the list starts from your next fights.
  */
 function lootSeen(area: number): ItemId[] {
-  const all = [...areaLoot(area), 'sapphire', 'ruby', 'diamond'] as ItemId[];
+  const all = [...areaLoot(area), 'sapphire', 'emerald', 'ruby', 'diamond'] as ItemId[];
   const recorded = all.filter((k) => (state.tally[`loot:${area}:${k}`] ?? 0) > 0);
   return recorded;
 }

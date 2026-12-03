@@ -41,6 +41,7 @@ const ICON: Partial<Record<ItemId, [string, string]>> = {
   tunaCroquettes: ['meal', COOKED], tunaFlatbread: ['bread', COOKED], tunaTomato: ['sushis', COOKED],
   sapphire: ['saphir', '#3d6fe0'], cutSapphire: ['cut-diamond', '#3d6fe0'],
   ruby: ['saphir', '#d6344c'], cutRuby: ['cut-diamond', '#d6344c'],
+  emerald: ['saphir', '#2fa36b'], cutEmerald: ['cut-diamond', '#2fa36b'],
   silverJewelry: ['ring', METAL.silver], goldJewelry: ['gem-pendant', METAL.gold],
   doses: ['round-bottom-flask', '#9a6ad8'],
   bones: ['crossed-bones', '#e6ddc8'], boarHide: ['animal-hide', '#9a6a48'], wolfFang: ['tooth', '#e6ddc8'],

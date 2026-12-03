@@ -11,7 +11,7 @@ const GROUPS: [string, ItemId[]][] = [
   ['Gear', ['bronzeWeapon', 'ironBody', 'steelShield', 'titaniumHelm', 'cobaltWeapon']],
   ['Farm', ['potato', 'flax', 'wheat', 'tomato', 'hemp', 'glimmerleaf', 'emberthyme', 'cord', 'rope', 'doses']],
   ['Fish and food', ['shrimp', 'salmon', 'tuna', 'shrimpHash', 'shrimpDumplings', 'shrimpPomodoro', 'salmonCroute', 'salmonTomato', 'tunaFlatbread', 'tunaTomato']],
-  ['Gems and drops', ['sapphire', 'cutSapphire', 'ruby', 'cutRuby', 'silverJewelry', 'goldJewelry', 'bones', 'boarHide', 'wolfFang', 'goblinEar', 'bonemeal', 'leather', 'lurkerScale', 'lures', 'moonpearl']],
+  ['Gems and drops', ['sapphire', 'cutSapphire', 'ruby', 'cutRuby', 'emerald', 'cutEmerald', 'silverJewelry', 'goldJewelry', 'bones', 'boarHide', 'wolfFang', 'goblinEar', 'bonemeal', 'leather', 'lurkerScale', 'lures', 'moonpearl']],
 ];
 
 const UI_GROUPS: [string, [UiIcon, string][]][] = [

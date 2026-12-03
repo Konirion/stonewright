@@ -55,18 +55,13 @@ describe('Early nudges (2026-12-03)', () => {
   });
 });
 
-it('the bunkhouse slot gate says what still hides it in Town (2026-12-03)', async () => {
+it('the bunkhouse slot gate reads ??? until the bunkhouse shows in Town (2026-12-03)', async () => {
   const { slotGates } = await import('../src/core/hirelings');
   const s = newGame(0);
-  s.discovered = [...ALL_DISCOVERIES];
-  s.trials = ['bronze', 'iron', 'steel'];
-  s.buildings = { furnace: true };
-  s.xp.smithing = 1e6;
   s.bank = { hardPlanks: 5, hinges: 5, stone: 5 };
-  const gate = slotGates(s, 2).find((g) => g.label === 'Bunkhouse')!;
-  expect(gate.hint).toBe("A town project. It shows in Town once you've made firebricks.");
+  expect(slotGates(s, 2)[2].label).toBe('???');
   s.bank.firebricks = 1;
-  expect(slotGates(s, 2).find((g) => g.label === 'Bunkhouse')!.hint).toBe('A town project: build it in Town.');
+  expect(slotGates(s, 2)[2].label).toBe('Bunkhouse');
 });
 
 it('Town gets a placeholder for the hidden bunkhouse the next slot needs (2026-12-03)', async () => {
@@ -99,4 +94,18 @@ it('Fertilised beds: 3% faster growth a level, bonemeal and crops, a level every
   for (let i = 0; i < 10; i++) expect(upgradeFertile(s)).toBeNull();
   expect(growthRate(s)).toBeCloseTo(1.3, 9);
   expect(fertileLock(s)).toBe('As rich as it gets');
+});
+
+it('the fairy ring circles a new plot each time it comes back (2026-12-03)', async () => {
+  const { ringAPlot, fairyBed } = await import('../src/core/engine');
+  const s = newGame(0);
+  s.beds = [0, 1, 2].map(() => ({ crop: 'potato' as const, plantedAt: null, left: 0 }));
+  s.tally.fairyBed = 2; // an old save's ring, on plot 2
+  s.secrets.push('fairyRing');
+  ringAPlot(s, 1); // harvesting plot 2, which has one: it goes round plot 1
+  expect([0, 1, 2].map((i) => fairyBed(s, i))).toEqual([true, true, false]);
+  ringAPlot(s, 2);
+  expect([0, 1, 2].map((i) => fairyBed(s, i))).toEqual([true, true, true]);
+  ringAPlot(s, 0); // every plot has one: no change
+  expect(s.log[0].msg).toBe('The fairy rings are back round your plots.');
 });

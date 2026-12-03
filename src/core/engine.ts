@@ -2,9 +2,9 @@
 import { AREA_BUILD_SPEED, BUFFS, projectRef, PROJECTS, DIAMOND, MAGMA, OXCART, TROLL_FAT } from './data';
 import { STAT_LEVELS, queueStat } from './runlog';
 import {
-  ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, buffTier, buffTierLevel, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RingId,
-  BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
-  WorkshopTrack, FERTILE_MAX, FERTILE_STEP, FERTILE_FARMING, fertileCost, ringUpgradeCost, workshopCost, Cost, MetalDef, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
+  ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, buffTier, buffTierLevel, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RING_PLUS_STEP, RingId,
+  BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, EMERALD, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
+  WorkshopTrack, FERTILE_MAX, FERTILE_STEP, FERTILE_FARMING, fertileCost, ringPlusCost, workshopCost, Cost, MetalDef, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_HANDLE_PLANKS, TOOL_WOOD, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WorkbenchSkill, storehouseCost, workbenchCost, BUILDING_WORK, BUILDING_MAX_LEVEL, levelKey, buildingLevelCost,
   itemName,
 } from './data';
@@ -42,7 +42,8 @@ export const level = (s: GameState, skill: SkillId): number => levelFromXp(s.xp[
 
 export function addXp(s: GameState, skill: SkillId, amount: number): void {
   const before = level(s, skill);
-  s.xp[skill] += amount * (1 + buffEffect(s, 'learning')) * earlyXpBoost(before) * diaryXpMult(s) * masteryXpMult(s, skill) * (1 + legacyXp(s))
+  // The Scholar's Ring (2026-12-03) adds to the Learning buff.
+  s.xp[skill] += amount * (1 + buffEffect(s, 'learning') + ringEffect(s, 'XP in every skill')) * earlyXpBoost(before) * diaryXpMult(s) * masteryXpMult(s, skill) * (1 + legacyXp(s))
     * (before < 20 && challengeDone(s, 'clock') ? CHALLENGE_REWARD.earlyXp : 1); // Against the clock's reward
   checkMastery(s, skill);
   const after = level(s, skill);
@@ -81,9 +82,9 @@ export function ringEffect(s: GameState, effect: string): number {
   if (!id) return 0;
   const def = RINGS.find((r) => r.id === id)!;
   if (def.effect !== effect) return 0;
-  // effect = base × (1 + 0.05n + 0.0025 × (magicLevel − 1) + 0.5 × (1 − 0.99^E)); Magic only counts once you have the Sanctum.
+  // effect = base × (1 + 0.15n + 0.0025 × (magicLevel − 1) + 0.5 × (1 − 0.99^E)); Magic only counts once you have the Sanctum.
   const magic = s.buildings.sanctum ? 0.0025 * (level(s, 'magic') - 1) : 0;
-  return def.base * (1 + 0.05 * (s.rings[id]?.plus ?? 0) + magic + enchantBonus(s, `ring:${id}` as EnchantTarget));
+  return def.base * (1 + RING_PLUS_STEP * (s.rings[id]?.plus ?? 0) + magic + enchantBonus(s, `ring:${id}` as EnchantTarget));
 }
 
 /** Enchantment bonus for a target: cap × (1 − 0.99^E). */
@@ -250,10 +251,18 @@ export const isSmelt = (r: RecipeDef): boolean => r.id.startsWith('smelt-');
  * needs a Smithing level. Prices still use the listed time (town.ts itemValueSeconds), so commissions pay the same.
  */
 export const ANVIL_SPEED = 1.25;
+/**
+ * Smelting is a third faster than its listed time (2026-12-03: 8 s for a 12 s heat), and forging at the anvil gives 20%
+ * more XP. Each smelt or forge gave the same XP as one pickaxe swing but took twice as long, and used up ore and fuel
+ * besides, so Smithing earned half of Mining's XP an hour: players fell 10+ levels behind, and an hour of mining made
+ * twice the ore an hour of smelting could use, so ore was lost to full stores. Prices still use the listed time.
+ */
+export const SMELT_SPEED = 1.5;
+export const FORGE_XP = 1.2;
 
 export function recipeTime(s: GameState, r: RecipeDef): number {
   // Smelting: a magma crystal in the furnace (1.5x), and the Ashen Steps diary's boon.
-  const smelt = isSmelt(r) ? (s.crystalHeat > 0 ? MAGMA.speed : 1) * diarySmeltMult(s) * oldSmithsMult(s) : 1;
+  const smelt = isSmelt(r) ? SMELT_SPEED * (s.crystalHeat > 0 ? MAGMA.speed : 1) * diarySmeltMult(s) * oldSmithsMult(s) : 1;
   const anvil = r.skill === 'smithing' && r.station === 'anvil' ? ANVIL_SPEED : 1;
   return actionTime(r.base, r.rung) / speedFor(s, r.skill, undefined, r.station) / smelt / anvil;
 }
@@ -595,8 +604,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         if (rules.player) addXp(s, 'farming', 5 * xpPerAction(crop.rung));
         // A secret: on an autumn night, mushrooms come up in a ring round this plot (it gives one more ever after).
         if (rules.player && dayPhase(s) === 'Night' && season(s) === 'Autumn' && rollUnder(s, secretChance(s, 'fairyRing', 1 / 150, 1 / 30))) {
-          const first = secretSeen(s, 'fairyRing', `Mushrooms have come up in a ring round plot ${j.bed + 1} in the night. It looks like good ground.`, 'The fairy ring is back round your plot.');
-          if (first) s.tally.fairyBed = j.bed + 1;
+          ringAPlot(s, j.bed);
         }
         if (bed.left <= 0) { bed.plantedAt = null; bed.left = 0; if (bed.next) { bed.crop = bed.next; delete bed.next; } }
       } else {
@@ -605,7 +613,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         delete bed.next;
         if (want && want !== bed.crop && level(s, 'farming') >= cropById(want).level) { bed.crop = want; crop = cropById(want); }
         bed.plantedAt = s.farmTime;
-        bed.left = BED_YIELD + (season(s) === 'Spring' ? 1 : 0) + goodSoil(s) + (s.tally.fairyBed === j.bed + 1 ? 1 : 0); // Seasons: spring gives one more; good soil (an heirloom) two
+        bed.left = BED_YIELD + (season(s) === 'Spring' ? 1 : 0) + goodSoil(s) + (fairyBed(s, j.bed) ? 1 : 0); // Seasons: spring gives one more; good soil (an heirloom) two
         if (season(s) === 'Spring') bed.plantedAt! -= 0.1 * growthSeconds(crop.id); // ...and grow 10% faster
         if (s.useBonemeal && have(s, 'bonemeal') >= 1) { s.bank.bonemeal = have(s, 'bonemeal') - 1; bed.left += BONEMEAL_EXTRA; }
         if (rules.player) addXp(s, 'farming', 12 * xpPerAction(crop.rung));
@@ -739,6 +747,15 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
             log(s, `${rules.name ? `${rules.name} found` : 'You found'} a sapphire!`);
           }
         }
+        if (n.skill === 'mining' && n.rung >= EMERALD.minRung && level(s, 'mining') >= EMERALD.mining) {
+          s.emeraldPity = (s.emeraldPity ?? 0) + 1;
+          if (s.emeraldPity >= EMERALD.pity || rollUnder(s, EMERALD.chance * gemMult(s, n.rung, 'ruby') * extra)) {
+            s.emeraldPity = 0;
+            s.bank.emerald = have(s, 'emerald') + 1;
+            tally(s, `gem:emerald:${n.rung}`);
+            log(s, `${rules.name ? `${rules.name} found` : 'You found'} an emerald!`);
+          }
+        }
         if (n.skill === 'mining' && n.rung >= RUBY.minRung && level(s, 'mining') >= RUBY.mining) {
           s.rubyPity += 1;
           if (s.rubyPity >= RUBY.pity || rollUnder(s, RUBY.chance * gemMult(s, n.rung, 'ruby') * extra)) {
@@ -819,7 +836,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         s.board.refreshIdx = -1; // the clock posts the first commissions on its next step
         log(s, `A trader in town admires your ${ITEMS[Object.keys(r.outputs)[0] as ItemId].name.toLowerCase()}. The commission board is open.`);
       }
-      if (rules.player) addXp(s, r.skill, xpPerAction(r.rung) * (r.xpMult ?? 1) * batch * (r.skill === 'smithing' ? diarySmithXp(s) * oldSmithsMult(s) : 1));
+      if (rules.player) addXp(s, r.skill, xpPerAction(r.rung) * (r.xpMult ?? 1) * batch * (r.skill === 'smithing' ? diarySmithXp(s) * oldSmithsMult(s) * (r.station === 'anvil' ? FORGE_XP : 1) : 1));
       if (isSmelt(r) && s.crystalHeat > 0) s.crystalHeat = Math.max(0, s.crystalHeat - batch);
       if (r.group === 'gear') { checkQuests(s); if (rules.player) autoEquip(s); }
     }
@@ -1374,6 +1391,22 @@ export function dishBurn(s: GameState, d: DishDef): number {
   return Math.min(pit ? FIREPIT_BURN_CAP : 1, Math.max(0.01, burnChance(level(s, 'cooking'), d.level) + pit - adj));
 }
 
+/**
+ * The fairy ring comes up round a plot (a secret). Each time it comes back (2026-12-03) it rings a plot that hasn't got
+ * one yet: the one you're harvesting if it can, else the first without. Once every plot has one, nothing more.
+ */
+export function ringAPlot(s: GameState, bed: number): void {
+  const first = !s.secrets.includes('fairyRing');
+  const pick = !fairyBed(s, bed) ? bed : s.beds.findIndex((_, i) => !fairyBed(s, i));
+  if (first) secretSeen(s, 'fairyRing', `Mushrooms have come up in a ring round plot ${pick + 1} in the night. It looks like good ground.`, '');
+  else if (pick >= 0) secretSeen(s, 'fairyRing', '', `Mushrooms have come up in a ring round plot ${pick + 1} too.`);
+  else secretSeen(s, 'fairyRing', '', 'The fairy rings are back round your plots.');
+  if (pick >= 0) s.tally[`fairyBed:${pick + 1}`] = 1;
+}
+
+/** Whether plot `i` (0-based) has a fairy ring: one more crop at every planting. Old saves kept one, as tally.fairyBed. */
+export const fairyBed = (s: GameState, i: number): boolean => s.tally.fairyBed === i + 1 || (s.tally[`fairyBed:${i + 1}`] ?? 0) > 0;
+
 export function tick(s: GameState, dt: number): void {
   runWorker(s, s, playerRules(s), dt);
   // Away from a fight you heal slowly (resting); switching jobs doesn't skip it.
@@ -1493,8 +1526,8 @@ export function upgradeRing(s: GameState, id: RingId): string | null {
   if (lock) return lock;
   const r = RINGS.find((x) => x.id === id)!;
   const n = s.rings[id]!.plus;
-  const cost = { [r.bar]: ringUpgradeCost(n) };
-  if (!canAfford(s, cost)) return 'Not enough bars';
+  const cost = ringPlusCost(r, n);
+  if (!canAfford(s, cost)) return 'Not enough materials';
   pay(s, cost);
   s.rings[id]!.plus = n + 1;
   log(s, `${r.name} is now +${n + 1}.`);

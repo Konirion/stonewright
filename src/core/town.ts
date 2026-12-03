@@ -73,10 +73,10 @@ export function itemValueSeconds(item: ItemId): number {
     const fish = NODES.find((n) => n.item === dish.fish)!;
     v = itemValueSeconds(dish.fish) / foodPerFish(fish.rung) + (dish.crop ? itemValueSeconds(dish.crop) : 0) + itemValueSeconds('softwood')
       + actionTime(BASE_ACTION.cooking, rungForLevel(dish.level));
-  } else if (item === 'sapphire' || item === 'ruby' || item === 'diamond') {
+  } else if (item === 'sapphire' || item === 'emerald' || item === 'ruby' || item === 'diamond') {
     // Gems: priced at 40 mining actions at their tier. Finds became 1 in 400 on 2026-11-30, but the price stayed,
     // because pricing them at 400 actions would double what Cobalt-and-up gear pays on commissions.
-    v = 40 * actionTime(BASE_ACTION.gather, item === 'diamond' ? 7 : item === 'ruby' ? 5 : 3) / PRICE_EFFICIENCY;
+    v = 40 * actionTime(BASE_ACTION.gather, item === 'diamond' ? 7 : item === 'ruby' ? 5 : item === 'emerald' ? 4 : 3) / PRICE_EFFICIENCY;
   } else {
     const r = RECIPES.find((x) => (x.outputs[item] ?? 0) > 0);
     if (!r) throw new Error(`No way to make ${item}`);

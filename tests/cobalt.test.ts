@@ -25,7 +25,7 @@ describe('Cobalt age', () => {
     expect(recipeLock(s, recipeById('smelt-cobalt'))).toMatch(/island ferry/);
     s.trials.push('titanium');
     setJob(s, { kind: 'craft', recipe: 'smelt-cobalt', t: 0 });
-    tick(s, 16 * 12 * 1.2 ** 4 + 1);
+    tick(s, (16 * 12 * 1.2 ** 4) / 1.5 + 1); // smelting is a third faster than listed (2026-12-03)
     expect(have(s, 'cobaltBar')).toBeCloseTo(1, 9);
     expect(100 - have(s, 'cobaltOre')).toBeCloseTo(30, 6);
     expect(100 - have(s, 'coal')).toBeCloseTo(48, 6);

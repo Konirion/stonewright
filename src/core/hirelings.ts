@@ -1,5 +1,5 @@
 // Hirelings, Leadership and achievements. Design doc: "Hirelings, Leadership and achievements". No DOM.
-import { DISHES, ITEMS, ItemId, METALS, NODES, PROJECTS, RECIPES, SKILLS, itemName, projectRef } from './data';
+import { DISHES, ITEMS, ItemId, METALS, NODES, PROJECTS, RECIPES, SKILLS, itemName } from './data';
 import { addLeadership, chainLock, hint, itemKnown, cookLock, fedBonusFor, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob } from './engine';
 import { GameState, Hireling, Job } from './state';
 import { hasHeirloom, heirloomLevel } from './legacy';
@@ -84,18 +84,6 @@ export const SLOTS: SlotDef[] = [
 
 export interface Gate { label: string; met: boolean; /** Where to find it, while it isn't met. */ hint?: string }
 
-/**
- * Where a bunkhouse project is, for its slot gate (2026-12-03). Town projects stay hidden until you've held some of
- * everything they cost, so say what's still missing: "shows in Town once you've made firebricks".
- */
-function projectHint(s: GameState, id: 'bunkhouse' | 'bunkhouse2' | 'bunkhouse3'): string {
-  const p = PROJECTS.find((x) => x.id === id)!;
-  if (p.requires && !s.projects.includes(p.requires)) return `A town project, after ${projectRef(PROJECTS.find((x) => x.id === p.requires)!)}.`;
-  const missing = missingToShow(s, id);
-  if (!missing.length) return 'A town project: build it in Town.';
-  return `A town project. It shows in Town once you've made ${missingList(s, missing)}.`;
-}
-
 /** What you've never held of a town project's materials, while that keeps it hidden in Town ([] once it shows). */
 export function missingToShow(s: GameState, id: (typeof PROJECTS)[number]['id']): ItemId[] {
   const p = PROJECTS.find((x) => x.id === id)!;
@@ -133,7 +121,9 @@ export function slotGates(s: GameState, i: number): Gate[] {
   if (d.inn) gates.push({ label: `Inn level ${d.inn}`, met: s.inn >= d.inn });
   const bunk = ([, 'bunkhouse', 'bunkhouse2', 'bunkhouse3'] as const)[d.bunkhouse ?? 0];
   const bunkName = ['', 'Bunkhouse', 'Bunkhouse extension', 'Bunkhouse yew wing'][d.bunkhouse ?? 0];
-  if (bunk) gates.push({ label: bunkName, met: s.projects.includes(bunk), hint: s.projects.includes(bunk) ? undefined : projectHint(s, bunk) });
+  // While it's still hidden in Town it reads ??? (2026-12-03); Town has a placeholder that says what it needs.
+  const hidden = bunk && !s.projects.includes(bunk) && (PROJECTS.find((x) => x.id === bunk)!.requires && !s.projects.includes(PROJECTS.find((x) => x.id === bunk)!.requires!) || missingToShow(s, bunk).length > 0);
+  if (bunk) gates.push({ label: hidden ? '???' : bunkName, met: s.projects.includes(bunk) });
   return gates;
 }
 
