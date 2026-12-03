@@ -179,7 +179,7 @@ describe('Trophy research and the Legacy of the Old Smiths', () => {
     s.found.push('trollFat', 'bones');
     s.crowns = 1e6; s.bank.trollFat = 40; s.bank.bonemeal = 40;
     expect(doResearch(s, 'seasonedRange')).toBeNull();
-    expect(researchAmount(s, 'burn')).toBeCloseTo(0.02, 9);
+    expect(researchAmount(s, 'burn')).toBeCloseTo(0.05, 9); // 5 points since 2026-12-02 (every research at least 5%)
     expect(doResearch(s, 'boneBeds')).toBeNull();
     const t0 = s.farmTime;
     const { advance } = await import('../src/core/town');

@@ -781,6 +781,8 @@ export const BUILDING_EASY_UNTIL = 13;
  * growing 10% a level since that grade started, times `mult`. Building levels, Storehouse levels and the Inn use it.
  */
 export type Rung = [from: number, item: ItemId, base: number];
+// Grades change at fixed levels on purpose (2026-12-03): a level that asks for teak planks waits until you can make
+// them, so levels follow your progress.
 export function gradeCost(L: number, ladders: Rung[][], mult = 1): Cost {
   const c: Cost = {};
   for (const ladder of ladders) {

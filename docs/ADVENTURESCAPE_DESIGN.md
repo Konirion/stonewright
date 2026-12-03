@@ -1099,20 +1099,20 @@ Steps stay on the main line (soft gates). In the sim the quests cost a little ti
 
 **Research.** Named upgrades bought with crowns and materials, in the Kittens style. Each shows up once its gate is met (a skill level, Leadership or commissions delivered), and the next locked one is hinted at. All are small and additive:
 
-Since 2026-12-02 research gives no speed (buildings and tools do); the six speed books became yield, fuel, frenzy, extra-craft and extra-bar bonuses.
+Since 2026-12-02 research gives no speed (buildings and tools do); the six speed books became yield, fuel, frenzy, extra-craft and extra-bar bonuses. Every book gives at least 5% (or 5 points of burn chance, or 2 points of hireling rate, which is 5 to 10% faster for a crew at 20 to 40 points).
 
 | Research | Gate | Effect |
 |---|---|---|
 | The Farmer's Almanac | Farming 5 | Reveals the seasons and their effects |
 | Whetstones | Mining 12 | Mining and woodcutting give 5% more (was 3% faster; 2026-12-02) |
 | Better Bellows | Smithing 15 | Smelting burns 10% less fuel (was Smithing 3% faster) |
-| Ledgers | 25 commissions | Commissions pay 3% more |
+| Ledgers | 25 commissions | Commissions pay 5% more |
 | Tide Tables | Fishing 15 | Fishing frenzies come 10% more often (was 3% faster) |
-| Kitchen Notes | Cooking 15 | Burn chance 2 points lower |
+| Kitchen Notes | Cooking 15 | Burn chance 5 points lower |
 | An Herbal | Herblore 15 | 5% more doses |
-| Surveyor's Chain | Construction 20 | Every trip 2% shorter |
-| Weapon Drills | Attack 15 | Accuracy 3% better |
-| Foreman's Notes | Leadership 25 | Hirelings +1 point of rate |
+| Surveyor's Chain | Construction 20 | Every trip 5% shorter |
+| Weapon Drills | Attack 15 | Accuracy 5% better |
+| Foreman's Notes | Leadership 25 | Hirelings +2 points of rate |
 | Storehouse Shelving | Construction 25 | Raw items hold 5% more |
 | Deep-Mine Charts | Mining 35 | Gems 20% more often |
 
@@ -1123,12 +1123,12 @@ Since 2026-12-02 research gives no speed (buildings and tools do); the six speed
 | Bonemeal Beds | 800 crowns, 40 bonemeal | Crops grow 5% faster (the farm's clock runs 5% faster) |
 | Leather Aprons | 1,000 crowns, 30 leather | Crafting sometimes makes a second one, 1 time in 20 (was 3% faster) |
 | Fang Tinctures | 1,500 crowns, 30 wolf fangs | Each brew makes 5% more doses |
-| Goblin War Paint | 2,500 crowns, 40 goblin ears | You hit 2% more often |
+| Goblin War Paint | 2,500 crowns, 40 goblin ears | You hit 5% more often |
 | Scale-Lined Nets | 4,000 crowns, 30 lurker scales | Fishing gives 5% more (was 3% faster) |
-| Pelt-Lined Packs | 6,000 crowns, 30 fell bear pelts | You carry 3% more |
+| Pelt-Lined Packs | 6,000 crowns, 30 fell bear pelts | You carry 5% more |
 | Crystal-Lined Furnace | 9,000 crowns, 40 magma crystals | Smelting gives 5% more bars (was Smithing 3% faster) |
-| Seasoned Range | 12,000 crowns, 40 troll fat | Dishes burn 2 points less |
-| Guardian Cogs | 20,000 crowns, 30 guardian cores | Every hireling gains 1 point of work rate |
+| Seasoned Range | 12,000 crowns, 40 troll fat | Dishes burn 5 points less |
+| Guardian Cogs | 20,000 crowns, 30 guardian cores | Every hireling gains 2 points of work rate |
 
 **The Legacy of the Old Smiths (added 2026-11-29).** Finishing the last quest, *The Old Smiths*, gives 10,000 crowns, the *The Old Forge* achievement, 20 Legacy points toward your next retirement, and the Legacy of the Old Smiths: smelting is 5% faster and Smithing XP 5% higher, in that run and every one after. It's kept through retirement, like a diary boon.
 

@@ -274,8 +274,24 @@ export function inputsOf(s: GameState, r: RecipeDef): Cost {
 /** Have you ever found this item? Uses of combat drops stay hidden until then. */
 export const found = (s: GameState, item: ItemId): boolean => s.found.includes(item);
 
+/**
+ * Whether the player knows an item yet (2026-12-03): they've had some, or can gather or make it now. Costs show
+ * anything else as "???", so a later level's teak planks don't give the teak away early.
+ */
+export function itemKnown(s: GameState, item: ItemId): boolean {
+  if (have(s, item) > 0 || (s.tally[item] ?? 0) > 0 || s.made.includes(item) || s.found.includes(item)) return true;
+  if (NODES.some((n) => n.item === item && !nodeLock(s, n))) return true;
+  return RECIPES.some((r) => (r.outputs as Record<string, number>)[item] && !recipeLock(s, r));
+}
+
 export function recipeLock(s: GameState, r: RecipeDef): string | null {
   if (r.needsFound && !found(s, r.needsFound)) return 'Not discovered yet';
+  // A recipe whose raw input comes from a spot you haven't found yet stays hidden (2026-12-03): no sawing teak
+  // planks before you've found the teak forest, however high your Construction is.
+  for (const k of Object.keys(r.inputs) as ItemId[]) {
+    const from = NODES.filter((n) => n.item === k);
+    if (from.length && ITEMS[k].pool === 'timber' && have(s, k) <= 0 && !from.some((n) => s.discovered.includes(n.id))) return 'Not discovered yet';
+  }
   if (!s.buildings[r.station]) return `Needs the ${BUILDINGS.find((b) => b.id === r.station)!.name}`;
   if (level(s, r.skill) < r.level) return `Needs ${SKILL_NAME[r.skill]} ${r.level}`;
   if (r.trial && !s.trials.includes(r.trial)) return `Needs ${ageProjectName(r.trial)}`;

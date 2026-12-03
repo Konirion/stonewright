@@ -138,3 +138,27 @@ it('the board never lists the same item twice: a repeat becomes a bigger order',
     expect(new Set(items).size).toBe(items.length);
   }
 });
+
+it('sawing teak waits until you have found the teak forest (2026-12-03)', async () => {
+  const { recipeLock } = await import('../src/core/engine');
+  const { RECIPES } = await import('../src/core/data');
+  const s = newGame(0);
+  s.discovered = s.discovered.filter((d) => d !== 'exotic');
+  s.buildings = { sawpit: true };
+  s.xp.construction = 1e7;
+  const saw = RECIPES.find((r) => r.id === 'saw-exotic')!;
+  expect(recipeLock(s, saw)).toBe('Not discovered yet');
+  s.discovered.push('exotic');
+  expect(recipeLock(s, saw)).toBeNull();
+});
+
+it('items you have not come across show as ??? in costs (2026-12-03)', async () => {
+  const { itemKnown } = await import('../src/core/engine');
+  const s = freshGame(0);
+  expect(itemKnown(s, 'stone')).toBe(true); // the quarry is known from the start
+  expect(itemKnown(s, 'exoticPlanks')).toBe(false);
+  s.buildings = { sawpit: true };
+  expect(itemKnown(s, 'planks')).toBe(true); // you can saw them now
+  s.bank.exoticPlanks = 1;
+  expect(itemKnown(s, 'exoticPlanks')).toBe(true);
+});

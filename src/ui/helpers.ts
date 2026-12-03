@@ -1,7 +1,7 @@
 // Small pieces every panel uses: number formats, buttons, sections, costs and recipe rows.
 import { ic, gi } from './icons';
 import { BuildingId, CROPS, Cost, ITEMS, itemName, ItemId, NODES, PoolId, RECIPES, RecipeDef, SKILLS, SkillId } from '../core/data';
-import { brewOutputs, have, inputsOf, level, recipeLock, recipeShort, recipeTime } from '../core/engine';
+import { brewOutputs, have, itemKnown, inputsOf, level, recipeLock, recipeShort, recipeTime } from '../core/engine';
 import { xpPerAction } from '../core/formulas';
 import { Phase } from '../core/town';
 import { GearSlot } from '../core/combat';
@@ -60,7 +60,8 @@ export const ordered = (c: Cost) => (Object.entries(c) as [ItemId, number][])
   .sort(([a], [b]) => Number(FUEL.has(a)) - Number(FUEL.has(b)) || (ITEM_TIER.get(b) ?? 0) - (ITEM_TIER.get(a) ?? 0) || (ITEM_ORDER.get(a) ?? 0) - (ITEM_ORDER.get(b) ?? 0));
 export function costHtml(c: Cost): string {
   return ordered(c)
-    .map(([k, v]) => `<span class="${have(state, k) + 1e-9 < v ? 'short' : ''}">${fmt(v, isBar(k) ? 2 : 0)} ${itemName(k, v)}</span>`)
+    // Something you haven't come across yet shows as ??? (2026-12-03).
+    .map(([k, v]) => `<span class="${have(state, k) + 1e-9 < v ? 'short' : ''}">${fmt(v, isBar(k) ? 2 : 0)} ${itemKnown(state, k) ? itemName(k, v) : '<span title="Not found yet">???</span>'}</span>`)
     .join(', ');
 }
 /** A small on/off switch for a setting (coal fuel, magma crystals, troll fat, bonemeal); group them in <div class="opts">. */
