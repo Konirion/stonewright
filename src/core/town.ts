@@ -121,9 +121,21 @@ export const COMMISSION_POSTINGS: [number, number] = [2, 4];
  * A posting (start of morning or evening): commissions that have been up long enough lapse, and every empty slot
  * gets a new one for something you've made before. Orders you're working toward stay up until they lapse.
  */
+/** How much of each posting an order's timer skips during time away: half speed. */
+export const AWAY_ORDER_SLOWDOWN = 0.5;
+/** Back from time away, every order up has at least this many postings left (2: 10 to 20 minutes). */
+export const AWAY_MIN_POSTINGS = 2;
+/** True while time away is being caught up: order timers run at half speed (see refreshBoard). */
+let catchingUp = false;
+
 export function refreshBoard(s: GameState, idx: number): void {
+  const prev = s.board.refreshIdx;
   s.board.refreshIdx = idx;
   if (!s.board.unlocked || s.made.length === 0) { s.board.list = []; return; }
+  // Time away (2026-12-02): order timers run at half speed, so what's up when you come back is mostly recent orders
+  // with time left, and bounties and special orders (longer to begin with) usually survive a few hours away. Older
+  // orders still come down, so leaving the game idle doesn't stack up a full board.
+  if (catchingUp && prev >= 0 && idx > prev) for (const c of s.board.list) c.until = (c.until ?? prev + 1) + AWAY_ORDER_SLOWDOWN * (idx - prev);
   const r = rng(s.seed ^ (idx * 2654435761));
   const list = s.board.list.filter((c) => (c.until ?? 0) > idx);
   s.stats.missed = (s.stats.missed ?? 0) + s.board.list.length - list.length; // came down undelivered (anonymous stats)
@@ -535,7 +547,13 @@ export function catchUp(s: GameState, now: number): number {
   const sim = Math.min(elapsed, offlineLimit(s));
   if (elapsed - sim > 60) { s.stats.capHits = (s.stats.capHits ?? 0) + 1; s.stats.capLostS = (s.stats.capLostS ?? 0) + elapsed - sim; }
   s.stats.offlineS = (s.stats.offlineS ?? 0) + sim; // the run log's time away
-  advance(s, sim);
+  const missed = s.stats.missed ?? 0;
+  catchingUp = true;
+  try { advance(s, sim); } finally { catchingUp = false; }
+  // Back from a while away: every order up gets at least two postings (10 minutes) from now, so a board of old
+  // orders doesn't empty the moment you look at it.
+  if (sim >= REFRESH_S) { const idx = refreshIndex(s.time + 1e-6); for (const c of s.board.list) c.until = Math.max(c.until ?? 0, idx + AWAY_MIN_POSTINGS); }
+  s.stats.missedAway = (s.stats.missedAway ?? 0) + (s.stats.missed ?? 0) - missed; // orders that came down while you were away (none now)
   // Farming: crops keep growing on the clock past the offline limit, then wait, never spoiling.
   s.farmTime += elapsed - sim;
   s.lastTick = now;

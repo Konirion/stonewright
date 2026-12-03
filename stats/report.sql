@@ -81,7 +81,8 @@ SELECT s.pid, s.hours,
   printf('%.0f%%', 100.0 * COALESCE(json_extract(s.data, '$.job.walking'), 0) / NULLIF((SELECT SUM(value) FROM json_each(s.data, '$.job')), 0)) AS walking,
   printf('%.0f%%', 100.0 * json_extract(s.data, '$.crewRestH') / NULLIF(json_extract(s.data, '$.crewWorkH') + json_extract(s.data, '$.crewRestH') + json_extract(s.data, '$.crewIdleH') + json_extract(s.data, '$.crewUnpaidH'), 0)) AS crew_resting,
   printf('%.0f%%', 100.0 * json_extract(s.data, '$.crewIdleH') / NULLIF(json_extract(s.data, '$.crewWorkH') + json_extract(s.data, '$.crewRestH') + json_extract(s.data, '$.crewIdleH') + json_extract(s.data, '$.crewUnpaidH'), 0)) AS crew_no_job,
-  json_extract(s.data, '$.delivered') AS delivered, json_extract(s.data, '$.missed') AS missed,
+  json_extract(s.data, '$.delivered') AS delivered,
+  json_extract(s.data, '$.missed') - COALESCE(json_extract(s.data, '$.missedAway'), 0) AS missed_playing, json_extract(s.data, '$.missedAway') AS missed_away,
   ROUND(json_extract(s.data, '$.crownsEarned') / NULLIF(s.hours, 0)) AS crowns_an_hour
 FROM snapshots s JOIN (SELECT pid, MAX(day) AS day FROM snapshots GROUP BY pid) l ON l.pid = s.pid AND l.day = s.day
 ORDER BY s.hours DESC;

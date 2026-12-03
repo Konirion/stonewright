@@ -89,3 +89,21 @@ describe('What\'s in the way (2026-12-02)', () => {
     expect(snap).toMatchObject({ crewWorkH: 2, crewRestH: 1, missed: 4, delivered: 9 });
   });
 });
+
+describe('Commissions during time away (2026-12-02)', () => {
+  it('run at half speed: a short break keeps the board, a long one still turns it over', async () => {
+    const { catchUp, refreshIndex, COMMISSION_POSTINGS } = await import('../src/core/town');
+    const short = newGame(0);
+    short.board.unlocked = true; short.made = ['planks']; short.lastTick = 0;
+    catchUp(short, 20 * 60 * 1000); // 20 minutes away: two postings, at half speed one
+    expect(short.stats.missed ?? 0).toBe(0);
+    const long = newGame(0);
+    long.board.unlocked = true; long.made = ['planks']; long.lastTick = 0;
+    catchUp(long, 4 * 3600 * 1000); // four hours away: orders still come down, just more slowly
+    expect(long.stats.missed ?? 0).toBeGreaterThan(0);
+    expect(long.board.list.length).toBeGreaterThan(0);
+    const now = refreshIndex(long.time + 1e-6);
+    for (const c of long.board.list) expect((c.until ?? 0) - now).toBeGreaterThanOrEqual(2); // at least 10 minutes from your return
+    expect(COMMISSION_POSTINGS[0]).toBe(2);
+  });
+});

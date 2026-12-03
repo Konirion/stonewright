@@ -89,8 +89,8 @@ export interface Stats {
   capHits?: number; capLostS?: number;
   /** Crew seconds (all hirelings added up): working, resting because the Storehouse is full, unpaid, and with no job. */
   crewWorkS?: number; crewRestS?: number; crewUnpaidS?: number; crewIdleS?: number;
-  /** Commissions that came down without being delivered. */
-  missed?: number;
+  /** Commissions that came down without being delivered, and how many of those came down during time away. */
+  missed?: number; missedAway?: number;
 }
 
 export interface LogEntry { at: number; msg: string; count?: number; /** A one-time in-world hint, styled apart from plain events. */ hint?: boolean }

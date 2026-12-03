@@ -61,6 +61,7 @@ const TOPICS: [string, string, string[]][] = [
   ['away', 'Time away', [
     'The game keeps going while you\'re away, up to a limit (4 hours to start; the Inn adds more). You get a summary when you come back.',
     'Before you go, fill your stores and set long jobs. A full Storehouse means gathering stops.',
+    "Commission board orders come down more slowly while you're away, so you usually come back to some recent ones with time left.",
   ]],
   ['retire', 'Retiring and Legacy', [
     'Once the island ferry is built, you can retire from the Journal\'s Legacy tab. You start again with Legacy points, which make every later run faster.',

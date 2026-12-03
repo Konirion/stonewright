@@ -113,7 +113,7 @@ export interface StatSnapshot {
   lost: number; lostByPool: Record<string, number>; kos: number; capHits: number; capLostH: number;
   crownsEarned: number; crowns: number; crew: number; crewUnpaid: number; achievements: number; legacyHeld: number;
   /** Efficiency (2026-12-02): crew hours by state, commissions delivered and missed. Walking is in `job.walking`. */
-  crewWorkH: number; crewRestH: number; crewUnpaidH: number; crewIdleH: number; delivered: number; missed: number;
+  crewWorkH: number; crewRestH: number; crewUnpaidH: number; crewIdleH: number; delivered: number; missed: number; missedAway: number;
 }
 
 export function statSnapshot(s: GameState): StatSnapshot {
@@ -129,7 +129,7 @@ export function statSnapshot(s: GameState): StatSnapshot {
     crew: s.hirelings.length, crewUnpaid: s.hirelings.filter((h) => h.unpaid).length,
     achievements: s.achievements.length, legacyHeld: Math.round(s.legacy.held),
     crewWorkH: hours(s.stats.crewWorkS ?? 0), crewRestH: hours(s.stats.crewRestS ?? 0), crewUnpaidH: hours(s.stats.crewUnpaidS ?? 0),
-    crewIdleH: hours(s.stats.crewIdleS ?? 0), delivered: s.stats.commissions, missed: s.stats.missed ?? 0,
+    crewIdleH: hours(s.stats.crewIdleS ?? 0), delivered: s.stats.commissions, missed: s.stats.missed ?? 0, missedAway: s.stats.missedAway ?? 0,
   };
 }
 
