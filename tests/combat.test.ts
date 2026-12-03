@@ -129,6 +129,8 @@ describe('Combat', () => {
     s.bank = { titaniumBar: 6, firebricks: 20, hardPlanks: 30 };
     expect(buildProject(s, 'yard')).toMatch(/weapon/); // a town project since 2026-12-02
     s.bank.bronzeWeapon = 1;
+    expect(buildProject(s, 'yard')).toMatch(/Construction 20/); // 2026-12-03
+    s.xp.construction = xpForLevel(20);
     expect(buildProject(s, 'yard')).toBeNull();
     expect(s.projects).toContain('yard');
   });
@@ -313,4 +315,22 @@ it("each enemy drops things that suit it: no clay, stone or logs from rats", asy
     if (![1, 7, 9, 10].includes(e.area)) expect(ENEMY_LOOT[e.area]).toContain('bones'); // living creatures leave bones
     if (e.area >= 4) expect(ENEMY_LOOT[e.area].some((k) => ['glimmerleaf', 'emberthyme', 'starfennel', 'dragonroot'].includes(k))).toBe(true); // herbs from the Saltreach on
   }
+});
+
+it('Training yard levels: 4% more drops and 5% faster rest a level, to 10, Construction 20 + 4 a level (2026-12-03)', async () => {
+  const { upgradeYard, yardLevelLock } = await import('../src/core/town');
+  const { yardCost } = await import('../src/core/data');
+  const { restRate } = await import('../src/core/combat');
+  const s = newGame(0);
+  expect(yardLevelLock(s)).toBe('Needs the training yard');
+  s.projects = [...s.projects, 'yard'] as typeof s.projects;
+  expect(yardLevelLock(s)).toBe('Needs Construction 24');
+  expect(yardCost(0).items).toEqual({ leather: 6, hardPlanks: 15, hinges: 6 });
+  expect(Object.keys(yardCost(9).items).sort()).toEqual(['leather', 'springs', 'yewPlanks']);
+  const r0 = restRate(s);
+  s.xp.construction = 1e8;
+  s.bank = { leather: 1e4, hardPlanks: 1e4, exoticPlanks: 1e4, yewPlanks: 1e4, hinges: 1e4, gears: 1e4, bearings: 1e4, springs: 1e4 };
+  for (let i = 0; i < 10; i++) expect(upgradeYard(s)).toBeNull();
+  expect(yardLevelLock(s)).toBe('As good as it gets');
+  expect(restRate(s) / r0).toBeCloseTo(1.5, 9);
 });

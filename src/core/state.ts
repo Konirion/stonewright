@@ -161,6 +161,8 @@ export interface GameState {
   made: ItemId[];
   board: { unlocked: boolean; list: Commission[]; refreshIdx: number; nextId: number };
   inn: number;
+  /** Training yard level (data.ts yardCost; 2026-12-03). */
+  yardLevel?: number;
   seed: number;
   leadership: number;
   hirelings: Hireling[];

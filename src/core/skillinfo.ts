@@ -1,7 +1,7 @@
 // Skill details (the skill sheet): how fast a skill is levelling, how to train it, and the next levels that bring
 // something new. Rates come from running a copy of the game, so walking, hauling and every bonus are counted
 // without being listed. Unlocks are only levels, never what they are (design preferences: keep it obscured).
-import { CROPS, DISHES, ENEMIES, ITEMS, METALS, NODES, RECIPES, SKILLS, type ItemId, type SkillId } from './data';
+import { CROPS, DIAMOND, DISHES, EMERALD, ENEMIES, ITEMS, METALS, NODES, RECIPES, RUBY, SAPPHIRE, SKILLS, type ItemId, type SkillId } from './data';
 import { cookLock, level, nodeLock, recipeLock, setJob } from './engine';
 import { areaPlace, areaTo, exploreLock, foraging, knownAreas } from './explore';
 import { xpForLevel } from './formulas';
@@ -95,6 +95,16 @@ export function nextUnlockLevels(state: GameState, skill: SkillId, max = 2): num
  * What one hireling brings in an hour at their current job: run a copy of the game with only them working
  * and count what lands in the Storehouse. Counts walking and carrying; storage caps and wages are taken care of.
  */
+export const ROUGH_GEMS: ItemId[] = ['sapphire', 'emerald', 'ruby', 'diamond'];
+/** Whether a hireling's gathering job can turn up gems (a mining spot at a gem's tier, at your Mining level). */
+export function rareGems(state: GameState, id: number): boolean {
+  const h = state.hirelings.find((x) => x.id === id);
+  const job = h && (h.job?.kind === 'chain' ? h.step : h.job);
+  if (!job || job.kind !== 'gather') return false;
+  const n = NODES.find((x) => x.id === job.node)!;
+  return n.skill === 'mining' && [SAPPHIRE, EMERALD, RUBY, DIAMOND].some((g) => n.rung >= g.minRung && level(state, 'mining') >= g.mining);
+}
+
 export function hirelingOutput(state: GameState, id: number, sampleS = 3600): { item: ItemId; perHour: number }[] {
   const s = deserialize(serialize(state));
   const h = s?.hirelings.find((x) => x.id === id);
@@ -115,6 +125,9 @@ export function hirelingOutput(state: GameState, id: number, sampleS = 3600): { 
   advance(s, sampleS);
   return items()
     .filter((k) => !product || k === product) // a make job counts what it makes, not the materials on the way
+    // Rough gems are rare finds with a guarantee by the 800th action, so one sample hour shows whichever was nearly due,
+    // not a rate (2026-12-03). The card says "and a gem now and then" instead (rareGems).
+    .filter((k) => !ROUGH_GEMS.includes(k))
     .map((k) => ({ item: k, perHour: ((total(k) - (before[k] ?? 0)) / sampleS) * 3600 }))
     .filter((x) => x.perHour >= (product ? 0.01 : 0.5))
     .sort((a, b) => b.perHour - a.perHour)

@@ -1,6 +1,6 @@
 // Combat (design doc: Combat). Melee only, fought as a job: walk out with food, fight until the food runs out or the
 // pack is full of loot, walk home and deposit. Numbers are tuned in sim/sim8_combat.py. No DOM.
-import { BOSS, ENEMIES, EnemyDef, SIGNATURE_DROP, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem, projectRef, PROJECTS } from './data';
+import { BOSS, ENEMIES, EnemyDef, SIGNATURE_DROP, YARD_DROP_STEP, YARD_REST_STEP, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem, projectRef, PROJECTS } from './data';
 import { healFor, healGrilled, levelFromXp } from './formulas';
 import { GameState, Job } from './state';
 import { addXp, buffEffect, deposit, tripFor, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility, vehicleTripMult } from './engine';
@@ -65,7 +65,7 @@ const FIRST_FIND: Partial<Record<ItemId, string>> = {
 
 /** HP back per second while you're not fighting: 1 every 6 s, twice as fast with the Training Yard's cots. */
 export const REST_HP_PER_S = 1 / 6;
-export const restRate = (s: GameState): number => REST_HP_PER_S * (s.projects.includes('yard') ? 2 : 1);
+export const restRate = (s: GameState): number => REST_HP_PER_S * (s.projects.includes('yard') ? 2 : 1) * (1 + YARD_REST_STEP * (s.yardLevel ?? 0));
 /** Combat opens with your first weapon (the barebones start), or the Training Yard. */
 export const canFight = (s: GameState): boolean =>
   s.projects.includes('yard') || !!s.equip.Weapon || METALS.some((m) => s.made.includes(`${m.id}Weapon` as ItemId) || (s.bank[`${m.id}Weapon` as ItemId] ?? 0) >= 1);
@@ -335,7 +335,7 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
   }
   // Signature drop: 1 kill in 8, guaranteed by the 16th. It goes straight to the Storehouse (uncapped, like gems).
   s.dropPity[j.area] = (s.dropPity[j.area] ?? 0) + 1;
-  if (s.dropPity[j.area] >= SIGNATURE_DROP.pity || rand01(s) < SIGNATURE_DROP.chance) {
+  if (s.dropPity[j.area] >= SIGNATURE_DROP.pity || rand01(s) < SIGNATURE_DROP.chance * (1 + YARD_DROP_STEP * (s.yardLevel ?? 0))) { // Training yard levels
     s.dropPity[j.area] = 0;
     s.bank[e.drop] = have(s, e.drop) + 1;
     if (!s.found.includes(e.drop)) {

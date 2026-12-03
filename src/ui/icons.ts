@@ -32,7 +32,7 @@ const ICON: Partial<Record<ItemId, [string, string]>> = {
   hinges: ['door-handle', METAL.steel], gears: ['gears', METAL.titanium], bearings: ['stone-sphere', METAL.cobalt],
   bricks: ['brick-pile', '#b4543a'], cutStone: ['brick-pile', '#b9b6ad'], fireClay: ['stone-sphere', '#cf4a2c'], firebricks: ['brick-pile', '#dcae68'],
   potato: ['potato', '#c69c62'], flax: ['flax', '#7f9fd8'], wheat: ['wheat', '#dfbf5c'], tomato: ['tomato', '#d6463a'],
-  hemp: ['hemp', '#6aa84f'], glimmerleaf: ['leaf-swirl', '#5fcfb8'], emberthyme: ['flamed-leaf', '#e2793a'],
+  hemp: ['hemp', '#6aa84f'], glimmerleaf: ['leaf-swirl', '#5fcfb8'], marshmint: ['leaf-swirl', '#8fd36a'], emberthyme: ['flamed-leaf', '#e2793a'],
   berries: ['berries-bowl', '#6a5fd0'], cord: ['sewing-string', '#cdbb8e'], rope: ['rope-coil', '#bf9d6b'],
   shrimp: ['shrimp', '#ef8668'], salmon: ['salmon', '#ee7d6c'], tuna: ['tropical-fish', '#4e7fae'],
   grilledShrimp: ['fish-cooked', '#ef8668'], grilledSalmon: ['fish-cooked', '#ee7d6c'], grilledTuna: ['fish-cooked', '#4e7fae'],

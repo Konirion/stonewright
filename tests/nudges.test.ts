@@ -27,7 +27,7 @@ describe('Early nudges (2026-12-03)', () => {
   it('a full store that feeds the project gets a nudge', () => {
     const s = ironAge();
     s.bank.clay = itemCap(s, 'clay')!;
-    expect(storeNudge(s)).toMatch(/^Your clay store is full .*Bake bricks at the Furnace makes room, and the blast furnace needs bricks\.$/);
+    expect(storeNudge(s)).toMatch(/^Your clay store is full .*Fire bricks at the Furnace makes room, and the blast furnace needs bricks\.$/);
   });
 
   it('a level the project needs', () => {

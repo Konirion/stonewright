@@ -115,3 +115,19 @@ it("a craft's runway names what runs out first", async () => {
   expect(r.kind).toBe('out');
   expect(r.short).toBe('charcoal');
 });
+
+it('the runway names what ran out even when a hireling brings more in soon after (2026-12-03)', async () => {
+  const { jobRunway } = await import('../src/core/forecast');
+  const s = newGame(0);
+  s.discovered = [...ALL_DISCOVERIES];
+  s.buildings = { furnace: true };
+  s.xp.smithing = 1e6;
+  s.trials = ['bronze', 'iron', 'steel'];
+  s.bank = { clay: 400, titaniumOre: 3 };
+  s.hirelings.push({ id: 1, name: 'Dov Ash', story: '', job: { kind: 'gather', node: 'titaniumOre', phase: 'out', t: 0 }, pack: {}, unpaid: false });
+  s.xp.mining = 1e6;
+  s.job = { kind: 'craft', recipe: 'mix-fireclay', t: 0 };
+  const r = jobRunway(s)!;
+  expect(r.kind).toBe('out');
+  expect(r.short).toBe('titaniumOre');
+});

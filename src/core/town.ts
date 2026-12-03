@@ -1,6 +1,6 @@
 // Calendar, item values, the commission board and the Inn. No DOM.
 // Design doc: "Town: calendar, commissions and crowns".
-import { INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
+import { YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
 import { addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, hint, hirelingRate, hirelingRateFor, leadershipLevel, level, log, pay, rand01, tick } from './engine';
 import { harbourSlots, haulOutposts, payOutposts, OUTPOSTS } from './outposts';
 import { checkAchievements, checkApplicant, payWages, remindApplicant } from './hirelings';
@@ -467,6 +467,26 @@ export const taproomIncome = (s: GameState): number => TAPROOM_PER_LEVEL * s.inn
 /** Storage and offline: 4 hours, plus 20 minutes per Inn level (2026-12-02; was 6). */
 export const offlineLimit = (s: GameState): number => (challengeOn(s, 'hardcore') ? HARDCORE.offlineS // Hardcore ironman: 1 hour at most
   : Math.min(24 * 3600, OFFLINE_LIMIT_S + s.inn * INN_OFFLINE_S + legacyOffline(s) + (challengeDone(s, 'hardcore') ? CHALLENGE_REWARD.hardcoreOffline : 0)));
+
+/** Training yard levels (2026-12-03). */
+export function yardLevelLock(s: GameState): string | null {
+  if (!s.projects.includes('yard')) return 'Needs the training yard';
+  if ((s.yardLevel ?? 0) >= YARD_MAX_LEVEL) return 'As good as it gets';
+  const c = yardCost(s.yardLevel ?? 0);
+  if (level(s, 'construction') < c.construction) return `Needs Construction ${c.construction}`;
+  return null;
+}
+
+export function upgradeYard(s: GameState): string | null {
+  const lock = yardLevelLock(s);
+  if (lock) return lock;
+  const c = yardCost(s.yardLevel ?? 0);
+  if (!canAfford(s, c.items)) return 'Not enough materials';
+  pay(s, c.items);
+  s.yardLevel = (s.yardLevel ?? 0) + 1;
+  log(s, `The training yard is now level ${s.yardLevel}.`);
+  return null;
+}
 
 export function innLock(s: GameState): string | null {
   if (s.inn >= INN_MAX_LEVEL) return 'As big as it gets';

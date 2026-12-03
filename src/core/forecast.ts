@@ -176,9 +176,17 @@ export function jobRunway(state: GameState, horizonS = 24 * 3600, stepS = 120): 
   if (!s) return null;
   const key = jobKey(s.job);
   for (let t = stepS; t <= horizonS; t += stepS) {
+    const prev = serialize(s);
     advance(s, stepS);
     if (item && cap !== null && have(s, item) >= (itemCap(s, item) ?? Infinity) - 1e-6) return { seconds: t, kind: 'full', item };
-    if (jobKey(s.job) !== key) return { seconds: t, kind: 'out', item, short: shortInput(s, state.job) ?? undefined };
+    if (jobKey(s.job) !== key) {
+      // Find what ran out at the moment it stopped (2026-12-03): by the end of the step a hireling may have brought
+      // more in, and then nothing looks short ("Runs out in 18 min" with no item).
+      const f = deserialize(prev)!;
+      let short: ItemId | null = null; // the last input seen short, in case it's refilled within the second
+      for (let u = 0; u < stepS && jobKey(f.job) === key; u += 1) { short = shortInput(f, state.job) ?? short; advance(f, 1); }
+      return { seconds: t, kind: 'out', item, short: (shortInput(f, state.job) ?? short) ?? undefined };
+    }
   }
   return { seconds: null, kind: null, item };
 }

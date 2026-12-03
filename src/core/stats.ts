@@ -63,6 +63,7 @@ export function statsHave(s: GameState): string[] {
   for (let i = 1; i <= s.oxcarts; i++) k.push(`oxcart:${i}`);
   for (let i = 1; i <= s.tackle; i++) k.push(`tackle:${i}`);
   for (let i = 1; i <= (s.fertile ?? 0); i++) k.push(`fertile:${i}`); // Fertilised beds (2026-12-03)
+  for (let i = 1; i <= (s.yardLevel ?? 0); i++) k.push(`yard:${i}`); // Training yard levels (2026-12-03)
   for (let i = 1; i <= s.straps; i++) k.push(`straps:${i}`);
   for (const [p, n] of Object.entries(s.storehouse)) for (let i = 1; i <= n; i++) k.push(`store:${id(p)}:${i}`);
   for (const [b, n] of Object.entries(s.buildingLevels ?? {})) for (let i = 1; i <= (n ?? 0); i++) k.push(`blvl:${id(b)}:${i}`); // building levels (2026-12-02)

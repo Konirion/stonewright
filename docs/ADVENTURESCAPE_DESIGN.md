@@ -37,7 +37,7 @@ Hours are the active play needed to reach each building's prerequisite levels, s
 - **Bronze (level 1):** the Furnace (30 stone, 20 clay, 20 softwood logs, no metal) unlocks Smithing. The Anvil (40 stone, 3 bronze bars, 10 planks) follows once you've smelted. The Sawpit (20 stone, 30 softwood logs) opens Construction's plank sawing.
 - **Iron (level 10):** Plot (iron nails and planks), Dock (iron nails and flax cord, Farming 5) and Still (iron pipes and Farming 10 herbs). They need Mining 10, Smithing 10 and Woodcutting 5 to 10.
 - **Steel (level 20):** Kitchen (steel hinges, bricks, planks) and Bench (steel bars and hardwood planks, plus Construction 10).
-- **Titanium(level 30):** Training Yard (titanium bars, firebricks, Cooking 10, a weapon), Bunkhouse (a town project: crowns, hinges, hardwood planks and firebricks, Construction 20; Cooking 20 once Cooking exists; lodges hirelings 3 to 5, while the first two stay at the Inn) and Sanctum (firebricks, titanium gears, a Hauler's Ring and a cut sapphire, which needs Crafting 30).
+- **Titanium(level 30):** Training Yard (titanium bars, firebricks, Cooking 5, a weapon, Construction 20 from 2026-12-03), Bunkhouse (a town project: crowns, hinges, hardwood planks and firebricks, Construction 20; Cooking 20 once Cooking exists; lodges hirelings 3 to 5, while the first two stay at the Inn) and Sanctum (firebricks, titanium gears, a Hauler's Ring and a cut sapphire, which needs Crafting 30).
 
 ## Tiers
 
@@ -114,7 +114,7 @@ The Storehouse holds everything you own: one tab per skill, item icons with coun
 | Ruby | 47 | Gems |
 | Diamond | 64 | Rarest gem |
 
-**Clay recipes, fired in the Smithing furnace** (Bake bricks at Smithing 1; fire clay and firebricks at Smithing 30 after the Steel trial)
+**Clay recipes, fired in the Smithing furnace** (Fire bricks at Smithing 1; fire clay and firebricks at Smithing 30 after the Steel trial)
 
 - Brick: 2 clay + 1 charcoal gives 1 brick.
 - Fire clay: 4 clay + 1 titanium ore gives 4 fire clay, so it needs Mining 30.
@@ -507,7 +507,7 @@ Each skill's Details sheet shows **where your speed comes from**: every source i
 - **Fishing:** river mouth salmon on the Saltreach (Fishing 30, tier-4 XP, bites in the Evening).
 - **Construction:** fine-cut stone at 80 (8 stone and 1 firebrick a block, tier-9 XP) and keystones at 90 (12 stone and 2 firebricks, tier-10 XP), at the Mason's yard.
 - **Crafting:** set a cut sapphire (70), ruby (80) or diamond (90) in a gold bar for 2 pieces of gold jewelry, at tiers 8, 9 and 10.
-- **Herblore:** fortified brews work one tier above their herb and give that tier's XP, and make 25% more doses. Each herb has its own catalyst from a fight, one per 5 brews: glimmerleaf (10) takes wolf fangs, emberthyme (30) goblin ears, starfennel (50) lurker scales, dragonroot (70) troll fat.
+- **Herblore:** fortified brews work one tier above their herb and give that tier's XP, and make 25% more doses. Each herb has its own catalyst from a fight, one per 5 brews: glimmerleaf (10) and marshmint (20) take wolf fangs, emberthyme (30) goblin ears, starfennel (50) lurker scales, dragonroot (70) troll fat.
 - **Menus:** a gathering spot folds into a closed "Replaced spots" section at the foot of the list once a better spot for the same item is open to you and your tool works it at full speed (the pine stand once the old hill pines are, the salmon run once the river mouth is).
 
 Each skill levels to 99 on one curve (the cap, like RuneScape; changed 2026-12-01 from 100), and each material's XP is set so its first level takes 80 actions and its last level of the tier takes about 155. The curve has no linear term: with one, level 9 on Bronze took 1,284 actions in simulation and crushed early pacing.
@@ -869,6 +869,7 @@ Growth runs from 2 h (tier 1) through 4.9 h (tier 5) to 14.9 h (tier 10). Total 
 | Flax | 1 | 2.0 h | Cord |
 | Glimmerleaf | 10 | 2.5 h | Potions |
 | Wheat | 15 | 2.5 h | Food |
+| Marshmint | 20 | 3.1 h | Potions (added 2026-12-03; brewed at Herblore 15) |
 | Tomato | 30 | 3.9 h | Food |
 | Emberthyme | 30 | 3.9 h | Potions |
 | Hemp | 35 | 3.9 h | Rope |
@@ -884,7 +885,7 @@ Growth runs from 2 h (tier 1) through 4.9 h (tier 5) to 14.9 h (tier 10). Total 
 | 8 | 96 | 48 | 32 | 24 |
 | 12 | 144 | 72 | 48 | 36 |
 
-**Herblore and potions.** Farming level 10 unlocks herb seeds and Herblore, and you build a cheap Still (20 iron pipes, 30 planks, 30 stone; pipes are forged 4 per iron bar). Glimmerleaf (Farming 10) and Emberthyme (Farming 30) grow on the farm beds. Haste speeds your own actions only, not hirelings'; Learning applies to your skills, not Leadership. Herbs become doses in one shared Potions pool. A buff is a toggle that uses doses while it's on (counted per hour), and when the pool hits 0 every buff switches off. Farming level raises herb yield, and Herblore level raises how many doses each herb gives.
+**Herblore and potions.** Farming level 10 unlocks herb seeds and Herblore, and you build a cheap Still (20 iron pipes, 30 planks, 30 stone; pipes are forged 4 per iron bar). Glimmerleaf (Farming 10), Marshmint (Farming 20, brewed from Herblore 15; added 2026-12-03 so Herblore 1 to 29 isn't one herb) and Emberthyme (Farming 30) grow on the farm beds. Haste speeds your own actions only, not hirelings'; Learning applies to your skills, not Leadership. Herbs become doses in one shared Potions pool. A buff is a toggle that uses doses while it's on (counted per hour), and when the pool hits 0 every buff switches off. Farming level raises herb yield, and Herblore level raises how many doses each herb gives.
 
 ```latex
 dosesPerHerb = (0.5 + 0.01 \times herbloreLevel) \times 1.2^{herbTier-1}
@@ -1058,6 +1059,7 @@ At about 15 signature drops an hour, an hour of fighting goblins keeps Fury runn
 - **Resting:** between trips you rest at home at 1 HP every 6 seconds until you're whole, so fighting without food is slow but possible. HP also heals at that rate on any other job, so switching jobs doesn't skip the rest. Food is what lets you stay out longer.
 - **Early food (added 2026-11-29):** wild berries, foraged in Kettle Hollow (see Areas and exploration), are a raw food that needs no cooking. Each heals 2 HP, a third of a Shrimp Hash, and they're eaten after any dish. They're slow and fiddly on purpose: an hour of foraging (about 90 berries, 180 HP) feeds about half an hour of fighting quarry rats, while an hour of cooking feeds several hours. They let you fight before you have the Dock, the Plot and the Kitchen, and they share the farm pool's cap. Hirelings don't eat them.
 - **The Training Yard** is now the step up rather than the gate. It opens area 3 and beyond, and its cots halve resting time.
+- **Training yard levels (2026-12-03).** Once it's built, the yard levels up to 10 on its own row in Town, like the Inn. Each level makes fight drops (bones, hides, fangs, ears and so on) 4% more likely and resting between fights 5% faster, so level 10 is +40% drops (about 1 kill in 6 instead of 1 in 8) and +50% resting. Level L needs Construction 20 + 4L. Each costs leather for the practice dummies (6, growing 10% a level), planks that move up a grade (hardwood, teak from level 4, yew from 8) and a part of the age (hinges, gears from 3, bearings from 5, springs from 8). No crowns. Drops were chosen over combat XP because they feed straps, rings, brews and Fertilised beds.
 
 **Training Yard.** The Training Yard (a town project since 2026-12-02, was a Camp building; Titanium age: 6 titanium bars, 20 firebricks, 30 hardwood planks, Cooking 5 and a weapon to train with, after the Kitchen) opens the deeper areas. By then most players have fought in areas 1 and 2, and Strength is already in the 20s or 30s from gathering. Saves from before Strength existed start it at 1.
 

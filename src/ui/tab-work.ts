@@ -2,7 +2,7 @@
 import { choice } from './choice';
 import { ic, gi } from './icons';
 import { altarCost, PROJECTS, projectRef, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RING_PLUS_STEP, RingId, ringPlusCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, TROLL_FAT , buffTierLevel } from '../core/data';
-import { UNDER_TIER_PENALTY, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeById, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
+import { UNDER_TIER_PENALTY, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
 import { foodPerFish, levelCost, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, areaPlace, areaTo, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
@@ -151,13 +151,8 @@ export function renderSmithing(): string {
   const kiln = kilnRows ? section('smith-kiln', 'Kiln', kilnRows) : '';
   const at = (station: BuildingId, label: string) => {
     const rows = nextLockedOnly(RECIPES.filter((r) => r.skill === 'smithing' && r.station === station && r.group !== 'gear' && !isKiln(r)).sort((a, b) => a.rung - b.rung || a.level - b.level), (r) => !!recipeLock(state, r));
-    // Bars and parts of metals two or more tiers behind your newest fold away under "Older metals".
-    const top = Math.max(1, ...METALS.filter((m) => !recipeLock(state, recipeById(`smelt-${m.id}`))).map((m) => m.rung));
-    const old = (r: RecipeDef) => /^(smelt|forge)-/.test(r.id) && METALS.some((m) => m.rung === r.rung && (r.inputs[m.bar] !== undefined || r.outputs[m.bar] !== undefined)) && r.rung <= top - 2;
-    const older = rows.filter(old);
-    const olderHtml = older.length ? section(`smith-${station}-old`, `Older metals (${older.length})`, older.map(recipeRow).join(''), false) : '';
-    const fresh = olderHtml + learnLast(rows.filter((r) => !old(r)).map(recipeRow)); // Bronze up: the older metals first, folded
-    return rows.length ? section(`smith-${station}`, label, fresh) : '';
+    // Every metal in one list, Bronze up (2026-12-03: the "Older metals" fold went; the sections do that job now).
+    return rows.length ? section(`smith-${station}`, label, learnLast(rows.map(recipeRow))) : '';
   };
   // Gear: finished trials fold into one line; locked metals show only the next one.
   const metals = nextLockedOnly(METALS, (m) => !!m.level && !!recipeLock(state, RECIPES.find((r) => r.id === `gear-${m.id}-weapon`)!));

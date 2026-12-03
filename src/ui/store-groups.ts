@@ -74,7 +74,7 @@ export const STORE_GROUPS: StoreGroup[] = [
       tiles(['potato', 'wheat', 'tomato'], 'Crops'),
       chain('Flax', 'flax', 'cord'),
       chain('Hemp', 'hemp', 'rope'),
-      tiles(['glimmerleaf', 'emberthyme', 'starfennel', 'dragonroot', 'doses'], 'Herbs'),
+      tiles(['glimmerleaf', 'marshmint', 'emberthyme', 'starfennel', 'dragonroot', 'doses'], 'Herbs'),
       tiles(['bonemeal']),
     ],
   },

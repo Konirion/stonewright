@@ -40,7 +40,7 @@ export type ItemId =
   | 'potato' | 'flax' | 'wheat' | 'tomato' | 'cord' | 'shrimp' | 'salmon'
   | 'shrimpHash' | 'shrimpDumplings' | 'shrimpPomodoro' | 'salmonHash' | 'salmonCroute' | 'salmonTomato'
   | 'silverOre' | 'goldOre' | 'sapphire' | 'cutSapphire' | 'silverBar' | 'goldBar' | 'silverJewelry' | 'goldJewelry'
-  | 'pipes' | 'glimmerleaf' | 'emberthyme' | 'doses'
+  | 'pipes' | 'glimmerleaf' | 'marshmint' | 'emberthyme' | 'doses'
   | 'mithrilOre' | 'mithrilBar' | 'springs' | 'mithrilWeapon' | 'mithrilBody' | 'mithrilShield' | 'mithrilHelm'
   | 'yew' | 'yewPlanks' | 'lakeChar' | 'cloudberries' | 'grilledChar' | 'charRosti' | 'charPie' | 'charCloudberry' | 'bearPelt'
   | 'adamantineOre' | 'adamantineBar' | 'plates' | 'adamantineWeapon' | 'adamantineBody' | 'adamantineShield' | 'adamantineHelm'
@@ -122,6 +122,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   goldJewelry: { id: 'goldJewelry', name: 'Gold jewellery', tab: 'crafting', icon: '👑' },
   pipes: { id: 'pipes', name: 'Iron pipes', tab: 'smithing', icon: '🔧' },
   glimmerleaf: { id: 'glimmerleaf', name: 'Glimmerleaf', pool: 'farm', tab: 'farming', icon: '🌿' },
+  // Marshmint (2026-12-03): the herb between glimmerleaf and emberthyme, so Herblore 1 to 29 isn't one herb.
+  marshmint: { id: 'marshmint', name: 'Marshmint', pool: 'farm', tab: 'farming', icon: '🍃' },
   emberthyme: { id: 'emberthyme', name: 'Emberthyme', pool: 'farm', tab: 'farming', icon: '🌱' },
   doses: { id: 'doses', name: 'Potion doses', tab: 'herblore', icon: '🧪' },
   // Combat signature drops (Combat: signature drops). Uncapped, like gems.
@@ -341,6 +343,7 @@ export const CROPS: CropDef[] = [
   { id: 'wheat', name: 'Wheat', level: 15, rung: 2, use: 'Food' },
   { id: 'tomato', name: 'Tomato', level: 30, rung: 4, use: 'Food' },
   { id: 'glimmerleaf', name: 'Glimmerleaf', level: 10, rung: 2, use: 'Potions' },
+  { id: 'marshmint', name: 'Marshmint', level: 20, rung: 3, use: 'Potions' },
   { id: 'emberthyme', name: 'Emberthyme', level: 30, rung: 4, use: 'Potions' },
   { id: 'hemp', name: 'Hemp', level: 35, rung: 4, use: 'Rope' },
   // The Mithril age: grown at home, and found wild by foraging at Mistmere.
@@ -583,7 +586,7 @@ export const RECIPES: RecipeDef[] = [
   { id: 'forge-bearings', name: 'Forge Cobalt bearings', skill: 'smithing', station: 'anvil', level: 40, rung: 5, base: 12, inputs: { cobaltBar: 1 }, outputs: { bearings: perBar('bearings') }, trial: 'titanium' },
   { id: 'forge-gears', name: 'Forge Titanium gears', skill: 'smithing', station: 'anvil', level: 30, rung: 4, base: 12, inputs: { titaniumBar: 1 }, outputs: { gears: perBar('gears') }, trial: 'steel' },
   // Clay recipes, fired in the Smithing furnace.
-  { id: 'bake-bricks', name: 'Bake bricks', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 12, inputs: { clay: 2, charcoal: 1 }, outputs: { bricks: 1 } },
+  { id: 'bake-bricks', name: 'Fire bricks', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 12, inputs: { clay: 2, charcoal: 1 }, outputs: { bricks: 1 } },
   { id: 'mix-fireclay', name: 'Mix fire clay', skill: 'smithing', station: 'furnace', level: 30, rung: 4, base: 12, inputs: { clay: 4, titaniumOre: 1 }, outputs: { fireClay: 4 }, trial: 'steel' },
   { id: 'fire-firebricks', name: 'Fire firebricks', skill: 'smithing', station: 'furnace', level: 30, rung: 4, base: 12, inputs: { fireClay: 2, coal: 1 }, outputs: { firebricks: 1 }, trial: 'steel' },
   { id: 'forge-hinges', name: 'Forge Steel hinges', skill: 'smithing', station: 'anvil', level: 20, rung: 3, base: 12, inputs: { steelBar: 1 }, outputs: { hinges: perBar('hinges') }, trial: 'iron' },
@@ -625,6 +628,8 @@ export const RECIPES: RecipeDef[] = [
   { id: 'brew-glimmerleaf', name: 'Brew glimmerleaf', skill: 'herblore', station: 'still', level: 1, rung: 2, base: 12, inputs: { glimmerleaf: 1 }, outputs: { doses: 1 }, brewTier: 2 },
   { id: 'brew-dragonroot', name: 'Brew dragonroot', skill: 'herblore', station: 'still', level: 70, rung: 9, base: 12, inputs: { dragonroot: 1 }, outputs: { doses: 1 }, brewTier: 9 },
   { id: 'brew-starfennel', name: 'Brew starfennel', skill: 'herblore', station: 'still', level: 50, rung: 6, base: 12, inputs: { starfennel: 1 }, outputs: { doses: 1 }, brewTier: 6 },
+  // Marshmint (2026-12-03): brewed from Herblore 15, fortified with wolf fangs from 20.
+  { id: 'brew-marshmint', name: 'Brew marshmint', skill: 'herblore', station: 'still', level: 15, rung: 3, base: 12, inputs: { marshmint: 1 }, outputs: { doses: 1 }, brewTier: 3 },
   { id: 'brew-emberthyme', name: 'Brew emberthyme', skill: 'herblore', station: 'still', level: 30, rung: 4, base: 12, inputs: { emberthyme: 1 }, outputs: { doses: 1 }, brewTier: 4 },
   // Combat drops (Combat: signature drops). A wolf fang fortifies 5 brews (+25% doses); hides tan into leather; bones grind into bonemeal.
   // Fortified brews (2026-12-01) work at one tier above their herb, so they give that tier's XP: the in-between
@@ -632,6 +637,7 @@ export const RECIPES: RecipeDef[] = [
   // wolf fangs for glimmerleaf, goblin ears for emberthyme, lurker scales for starfennel, troll fat for dragonroot.
   // (The emberthyme one keeps its old id so saves and hireling jobs still find it.)
   { id: 'brew-glimmerleaf-fang', name: 'Fortified glimmerleaf brew', skill: 'herblore', station: 'still', level: 10, rung: 3, base: 12, inputs: { glimmerleaf: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, brewTier: 2, brewMult: 1.25, needsFound: 'wolfFang' },
+  { id: 'brew-marshmint-fang', name: 'Fortified marshmint brew', skill: 'herblore', station: 'still', level: 20, rung: 4, base: 12, inputs: { marshmint: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, brewTier: 3, brewMult: 1.25, needsFound: 'wolfFang' },
   { id: 'brew-emberthyme-fang', name: 'Fortified emberthyme brew', skill: 'herblore', station: 'still', level: 30, rung: 5, base: 12, inputs: { emberthyme: 1, goblinEar: 0.2 }, outputs: { doses: 1 }, brewTier: 4, brewMult: 1.25, needsFound: 'goblinEar' },
   { id: 'brew-starfennel-fang', name: 'Fortified starfennel brew', skill: 'herblore', station: 'still', level: 50, rung: 7, base: 12, inputs: { starfennel: 1, lurkerScale: 0.2 }, outputs: { doses: 1 }, brewTier: 6, brewMult: 1.25, needsFound: 'lurkerScale' },
   { id: 'brew-dragonroot-fang', name: 'Fortified dragonroot brew', skill: 'herblore', station: 'still', level: 70, rung: 10, base: 12, inputs: { dragonroot: 1, trollFat: 0.2 }, outputs: { doses: 1 }, brewTier: 9, brewMult: 1.25, needsFound: 'trollFat' },
@@ -681,7 +687,7 @@ export const PROJECTS: ProjectDef[] = [
   { id: 'foreman', name: "The foreman's office", desc: 'A foreman plans the work. A hireling told to make something now gathers and makes everything it needs, up to the stock you set.', crowns: 600, items: { planks: 60, bricks: 40, rivets: 40 }, construction: 5, leadership: 10 },
   // Town projects since 2026-12-02 (they were Camp buildings): same costs. The Training Yard still needs the Kitchen,
   // Cooking 5 and a weapon to train with (town.ts projectLock); the Workshop's upgrades are on the Crew tab.
-  { id: 'yard', name: 'Training yard', desc: 'Opens the deeper hunting grounds (area 3 on), and its cots halve the time you need to rest between fights.', crowns: 0, items: { titaniumBar: 6, firebricks: 20, hardPlanks: 30 }, construction: 1 },
+  { id: 'yard', name: 'Training yard', desc: 'Opens the deeper hunting grounds (area 3 on), and its cots halve the time you need to rest between fights.', crowns: 0, items: { titaniumBar: 6, firebricks: 20, hardPlanks: 30 }, construction: 20 }, // Construction 20 (2026-12-03; was 1): a bit past the river bridge's 15, like the bunkhouse
   { id: 'workshop', name: 'Workshop', desc: 'Upgrades for every hireling, on the Crew tab: Tool Racks (speed), Harnesses (carry), Mentors (rate).', crowns: 0, items: { hardPlanks: 40, hinges: 20, bricks: 40 }, construction: 15 },
   { id: 'trophyHall', name: 'Trophy hall', desc: 'Display each full gear set you forge.', crowns: 1000, items: { planks: 40, stone: 80, bricks: 20 }, construction: 5 },
   { id: 'marketHall', name: 'Market hall', desc: 'Every morning one extra commission is posted as a rush order: 1.5× reward, gone at evening.', crowns: 1500, items: { planks: 60, stone: 100, nails: 30, bricks: 40 }, construction: 10 },
@@ -691,7 +697,7 @@ export const PROJECTS: ProjectDef[] = [
   { id: 'bridge', name: 'River bridge', desc: 'Crosses the river and leaves the valley for the Saltreach, where the black sand under the sea cliffs is heavy with ore.', crowns: 2000, items: { steelBar: 40, hinges: 60, hardPlanks: 80, stone: 200 }, construction: 15, smithing: 28, discovery: 'crossing', gate: 'steel' },
   // Bluewater Isle: built from what the mainland has (no cobalt or teak, which are on the island).
   { id: 'ferry', name: 'The island ferry', desc: 'A boat and a jetty on the Saltreach, out to Bluewater Isle, where the rocks are streaked with blue.', crowns: 3000, items: { titaniumBar: 40, gears: 60, hardPlanks: 100, firebricks: 40 }, construction: 20, smithing: 38, discovery: 'island', gate: 'titanium', outpost: 4 },
-  { id: 'bunkhouse', name: 'Bunkhouse', desc: 'Lodges hirelings 3 to 5. Opens hireling slot 3.', crowns: 3000, items: { hardPlanks: 40, hinges: 24, firebricks: 30, stone: 100 }, construction: 20 },
+  { id: 'bunkhouse', name: 'Bunkhouse', desc: 'Lodges additional hirelings. Opens hireling slot 3.', crowns: 3000, items: { hardPlanks: 40, hinges: 24, firebricks: 30, stone: 100 }, construction: 20 },
   // Cobalt age: the bunkhouse extension (teak planks and bearings) opens hireling slot 4.
   // Cobalt age: the way over the mountains to Mistmere, which opens the Mithril age.
   { id: 'highPass', name: 'Stabilise the high pass', desc: 'Shore up the old track over the mountains above Valley Head, the way to Mistmere and a blue-silver vein that shines by the lake.', crowns: 8000, items: { cobaltBar: 40, bearings: 60, hardPlanks: 120, firebricks: 60 }, construction: 30, smithing: 45, gate: 'cobalt', outpost: 5 },
@@ -748,6 +754,20 @@ export const TROPHY_CROWNS = 1000;
 export const INN_SLOT_LEVELS = [1, 3, 6, 10];
 export const INN_MAX_SLOT_LEVELS = INN_SLOT_LEVELS[INN_SLOT_LEVELS.length - 1];
 export const innSlots = (inn: number): number => INN_SLOT_LEVELS.filter((l) => inn >= l).length;
+/**
+ * Training yard levels (2026-12-03), upgraded in Town once the yard is built: each makes fight drops 4% more likely
+ * and resting between fights 5% faster, up to level 10 (+40%, +50%). Level L needs Construction 20 + 4L. Paid in leather
+ * for the practice dummies, planks that move up a grade, and a metal part of the age for the weapon racks.
+ */
+export const YARD_MAX_LEVEL = 10;
+export const YARD_DROP_STEP = 0.04;
+export const YARD_REST_STEP = 0.05;
+const YARD_LEATHER: Rung[] = [[1, 'leather', 6]];
+const YARD_TIMBER: Rung[] = [[1, 'hardPlanks', 15], [4, 'exoticPlanks', 12], [8, 'yewPlanks', 12]];
+const YARD_PART: Rung[] = [[1, 'hinges', 6], [3, 'gears', 6], [5, 'bearings', 6], [8, 'springs', 6]];
+export function yardCost(n: number): { items: Cost; construction: number } {
+  return { items: gradeCost(n + 1, [YARD_LEATHER, YARD_TIMBER, YARD_PART]), construction: 20 + 4 * (n + 1) };
+}
 /** The Inn's top level (2026-12-02). */
 export const INN_MAX_LEVEL = 20;
 /** Time away each Inn level adds (2026-12-02; was 6 minutes): about 8 hours, a night, by the Mithril age. */

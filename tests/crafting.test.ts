@@ -208,3 +208,13 @@ it('Smithing levels sometimes save a smelt its fuel; Crafting levels sometimes d
   expect(used / bars).toBeGreaterThan(1 - save - 0.07); // about that share of heats burn nothing
   expect(used / bars).toBeLessThan(1 - save + 0.07);
 });
+
+it('marshmint: grown from Farming 20, brewed from Herblore 15, fortified with wolf fangs from 20 (2026-12-03)', async () => {
+  const { CROPS, RECIPES } = await import('../src/core/data');
+  expect(CROPS.find((c) => c.id === 'marshmint')).toMatchObject({ level: 20, rung: 3, use: 'Potions' });
+  expect(RECIPES.find((r) => r.id === 'brew-marshmint')).toMatchObject({ level: 15, brewTier: 3, inputs: { marshmint: 1 } });
+  expect(RECIPES.find((r) => r.id === 'brew-marshmint-fang')).toMatchObject({ level: 20, brewTier: 3, brewMult: 1.25, inputs: { marshmint: 1, wolfFang: 0.2 } });
+  // Herblore now steps up at 1, 10, 15, 20 and 30.
+  const steps = [...new Set(RECIPES.filter((r) => r.skill === 'herblore' && r.level < 30).map((r) => r.level))].sort((a, b) => a - b);
+  expect(steps).toEqual(expect.arrayContaining([1, 10, 15, 20]));
+});

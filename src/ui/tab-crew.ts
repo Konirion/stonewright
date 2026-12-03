@@ -9,6 +9,7 @@ import { SLOTS, dailyWage, wageTier, mealFor, hireLock, hirelingJobs, jobId, que
 import { GameState } from '../core/state';
 import { btn, fmt, hrs } from './helpers';
 import { CREW_REST_NUDGE_S, nudgesOn } from '../core/nudges';
+import { rareGems } from '../core/skillinfo';
 import { state, ui } from './store';
 /** One clear status for a hireling: what they're doing, or why they aren't. */
 export function crewStatus(h: GameState['hirelings'][number]): { text: string; tone: string } {
@@ -53,7 +54,7 @@ export function crewOutput(h: GameState['hirelings'][number]): string {
   if (c && c.key === key && now - c.at < 30_000) return c.text;
   const out = h.job && !h.unpaid ? hirelingOutput(state, h.id) : [];
   const rate = (o: { item: ItemId; perHour: number }) => o.perHour >= 1 ? `${fmt(o.perHour)} ${itemName(o.item, Math.floor(o.perHour)).toLowerCase()} an hour` : `1 ${itemName(o.item, 1).toLowerCase()} every ${hrs(3600 / o.perHour)}`;
-  const text = out.length ? `About ${out.map(rate).join(' and ')}` : '';
+  const text = out.length ? `About ${out.map(rate).join(' and ')}${rareGems(state, h.id) ? ', and a gem now and then' : ''}` : '';
   crewOut.set(h.id, { key, at: now, text });
   return text;
 }

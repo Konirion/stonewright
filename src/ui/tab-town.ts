@@ -4,9 +4,9 @@ import { ic, gi } from './icons';
 import { OUTPOSTS, PELT_MAX, PELT_STEP, buildingCost, buildingLevel, buildingLock as outpostBuildingLock, crewOffset, haulRate, outpostLevel, outpostLock, outpostStock, outpostUpgradeCost, outpostVisible, peltCost, peltLevel, peltLock, upgradeLock, upkeepFor } from '../core/outposts';
 import { type Cost, itemName, roadCost, INN_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, innCost, METALS, ItemId } from '../core/data';
 import { canAfford, have, trialProgress } from '../core/engine';
-import { GEAR_PIECES, PROJECTS } from '../core/data';
+import { GEAR_PIECES, PROJECTS, YARD_DROP_STEP, YARD_REST_STEP, yardCost } from '../core/data';
 import { hiddenSlotProject, missingList } from '../core/hirelings';
-import { bountyProgress, bountyTask, roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, refreshIndex, REFRESH_S, trophyLock, calendar, deliverLock, innLock, offlineLimit, secondsToRefresh, toggleSell } from '../core/town';
+import { bountyProgress, bountyTask, roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, refreshIndex, REFRESH_S, trophyLock, calendar, deliverLock, innLock, yardLevelLock, offlineLimit, secondsToRefresh, toggleSell } from '../core/town';
 
 import { areaPlace } from '../core/explore';
 import { forgeName, hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
@@ -151,6 +151,19 @@ export function renderTown(): { projects: string; outposts: string; strong: stri
   const hp = hidden && PROJECTS.find((x) => x.id === hidden.id)!;
   const placeholder = hidden && hp ? `<div class="row slim unknown"><div><div class="name">${gi('project')} ${hp.name}</div><div class="meta">${hp.desc}</div>
     <div class="lock">You could house more hands here with some ${missingList(state, hidden.missing)}.</div></div></div>` : '';
+  // Training yard levels (2026-12-03): a row of their own once the yard is built.
+  const yl = state.yardLevel ?? 0;
+  const ylock = yardLevelLock(state);
+  const pct = (k: number, step: number) => `${Math.round(step * k * 100)}%`;
+  const yardRow = state.projects.includes('yard') ? (ylock === 'As good as it gets'
+    ? `<div class="row"><div><div class="name">${gi('project')} Training yard <span class="meta">· level ${yl}, the top</span></div><div class="meta">Fight drops ${pct(yl, YARD_DROP_STEP)} more often, resting ${pct(yl, YARD_REST_STEP)} faster</div></div><span class="good">Done</span></div>`
+    : (() => {
+      const c = yardCost(yl);
+      return `<div class="row"><div><div class="name">${gi('project')} Training yard <span class="meta">· level ${yl}</span></div>
+        <div class="meta">Fight drops ${pct(yl, YARD_DROP_STEP)} → ${pct(yl + 1, YARD_DROP_STEP)} more often, resting ${pct(yl, YARD_REST_STEP)} → ${pct(yl + 1, YARD_REST_STEP)} faster</div>
+        <div class="cost">${costHtml(c.items)}</div>${ylock ? `<div class="lock">${ylock}</div>` : ''}</div>
+        ${btn('yardup', 'Upgrade', { disabled: !!ylock || !canAfford(state, c.items) })}</div>`;
+    })()) : '';
   // A statue in the square (an heirloom): it remembers every retirement.
   const L = state.legacy;
   const statue = hasHeirloom(state, 'statue')
@@ -191,7 +204,7 @@ export function renderTown(): { projects: string; outposts: string; strong: stri
       ${sl === 'As big as it gets' ? '<span class="good">Done</span>' : btn('strongroom', state.strongroom ? 'Enlarge' : 'Build', { disabled: !!sl || state.crowns < sc.crowns || !canAfford(state, sc.items) })}</div>` : '';
   return {
     projects: `<p class="hint">Town projects are one-time builds paid in crowns and materials.</p>
-    ${projects || placeholder ? projects + placeholder : '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${roads}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}`,
+    ${projects || placeholder ? projects + placeholder : '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${yardRow}${roads}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}`,
     outposts: outpostHtml, strong,
   };
 }
