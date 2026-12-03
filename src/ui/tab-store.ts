@@ -51,8 +51,8 @@ export function renderActions(): string {
 }
 
 export function renderBank(): string {
-  // Raw items (capped pools) show even at 0, so you can see the cap; everything else only while you have some.
-  const shown = (k: ItemId) => state.bank[k] !== undefined && (!!ITEMS[k].pool || have(state, k) >= 0.01);
+  // Anything you've ever had shows, at 0 once used up (2026-12-03; made goods used to hide at 0).
+  const shown = (k: ItemId) => state.bank[k] !== undefined;
   const q = ui.search.trim().toLowerCase();
   const match = (k: ItemId) => shown(k) && (!q || ITEMS[k].name.toLowerCase().includes(q));
   const count = (k: ItemId) => {

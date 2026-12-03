@@ -12,7 +12,7 @@ import { combatLevel, equip, fightJob, fightLock, strengthLevel } from '../src/c
 import { ENEMIES } from '../src/core/data';
 import { currentQuest } from '../src/core/journal';
 import { discovered, discoveryArea, expedition, exploreLock, foraging, rationFor } from '../src/core/explore';
-import { advance, buildProject, buildRoad, deliver, displayTrophy, roadLock, toggleSell, upgradeInn } from '../src/core/town';
+import { advance, buildProject, buildRoad, deliver, displayTrophy, roadLock, upgradeInn } from '../src/core/town';
 import { OUTPOSTS, buildOutpost } from '../src/core/outposts';
 
 const STEP = 30;
@@ -511,10 +511,6 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
     if (s.inn < 1) upgradeInn(s);
     else if (s.hirelings.length >= 1 && s.inn < 3 && s.crowns >= innCost(s.inn).crowns + 50) upgradeInn(s);
     if (s.applicant) hire(s);
-    if (trader && s.achievements.includes('regularSupplier') && s.made.some((k) => /(Weapon|Body|Shield|Helm)$/.test(k) && !s.sellList.includes(k))) {
-      s.sellList = [];
-      for (const k of s.made) if (/(Weapon|Body|Shield|Helm)$/.test(k)) toggleSell(s, k); // spare gear only
-    }
     const kitchenHand = food && kitchenHandOn(s);
     s.hirelings.forEach((h, i) => {
       if (kitchenHand && i === 1) {

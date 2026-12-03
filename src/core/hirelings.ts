@@ -61,7 +61,7 @@ export function checkAchievements(s: GameState): void {
     s.achievements.push(a.id);
     log(s, `Achievement: ${a.name}.`);
     addLeadership(s, a.xp);
-    if (a.id === 'regularSupplier') hint(s, 'A stallholder at the market offers you a pitch, if you can spare someone to mind it.');
+    if (a.id === 'regularSupplier') hint(s, "A trader at the market offers to work for you, if you can spare a hireling: they hand in orders while you're away and sell what overflows your full stores.");
   }
 }
 
@@ -245,7 +245,7 @@ export function hirelingJobs(s: GameState): { id: string; label: string; job: Jo
   }
   if (!chainLock(s, 'kitchen')) out.unshift({ id: 'chain:kitchen', label: 'Kitchen hand', job: { kind: 'chain', chain: 'kitchen', t: 0 } });
   if (s.achievements.includes('regularSupplier')) {
-    out.unshift({ id: 'trade', label: 'Trader: sell goods from your sell list at a market stall', job: { kind: 'trade', t: 0 } });
+    out.unshift({ id: 'trade', label: "Trader: fills orders while you're away and sells from full stores", job: { kind: 'trade', t: 0 } });
   }
   return out;
 }

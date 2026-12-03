@@ -1,7 +1,7 @@
 // Calendar, item values, the commission board and the Inn. No DOM.
 // Design doc: "Town: calendar, commissions and crowns".
-import { YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost } from './data';
-import { addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, hint, hirelingRate, hirelingRateFor, leadershipLevel, level, log, pay, rand01, tick } from './engine';
+import { YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost, ITEMS, PARTS } from './data';
+import { addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, hint, hirelingCarry, itemCap, leadershipLevel, level, log, pay, rand01, tick } from './engine';
 import { harbourSlots, haulOutposts, payOutposts, OUTPOSTS } from './outposts';
 import { checkAchievements, checkApplicant, payWages, remindApplicant } from './hirelings';
 import { QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmount, rollMorning, season, stepDone } from './journal';
@@ -105,9 +105,11 @@ function rng(seed: number): () => number {
 
 export const boardSlots = (s: GameState): number => 2 + innSlots(s.inn) + harbourSlots(s);
 
-/** Each commission asks for about 10 to 30 minutes of work. */
-export function makeCommission(item: ItemId, roll: number, id: number): Commission {
-  const target = 600 + roll * 1200;
+/** Each commission asks for about 10 to 30 minutes of work in the Bronze age, 25% more for each age since. */
+export const COMMISSION_AGE_GROWTH = 1.25;
+export function makeCommission(item: ItemId, roll: number, id: number, ages = 0): Commission {
+  // Bigger orders as the ages go by (2026-12-03): more pieces at once and a bigger payout.
+  const target = (600 + roll * 1200) * COMMISSION_AGE_GROWTH ** ages;
   const qty = Math.max(1, Math.round(target / itemValueSeconds(item)));
   const premium = DISHES.some((d) => d.id === item) ? FOOD_PREMIUM : COMMISSION_PREMIUM;
   const reward = Math.max(1, Math.round(qty * itemValueCrowns(item) * premium));
@@ -164,7 +166,7 @@ export function refreshBoard(s: GameState, idx: number): void {
       fresh.push(o);
       continue;
     }
-    const c = makeCommission(pick, r(), s.board.nextId++);
+    const c = makeCommission(pick, r(), s.board.nextId++, s.trials.length);
     c.until = idx + lo + Math.floor(r() * (hi - lo + 1));
     const same = fresh.find((x) => x.item === pick);
     if (same) { same.qty += c.qty; same.reward += c.reward; } else if (!list.some((x) => x.item === pick)) fresh.push(c);
@@ -175,7 +177,7 @@ export function refreshBoard(s: GameState, idx: number): void {
     let pick = pool[Math.floor(r() * pool.length)];
     for (let g = 0; g < 6 && onBoard.some((c) => c.item === pick); g++) pick = pool[Math.floor(r() * pool.length)];
     if (!onBoard.some((c) => c.item === pick)) {
-      const c = makeCommission(pick, r(), s.board.nextId++);
+      const c = makeCommission(pick, r(), s.board.nextId++, s.trials.length);
       c.rush = true;
       c.reward = Math.round(c.reward * RUSH_MULT);
       c.until = idx + 1;
@@ -306,53 +308,84 @@ export function deliver(s: GameState, id: number): string | null {
 // ---------- Traders ----------
 
 /**
- * Market stall. A trader never touches the board: each in-game day they may sell goods from your sell list worth up
- * to a day of their own work (hireling rate × one day, in seconds of work), one whole item at a time, most valuable
- * first, at plain value (no commission premium). They keep 40%, or 30% once the market hall is built. Unused budget
- * carries over, up to 5 days or the most valuable listed item, so a big item sells every few days.
- * Because the budget is work time, it scales with Leadership (and Mentors later), never with the tier of the goods.
+ * Traders (reworked 2026-12-03; was a market stall selling a list). At each posting (morning and evening):
+ * - While you're away, they fill any order your Storehouse covers in the categories you've ticked, at full price
+ *   (their wage is their pay). Bounties and special orders stay yours. While you play, delivering is yours too.
+ * - Each trader takes one pack from a full raw store to market and sells it at plain value, keeping 40% (30% with
+ *   the market hall). Only full stores, so they never sell what you're saving.
  */
 export const TRADER_SHARE = 0.6;
 export const TRADER_SHARE_MARKET = 0.7;
-export const TRADER_CARRY_DAYS = 5;
 export const traderShare = (s: GameState): number => (s.projects.includes('marketHall') ? TRADER_SHARE_MARKET : TRADER_SHARE);
-/** Seconds of work value a trader may sell per in-game day. */
-/** A trader's selling budget for one day: their own work rate (fed, levelled) times a day. */
-export const traderBudget = (s: GameState, h?: { fedBonus?: number; workHours?: number }): number => (h ? hirelingRateFor(s, h) : hirelingRate(s)) * DAY_S;
 
-export function runTraders(s: GameState): void {
-  const share = traderShare(s);
-  const topListed = () => s.sellList
-    .filter((k) => have(s, k) >= 1)
-    .sort((a, b) => itemValueSeconds(b) - itemValueSeconds(a))[0];
-  for (const h of s.hirelings) {
-    if (h.unpaid || h.job?.kind !== 'trade') continue;
-    const budget = hirelingRateFor(s, h) * DAY_S; // a fed trader sells a little more
-    h.tradeCredit = (h.tradeCredit ?? 0) + budget;
-    const sold: Partial<Record<ItemId, number>> = {};
-    let crowns = 0;
-    for (let guard = 0; guard < 1000; guard++) {
-      const k = topListed();
-      if (!k || itemValueSeconds(k) > h.tradeCredit + 1e-9) break; // save up for the most valuable item
-      const v = itemValueSeconds(k);
-      h.tradeCredit -= v;
-      pay(s, { [k]: 1 });
-      crowns += (v / SECONDS_PER_CROWN) * share;
-      sold[k] = (sold[k] ?? 0) + 1;
+export type TradeCat = 'gear' | 'jewellery' | 'food' | 'parts' | 'materials';
+export const TRADE_CATS: [TradeCat, string][] = [['gear', 'Gear'], ['jewellery', 'Jewellery'], ['food', 'Food'], ['parts', 'Parts'], ['materials', 'Materials']];
+/** Gear and jewellery are mostly made to sell; food, parts and materials go into other things, so they start off. */
+export const TRADE_CATS_DEFAULT: TradeCat[] = ['gear', 'jewellery'];
+export function tradeCat(item: ItemId): TradeCat {
+  if (/(Weapon|Body|Shield|Helm)$/.test(item)) return 'gear';
+  if (item === 'silverJewelry' || item === 'goldJewelry') return 'jewellery';
+  if (DISHES.some((d) => d.id === item)) return 'food';
+  if (PARTS.some((p) => p.id === item)) return 'parts';
+  return 'materials';
+}
+export const tradeFill = (s: GameState): TradeCat[] => s.tradeFill ?? TRADE_CATS_DEFAULT;
+export function toggleTradeCat(s: GameState, c: TradeCat): void {
+  const f = tradeFill(s);
+  s.tradeFill = f.includes(c) ? f.filter((x) => x !== c) : [...f, c];
+}
+
+const tradersOnDuty = (s: GameState) => s.hirelings.filter((h) => !h.unpaid && h.job?.kind === 'trade');
+
+/** The fullest full raw store, or null. */
+function fullStore(s: GameState): ItemId | null {
+  let best: ItemId | null = null, bestN = 0;
+  for (const k of Object.keys(s.bank) as ItemId[]) {
+    const cap = ITEMS[k]?.pool ? itemCap(s, k) : null;
+    if (!cap || have(s, k) < cap - 1) continue;
+    if (have(s, k) > bestN) { best = k; bestN = have(s, k); }
+  }
+  return best;
+}
+
+/** A posting's trading: orders while you're away, then a pack from a full store each. */
+export function runTraders(s: GameState, away: boolean): void {
+  const ts = tradersOnDuty(s);
+  if (!ts.length) return;
+  const today = (s.tradeToday ??= { orders: 0, overflow: 0, sold: {} });
+  if (away) {
+    const fill = tradeFill(s);
+    for (const c of [...s.board.list]) {
+      if (c.bounty || c.special || !fill.includes(tradeCat(c.item)) || deliverLock(s, c)) continue;
+      const paid = settle(s, c, 1);
+      today.orders += paid;
+      s.stats.traderOrders = (s.stats.traderOrders ?? 0) + 1; // the crowns are in crownsEarned, like any commission
+      log(s, `${ts[0].name.split(' ')[0]} filled an order for ${c.qty} ${itemName(c.item, c.qty).toLowerCase()} while you were away: ${paid} crowns.`);
     }
-    const top = topListed();
-    h.tradeCredit = Math.min(h.tradeCredit, Math.max(TRADER_CARRY_DAYS * budget, top ? itemValueSeconds(top) : 0));
-    if (crowns > 0) {
-      s.crowns += crowns;
-      s.stats.traderCrowns = (s.stats.traderCrowns ?? 0) + crowns;
-      const what = (Object.entries(sold) as [ItemId, number][]).map(([k, n]) => `${n} ${itemName(k, n).toLowerCase()}`).join(', ');
-      log(s, `${h.name} sold ${what} at the stall for ${Math.round(crowns)} crowns.`);
-    }
+  }
+  for (const h of ts) {
+    void h;
+    const k = fullStore(s);
+    if (!k) break;
+    const n = Math.min(hirelingCarry(s), Math.floor(have(s, k)));
+    if (n < 1) break;
+    pay(s, { [k]: n });
+    const crowns = n * itemValueCrowns(k) * traderShare(s);
+    s.crowns += crowns;
+    today.overflow += crowns;
+    today.sold[k] = (today.sold[k] ?? 0) + n;
+    s.stats.traderCrowns = (s.stats.traderCrowns ?? 0) + crowns;
   }
 }
 
-export function toggleSell(s: GameState, item: ItemId): void {
-  s.sellList = s.sellList.includes(item) ? s.sellList.filter((x) => x !== item) : [...s.sellList, item];
+/** Each morning: the day's trading goes into the ledger, with one log line for what was sold from full stores. */
+function closeTradingDay(s: GameState): { traderOrders: number; overflow: number } {
+  const t = s.tradeToday;
+  s.tradeToday = undefined;
+  if (!t) return { traderOrders: 0, overflow: 0 };
+  const sold = (Object.entries(t.sold) as [ItemId, number][]).map(([k, n]) => `${n} ${itemName(k, n).toLowerCase()}`);
+  if (sold.length) log(s, `Your traders sold ${sold.join(', ')} from full stores yesterday, for ${Math.round(t.overflow)} crowns.`);
+  return { traderOrders: t.orders, overflow: t.overflow };
 }
 
 // ---------- Town projects and the trophy hall ----------
@@ -528,16 +561,15 @@ export function advance(s: GameState, dt: number): void {
     s.farmTime += step * growthRate(s); // Bonemeal Beds and Fertilised beds: the farm's clock runs a little faster
     dt -= step;
     const idx = refreshIndex(s.time + 1e-6);
-    if (s.board.unlocked && idx !== s.board.refreshIdx) refreshBoard(s, idx);
+    if (s.board.unlocked && idx !== s.board.refreshIdx) { refreshBoard(s, idx); runTraders(s, catchingUp); }
     const day = Math.floor((s.time + 1e-6) / DAY_S);
     if (day > s.wageDay) {
-      // Each morning: traders sell from the fresh board, the taproom pays out, then wages are due.
+      // Each morning: the taproom pays out, then wages are due. (Traders work at each posting.)
       for (let d = s.wageDay; d < day; d++) {
         // The ledger (2026-12-03): what each part of the morning brought in or cost, for the Board.
         let c = s.crowns;
         const step = () => { const d0 = s.crowns - c; c = s.crowns; return d0; };
-        runTraders(s);
-        const stall = step();
+        const trade = closeTradingDay(s);
         s.crowns += taproomIncome(s) * (eventOn(s, 'caravan') ? 2 : 1) * (season(s) === 'Winter' ? 1.5 : 1);
         const taproom = step();
         rollMorning(s, rng(s.seed ^ Math.imul(d + 1, 40503)));
@@ -546,7 +578,7 @@ export function advance(s: GameState, dt: number): void {
         const wages = -step();
         payOutposts(s, () => rand01(s));
         const crews = -step();
-        s.ledger = { taproom, stall, other, wages, crews };
+        s.ledger = { taproom, ...trade, other, wages, crews };
         remindApplicant(s);
       }
       s.wageDay = day;

@@ -1,12 +1,11 @@
 // The Town tab: commissions, the Inn, town projects, outposts and roads.
-import { choice } from './choice';
 import { ic, gi } from './icons';
 import { OUTPOSTS, PELT_MAX, PELT_STEP, buildingCost, buildingLevel, buildingLock as outpostBuildingLock, crewOffset, haulRate, outpostLevel, outpostLock, outpostStock, outpostUpgradeCost, outpostVisible, peltCost, peltLevel, peltLock, upgradeLock, upkeepFor } from '../core/outposts';
-import { type Cost, itemName, roadCost, INN_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, innCost, METALS, ItemId } from '../core/data';
+import { type Cost, itemName, roadCost, INN_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, innCost, METALS } from '../core/data';
 import { canAfford, have, trialProgress } from '../core/engine';
 import { GEAR_PIECES, PROJECTS, YARD_DROP_STEP, YARD_REST_STEP, yardCost } from '../core/data';
 import { hiddenSlotProject, missingList } from '../core/hirelings';
-import { bountyProgress, bountyTask, roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, refreshIndex, REFRESH_S, trophyLock, calendar, deliverLock, innLock, yardLevelLock, offlineLimit, secondsToRefresh, toggleSell } from '../core/town';
+import { bountyProgress, bountyTask, roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, refreshIndex, REFRESH_S, trophyLock, calendar, deliverLock, innLock, yardLevelLock, offlineLimit, secondsToRefresh } from '../core/town';
 
 import { areaPlace } from '../core/explore';
 import { forgeName, hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
@@ -70,23 +69,10 @@ export function renderCommissions(): string {
         <div class="comm-side"><span class="comm-pay">${gi('crown')} ${fmt(c.reward)}</span>${btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock })}</div></div>`;
     }).join('')
     : '<p class="empty">The board is empty. New commissions are posted every morning and evening.</p>';
-  const traders = state.hirelings.filter((h) => h.job?.kind === 'trade').length;
-  // The market stall: only once a stallholder has offered you a pitch (Regular Supplier). Pick items to add; tap one to take it off.
-  let sellBox = '';
-  if (state.achievements.includes('regularSupplier')) {
-    const listed = state.sellList.map((k) => `<button class="chip" data-act="unsell:${k}" title="Take off the list">${ic(k)} ${ITEMS[k].name} <small>${fmt(have(state, k))}</small> ✕</button>`).join('');
-    const addable = state.made.filter((k) => !state.sellList.includes(k))
-      .sort((a, b) => ITEMS[a].name.localeCompare(ITEMS[b].name))
-      .map((k) => ({ value: k, label: ITEMS[k].name, icon: ic(k), note: `You have ${fmt(have(state, k))}` }));
-    const note = `${traders ? `${traders} trader${traders > 1 ? 's' : ''} on duty.` : 'No one is minding the stall: give a hireling the Trader job.'} Each morning a trader sells what they can from this list, most valuable first, and keeps a cut.`;
-    sellBox = `<div class="section-label${nc('stall')}">Market stall${nt('stall')}</div><p class="hint">${note}</p>
-      <div class="sell-list">${listed || '<span class="meta">Nothing on the list yet.</span>'}</div>
-      ${addable.length ? `<div class="assign">${choice('selladd', 'Add to the sell list', '', addable, (v) => { toggleSell(state, v as ItemId); }, 'Add an item…')}</div>` : ''}`;
-  }
   return `<div class="rows"><div class="board-head">
       <span class="meta">New commissions at ${nextPhase.toLowerCase()}, in <span data-refresh-left></span> · ${boardSlots(state)} slots</span></div>
     ${list}
-    ${sellBox}${ledgerHtml()}</div>`;
+    ${ledgerHtml()}</div>`;
 }
 
 /**
@@ -98,7 +84,7 @@ function ledgerHtml(): string {
   if (!l || (!state.hirelings.length && !Object.keys(state.outposts ?? {}).length && !state.inn)) return '';
   const r = (x: number) => Math.round(x);
   const lines: [string, number][] = ([
-    ['Taproom', r(l.taproom)], ['Market stall', r(l.stall)], ['Town events', r(l.other)],
+    ['Taproom', r(l.taproom)], ['Orders filled by traders', r(l.traderOrders ?? 0)], ['Sold from full stores', r(l.overflow ?? 0)], ['Town events', r(l.other)],
     ['Hireling wages', -r(l.wages)], ['Outpost crews', -r(l.crews)],
   ] as [string, number][]).filter(([, v]) => v !== 0);
   if (!lines.length) return '';

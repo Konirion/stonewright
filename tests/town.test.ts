@@ -162,3 +162,12 @@ it('items you have not come across show as ??? in costs (2026-12-03)', async () 
   s.bank.exoticPlanks = 1;
   expect(itemKnown(s, 'exoticPlanks')).toBe(true);
 });
+
+it('commissions ask for 25% more work each age (2026-12-03)', async () => {
+  const { makeCommission, itemValueSeconds } = await import('../src/core/town');
+  const work = (ages: number) => { const c = makeCommission('planks', 1, 1, ages); return c.qty * itemValueSeconds('planks'); };
+  expect(work(0)).toBeCloseTo(1800, -2); // 30 minutes at the top of the roll
+  expect(work(2) / work(0)).toBeCloseTo(1.5625, 1);
+  expect(makeCommission('steelWeapon', 1, 1, 2).qty).toBe(1); // 47 min: one steel sword in the Steel age
+  expect(makeCommission('steelWeapon', 1, 1, 4).qty).toBe(2); // 73 min: two in the Cobalt age
+});

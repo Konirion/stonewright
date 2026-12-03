@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { assign, hirelingJobs } from '../src/core/hirelings';
 import { GameState, newGame as freshGame } from '../src/core/state';
-import { DAY_S, TRADER_SHARE, advance, itemValueSeconds, toggleSell, traderBudget, traderShare } from '../src/core/town';
-import { have, hirelingRate } from '../src/core/engine';
+import { DAY_S, TRADER_SHARE, advance, itemValueSeconds, traderShare } from '../src/core/town';
+import { have, itemCap } from '../src/core/engine';
 import { ALL_DISCOVERIES } from '../src/core/explore';
 /** These tests aren't about exploring: start with every spot already found. */
 const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
@@ -40,50 +40,48 @@ describe('Trader duty', () => {
     expect(s.hirelings[0].job?.kind).toBe('trade');
   });
 
-  it('sells whole items at a stall, up to a day of their work, at plain value, keeping 40%', () => {
+  it('while you are away, fills orders in ticked categories at full price; bounties and special orders stay yours (2026-12-03)', async () => {
+    const { catchUp, refreshBoard } = await import('../src/core/town');
     const s = withTrader();
     s.achievements.push('regularSupplier');
     assign(s, 1, 'trade');
-    s.bank.planks = 10_000;
-    toggleSell(s, 'planks');
-    toMorning(s);
-    // Budget = 20% of a 1,200 s day = 240 s of work; a plank is worth about 19 s, so 12 sell, at 60% of value.
-    // (The trader's own hours nudge Leadership up, so the budget is a little over 240.)
-    expect(traderBudget(s)).toBeCloseTo(hirelingRate(s) * DAY_S, 6);
-    const sold = 10_000 - have(s, 'planks');
-    expect(sold).toBe(Math.floor(traderBudget(s) / itemValueSeconds('planks')));
-    expect(s.stats.traderCrowns).toBeCloseTo((sold * itemValueSeconds('planks') / 10) * TRADER_SHARE, 6);
-    expect(s.stats.commissions).toBe(0); // traders never fill commissions
+    s.made = ['bronzeWeapon', 'planks'];
+    s.bank.bronzeWeapon = 100; s.bank.planks = 10_000;
+    s.lastTick = 0;
+    catchUp(s, 3 * 3600 * 1000); // three hours away
+    expect(s.stats.commissions).toBeGreaterThan(0);
+    expect(have(s, 'planks')).toBe(10_000); // materials aren't ticked by default
+    expect(s.board.list.every((c) => c.item !== 'bronzeWeapon')).toBe(true);
+    // While you play, orders are yours to hand in.
+    const before = s.stats.commissions;
+    refreshBoard(s, s.board.refreshIdx + 1);
+    advance(s, 1200);
+    expect(s.stats.commissions).toBe(before);
   });
 
-  it('unused budget carries over, up to 5 days', () => {
+  it('sells a pack from a full raw store at each posting, keeping 40% (30% with the market hall)', () => {
     const s = withTrader();
     s.achievements.push('regularSupplier');
     assign(s, 1, 'trade');
-    for (let d = 0; d < 8; d++) toMorning(s); // nothing listed for 8 days
-    expect(s.hirelings[0].tradeCredit).toBeCloseTo(5 * traderBudget(s, s.hirelings[0]), 0); // their own rate, which grows as they level
-  });
-
-  it('saves budget for a bigger item, and the Market Hall lowers their cut to 30%', () => {
-    const s = withTrader();
-    s.achievements.push('regularSupplier');
-    assign(s, 1, 'trade');
-    s.bank.bronzeWeapon = 5;
-    toggleSell(s, 'bronzeWeapon');
-    expect(itemValueSeconds('bronzeWeapon')).toBeGreaterThan(240); // more than one day of budget
-    toMorning(s);
-    expect(have(s, 'bronzeWeapon')).toBe(5);
-    toMorning(s);
-    expect(have(s, 'bronzeWeapon')).toBe(4); // sold on the second day
+    const cap = itemCap(s, 'ironOre')!;
+    s.bank.ironOre = cap;
+    const c0 = s.crowns;
+    advance(s, 600 - (s.time % 600) + 1); // one posting
+    expect(have(s, 'ironOre')).toBe(cap - 20);
+    expect(s.crowns - c0).toBeCloseTo(20 * itemValueSeconds('ironOre') / 10 * TRADER_SHARE, 6);
+    advance(s, 600); // no longer full: nothing more sold
+    expect(have(s, 'ironOre')).toBe(cap - 20);
     s.projects.push('marketHall');
     expect(traderShare(s)).toBe(0.7);
   });
 
-  it('the budget grows with Leadership', () => {
+  it('the morning ledger splits orders filled and what was sold from full stores', () => {
     const s = withTrader();
-    const base = traderBudget(s);
-    s.leadership = 1e6; // Leadership well past 50
-    expect(traderBudget(s)).toBeGreaterThan(base);
-    expect(traderBudget(s)).toBeCloseTo(hirelingRate(s) * DAY_S, 6);
+    s.achievements.push('regularSupplier');
+    assign(s, 1, 'trade');
+    s.bank.ironOre = itemCap(s, 'ironOre')!;
+    toMorning(s);
+    expect(s.ledger!.overflow).toBeGreaterThan(0);
+    expect(s.log.some((l) => /sold 20 iron ore from full stores/.test(l.msg))).toBe(true);
   });
 });

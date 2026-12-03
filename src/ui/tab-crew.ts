@@ -11,6 +11,7 @@ import { btn, fmt, hrs } from './helpers';
 import { CREW_REST_NUDGE_S, nudgesOn } from '../core/nudges';
 import { rareGems } from '../core/skillinfo';
 import { state, ui } from './store';
+import { TRADE_CATS, tradeFill } from '../core/town';
 /** One clear status for a hireling: what they're doing, or why they aren't. */
 export function crewStatus(h: GameState['hirelings'][number]): { text: string; tone: string } {
   if (h.unpaid) return { text: "Unpaid, refuses to work", tone: 'lock' };
@@ -21,7 +22,7 @@ export function crewStatus(h: GameState['hirelings'][number]): { text: string; t
     const label = next ? (hirelingJobs(state).find((o) => o.id === jobId(next))?.label ?? 'a new job').replace(/^Chain: /, '') : 'idle';
     return { text: `Heading home, then: ${label}`, tone: 'meta' };
   }
-  if (h.job.kind === 'trade') return { text: 'Minding the market stall', tone: 'good' };
+  if (h.job.kind === 'trade') return { text: "Trading: fills orders while you're away, sells from full stores", tone: 'good' };
   if (h.job.kind === 'gather' && h.job.resting) {
     const what = ITEMS[nodeById(h.job.node).item].name.toLowerCase();
     // The early nudge (nudges.ts): after 15 minutes, say what to do about it.
@@ -90,6 +91,13 @@ function stopPicker(h: GameState['hirelings'][number], item: ItemId): string {
   return `<div class="assign">Amount ${choice(`stop:${h.id}`, `How much ${h.name.split(' ')[0]} makes`, h.chainTarget === undefined ? '' : String(h.chainTarget), opts, (v) => { h.chainTarget = v === '' ? undefined : Number(v); })}</div>`;
 }
 
+/** The trader's order categories (2026-12-03): one setting for every trader, shown on each trader's card. */
+function tradeCats(): string {
+  const on = tradeFill(state);
+  const chips = TRADE_CATS.map(([c, l]) => `<button class="chip${on.includes(c) ? ' on' : ''}" data-act="tradecat:${c}" aria-pressed="${on.includes(c)}">${on.includes(c) ? '✓ ' : ''}${l}</button>`).join('');
+  return `<div class="meta">Fills orders for:</div><div class="sell-list">${chips}</div>`;
+}
+
 export function renderHirelings(): string {
   const wage = dailyWage(state);
   const jobs = hirelingJobs(state);
@@ -106,7 +114,7 @@ export function renderHirelings(): string {
     return `<div class="row crew-card"><div><div class="name" title="${h.name.split(' ')[0]} ${h.story}.">${gi('hireling')} ${h.name} <span class="meta">· ${hirelingTitle(h, hirelingGrowth(state))}, level ${hirelingLevel(h, hirelingGrowth(state))}</span></div><div class="crew-status">${status}${h.unpaid ? btn(`paynow:${h.id}`, `Pay ${dailyWage(state, !!mealFor(state), wageTier(h))}`, { disabled: state.crowns < dailyWage(state, !!mealFor(state), wageTier(h)), primary: state.crowns >= dailyWage(state, !!mealFor(state), wageTier(h)) }) : ''}</div>${crewOutput(h) ? `<div class="meta crew-out">${crewOutput(h)}</div>` : ''}
       <div class="bar"><i style="width:${Math.round(hirelingLevelProgress(h, hirelingGrowth(state)) * 100)}%"></i></div>
       <div class="meta">${details}</div>
-      <div class="crew-assign"><div class="assign">Job ${pick}</div>${plotsPicker(h)}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}</div></div>
+      <div class="crew-assign"><div class="assign">Job ${pick}</div>${plotsPicker(h)}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}</div>${h.job?.kind === 'trade' ? tradeCats() : ''}</div>
       <div class="job-btns">${state.carts > 0 ? hirelingHasCart(state, state.hirelings.indexOf(h)) ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : ''}</div></div>`;
   }).join('');
   // Pay all (2026-12-01): with two or more waiting on their wage, one button pays everyone you can afford.
@@ -173,7 +181,7 @@ export function jobNote(j: NonNullable<GameState['job']>): string {
   if (j.kind === 'cook') return 'Feeds the crew';
   if (j.kind === 'farm') return 'Plants and harvests your plots';
   if (j.kind === 'chain') return j.chain === 'make' ? 'Gathers and makes everything it needs' : CHAINS.find((c) => c.id === j.chain)!.desc;
-  if (j.kind === 'trade') return 'Works a market stall each morning';
+  if (j.kind === 'trade') return "Fills orders while you're away, sells from full stores";
   return '';
 }
 

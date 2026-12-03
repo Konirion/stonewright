@@ -70,7 +70,7 @@ export interface Hireling {
 export interface Applicant { name: string; story: string; slot: number; /** You've been told you can afford to hire them. */ told?: boolean }
 
 export interface Stats {
-  commissions: number; crownsEarned: number; planks: number; trips: number; traderCrowns?: number;
+  commissions: number; crownsEarned: number; planks: number; trips: number; traderCrowns?: number; traderOrders?: number;
   crops: number; fish: number; dishes: number;
   /** Dishes eaten by hirelings, and the crowns that saved on wages. */
   meals?: number; mealSavings?: number;
@@ -179,11 +179,16 @@ export interface GameState {
   /** Metals whose full gear set is displayed in the trophy hall. */
   trophies: string[];
   /** Items a trader may sell. */
-  sellList: ItemId[];
+  /** The old market stall's sell list (gone 2026-12-03); old saves may still have it. */
+  sellList?: ItemId[];
   /** The last in-game day whose wages were settled. */
   wageDay: number;
   /** The last morning's crowns in and out, before commissions (the Board's ledger, 2026-12-03). */
-  ledger?: { taproom: number; stall: number; other: number; wages: number; crews: number };
+  ledger?: { taproom: number; traderOrders?: number; overflow?: number; other: number; wages: number; crews: number };
+  /** Which order categories traders fill while you're away (2026-12-03). Unset: gear and jewellery. */
+  tradeFill?: import('./town').TradeCat[];
+  /** Trading since this morning: crowns from orders and from full stores, and what was sold. */
+  tradeToday?: { orders: number; overflow: number; sold: Partial<Record<ItemId, number>> };
   job: Job | null;
   log: LogEntry[];
   lastTick: number;
@@ -335,7 +340,6 @@ export function newGame(now = Date.now()): GameState {
     achievements: [],
     stats: { commissions: 0, crownsEarned: 0, planks: 0, trips: 0, crops: 0, fish: 0, dishes: 0, offlineS: 0 },
     wageDay: 0,
-    sellList: [],
     projects: [],
     trophies: [],
     seed: Math.floor(Math.random() * 2 ** 31),

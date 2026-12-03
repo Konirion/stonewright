@@ -46,7 +46,7 @@ export function liveKeys(): [string, string][] {
   for (const [p] of campPools()) out.push([`store:${p}`, 'build:storage']);
   if (campCart()) out.push(['cart', 'build:tools']);
   if (state.board.unlocked) for (const p of townProjects()) out.push([`proj:${p.id}`, 'town:projects']);
-  if (state.achievements.includes('regularSupplier')) out.push(['stall', 'town:board']);
+  if (state.achievements.includes('regularSupplier')) out.push(['stall', 'crew']);
   for (const r of RESEARCH) if (!researched(state, r.id) && stepDone(state, r.gate)) out.push([`study:${r.id}`, 'town:research']);
   for (const a of ACHIEVEMENTS) if (achievementShown(a)) out.push([`ach:${a.id}`, 'journal']);
   for (const a of knownAreas(state)) out.push([`area:${a}`, 'explore']);

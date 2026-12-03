@@ -11,7 +11,7 @@ import { type AttrId } from '../core/skillinfo';
 import { PROJECTS, RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SkillId, ToolSlot } from '../core/data';
 import { assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
-import { buildRoad, DAY_S, advance, toggleSell, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn, upgradeYard } from '../core/town';
+import { buildRoad, DAY_S, advance, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn, upgradeYard, toggleTradeCat, type TradeCat } from '../core/town';
 import { assign, hire, payAll, payNow, turnAway } from '../core/hirelings';
 import { GameState, deserialize, newGame, serialize } from '../core/state';
 import { askToKeepStorage, damagedSave, deleteSave, keepUndo, loadKept, onSaveProblem, saveGame, setReadOnly, timeAgo } from './save';
@@ -305,7 +305,7 @@ function act(a: string): void {
     case 'btab': ui.bankTab = x; break;
     case 'dismiss': setBanner(''); break;
     case 'laterupdate': setUpdateReady(false); break;
-    case 'unsell': toggleSell(state, x as ItemId); break;
+    case 'tradecat': toggleTradeCat(state, x as TradeCat); break;
     case 'reload': saveGame(state); location.reload(); return;
     case 'reload-nosave': location.reload(); return; // keep the last good save
     case 'restore': restoreKept(x as Slot); break;
