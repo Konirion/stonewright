@@ -54,3 +54,49 @@ describe('Early nudges (2026-12-03)', () => {
     expect(lines[0].msg).toMatch(/no room for more clay.*give Bram another job\.$/);
   });
 });
+
+it('the bunkhouse slot gate says what still hides it in Town (2026-12-03)', async () => {
+  const { slotGates } = await import('../src/core/hirelings');
+  const s = newGame(0);
+  s.discovered = [...ALL_DISCOVERIES];
+  s.trials = ['bronze', 'iron', 'steel'];
+  s.buildings = { furnace: true };
+  s.xp.smithing = 1e6;
+  s.bank = { hardPlanks: 5, hinges: 5, stone: 5 };
+  const gate = slotGates(s, 2).find((g) => g.label === 'Bunkhouse')!;
+  expect(gate.hint).toBe("A town project. It shows in Town once you've made firebricks.");
+  s.bank.firebricks = 1;
+  expect(slotGates(s, 2).find((g) => g.label === 'Bunkhouse')!.hint).toBe('A town project: build it in Town.');
+});
+
+it('Town gets a placeholder for the hidden bunkhouse the next slot needs (2026-12-03)', async () => {
+  const { hiddenSlotProject } = await import('../src/core/hirelings');
+  const s = newGame(0);
+  s.trials = ['bronze', 'iron', 'steel'];
+  s.achievements = ['trial-steel'];
+  s.hirelings = [{} as never, {} as never]; // slot 3 is next
+  s.bank = { hardPlanks: 5, hinges: 5, stone: 5 };
+  expect(hiddenSlotProject(s)).toEqual({ id: 'bunkhouse', missing: ['firebricks'] });
+  s.bank.firebricks = 1;
+  expect(hiddenSlotProject(s)).toBeNull();
+  s.bank.firebricks = 0; s.achievements = []; // the river bridge not built yet: no placeholder
+  expect(hiddenSlotProject(s)).toBeNull();
+});
+
+it('Fertilised beds: 3% faster growth a level, bonemeal and crops, a level every 6 Farming (2026-12-03)', async () => {
+  const { upgradeFertile, growthRate, fertileLock } = await import('../src/core/engine');
+  const { fertileCost } = await import('../src/core/data');
+  const s = newGame(0);
+  expect(fertileLock(s)).toBe('Needs the Farm');
+  s.buildings = { plot: true };
+  expect(fertileLock(s)).toBe('Needs Farming 6');
+  s.xp.farming = 1e7;
+  expect(fertileCost(0)).toEqual({ bonemeal: 10, potato: 30 });
+  expect(fertileCost(3)).toEqual({ bonemeal: 22, wheat: 66 });
+  expect(Object.keys(fertileCost(9))).toEqual(['bonemeal', 'tomato']);
+  expect(upgradeFertile(s)).toBe('Not enough materials');
+  s.bank = { bonemeal: 1000, potato: 1000, wheat: 1000, tomato: 1000 };
+  for (let i = 0; i < 10; i++) expect(upgradeFertile(s)).toBeNull();
+  expect(growthRate(s)).toBeCloseTo(1.3, 9);
+  expect(fertileLock(s)).toBe('As rich as it gets');
+});

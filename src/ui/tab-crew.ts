@@ -5,7 +5,7 @@ import { ic, gi } from './icons';
 import { hirelingOutput } from '../core/skillinfo';
 import { GEAR_TARGET, HANDCART, CHAINS, DISHES, ITEMS, itemName, ItemId, RECIPES, SKILLS, OXCART } from '../core/data';
 import { freeCarts, hirelingGrowth, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, HIRELING_CARRY, nodeById, recipeById } from '../core/engine';
-import { SLOTS, dailyWage, wageTier, mealFor, hireLock, hirelingJobs, jobId, queuedJob, slotGates } from '../core/hirelings';
+import { SLOTS, dailyWage, wageTier, mealFor, hireLock, hirelingJobs, jobId, queuedJob, slotGates, type Gate } from '../core/hirelings';
 import { GameState } from '../core/state';
 import { btn, fmt, hrs } from './helpers';
 import { CREW_REST_NUDGE_S, nudgesOn } from '../core/nudges';
@@ -124,10 +124,10 @@ export function renderHirelings(): string {
   const slots = SLOTS.map((d, i) => {
     if (i !== state.hirelings.length) return ''; // only the next slot
     const gates = slotGates(state, i);
-    const fee = { label: `${fmt(d.fee)} crowns (you have ${fmt(state.crowns)})`, met: state.crowns >= d.fee };
+    const fee: Gate = { label: `${fmt(d.fee)} crowns (you have ${fmt(state.crowns)})`, met: state.crowns >= d.fee };
     // Until its project is built (the first gate), only that shows; the rest appear once it's done.
     const shown = gates[0].met ? [...gates, fee] : [gates[0]];
-    const list = shown.map((g) => `<li class="${g.met ? 'met' : ''}">${g.met ? '✓' : '○'} ${g.label}</li>`).join('')
+    const list = shown.map((g) => `<li class="${g.met ? 'met' : ''}">${g.met ? '✓' : '○'} ${g.label}${g.hint ? `<div class="meta">${g.hint}</div>` : ''}</li>`).join('')
       + (gates[0].met ? '' : "<li class=\"meta\">More once that's done</li>");
     return `<div class="row"><div><div class="name">Slot ${i + 1}</div><ul class="gates">${list}</ul></div></div>`;
   }).join('');

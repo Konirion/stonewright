@@ -1,7 +1,7 @@
 // The Camp tab: buildings, tools and packs, vehicles and the Workshop.
 import { gi } from './icons';
-import { HANDCART, NODES, RECIPES, WORKSHOP_TRACKS, workshopCost, BUILDINGS, BUILDING_WORK, buildingLevelCost, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, TOOL_NAMES, TOOL_TIERS, ToolSlot, storehouseCost, OXCART } from '../core/data';
-import { level, cartLock, buildingLevel, buildingLevelLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, oxcartLock, nextOxHolder, toolRung, carriedPlus } from '../core/engine';
+import { FERTILE_MAX, FERTILE_STEP, fertileCost, HANDCART, NODES, RECIPES, WORKSHOP_TRACKS, workshopCost, BUILDINGS, BUILDING_WORK, buildingLevelCost, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, TOOL_NAMES, TOOL_TIERS, ToolSlot, storehouseCost, OXCART } from '../core/data';
+import { level, fertileLock, cartLock, buildingLevel, buildingLevelLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, oxcartLock, nextOxHolder, toolRung, carriedPlus } from '../core/engine';
 import { storageCap, tackleMult, toolPower, workbenchSpeed, TACKLE_PER_METAL } from '../core/formulas';
 import { AREAS, areaPlace } from '../core/explore';
 import { btn, costHtml, fmt, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, section, tabGrid } from './helpers';
@@ -89,7 +89,7 @@ export function renderConstruction(): string {
   // Kitchen share one cooking level, shown on the Kitchen once it's built.
   const pct = (n: number) => `${+((workbenchSpeed(n) - 1) * 100).toFixed(1)}%`;
   const levelled = BUILDINGS.filter((x) => state.buildings[x.id] && BUILDING_WORK[x.id] && !(x.id === 'firepit' && state.buildings.kitchen));
-  const buildingRows = levelled.map((x) => {
+  const levelRow = (x: (typeof BUILDINGS)[number]): string => {
     const n = buildingLevel(state, x.id);
     const cost = buildingLevelCost(n);
     const lock = buildingLevelLock(state, x.id);
@@ -99,7 +99,9 @@ export function renderConstruction(): string {
       <div class="meta">${n ? `${BUILDING_WORK[x.id]} ${pct(n)} faster → ${pct(n + 1)}` : `${BUILDING_WORK[x.id]} ${pct(1)} faster at level 1`}</div>
       <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${btn(`blvl:${x.id}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
-  }).join('');
+  };
+  // The Farm's Fertilised beds (2026-12-03) sit under its level.
+  const buildingRows = levelled.map((x) => levelRow(x) + (x.id === 'plot' ? fertileRow() : '')).join('');
   const storehouse = campPools().map(([p, name]) => {
     const n = state.storehouse[p];
     const cost = storehouseCost(p, n);
@@ -166,6 +168,20 @@ function oxcartRow(): string {
     <div class="meta">Carry ${OXCART.carry}, trips −${Math.round((1 - OXCART.tripMult) * 100)}%, used instead of a Handcart. ${names.length ? `In use by ${names.join(', ')}. ` : ''}A new one goes to ${next}.</div>
     <div class="cost">${costHtml(OXCART.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
     ${btn('oxcart', 'Build', { disabled: !ok, primary: ok })}</div>`;
+}
+
+/** Fertilised beds (2026-12-03): crops grow 3% faster a level, paid in bonemeal and old crops. */
+function fertileRow(): string {
+  const n = state.fertile ?? 0;
+  const pctG = (k: number) => `${Math.round(FERTILE_STEP * k * 100)}%`;
+  if (n >= FERTILE_MAX) return `<div class="row slim"><div><div class="name">Fertilised beds <span class="meta">· level ${n}, the top</span></div>
+    <div class="meta">Crops grow ${pctG(n)} faster</div></div></div>`;
+  const cost = fertileCost(n);
+  const lock = fertileLock(state);
+  return `<div class="row slim"><div><div class="name">Fertilised beds <span class="meta">· level ${n}</span></div>
+    <div class="meta">${n ? `Crops grow ${pctG(n)} faster → ${pctG(n + 1)}` : `Crops grow ${pctG(1)} faster at level 1`}</div>
+    <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    ${btn('fertile', 'Dig in', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
 }
 
 export function renderWorkshop(): string {

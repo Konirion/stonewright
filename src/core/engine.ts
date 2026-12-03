@@ -4,7 +4,7 @@ import { STAT_LEVELS, queueStat } from './runlog';
 import {
   ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, buffTier, buffTierLevel, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RingId,
   BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
-  WorkshopTrack, ringUpgradeCost, workshopCost, Cost, MetalDef, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
+  WorkshopTrack, FERTILE_MAX, FERTILE_STEP, FERTILE_FARMING, fertileCost, ringUpgradeCost, workshopCost, Cost, MetalDef, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_HANDLE_PLANKS, TOOL_WOOD, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WorkbenchSkill, storehouseCost, workbenchCost, BUILDING_WORK, BUILDING_MAX_LEVEL, levelKey, buildingLevelCost,
   itemName,
 } from './data';
@@ -649,13 +649,11 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       dt -= need;
       j.t = 0;
       pay(s, cookInputs(s, d));
-      const burnAdj = researchAmount(s, 'burn') + (season(s) === 'Winter' ? 0.03 : 0) + (s.secrets.includes('salamanders') ? 0.02 : 0);
-      const pit = d.station === 'firepit' ? FIREPIT_BURN : 0; // an open fire burns more
       // Troll fat (Hollowcrown): with fat in the pan, a dish can't burn. A cook that starts without any uses one, if you use them.
       if (s.fatLeft <= 0 && s.useFat && have(s, 'trollFat') >= 1) { s.bank.trollFat = have(s, 'trollFat') - 1; s.fatLeft = TROLL_FAT.cooks; }
       const greased = s.fatLeft > 0;
       if (greased) s.fatLeft -= 1;
-      const burnt = !greased && rollUnder(s, Math.min(pit ? FIREPIT_BURN_CAP : 1, Math.max(0.01, burnChance(level(s, 'cooking'), d.level) + pit - burnAdj)));
+      const burnt = !greased && rollUnder(s, dishBurn(s, d));
       if (!burnt) {
         s.bank[d.id] = have(s, d.id) + 1;
         tally(s, d.id);
@@ -1167,6 +1165,30 @@ export function tackleInfo(s: GameState): { metal: MetalDef | null; cost: Cost; 
   return { metal: m, cost, lock };
 }
 
+// ---------- Fertilised beds (2026-12-03) ----------
+
+/** How fast the farm's clock runs: Bonemeal Beds research and Fertilised beds levels. */
+export const growthRate = (s: GameState): number => 1 + researchAmount(s, 'growth') + FERTILE_STEP * (s.fertile ?? 0);
+
+export function fertileLock(s: GameState): string | null {
+  const n = s.fertile ?? 0;
+  if (!s.buildings.plot) return 'Needs the Farm';
+  if (n >= FERTILE_MAX) return 'As rich as it gets';
+  if (level(s, 'farming') < FERTILE_FARMING * (n + 1)) return `Needs Farming ${FERTILE_FARMING * (n + 1)}`;
+  return null;
+}
+
+export function upgradeFertile(s: GameState): string | null {
+  const lock = fertileLock(s);
+  if (lock) return fail(lock);
+  const cost = fertileCost(s.fertile ?? 0);
+  if (!canAfford(s, cost)) return fail('Not enough materials');
+  pay(s, cost);
+  s.fertile = (s.fertile ?? 0) + 1;
+  log(s, `Dug bonemeal and old crops into the beds. Crops grow ${Math.round(FERTILE_STEP * s.fertile * 100)}% faster.`);
+  return null;
+}
+
 export function upgradeTackle(s: GameState): string | null {
   const { cost, lock } = tackleInfo(s);
   if (lock) return lock;
@@ -1339,6 +1361,17 @@ function checkResting(s: GameState, w: Worker, name: string | null): boolean {
   }
   j.resting = undefined;
   return false;
+}
+
+/**
+ * A dish's chance to burn right now: the level curve (formulas.ts burnChance), 15 points more on the Firepit (capped),
+ * less for research, winter and the salamanders. The Cooking list's "burns often" reads this too (2026-12-03; it
+ * used to leave out research, winter and the salamanders).
+ */
+export function dishBurn(s: GameState, d: DishDef): number {
+  const adj = researchAmount(s, 'burn') + (season(s) === 'Winter' ? 0.03 : 0) + (s.secrets.includes('salamanders') ? 0.02 : 0);
+  const pit = d.station === 'firepit' ? FIREPIT_BURN : 0; // an open fire burns more
+  return Math.min(pit ? FIREPIT_BURN_CAP : 1, Math.max(0.01, burnChance(level(s, 'cooking'), d.level) + pit - adj));
 }
 
 export function tick(s: GameState, dt: number): void {

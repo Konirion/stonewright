@@ -355,11 +355,24 @@ export const SAPPHIRE = { mining: 26, minRung: 3, chance: 1 / 400, pity: 800 };
 export const RUBY = { mining: 47, minRung: 5, chance: 1 / 400, pity: 800 };
 /** Diamonds: 1 in 400 actions at tier-7 mining nodes from Mining 64, guaranteed by the 800th. Cut at Crafting 60. */
 export const DIAMOND = { mining: 64, minRung: 7, chance: 1 / 400, pity: 800 };
-/** A bed yields 12 items. Planting takes 30 s. */
+/** A bed yields 12 items. Planting takes 20 s (2026-12-03; was 30, with the same XP). */
 export const BED_YIELD = 12;
 /** Food crops (potato, wheat, tomato) give 3 per pick; Farming XP is per pick, so it doesn't change (pacing review 2026-11-28). */
 export const FOOD_CROP_PER_PICK = 3;
-export const PLANT_SECONDS = 30;
+export const PLANT_SECONDS = 20;
+/**
+ * Fertilised beds (2026-12-03): an upgrade track on the Farm. Each level makes crops grow 3% faster, up to level 10
+ * (30%), on top of Bonemeal Beds and spring. Paid in bonemeal and crops dug back into the beds (potatoes for levels
+ * 1 to 3, wheat 4 to 6, tomatoes 7 to 10), 30% more each level. A level opens every 6 Farming levels.
+ */
+export const FERTILE_MAX = 10;
+export const FERTILE_STEP = 0.03;
+export const FERTILE_FARMING = 6;
+export function fertileCost(n: number): Cost {
+  const L = n + 1;
+  const crop: ItemId = L <= 3 ? 'potato' : L <= 6 ? 'wheat' : 'tomato';
+  return { bonemeal: Math.ceil(10 * 1.3 ** n), [crop]: Math.ceil(30 * 1.3 ** n) };
+}
 /** The Plot comes with 3 beds; one more every 8 Farming levels, up to 12. */
 export const maxBeds = (farmingLevel: number): number => Math.min(12, 3 + Math.floor(farmingLevel / 8));
 export function bedCost(n: number): Cost {
@@ -371,7 +384,8 @@ export function bedCost(n: number): Cost {
 export interface DishDef { id: ItemId; fish: ItemId; crop?: ItemId; level: number; /** Grilled over the Firepit: no crop, burns more, heals less. */ station?: 'firepit'; /** XP per cook × this (default 1). */ xpMult?: number }
 export const DISHES: DishDef[] = [
   { id: 'grilledShrimp', fish: 'shrimp', level: 1, station: 'firepit', xpMult: 1.25 }, // 25% more XP (2026-11-30): it carries you to Cooking 5
-  { id: 'grilledSalmon', fish: 'salmon', level: 20, station: 'firepit' },
+  // Cooking 12 (2026-12-03; was 20): salmon comes at Fishing 20, and Cooking runs behind, so it sat unused.
+  { id: 'grilledSalmon', fish: 'salmon', level: 12, station: 'firepit' },
   { id: 'grilledTuna', fish: 'tuna', level: 40, station: 'firepit' },
   { id: 'grilledChar', fish: 'lakeChar', level: 50, station: 'firepit' },
   { id: 'grilledCrayfish', fish: 'crayfish', level: 60, station: 'firepit' },
@@ -757,7 +771,7 @@ export const WORKBENCH_NAMES: Record<WorkbenchSkill, string> = {
  */
 export const BUILDING_WORK: Partial<Record<BuildingId, string>> = {
   furnace: 'Smelting', anvil: 'Forging', sawpit: 'Sawing', masons: 'Cutting stone', firepit: 'Cooking', kitchen: 'Cooking',
-  bench: 'Crafting', still: 'Brewing', plot: 'Farm work', dock: 'Fishing', sanctum: 'Enchanting',
+  bench: 'Crafting', still: 'Brewing', plot: 'Planting and harvesting', dock: 'Fishing', sanctum: 'Enchanting',
 };
 /** Where a building's level is kept: the Firepit's is the Kitchen's. */
 export const levelKey = (id: BuildingId): BuildingId => (id === 'firepit' ? 'kitchen' : id);

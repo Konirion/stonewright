@@ -114,6 +114,8 @@ export interface GameState {
   fishTools: FishToolId[];
   /** Tackle level (Tools): every fishing tool's upgrade, two levels per metal. */
   tackle: number;
+  /** Fertilised beds level (data.ts fertileCost; 2026-12-03). */
+  fertile?: number;
   /** The farm's clock: like `time`, but it keeps running past the offline limit, so crops grow while you're away. */
   farmTime: number;
   /** Rings you've made (with their +n) and the one you wear. */

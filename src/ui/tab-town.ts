@@ -4,7 +4,8 @@ import { ic, gi } from './icons';
 import { OUTPOSTS, PELT_MAX, PELT_STEP, buildingCost, buildingLevel, buildingLock as outpostBuildingLock, crewOffset, haulRate, outpostLevel, outpostLock, outpostStock, outpostUpgradeCost, outpostVisible, peltCost, peltLevel, peltLock, upgradeLock, upkeepFor } from '../core/outposts';
 import { type Cost, itemName, roadCost, INN_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, innCost, METALS, ItemId } from '../core/data';
 import { canAfford, have, trialProgress } from '../core/engine';
-import { GEAR_PIECES } from '../core/data';
+import { GEAR_PIECES, PROJECTS } from '../core/data';
+import { hiddenSlotProject, missingList } from '../core/hirelings';
 import { bountyProgress, bountyTask, roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, refreshIndex, REFRESH_S, trophyLock, calendar, deliverLock, innLock, offlineLimit, secondsToRefresh, toggleSell } from '../core/town';
 
 import { areaPlace } from '../core/explore';
@@ -145,6 +146,11 @@ export function renderTown(): { projects: string; outposts: string; strong: stri
       <div class="cost">${fundedCost(key, p.crowns, p.items)}</div>
       ${lock ? `<div class="lock">${lock}</div>` : ''}${currentProject(state)?.id === p.id && projectNudge(state) ? `<div class="meta nudge-line">${projectNudge(state)}</div>` : ''}</div>${fundButtons(key, p.crowns, p.items, lock, `project:${p.id}`)}</div>`;
   }).join('');
+  // The bunkhouse the next hireling needs, still hidden (2026-12-03): a placeholder that says what to make first.
+  const hidden = hiddenSlotProject(state);
+  const hp = hidden && PROJECTS.find((x) => x.id === hidden.id)!;
+  const placeholder = hidden && hp ? `<div class="row slim unknown"><div><div class="name">${gi('project')} ${hp.name}</div><div class="meta">${hp.desc}</div>
+    <div class="lock">You could house more hands here with some ${missingList(state, hidden.missing)}.</div></div></div>` : '';
   // A statue in the square (an heirloom): it remembers every retirement.
   const L = state.legacy;
   const statue = hasHeirloom(state, 'statue')
@@ -185,7 +191,7 @@ export function renderTown(): { projects: string; outposts: string; strong: stri
       ${sl === 'As big as it gets' ? '<span class="good">Done</span>' : btn('strongroom', state.strongroom ? 'Enlarge' : 'Build', { disabled: !!sl || state.crowns < sc.crowns || !canAfford(state, sc.items) })}</div>` : '';
   return {
     projects: `<p class="hint">Town projects are one-time builds paid in crowns and materials.</p>
-    ${projects || '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${roads}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}`,
+    ${projects || placeholder ? projects + placeholder : '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${roads}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}`,
     outposts: outpostHtml, strong,
   };
 }

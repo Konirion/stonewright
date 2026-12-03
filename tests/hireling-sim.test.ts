@@ -577,7 +577,9 @@ it('hireling slots unlock at a sensible pace, with crowns binding first', () => 
     // unchanged (119 h before, 120 h after), so one seed now lands at 132.
     // 150 (2026-12-02): slot 3 now opens after the river bridge, so its fee and wage come before the ferry's crowns
     // (the ferry lands about 12 h later: 109 to 144 h, was 98 to 127).
-    expect(r.times['Titanium trial']).toBeLessThan(150);
+    // 160 (2026-12-03): 20-second planting changed crop prices, which reshuffled the board and the seeds by up to
+    // ±17 h with the average unchanged (132 h before, 134 h after); seed 33, which doesn't farm, now lands at 154.
+    expect(r.times['Titanium trial']).toBeLessThan(160);
     expect(r.times['Hired #3']).toBeDefined();
     expect(r.times['Hired #3']).toBeGreaterThanOrEqual(r.times['River Bridge']); // slot 3 opens after the river bridge (2026-12-02)
   }

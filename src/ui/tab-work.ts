@@ -3,7 +3,7 @@ import { choice } from './choice';
 import { ic, gi } from './icons';
 import { altarCost, PROJECTS, projectRef, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RingId, ringUpgradeCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, TROLL_FAT , buffTierLevel } from '../core/data';
 import { UNDER_TIER_PENALTY, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeById, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
-import { burnChance, foodPerFish, FIREPIT_BURN, FIREPIT_BURN_CAP, levelCost, xpPerAction } from '../core/formulas';
+import { foodPerFish, levelCost, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, areaPlace, areaTo, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
 import { STYLES, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, Style } from '../core/combat';
@@ -11,6 +11,7 @@ import { SKILL_BUILDING, btn, costHtml, fmt, isActive, lcFirst, learnLast, learn
 import { nc, nt, skillOpen } from './reveals';
 import { skillHead } from './skills';
 import { POOL_NAMES, state, ui } from './store';
+import { dishBurn } from '../core/engine';
 import { jobTitleFor } from './tab-crew';
 export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
   if (skill === 'fishing' && !state.buildings.dock) {
@@ -111,7 +112,6 @@ export function renderCooking(): string {
     const lock = buildingLock(state, 'firepit');
     return `<div class="rows"><p class="hint">Build a Firepit to start Cooking${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
-  const cl = level(state, 'cooking');
   const rows = nextLockedOnly(DISHES, (d) => !!cookLock(state, d), (d) => d.level).map((d) => {
     const lock = cookLock(state, d);
     const gate = lock && lock.startsWith('Needs Cooking') ? moreToLearn([['cooking', d.level]]) : null;
@@ -120,7 +120,7 @@ export function renderCooking(): string {
     const active = isActive('cook', d.id);
     const fish = NODES.find((n) => n.item === d.fish)!;
     const pit = d.station === 'firepit';
-    const burn = pit ? Math.min(FIREPIT_BURN_CAP, burnChance(cl, d.level) + FIREPIT_BURN) : burnChance(cl, d.level);
+    const burn = dishBurn(state, d);
     const serving = 1 / foodPerFish(fish.rung);
     // What's missing shows in red rather than as a "not enough" line.
     const red = (txt: string, ok: boolean) => (ok ? txt : `<span class="short">${txt}</span>`);

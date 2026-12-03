@@ -9,7 +9,7 @@ import { forecast } from '../core/forecast';
 import { OUTPOSTS, buildOutpost, upgradeBuilding, upgradeOutpost, linePelts } from '../core/outposts';
 import { type AttrId } from '../core/skillinfo';
 import { PROJECTS, RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SkillId, ToolSlot } from '../core/data';
-import { assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
+import { assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
 import { buildRoad, DAY_S, advance, toggleSell, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn } from '../core/town';
 import { assign, hire, payAll, payNow, turnAway } from '../core/hirelings';
@@ -280,6 +280,7 @@ function act(a: string): void {
     case 'paynow': err = payNow(state, Number(x)); break;
     case 'payall': err = payAll(state); break;
     case 'blvl': err = upgradeBuildingLevel(state, x as BuildingId); break; // a building level (2026-12-02)
+    case 'fertile': err = upgradeFertile(state); break; // Fertilised beds (2026-12-03)
     case 'stop': setJob(state, null); break;
     case 'pickstop': closePicker(); setJob(state, null); break;
     case 'home': headHome(state); break;
