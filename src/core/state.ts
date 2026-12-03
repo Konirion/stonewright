@@ -241,7 +241,7 @@ export interface GameState {
   /** Journal: how much of each thing you've gathered, made, cooked or beaten (quests and diaries read it). */
   tally: Record<string, number>;
   /** Outposts by area: stock waiting for the crew to carry home, and whether today's wage went unpaid. */
-  outposts: Record<number, { stock: Partial<Record<ItemId, number>>; unpaid?: boolean; /** Items carried home since this morning (idle crews take a retainer, 2026-12-03). */ carried?: number; /** Upgrades past the first build, 0 to 5. */ level?: number; /** The outpost's own building (Harbour, Dive Crew, Smokehouse), 0 to 5. */ building?: number; /** Fell bear pelts lining the tents, 0 to 5. */ pelts?: number }>;
+  outposts: Record<number, { stock: Partial<Record<ItemId, number>>; unpaid?: boolean; /** Upgrades past the first build, 0 to 5. */ level?: number; /** The outpost's own building (Harbour, Dive Crew, Smokehouse), 0 to 5. */ building?: number; /** Fell bear pelts lining the tents, 0 to 5. */ pelts?: number }>;
   /** Journal: research done, area diaries finished, secrets found. */
   research: string[];
   diaries: number[];

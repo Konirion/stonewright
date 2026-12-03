@@ -147,9 +147,9 @@ describe('Outpost buildings', () => {
     advance(s, DAY_S);
     expect(before - s.crowns).toBe(upkeepFor(s, o) - crewOffset(s, o)); // the crew still costs something
     expect(s.ledger?.crews).toBe(upkeepFor(s, o) - crewOffset(s, o)); // the Board's ledger (2026-12-03)
-    const before2 = s.crowns; // nothing to carry the next day: a quarter as a retainer (2026-12-03)
+    const before2 = s.crowns; // nothing to carry the next day: still the full wage
     advance(s, DAY_S);
-    expect(before2 - s.crowns).toBe(Math.round(0.25 * (upkeepFor(s, o) - crewOffset(s, o))));
+    expect(before2 - s.crowns).toBe(upkeepFor(s, o) - crewOffset(s, o));
   });
 
   it('the Dive Crew brings up sapphires, and rubies from level 3', async () => {
