@@ -35,7 +35,7 @@ describe('Tool carry-over', () => {
     s.xp.smithing = xpForLevel(20);
     s.trials.push('bronze', 'iron');
     s.tools.pickaxe = { tier: 2, plus: 12 };
-    s.bank.steelBar = 10;
+    s.bank.steelBar = 10; s.bank.planks = 4; // and planks for the handle (2026-12-02)
     expect(craftTool(s, 'pickaxe', 3)).toBeNull();
     expect(s.tools.pickaxe).toEqual({ tier: 3, plus: carriedPlus({ ...s, tools: { ...s.tools, pickaxe: { tier: 2, plus: 12 } } }, 'pickaxe', 3) });
     expect(s.tools.pickaxe.plus).toBeGreaterThan(0);

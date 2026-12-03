@@ -96,8 +96,10 @@ export function innCostView(): string {
   const ok = !lock && canAfford(state, cost.items) && state.crowns >= cost.crowns;
   const crowns = cost.crowns ? `, <span class="${state.crowns < cost.crowns ? 'short' : ''}">${fmt(cost.crowns)} crowns</span>` : '';
   const slotGain = INN_SLOT_LEVELS.includes(n + 1) ? '+1 commission slot, ' : '';
+  if (lock === 'As big as it gets') return `<div class="row"><div><div class="name">Inn · level ${n}, the top</div>
+    <div class="meta">Taproom: ${taproomIncome(state)} crowns a day · time away ${dur(offlineLimit(state))}</div></div></div>`;
   return `<div class="row"><div><div class="name">${n === 0 ? 'Build the Inn' : `Inn · level ${n}`}</div>
-    <div class="meta">Taproom: ${taproomIncome(state)} crowns a day${n ? '' : ' once built'} · next level: ${slotGain}+6 min offline time (now ${dur(offlineLimit(state))}), +${TAPROOM_PER_LEVEL} crowns a day</div>
+    <div class="meta">Taproom: ${taproomIncome(state)} crowns a day${n ? '' : ' once built'} · next level: ${slotGain}+20 min time away (now ${dur(offlineLimit(state))}), +${TAPROOM_PER_LEVEL} crowns a day</div>
     <div class="cost">${costHtml(cost.items)}${crowns}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
     ${btn('inn', n === 0 ? 'Build' : 'Upgrade', { disabled: !ok, primary: ok })}</div>`;
 }

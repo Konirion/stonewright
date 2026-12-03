@@ -595,7 +595,7 @@ Early on, storage fills in under an hour and limits you. Later, high-tier materi
 - **Capped raw pools (4):** Ore (stone, clay, coal, every ore, silver, gold), Timber, Fish, Herbs and crops. The cap is per item, shown as x/y (for example 412/2,049); every item in a pool has the same cap, set by that pool's Storehouse level. Items that would go over the cap when you deposit are lost, and the game says so.
 - **Uncapped:** Bars, planks, parts, food, potions, gems (raw and cut, because they're rare) and jewelry.
 - Processing draws down the raw pools. Gathering refills them in pulses, one per trip, until carts and hirelings make it a steady stream.
-- **Offline limit:** 4 hours at 100% rate. The Inn (Construction) adds 6 minutes per level (+5 hours at level 50), each ascension adds 10 minutes, and the hard cap is 24 hours.
+- **Offline limit:** 4 hours at 100% rate. The Inn adds 20 minutes per level (2026-12-02; was 6), up to level 20, so time away grows to cover a night as the ages go on: about 6 hours in the Steel age (Inn 6), 7 h 20 min in Cobalt (Inn 10), 8 hours in Mithril (Inn 12), 9 hours in Adamantine (Inn 15) and 10 h 40 min at Inn 20. Inn level n needs Construction 4n + 1, which is what ties it to the ages. Each ascension adds 10 minutes, and the hard cap is 24 hours.
 
 ```latex
 cap(n) = 200 \times 1.09^n \qquad \text{storage binds while } cap(n) < itemsPerHour \times offlineHours
@@ -632,6 +632,8 @@ In the game, these live on the **Camp** tab.
 | Dock | Fishing |
 | Sanctum | Enchanting |
 
+**Tool handles (2026-12-02).** A new tool takes 4 planks for the handle besides its 4 bars, and each +level takes a plank for every five parts (at least one). The planks are from the era before the metal's, so there's always wood you can already make: softwood for Bronze, Iron and Steel, hardwood for Titanium and Cobalt, teak for Mithril and Adamantine, yew for Orichalcum.
+
 **Building level costs (2026-12-02).** Levels stop at 40, so a maxed building does its own work 60% faster. Each level costs one masonry item, one timber and one metal part. At set levels each swaps up a grade and its count drops back down; between swaps it grows 10% a level. Every grade fits in the 40 levels, so the materials follow the ages. Levels 1 to 13 (up to about +20%) stay quick; past level 13 every level costs another 9% on top, so the later metals' bands are real work: level 1 is 15 stone, 15 softwood planks and 5 rivets, level 13 is 48 stone, 18 hardwood planks and 6 hinges, level 25 is 73 cut stone, 34 yew planks and 19 bearings, and level 40 is 319 firebricks, 240 ironwood planks and 45 sigils. Counts below are the ladder's starting counts, before the 1.5x and the ramp:
 
 | Levels | Masonry | Timber | Metal part |
@@ -654,7 +656,7 @@ Costs rise exponentially while bonuses are flat and additive, so each part slows
 | Camp part | Effect per level | Notes |
 |---|---|---|
 | Building level | +1.5% speed for the work done at that building, up to level 40 | One masonry item, one timber and one metal part (below). Its level can't exceed your Construction level. |
-| Storehouse | Raises the raw pool cap (gathering camps only) | Cap `200 × 1.09^n` |
+| Storehouse | Raises the raw pool cap (gathering camps only) | Cap `200 × 1.09^n`. Cost (2026-12-02): a material ladder like building levels (stone to cut stone at 14 and firebricks at 26; softwood to hardwood at 11, teak 19, yew 27, ironwood 35; rivets from 5, then a metal about every 4 to 5 levels to sigils at 35). Ore stores lean on masonry, the others on timber. Each store also takes a little of something of its own, growing only 6% a level: leather for the ore crates (from level 8), cord then rope from level 22 for the lumber racks (from 4), charcoal for the fish barrels' pitch (from 3) and bricks for the crop bins (from 4); about 20 to 26 of it at level 40. Easy to level 10, then 5% more a level on top: level 10 is 48 stone, 8 hardwood planks and 3 nails; level 30 is 36 firebricks, 32 yew planks and 7 plates. |
 | Specialty | +0.5% input saving or luck | Smithing, Cooking, Herblore and Crafting use it for saving inputs |
 
 Construction levels from sawing planks at the Sawpit (its repeatable action, 12 s × 1.2^(rung − 1); hardwood from Construction 15) and from one-off builds: each building gives 20 actions of XP, Storehouse, Workbench and Workshop levels 5 + n, Inn levels 5 + n at the Inn's tier, town projects 50 actions at the project's level, and vehicles 30. Each level gives −0.2% camp cost, and the Inn (+6 minutes offline per level) and Roads (−1% trip time per level, −25% cap) belong to it.
@@ -682,6 +684,8 @@ At n = 40 a tool is about ×2.4 its base power, so the exponential part only sho
 - **Item value** is the seconds of work that went in: raw items at their gathering time over 85% efficiency, plus every crafting step. One crown is 10 seconds of work, so a Bronze sword is worth about 38 crowns and a commission for 3 of them pays about 140.
 - Delivering is instant from the Storehouse. An empty slot stays empty until the next posting.
 - The board starts with 2 slots.
+
+**Inn costs (2026-12-02).** A material ladder tied to the Inn's Construction gate: stone, then cut stone (level 7) and firebricks (13); softwood, then hardwood (4), teak (10), yew (13) and ironwood (17); nails from level 2 (slot 2 needs level 3 in the Iron age), then hinges (4), gears (7), bearings (10), springs (12), plates (15) and sigils (17). Crowns grow 30% a level: about 250 at level 3, 2,000 at 11 and 17,000 at 19. The Inn stops at level 20.
 
 **The Inn** (Construction) is where the board is upgraded. Inn levels 1, 3, 6 and 10 each add a commission slot (changed 2026-12-01 from every level to 6, which gave 7 slots by the Steel age: now 3, 4, 5 and 6 slots, plus 1 from the Harbour) and 6 minutes of offline time (as in Storage and offline). Building it costs 25 planks and 25 stone and no crowns; level n after that costs `ceil(25 × 1.15^n)` planks and stone, nails from level 2, `ceil(40 × 1.15^n)` crowns, and needs Construction `1 + 4n`.
 

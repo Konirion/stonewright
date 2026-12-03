@@ -43,7 +43,7 @@ describe('Steel tier', () => {
     s.trials = ['bronze', 'iron'];
     s.tools.pickaxe = { tier: 2, plus: 0 };
     const slow = gatherTime(s, nodeById('coal'));
-    s.bank.steelBar = 4;
+    s.bank.steelBar = 4; s.bank.planks = 4; // bars, and planks for the handle
     expect(craftTool(s, 'pickaxe', 3)).toBeNull();
     expect(slow / gatherTime(s, nodeById('coal'))).toBeCloseTo(UNDER_TIER_PENALTY * 1.15, 5);
   });

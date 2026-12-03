@@ -5,7 +5,7 @@ import {
   ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, buffTier, buffTierLevel, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RingId,
   BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
   WorkshopTrack, ringUpgradeCost, workshopCost, Cost, MetalDef, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
-  SkillId, TOOL_BARS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WorkbenchSkill, storehouseCost, workbenchCost, BUILDING_WORK, BUILDING_MAX_LEVEL, levelKey, buildingLevelCost,
+  SkillId, TOOL_BARS, TOOL_HANDLE_PLANKS, TOOL_WOOD, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WorkbenchSkill, storehouseCost, workbenchCost, BUILDING_WORK, BUILDING_MAX_LEVEL, levelKey, buildingLevelCost,
   itemName,
 } from './data';
 import {
@@ -1570,7 +1570,7 @@ export function build(s: GameState, id: BuildingId): string | null {
   return null;
 }
 
-export const toolCraftCost = (tier: number): Cost => ({ [METALS[tier - 1].bar]: TOOL_BARS });
+export const toolCraftCost = (tier: number): Cost => ({ [METALS[tier - 1].bar]: TOOL_BARS, [TOOL_WOOD[METALS[tier - 1].id]]: TOOL_HANDLE_PLANKS }); // bars, and planks for the handle
 
 export function toolCraftLock(s: GameState, slot: ToolSlot, tier: number): string | null {
   if (!s.buildings.anvil) return 'Needs the Anvil';
@@ -1586,7 +1586,7 @@ export function craftTool(s: GameState, slot: ToolSlot, tier: number): string | 
   const lock = toolCraftLock(s, slot, tier);
   if (lock) return fail(lock);
   const cost = toolCraftCost(tier);
-  if (!canAfford(s, cost)) return fail('Not enough bars');
+  if (!canAfford(s, cost)) return fail('Not enough bars or planks');
   pay(s, cost);
   const plus = carriedPlus(s, slot, tier);
   s.tools[slot] = { tier, plus };
@@ -1613,14 +1613,15 @@ export function toolUpgradeInfo(s: GameState, slot: ToolSlot): { cost: Cost; loc
   if (t.plus >= TOOL_MAX_PLUS) return { cost: {}, lock: 'Maxed' };
   const m = METALS[t.tier - 1];
   const part = PARTS.find((p) => p.metal === m.id)!;
-  const cost = { [part.id]: toolUpgradeCost(m.rung, t.plus, part.perBar) };
+  const parts = toolUpgradeCost(m.rung, t.plus, part.perBar);
+  const cost = { [part.id]: parts, [TOOL_WOOD[m.id]]: Math.max(1, Math.ceil(parts / 5)) }; // a plank for every five parts
   return { cost, lock: s.buildings.anvil ? null : 'Needs the Anvil' };
 }
 
 export function upgradeTool(s: GameState, slot: ToolSlot): string | null {
   const { cost, lock } = toolUpgradeInfo(s, slot);
   if (lock) return fail(lock);
-  if (!canAfford(s, cost)) return fail('Not enough parts');
+  if (!canAfford(s, cost)) return fail('Not enough parts or planks');
   pay(s, cost);
   const t = s.tools[slot];
   t.plus++;

@@ -72,6 +72,8 @@ describe('Cobalt age', () => {
   it('a Cobalt pickaxe opens the black-rock seam on Bluewater Isle, where rubies turn up from Mining 47', () => {
     const s = smith();
     s.bank = { cobaltBar: 4 };
+    expect(craftTool(s, 'pickaxe', 5)).toMatch(/planks/); // a hardwood handle too (2026-12-02)
+    s.bank.hardPlanks = 4;
     expect(craftTool(s, 'pickaxe', 5)).toBeNull();
     s.xp.mining = xpForLevel(47);
     s.rubyPity = 720; // 80 swings short of the guarantee (1 in 400, sure by the 800th)

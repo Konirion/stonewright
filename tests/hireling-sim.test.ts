@@ -5,7 +5,7 @@ import {
   agilityLevel, build, buyBed, canAfford, chainLock, craftPack, craftRing, wearRing, cookLock, cookShort, craftFishTool, craftTool, dishById, have, itemCap, leadershipLevel, level,
   nodeById, recipeById, recipeLock, recipeShort, setBedCrop, setJob, upgradeStorehouse,
 } from '../src/core/engine';
-import { DISHES, ItemId, PROJECTS, ProjectId, RECIPES, bedCost, innCost, maxBeds, roadCost, storehouseCost } from '../src/core/data';
+import { DISHES, ItemId, METALS, TOOL_HANDLE_PLANKS, TOOL_WOOD, PROJECTS, ProjectId, RECIPES, bedCost, innCost, maxBeds, roadCost, storehouseCost } from '../src/core/data';
 import { SLOTS, assign, hire, slotGates } from '../src/core/hirelings';
 import { GameState, newGame } from '../src/core/state';
 import { combatLevel, equip, fightJob, fightLock, strengthLevel } from '../src/core/combat';
@@ -114,6 +114,13 @@ function stockUp(s: GameState, item: ItemId, n: number) {
     stone: () => gatherTo(s, 'stone', n),
   };
   make[item]?.();
+}
+
+/** Forge a tool: stock its handle's planks first (tools take planks since 2026-12-02), then the bars are on hand. */
+function forgeTool(s: GameState, slot: 'pickaxe' | 'axe', tier: number) {
+  const wood = TOOL_WOOD[METALS[tier - 1].id];
+  if (have(s, wood) < TOOL_HANDLE_PLANKS) stockUp(s, wood, TOOL_HANDLE_PLANKS);
+  return craftTool(s, slot, tier);
 }
 
 /** The age project that opens the age after `metal`, once its bars are in hand: stock the rest, then build it. */
@@ -283,8 +290,8 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
     craft(s, 'smelt-bronze', () => false, 3600);
     if (!s.buildings.anvil) build(s, 'anvil');
     if (s.buildings.anvil) {
-      if (s.tools.pickaxe.tier < 1) craftTool(s, 'pickaxe', 1);
-      if (s.tools.axe.tier < 1) craftTool(s, 'axe', 1);
+      if (s.tools.pickaxe.tier < 1) forgeTool(s, 'pickaxe', 1);
+      if (s.tools.axe.tier < 1) forgeTool(s, 'axe', 1);
       if (have(s, 'bronzeWeapon') < 1 && !s.trials.includes('bronze')) craft(s, 'gear-bronze-weapon', () => have(s, 'bronzeWeapon') >= 1, 600); // the quest's sword
       if (level(s, 'smithing') >= 8) buildAge(s, 'bronze');
       if (s.trials.includes('bronze')) forgeSet(s, 'bronze');
@@ -297,7 +304,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       gatherTo(s, 'ironOre', 1e9, 2400);
       if (have(s, 'charcoal') < 100) { gatherTo(s, 'softwood', 1e9, 1800); craft(s, 'charcoal', () => have(s, 'softwood') < 5, 1800); }
       craft(s, 'smelt-iron', () => false, 2400);
-      if (s.tools.pickaxe.tier < 2) craftTool(s, 'pickaxe', 2);
+      if (s.tools.pickaxe.tier < 2) forgeTool(s, 'pickaxe', 2);
       if (have(s, 'nails') < 30) craft(s, 'forge-nails', () => have(s, 'nails') >= 30, 600);
       if (level(s, 'smithing') >= 18) buildAge(s, 'iron');
       if (s.trials.includes('iron')) forgeSet(s, 'iron');
@@ -311,7 +318,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       gatherTo(s, 'deepIron', 1e9, 1800);
       gatherTo(s, 'coal', 1e9, 2400);
       craft(s, 'smelt-steel', () => false, 3600);
-      if (s.tools.pickaxe.tier < 3) craftTool(s, 'pickaxe', 3);
+      if (s.tools.pickaxe.tier < 3) forgeTool(s, 'pickaxe', 3);
       if (level(s, 'smithing') >= 28 && level(s, 'construction') >= 15) buildAge(s, 'steel');
       if (s.tools.pickaxe.tier >= 3 && s.trials.includes('steel')) forgeSet(s, 'steel');
       // Keep Steel going: spare bars become swords for the board and Smithing XP, which keeps coal and iron in demand.
@@ -320,8 +327,8 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
 
     // Woodcutting and Construction for the projects: better axes, Woodcutting 20 for hardwood, Construction 15/20.
     if (s.trials.includes('iron')) {
-      if (s.tools.axe.tier < 2) craftTool(s, 'axe', 2);
-      if (s.tools.axe.tier < 3) craftTool(s, 'axe', 3);
+      if (s.tools.axe.tier < 2) forgeTool(s, 'axe', 2);
+      if (s.tools.axe.tier < 3) forgeTool(s, 'axe', 3);
       if (level(s, 'woodcutting') < 20) {
         gatherTo(s, 'softwood', 1e9, 2400);
         craft(s, 'saw-softwood', () => have(s, 'softwood') < 30, 3600); // spare logs become planks and Construction XP
@@ -351,7 +358,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
         craft(s, 'fire-firebricks', () => have(s, 'firebricks') >= 30, 1800);
       }
       craft(s, 'smelt-titanium', () => false, 3600);
-      if (s.tools.pickaxe.tier < 4) craftTool(s, 'pickaxe', 4);
+      if (s.tools.pickaxe.tier < 4) forgeTool(s, 'pickaxe', 4);
       if (s.tools.pickaxe.tier >= 4 && level(s, 'smithing') >= 38 && level(s, 'construction') >= 20) buildAge(s, 'titanium');
       if (s.tools.pickaxe.tier >= 4 && s.trials.includes('titanium')) forgeSet(s, 'titanium');
     }
@@ -362,10 +369,10 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       gatherTo(s, 'cobaltOre', 1e9, 2400);
       gatherTo(s, 'coal', 1e9, 1800);
       craft(s, 'smelt-cobalt', () => false, 3600);
-      if (s.tools.pickaxe.tier < 5) craftTool(s, 'pickaxe', 5);
+      if (s.tools.pickaxe.tier < 5) forgeTool(s, 'pickaxe', 5);
       if (have(s, 'bearings') < 40 && have(s, 'cobaltBar') >= 2) craft(s, 'forge-bearings', () => have(s, 'bearings') >= 40, 600);
       if (s.tools.pickaxe.tier >= 5) {
-        if (s.tools.axe.tier < 5) craftTool(s, 'axe', 5);
+        if (s.tools.axe.tier < 5) forgeTool(s, 'axe', 5);
         if (level(s, 'smithing') >= 45 && level(s, 'construction') >= 30) buildAge(s, 'cobalt');
         if (s.trials.includes('cobalt')) { // the set once the pass is done: bars go to the high pass first
           if (!ROUGH_ONLY && have(s, 'cutSapphire') < 4) craft(s, 'cut-sapphire', () => have(s, 'cutSapphire') >= 4 || have(s, 'sapphire') < 1, 900);
@@ -380,7 +387,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
     }
     // After Cobalt: a Cobalt axe, teak (Woodcutting 45) sawn into planks for the Bunkhouse extension (hireling slot 4).
     if (s.trials.includes('cobalt')) {
-      if (s.tools.axe.tier < 5) craftTool(s, 'axe', 5);
+      if (s.tools.axe.tier < 5) forgeTool(s, 'axe', 5);
       if (level(s, 'woodcutting') < 45) gatherTo(s, 'hardwood', 1e9, 1800);
       else if (!s.projects.includes('bunkhouse2')) {
         gatherTo(s, 'exotic', 1e9, 1800);

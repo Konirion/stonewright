@@ -82,19 +82,22 @@ describe('Commission board', () => {
 });
 
 describe('Inn', () => {
-  it('adds a board slot and 6 minutes of offline time per level', () => {
+  it('adds board slots and 20 minutes of time away per level, up to level 20 (2026-12-02)', () => {
     const s = newGame(0);
     s.bank = { planks: 1000, stone: 1000, nails: 1000 };
     expect(boardSlots(s)).toBe(2);
     expect(upgradeInn(s)).toBeNull(); // building it costs no crowns
     expect(boardSlots(s)).toBe(3);
-    expect(offlineLimit(s)).toBe(4 * 3600 + 360);
+    expect(offlineLimit(s)).toBe(4 * 3600 + 20 * 60);
     expect(upgradeInn(s)).toMatch(/Construction 5/);
     s.xp.construction = 1e6;
     expect(upgradeInn(s)).toMatch(/crowns/);
-    s.crowns = 100;
+    s.crowns = 1000;
     expect(upgradeInn(s)).toBeNull();
-    expect(s.crowns).toBe(100 - Math.ceil(40 * 1.15));
+    expect(s.crowns).toBe(1000 - Math.round(150 * 1.3));
+    s.inn = 20;
+    expect(upgradeInn(s)).toMatch(/As big as it gets/);
+    expect(offlineLimit(s)).toBe(4 * 3600 + 20 * 20 * 60); // 10 h 40 min
   });
 });
 

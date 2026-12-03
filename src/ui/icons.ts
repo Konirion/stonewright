@@ -10,8 +10,8 @@ export const ICON_CREDITS = ['Lorc', 'Delapouite', 'Faithtoken', 'Caro Asercion'
 
 /** One colour per metal, used for its ore, bar and gear. */
 const METAL = {
-  bronze: '#c8803c', iron: '#8d8f94', steel: '#6d90ad', titanium: '#c9d4dc',
-  cobalt: '#3d6fd6', mithril: '#a8c4e6', adamantine: '#3f9a5a', orichalcum: '#cfa94a', silver: '#c3cad1', gold: '#e2b22e',
+  bronze: '#c8803c', iron: '#8d8f94', steel: '#6d90ad', titanium: '#a796c4',
+  cobalt: '#3d6fd6', mithril: '#a8c4e6', adamantine: '#3f9a5a', orichalcum: '#cfa94a', silver: '#dfe4ea', gold: '#e2b22e',
 };
 const WOOD = { soft: '#d6b071', hard: '#8c5a33', teak: '#b8692f', yew: '#a0453a', iron: '#5e5246' };
 const COOKED = '#d9a35a';

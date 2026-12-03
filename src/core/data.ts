@@ -430,6 +430,12 @@ export const TOOL_NAMES: Record<ToolSlot, string> = { pickaxe: 'Pickaxe', axe: '
 /** Tool tier → metal. 0 is the Worn starter tool (review #1). */
 export const TOOL_TIERS = ['Worn', 'Bronze', 'Iron', 'Steel', 'Titanium', 'Cobalt', 'Mithril', 'Adamantine', 'Orichalcum'] as const;
 export const TOOL_BARS = 4; // a new pickaxe or axe costs 4 bars at every tier
+/** Tool handles (2026-12-02): a new tool and each +level also take planks, from the era before the metal's, so there's
+ *  always wood you can already make when a metal opens. */
+export const TOOL_HANDLE_PLANKS = 4;
+export const TOOL_WOOD: Record<MetalDef['id'], ItemId> = {
+  bronze: 'planks', iron: 'planks', steel: 'planks', titanium: 'hardPlanks', cobalt: 'hardPlanks', mithril: 'exoticPlanks', adamantine: 'exoticPlanks', orichalcum: 'yewPlanks',
+};
 
 export type Cost = Partial<Record<ItemId, number>>;
 
@@ -717,18 +723,23 @@ const lcFirstName = (n: string): string => n[0].toLowerCase() + n.slice(1);
 /** Displaying a set in the trophy hall costs this many crowns, plus one of each piece. */
 export const TROPHY_CROWNS = 1000;
 
-/** Inn: each level adds a commission slot (up to +6) and 6 minutes of offline time. */
+/** Inn: commission slots at levels 1, 3, 6 and 10, and 20 minutes of time away a level (was 6), up to level 20. */
 /** Inn levels that add a commission slot (2026-12-01; was every level to 6, which gave 7 slots by the Steel age). */
 export const INN_SLOT_LEVELS = [1, 3, 6, 10];
 export const INN_MAX_SLOT_LEVELS = INN_SLOT_LEVELS[INN_SLOT_LEVELS.length - 1];
 export const innSlots = (inn: number): number => INN_SLOT_LEVELS.filter((l) => inn >= l).length;
+/** The Inn's top level (2026-12-02). */
+export const INN_MAX_LEVEL = 20;
+/** Time away each Inn level adds (2026-12-02; was 6 minutes): about 8 hours, a night, by the Mithril age. */
+export const INN_OFFLINE_S = 20 * 60;
+// The Inn's materials follow the ages its Construction gate (4 a level) lines up with: nails from level 2 (slot 2 needs
+// level 3 in the Iron age), hinges from 4, gears from 7 (Titanium), bearings 10, springs 12, plates 15, sigils 17.
+const INN_MASONRY: Rung[] = [[1, 'stone', 25], [7, 'cutStone', 8], [13, 'firebricks', 8]];
+const INN_TIMBER: Rung[] = [[1, 'planks', 25], [4, 'hardPlanks', 15], [10, 'exoticPlanks', 15], [13, 'yewPlanks', 15], [17, 'ironwoodPlanks', 15]];
+const INN_PART: Rung[] = [[2, 'nails', 8], [4, 'hinges', 6], [7, 'gears', 6], [10, 'bearings', 6], [12, 'springs', 6], [15, 'plates', 6], [17, 'sigils', 4]];
 export function innCost(n: number): { items: Cost; crowns: number; construction: number } {
-  const g = (b: number) => Math.ceil(b * 1.15 ** n);
-  const items: Cost = { planks: g(25), stone: g(25) };
-  if (n >= 2) items.nails = g(10);
-  if (n >= 3) { items.hardPlanks = g(6); items.hinges = g(4); }
-  if (n >= 6) { items.firebricks = g(3); items.gears = g(2); }
-  return { items, crowns: n === 0 ? 0 : g(40), construction: 1 + 4 * n };
+  // Crowns grow 30% a level (about 2,000 at level 10, 17,000 at 19), so later levels are a real spend.
+  return { items: gradeCost(n + 1, [INN_MASONRY, INN_TIMBER, INN_PART]), crowns: n === 0 ? 0 : Math.round(150 * 1.3 ** n), construction: 1 + 4 * n };
 }
 
 /** Camps: one Workbench per skill, +1.5% action speed per level, level capped at your Construction level. */
@@ -759,21 +770,28 @@ export const levelKey = (id: BuildingId): BuildingId => (id === 'firepit' ? 'kit
 /** The most a building's level goes (2026-12-02): +60% for its own work at 1.5% a level. */
 export const BUILDING_MAX_LEVEL = 40;
 // Every grade fits in the 40 levels: masonry about every 13, timber every 8, a metal every 5.
-const LEVEL_MASONRY: [number, ItemId, number][] = [[1, 'stone', 10], [14, 'cutStone', 6], [27, 'firebricks', 6]];
-const LEVEL_TIMBER: [number, ItemId, number][] = [[1, 'planks', 10], [9, 'hardPlanks', 8], [17, 'exoticPlanks', 8], [25, 'yewPlanks', 8], [33, 'ironwoodPlanks', 8]];
-const LEVEL_PART: [number, ItemId, number][] = [[1, 'rivets', 3], [6, 'nails', 3], [11, 'hinges', 3], [16, 'gears', 3], [21, 'bearings', 3], [26, 'springs', 3], [31, 'plates', 3], [36, 'sigils', 2]];
+const LEVEL_MASONRY: Rung[] = [[1, 'stone', 10], [14, 'cutStone', 6], [27, 'firebricks', 6]];
+const LEVEL_TIMBER: Rung[] = [[1, 'planks', 10], [9, 'hardPlanks', 8], [17, 'exoticPlanks', 8], [25, 'yewPlanks', 8], [33, 'ironwoodPlanks', 8]];
+const LEVEL_PART: Rung[] = [[1, 'rivets', 3], [6, 'nails', 3], [11, 'hinges', 3], [16, 'gears', 3], [21, 'bearings', 3], [26, 'springs', 3], [31, 'plates', 3], [36, 'sigils', 2]];
 /** Levels up to here (about +20%) stay quick; past it every level costs 9% more on top, so the later metals' bands
  *  are real work. Everything is 1.5x the ladder's base counts. */
 export const BUILDING_EASY_UNTIL = 13;
-export function buildingLevelCost(n: number): Cost {
-  const L = n + 1;
-  const ramp = 1.5 * 1.09 ** Math.max(0, L - BUILDING_EASY_UNTIL);
+/**
+ * A material ladder (2026-12-02): for level L, each ladder's current grade (the last rung at or below L), its count
+ * growing 10% a level since that grade started, times `mult`. Building levels, Storehouse levels and the Inn use it.
+ */
+export type Rung = [from: number, item: ItemId, base: number];
+export function gradeCost(L: number, ladders: Rung[][], mult = 1): Cost {
   const c: Cost = {};
-  for (const ladder of [LEVEL_MASONRY, LEVEL_TIMBER, LEVEL_PART]) {
+  for (const ladder of ladders) {
     const step = [...ladder].reverse().find(([from]) => L >= from);
-    if (step) c[step[1]] = Math.ceil(step[2] * 1.1 ** (L - step[0]) * ramp);
+    if (step) c[step[1]] = Math.ceil(step[2] * 1.1 ** (L - step[0]) * mult);
   }
   return c;
+}
+export function buildingLevelCost(n: number): Cost {
+  const L = n + 1;
+  return gradeCost(L, [LEVEL_MASONRY, LEVEL_TIMBER, LEVEL_PART], 1.5 * 1.09 ** Math.max(0, L - BUILDING_EASY_UNTIL));
 }
 export function workbenchCost(n: number): Cost {
   const g = (b: number) => Math.ceil(b * 1.15 ** n);
@@ -921,13 +939,25 @@ export const buffTier = (t: number) => BUFF_TIERS[Math.min(t, BUFF_TIERS.length 
 export const buffTierLevel = (id: BuffId, tier: number): number => BUFFS.find((b) => b.id === id)!.tiers[Math.min(tier, 3)];
 
 /** Storehouse levels per pool. Review #3: materials only, no crowns. */
+/**
+ * A Storehouse level's cost (2026-12-02): a material ladder like building levels, plus a little of something each
+ * store needs. Ore stores lean on masonry, the others on timber. Easy to level 10, then 5% more a level on top. The space each level adds (9%) is unchanged.
+ */
 export function storehouseCost(pool: PoolId, n: number): Cost {
-  const g = (b: number) => Math.ceil(b * 1.15 ** n);
-  const c: Cost = pool === 'ore' ? { stone: g(20), planks: g(8) } : { planks: g(15), stone: g(10) };
-  if (n >= 5) c.rivets = g(2);
-  if (n >= 10) c.nails = g(1);
-  if (n >= 15) c.hinges = g(1);
-  if (n >= 20) c.gears = g(1);
+  const L = n + 1;
+  const m = pool === 'ore' ? 20 : 10, t = pool === 'ore' ? 8 : 15;
+  const masonry: Rung[] = [[1, 'stone', m], [14, 'cutStone', m * 0.4], [26, 'firebricks', m * 0.4]];
+  const timber: Rung[] = [[1, 'planks', t], [11, 'hardPlanks', t * 0.8], [19, 'exoticPlanks', t * 0.8], [27, 'yewPlanks', t * 0.8], [35, 'ironwoodPlanks', t * 0.8]];
+  const part: Rung[] = [[5, 'rivets', 2], [9, 'nails', 2], [14, 'hinges', 2], [19, 'gears', 2], [23, 'bearings', 2], [27, 'springs', 2], [31, 'plates', 2], [35, 'sigils', 2]];
+  // Something of its own for each store (2026-12-02), in small amounts: leather straps for the ore crates, cord (then
+  // rope) to lash the lumber racks, charcoal for the pitch that seals the fish barrels, bricks for the crop bins' floors.
+  const extra: Record<PoolId, Rung[]> = {
+    ore: [[8, 'leather', 3]], timber: [[4, 'cord', 3], [22, 'rope', 3]], fish: [[3, 'charcoal', 3]], farm: [[4, 'bricks', 3]],
+  };
+  const c = gradeCost(L, [masonry, timber, part], 1.05 ** Math.max(0, L - 10));
+  // The extra stays small: it grows 6% a level, without the later ramp.
+  const step = [...extra[pool]].reverse().find(([from]) => L >= from);
+  if (step) c[step[1]] = Math.ceil(step[2] * 1.06 ** (L - step[0]));
   return c;
 }
 

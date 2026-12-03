@@ -199,3 +199,17 @@ describe('Building level costs (2026-12-02)', () => {
     expect(upgradeBuildingLevel(s, 'sawpit')).toMatch(/Maxed/);
   });
 });
+
+describe('Storehouse level costs (2026-12-02)', () => {
+  it('follow a material ladder, with a small extra of each store\'s own', async () => {
+    const { storehouseCost } = await import('../src/core/data');
+    expect(storehouseCost('ore', 0)).toEqual({ stone: 20, planks: 8 });
+    expect(storehouseCost('ore', 7).leather).toBe(3); // ore crates: leather straps from level 8
+    expect(storehouseCost('timber', 3).cord).toBe(3); // lumber racks: cord from level 4...
+    expect(storehouseCost('timber', 21).rope).toBe(3); // ...then rope from 22
+    expect(storehouseCost('fish', 2).charcoal).toBe(3); // fish barrels: charcoal for pitch
+    expect(storehouseCost('farm', 3).bricks).toBe(3); // crop bins: bricks
+    expect(Object.keys(storehouseCost('ore', 29))).toEqual(['firebricks', 'yewPlanks', 'springs', 'leather']);
+    expect(storehouseCost('ore', 39).leather!).toBeLessThanOrEqual(25); // the extra stays small
+  });
+});
