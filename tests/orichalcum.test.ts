@@ -20,7 +20,8 @@ function atEmberfall() {
   s.trials.push('bronze', 'iron', 'steel', 'titanium', 'cobalt', 'mithril', 'adamantine');
   s.projects.push('smithy', 'blastFurnace', 'bridge', 'ferry', 'highPass', 'ashRoad', 'gorgeBridge', 'oldWay');
   s.discovered = ALL_DISCOVERIES.filter((d) => !['orichalcumOre', 'shark', 'enemy:9'].includes(d));
-  s.buildings = { ...s.buildings, furnace: true, anvil: true, sawpit: true, bench: true, plot: true, dock: true, firepit: true, kitchen: true, yard: true, still: true };
+  s.buildings = { ...s.buildings, furnace: true, anvil: true, sawpit: true, bench: true, plot: true, dock: true, firepit: true, kitchen: true, still: true };
+  s.projects = [...s.projects, 'yard'] as typeof s.projects; // town projects since 2026-12-02
   for (const k of ['mining', 'smithing', 'fishing', 'cooking', 'farming', 'construction', 'crafting', 'attack', 'defence', 'woodcutting', 'herblore'] as const) s.xp[k] = xpForLevel(82);
   s.tools.pickaxe = { tier: 7, plus: 0 };
   s.tools.axe = { tier: 7, plus: 0 };

@@ -3,16 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { newGame } from '../src/core/state';
 import { speedFor, speedParts } from '../src/core/engine';
 
-it('the workbench and research add together, and the parts explain the total', () => {
+it("a building's level and other bonuses add together, and the parts explain the total", () => {
   const s = newGame(0);
-  s.workbench.mining = 10; // +15%
-  s.research = ['whetstones'];
-  const parts = speedParts(s, 'mining');
-  expect(parts.find((p) => p.label.startsWith('Workbench'))?.value).toBeCloseTo(0.15, 6);
+  s.buildings.furnace = true;
+  s.buildingLevels = { furnace: 10 }; // +15% at the Furnace (building levels, 2026-12-02)
+  s.legacy.challengesDone = ['peaceful']; // A Quiet Life's reward: Smithing +3%, so there are two parts to add
+  const parts = speedParts(s, 'smithing', undefined, 'furnace');
+  expect(parts.find((p) => p.label.startsWith('Furnace level 10'))?.value).toBeCloseTo(0.15, 6);
+  expect(speedParts(s, 'smithing', undefined, 'anvil').some((p) => p.label.startsWith('Furnace'))).toBe(false); // the Anvil has its own
   const sum = parts.reduce((a, p) => a + p.value, 0);
-  expect(speedFor(s, 'mining')).toBeCloseTo(1 + sum, 6); // no Legacy held: town and earned only, added up
+  expect(speedFor(s, 'smithing', undefined, 'furnace')).toBeCloseTo(1 + sum, 6); // no Legacy held: added up
   s.legacy.held = 25; // +16% Legacy, on top
-  expect(speedFor(s, 'mining')).toBeCloseTo((1 + sum) * (1 + 0.032 * 5), 6);
+  expect(speedFor(s, 'smithing', undefined, 'furnace')).toBeCloseTo((1 + sum) * (1 + 0.032 * 5), 6);
 });
 
 describe('Anvil work is faster (2026-12-02)', () => {

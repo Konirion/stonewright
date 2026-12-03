@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UNDER_TIER_PENALTY, upgradeWorkbench, recipeById, recipeLock, toolCraftLock, build, craftTool, gatherTime, have, level, nodeById, nodeLock, setJob, tick, upgradeStorehouse } from '../src/core/engine';
+import { UNDER_TIER_PENALTY, upgradeBuildingLevel, recipeTime, recipeById, recipeLock, toolCraftLock, build, craftTool, gatherTime, have, level, nodeById, nodeLock, setJob, tick, upgradeStorehouse } from '../src/core/engine';
 import { newGame as freshGame } from '../src/core/state';
 import { buildProject, catchUp } from '../src/core/town';
 import { ALL_DISCOVERIES } from '../src/core/explore';
@@ -39,13 +39,27 @@ describe('Bronze age bootstrap', () => {
     expect(recipeById('gear-iron-weapon').inputs).toEqual({ ironBar: 10, bronzeBar: 2.5 });
   });
 
-  it('workbenches speed actions and are capped by Construction level', () => {
+  it('building levels speed the work done there and are capped by Construction level (2026-12-02)', () => {
     const s = newGame(0);
-    s.bank = { planks: 500, stone: 500 };
-    const before = gatherTime(s, nodeById('stone'));
-    expect(upgradeWorkbench(s, 'mining')).toBeNull(); // Construction 1 allows level 1
-    expect(gatherTime(s, nodeById('stone'))).toBeCloseTo(before / 1.015, 6);
-    expect(upgradeWorkbench(s, 'mining')).toMatch(/Construction 2/);
+    s.bank = { planks: 500, stone: 500, rivets: 50 };
+    s.buildings.sawpit = true;
+    const saw = recipeById('saw-softwood');
+    const before = recipeTime(s, saw);
+    expect(upgradeBuildingLevel(s, 'sawpit')).toBeNull(); // Construction 1 allows level 1
+    expect(recipeTime(s, saw)).toBeCloseTo(before / 1.015, 6);
+    expect(upgradeBuildingLevel(s, 'sawpit')).toMatch(/Construction 2/);
+    expect(upgradeBuildingLevel(s, 'anvil')).toMatch(/Not built/);
+  });
+
+  it('old saves turn workbench levels into building levels and tool +levels', async () => {
+    const { deserialize, serialize } = await import('../src/core/state');
+    const old = newGame(0) as unknown as Record<string, unknown>;
+    old.workbench = { ...(old.workbench as object), smithing: 6, cooking: 2, mining: 10 };
+    (old.tools as Record<string, { tier: number; plus: number }>).pickaxe = { tier: 2, plus: 3 };
+    delete old.buildingLevels;
+    const s = deserialize(serialize(old as never))!;
+    expect(s.buildingLevels).toMatchObject({ furnace: 6, anvil: 6, kitchen: 2 });
+    expect(s.tools.pickaxe.plus).toBe(3 + Math.round(0.55 * 10));
   });
 
   it('the kiln burns 5 logs into 5 charcoal per action and stops when logs run out', () => {
@@ -164,5 +178,24 @@ describe('The 2-second action floor', () => {
     const actions = Math.floor(600 / MIN_ACTION_S);
     expect(y100).toBeGreaterThan(y);
     expect(got).toBeCloseTo(actions * floorMult(gatherTime(s, n)) * y100, 3); // same items as 600 / raw actions
+  });
+});
+
+describe('Building level costs (2026-12-02)', () => {
+  it('swap materials up a grade at set levels, with the count dropping back down, and stop at 40', async () => {
+    const { buildingLevelCost, BUILDING_MAX_LEVEL } = await import('../src/core/data');
+    expect(BUILDING_MAX_LEVEL).toBe(40);
+    expect(buildingLevelCost(0)).toEqual({ stone: 15, planks: 15, rivets: 5 }); // 1.5x the ladder's base
+    const l5 = buildingLevelCost(4), l6 = buildingLevelCost(5);
+    expect(l6.nails).toBe(5); // level 6: rivets give way to nails, back down to the base
+    expect(buildingLevelCost(39).firebricks!).toBeGreaterThan(5 * buildingLevelCost(26).firebricks!); // the ramp past level 13
+    expect(l6.rivets).toBeUndefined();
+    expect(l5.rivets!).toBeGreaterThan(3);
+    expect(Object.keys(buildingLevelCost(39))).toEqual(['firebricks', 'ironwoodPlanks', 'sigils']); // level 40
+    const s = newGame(0);
+    s.buildings.sawpit = true;
+    s.buildingLevels = { sawpit: 40 };
+    s.xp.construction = 1e9;
+    expect(upgradeBuildingLevel(s, 'sawpit')).toMatch(/Maxed/);
   });
 });

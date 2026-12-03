@@ -18,7 +18,8 @@ function atTheSeam() {
   s.trials.push(...METALS.map((m) => m.id));
   s.projects.push('smithy', 'blastFurnace', 'bridge', 'ferry', 'highPass', 'ashRoad', 'gorgeBridge', 'oldWay', 'oldForge', 'trophyHall');
   s.discovered = [...ALL_DISCOVERIES];
-  s.buildings = { ...s.buildings, furnace: true, anvil: true, sawpit: true, bench: true, plot: true, dock: true, firepit: true, kitchen: true, yard: true, still: true };
+  s.buildings = { ...s.buildings, furnace: true, anvil: true, sawpit: true, bench: true, plot: true, dock: true, firepit: true, kitchen: true, still: true };
+  s.projects = [...s.projects, 'yard'] as typeof s.projects; // town projects since 2026-12-02
   for (const k of ['mining', 'smithing', 'fishing', 'cooking', 'farming', 'construction', 'crafting', 'attack', 'defence', 'woodcutting', 'herblore'] as const) s.xp[k] = xpForLevel(99);
   s.tools.pickaxe = { tier: 8, plus: 0 };
   s.crowns = 1e7;

@@ -1,3 +1,4 @@
+import { buildProject } from '../src/core/town';
 import { describe, expect, it } from 'vitest';
 import {
   build, buildingLock, craftPack, craftRing, gatherTime, gatherYield, have, hirelingCarry, hirelingRate, level, nodeById,
@@ -72,7 +73,7 @@ describe('Workshop', () => {
   it('Mentors add rate, Harnesses carry; each track has its own materials, growing 1.2x a level', () => {
     const s = crafter();
     expect(upgradeWorkshop(s, 'mentors')).toMatch(/Workshop/);
-    expect(build(s, 'workshop')).toBeNull();
+    expect(buildProject(s, 'workshop')).toBeNull(); // a town project since 2026-12-02
     s.bank.bricks = 1000; s.bank.silverJewelry = 100; // Mentors are paid in bricks and jewelry
     const r0 = hirelingRate(s);
     for (let i = 0; i < 4; i++) expect(upgradeWorkshop(s, 'mentors')).toBeNull();

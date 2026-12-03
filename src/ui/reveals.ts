@@ -43,7 +43,6 @@ export function liveKeys(): [string, string][] {
   for (const n of NODES) if (!nodeLock(state, n)) out.push([`node:${n.id}`, skillView(n.skill)]);
   for (const r of RECIPES) if (skillOpen(r.skill) && !recipeLock(state, r)) out.push([`recipe:${r.id}`, skillView(r.skill)]);
   for (const b of campBuildings()) out.push([`bld:${b.id}`, 'build:build']);
-  for (const k of campBenches()) out.push([`bench:${k}`, 'build:benches']);
   for (const [p] of campPools()) out.push([`store:${p}`, 'build:storage']);
   if (campCart()) out.push(['cart', 'build:tools']);
   if (state.board.unlocked) for (const p of townProjects()) out.push([`proj:${p.id}`, 'town:projects']);

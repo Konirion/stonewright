@@ -156,7 +156,8 @@ function lateStart(seed: number): GameState {
   s.trials = ['bronze', 'iron', 'steel', 'titanium', 'cobalt'];
   s.projects = ['smithy', 'blastFurnace', 'bridge', 'ferry', 'highPass', 'foreman', 'trophyHall', 'marketHall', 'bunkhouse', 'bunkhouse2'];
   s.discovered = ALL_DISCOVERIES.filter((d) => NODES.find((n) => n.id === d) ? NODES.find((n) => n.id === d)!.rung <= 5 : !/^enemy:[6-9]/.test(d) && !['mithrilOre', 'yew', 'lakeChar', 'adamantineOre', 'crayfish', 'ironwood', 'orichalcumOre', 'shark'].includes(d));
-  s.buildings = { ...s.buildings, furnace: true, anvil: true, sawpit: true, bench: true, plot: true, dock: true, firepit: true, kitchen: true, yard: true, still: true, workshop: true };
+  s.buildings = { ...s.buildings, furnace: true, anvil: true, sawpit: true, bench: true, plot: true, dock: true, firepit: true, kitchen: true, still: true };
+  s.projects = [...s.projects, 'yard', 'workshop'] as typeof s.projects; // town projects since 2026-12-02
   const lv: Partial<Record<keyof GameState['xp'], number>> = { mining: 50, smithing: 46, woodcutting: 46, construction: 31, fishing: 42, cooking: 42, crafting: 32, farming: 38, herblore: 20, attack: 35, defence: 35 };
   for (const [k, v] of Object.entries(lv)) s.xp[k as keyof GameState['xp']] = xpForLevel(v!);
   s.agility = xpForLevel(45); s.leadership = xpForLevel(50); s.strength = xpForLevel(35);

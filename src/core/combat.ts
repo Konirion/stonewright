@@ -65,10 +65,10 @@ const FIRST_FIND: Partial<Record<ItemId, string>> = {
 
 /** HP back per second while you're not fighting: 1 every 6 s, twice as fast with the Training Yard's cots. */
 export const REST_HP_PER_S = 1 / 6;
-export const restRate = (s: GameState): number => REST_HP_PER_S * (s.buildings.yard ? 2 : 1);
+export const restRate = (s: GameState): number => REST_HP_PER_S * (s.projects.includes('yard') ? 2 : 1);
 /** Combat opens with your first weapon (the barebones start), or the Training Yard. */
 export const canFight = (s: GameState): boolean =>
-  !!s.buildings.yard || !!s.equip.Weapon || METALS.some((m) => s.made.includes(`${m.id}Weapon` as ItemId) || (s.bank[`${m.id}Weapon` as ItemId] ?? 0) >= 1);
+  s.projects.includes('yard') || !!s.equip.Weapon || METALS.some((m) => s.made.includes(`${m.id}Weapon` as ItemId) || (s.bank[`${m.id}Weapon` as ItemId] ?? 0) >= 1);
 
 export const enemyByArea = (area: number): EnemyDef => ENEMIES.find((e) => e.area === area)!;
 /** The area's boss: the same beast, much bigger. */
@@ -225,8 +225,8 @@ export function fightLock(s: GameState, area: number): string | null {
   if (challengeOn(s, 'peaceful')) return 'No fighting on a Quiet Life run';
   const e = enemyByArea(area);
   // Early combat: once you've forged a weapon, the quarry and the hills (areas 1 and 2) are open. The Training Yard opens the rest.
-  if (!s.buildings.yard && area > 2) return 'Needs the Training Yard';
-  if (!s.buildings.yard && !canFight(s)) return 'Forge a weapon first';
+  if (!s.projects.includes('yard') && area > 2) return 'Needs the training yard';
+  if (!s.projects.includes('yard') && !canFight(s)) return 'Forge a weapon first';
   if (!s.discovered.includes(`enemy:${area}`)) return `Not found yet: explore ${areaTo(area)}`;
   if (e.project && !s.projects.includes(e.project)) return `Needs ${projectRef(PROJECTS.find((p) => p.id === e.project)!)}`;
   if (!s.equip.Weapon) return 'Wield a weapon first';

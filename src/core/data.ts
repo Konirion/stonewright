@@ -433,7 +433,7 @@ export const TOOL_BARS = 4; // a new pickaxe or axe costs 4 bars at every tier
 
 export type Cost = Partial<Record<ItemId, number>>;
 
-export type BuildingId = 'furnace' | 'anvil' | 'sawpit' | 'plot' | 'dock' | 'firepit' | 'kitchen' | 'bench' | 'workshop' | 'still' | 'sanctum' | 'yard' | 'masons';
+export type BuildingId = 'furnace' | 'anvil' | 'sawpit' | 'plot' | 'dock' | 'firepit' | 'kitchen' | 'bench' | 'still' | 'sanctum' | 'masons';
 export interface BuildingDef {
   id: BuildingId; name: string; desc: string; cost: Cost; requires?: BuildingId;
   /** Skill levels needed to build it (Skills and unlocks). */
@@ -457,11 +457,9 @@ export const BUILDINGS: BuildingDef[] = [
   // Titanium age: the Sanctum (firebricks, titanium gears, a Hauler's Ring and a cut sapphire). Opens Magic.
   { id: 'sanctum', name: 'Sanctum', desc: "Opens Magic: enchant rings, tools and packs with surplus raw materials. Uses up a Hauler's Ring.", cost: { firebricks: 30, gears: 20, cutSapphire: 1 }, skills: { crafting: 30, construction: 20 } },
   // Titanium age (Skills and unlocks): the Training Yard (titanium bars, firebricks, Cooking 10, a weapon). Opens combat.
-  { id: 'yard', name: 'Training Yard', desc: 'Opens the deeper hunting grounds (area 3 on), and its cots halve the time you need to rest between fights.', cost: { titaniumBar: 6, firebricks: 20, hardPlanks: 30 }, skills: { cooking: 5 }, requires: 'kitchen' },
   // Mason's yard (2026-12-01): cuts quarry stone into blocks, the stone for the area builds and the later projects.
   { id: 'masons', name: "Mason's yard", desc: 'Cut quarry stone into square blocks. Slow work, but the blocks keep, and the later builds need them.', cost: { stone: 60, planks: 30, bronzeBar: 4 }, skills: { construction: 12 }, requires: 'sawpit' },
   // Workshop: global hireling upgrades (Tool Racks, Harnesses, Mentors).
-  { id: 'workshop', name: 'Workshop', desc: 'Upgrades for every hireling: Tool Racks (speed), Harnesses (carry), Mentors (rate).', cost: { hardPlanks: 40, hinges: 20, bricks: 40 }, skills: { construction: 15 } },
 ];
 
 /**
@@ -648,13 +646,17 @@ export const SELLABLE: ItemId[] = [
 ];
 
 /** Town projects: one-time builds paid in crowns and materials (Town: town projects). */
-export type ProjectId = 'masterwork' | 'foreman' | 'trophyHall' | 'marketHall' | 'smithy' | 'blastFurnace' | 'bridge' | 'bunkhouse' | 'bunkhouse2' | 'ferry' | 'highPass' | 'ashRoad' | 'gorgeBridge' | 'bunkhouse3' | 'oldWay' | 'oldForge'
+export type ProjectId = 'masterwork' | 'foreman' | 'yard' | 'workshop' | 'trophyHall' | 'marketHall' | 'smithy' | 'blastFurnace' | 'bridge' | 'bunkhouse' | 'bunkhouse2' | 'ferry' | 'highPass' | 'ashRoad' | 'gorgeBridge' | 'bunkhouse3' | 'oldWay' | 'oldForge'
   | 'quarrySteps' | 'hillTrack' | 'coalChute' | 'cliffHoist' | 'slipway' | 'lakeJetty' | 'ventCovers' | 'ropeWalks' | 'harbourCrane' | 'shaftProps';
 export interface ProjectDef { id: ProjectId; name: string; desc: string; crowns: number; items: Cost; construction: number; /** Another project that must come first. */ requires?: ProjectId; /** A tier trial that must be done first. */ trial?: MetalDef['id']; /** Something you must find by exploring first. */ discovery?: string; /** Leadership needed. */ leadership?: number; /** An age gate: building it finishes that metal's quest and opens the next age (design doc: Tiers, Age projects). */ gate?: MetalDef['id'] | 'lastSeam'; /** Smithing needed. */ smithing?: number; /** Outside the valley, an age project appears only once this area's outpost is built (2026-11-29). */ outpost?: number;
   /** An area build (2026-12-01): gathering in this area is AREA_BUILD_SPEED faster and trips there AREA_BUILD_TRIP shorter. */ area?: number }
 export const PROJECTS: ProjectDef[] = [
   // Hirelings: with a foreman, a hireling told to make something gathers and makes everything it needs.
   { id: 'foreman', name: "The foreman's office", desc: 'A foreman plans the work. A hireling told to make something now gathers and makes everything it needs, up to the stock you set.', crowns: 600, items: { planks: 60, bricks: 40, rivets: 40 }, construction: 5, leadership: 10 },
+  // Town projects since 2026-12-02 (they were Camp buildings): same costs. The Training Yard still needs the Kitchen,
+  // Cooking 5 and a weapon to train with (town.ts projectLock); the Workshop's upgrades are on the Crew tab.
+  { id: 'yard', name: 'Training yard', desc: 'Opens the deeper hunting grounds (area 3 on), and its cots halve the time you need to rest between fights.', crowns: 0, items: { titaniumBar: 6, firebricks: 20, hardPlanks: 30 }, construction: 1 },
+  { id: 'workshop', name: 'Workshop', desc: 'Upgrades for every hireling, on the Crew tab: Tool Racks (speed), Harnesses (carry), Mentors (rate).', crowns: 0, items: { hardPlanks: 40, hinges: 20, bricks: 40 }, construction: 15 },
   { id: 'trophyHall', name: 'Trophy hall', desc: 'Display each full gear set you forge.', crowns: 1000, items: { planks: 40, stone: 80, bricks: 20 }, construction: 5 },
   { id: 'marketHall', name: 'Market hall', desc: 'Every morning one extra commission is posted as a rush order: 1.5× reward, gone at evening.', crowns: 1500, items: { planks: 60, stone: 100, nails: 30, bricks: 40 }, construction: 10 },
   // Age projects: each age opens with a big build from the current metal's bars and part (design doc: Tiers, Age projects).
@@ -737,6 +739,42 @@ export const WORKBENCH_NAMES: Record<WorkbenchSkill, string> = {
   mining: 'Mining camp', woodcutting: 'Logging camp', smithing: 'Smithy', construction: "Carpenter's shed", farming: 'Tool shed',
   fishing: 'Fishing hut', cooking: 'Larder', crafting: "Jeweller's bench", herblore: 'Drying racks', magic: 'Ritual circle',
 };
+/**
+ * Building levels (2026-12-02; they replaced the per-skill workbenches): each level makes the work done at that
+ * building 1.5% faster (formulas.ts workbenchSpeed), up to your Construction level. The Firepit and the Kitchen share
+ * one cooking level. Mining and woodcutting happen out in the field, so their speed comes from tool +levels instead.
+ */
+export const BUILDING_WORK: Partial<Record<BuildingId, string>> = {
+  furnace: 'Smelting', anvil: 'Forging', sawpit: 'Sawing', masons: 'Cutting stone', firepit: 'Cooking', kitchen: 'Cooking',
+  bench: 'Crafting', still: 'Brewing', plot: 'Farm work', dock: 'Fishing', sanctum: 'Enchanting',
+};
+/** Where a building's level is kept: the Firepit's is the Kitchen's. */
+export const levelKey = (id: BuildingId): BuildingId => (id === 'firepit' ? 'kitchen' : id);
+/**
+ * A building level's cost (2026-12-02): one masonry item, one timber and one metal part. At set levels each one swaps
+ * up a grade (stone to cut stone to firebricks, softwood to hardwood, teak, yew and ironwood planks, rivets to the next
+ * metal's part) and its count drops back down; between swaps it grows 10% a level. Levels stop at 40. So the materials follow the ages,
+ * and no level is a wall of cheap planks. `n` is the current level; this is the cost of level n + 1.
+ */
+/** The most a building's level goes (2026-12-02): +60% for its own work at 1.5% a level. */
+export const BUILDING_MAX_LEVEL = 40;
+// Every grade fits in the 40 levels: masonry about every 13, timber every 8, a metal every 5.
+const LEVEL_MASONRY: [number, ItemId, number][] = [[1, 'stone', 10], [14, 'cutStone', 6], [27, 'firebricks', 6]];
+const LEVEL_TIMBER: [number, ItemId, number][] = [[1, 'planks', 10], [9, 'hardPlanks', 8], [17, 'exoticPlanks', 8], [25, 'yewPlanks', 8], [33, 'ironwoodPlanks', 8]];
+const LEVEL_PART: [number, ItemId, number][] = [[1, 'rivets', 3], [6, 'nails', 3], [11, 'hinges', 3], [16, 'gears', 3], [21, 'bearings', 3], [26, 'springs', 3], [31, 'plates', 3], [36, 'sigils', 2]];
+/** Levels up to here (about +20%) stay quick; past it every level costs 9% more on top, so the later metals' bands
+ *  are real work. Everything is 1.5x the ladder's base counts. */
+export const BUILDING_EASY_UNTIL = 13;
+export function buildingLevelCost(n: number): Cost {
+  const L = n + 1;
+  const ramp = 1.5 * 1.09 ** Math.max(0, L - BUILDING_EASY_UNTIL);
+  const c: Cost = {};
+  for (const ladder of [LEVEL_MASONRY, LEVEL_TIMBER, LEVEL_PART]) {
+    const step = [...ladder].reverse().find(([from]) => L >= from);
+    if (step) c[step[1]] = Math.ceil(step[2] * 1.1 ** (L - step[0]) * ramp);
+  }
+  return c;
+}
 export function workbenchCost(n: number): Cost {
   const g = (b: number) => Math.ceil(b * 1.15 ** n);
   const c: Cost = { planks: g(10), stone: g(10) };

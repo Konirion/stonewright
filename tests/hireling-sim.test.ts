@@ -254,7 +254,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
     mark('Slot 4 gates (no fee)', slotGates(s, 3).every((g) => g.met));
     mark('Hired #4', s.hirelings.length >= 4);
     mark('Leadership 50', leadershipLevel(s) >= 50);
-    mark('Training Yard', !!s.buildings.yard);
+    mark('Training Yard', s.projects.includes('yard'));
     mark('Attack 10', level(s, 'attack') >= 10);
     mark('Attack 20', level(s, 'attack') >= 20);
     mark('Defence 20', level(s, 'defence') >= 20);
@@ -460,7 +460,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
         if (!canAfford(s, bedCost(s.beds.length))) craft(s, 'forge-nails', () => have(s, 'nails') >= 60, 600);
         if (buyBed(s) !== null) break;
       }
-      if (!s.buildings.yard) {
+      if (!s.projects.includes('yard')) {
         if (level(s, 'cooking') < 5) {
           tendFarm(s, 900);
           gatherTo(s, 'shrimp', 200, 1800);
@@ -469,9 +469,9 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
         }
         if (have(s, 'hardPlanks') < 30) craft(s, 'saw-hardwood', () => have(s, 'hardPlanks') >= 30, 900);
         if (have(s, 'firebricks') < 20) { gatherTo(s, 'clay', 150); craft(s, 'mix-fireclay', () => have(s, 'fireClay') >= 40, 900); craft(s, 'fire-firebricks', () => have(s, 'firebricks') >= 20, 900); }
-        build(s, 'yard');
+        buildProject(s, 'yard');
       }
-      if (s.buildings.yard) {
+      if (s.projects.includes('yard')) {
         const dishes = () => have(s, 'shrimpHash') + have(s, 'shrimpDumplings');
         tendFarm(s, 900);
         if (dishes() < 60) {
@@ -491,7 +491,8 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
     if (s.hirelings.length >= 2) {
       if (s.trials.includes('steel')) buildProject(s, 'bunkhouse'); // lodging for hireling 3, in the Titanium age
       if (s.projects.includes('bunkhouse') || s.projects.includes('bridge')) buildProject(s, 'marketHall');
-      if (s.projects.includes('bunkhouse') && s.hirelings.length >= 3) {
+      // Trophies once the ferry is up (2026-12-02): slot 3 now opens before it, and trophies would eat the ferry's crowns.
+      if (s.projects.includes('bunkhouse') && s.hirelings.length >= 3 && s.trials.includes('titanium')) {
         buildProject(s, 'trophyHall');
         for (const m of ['bronze', 'iron', 'steel', 'titanium', 'cobalt']) displayTrophy(s, m);
       }
@@ -559,16 +560,19 @@ it('hireling slots unlock at a sensible pace, with crowns binding first', () => 
   expect(SLOTS.map((x) => x.fee).slice(0, 2)).toEqual([400, 1000]);
   // Steel: the River Bridge (the Steel age's project) lands within about two and a half days of play.
   for (const r of results) expect(r.times['Steel trial']).toBeLessThan(65);
-  // Titanium: bridge, trial and the third hireling all arrive within about eight days of play.
+  // Titanium: bridge, trial and the third hireling all arrive within about eight days of play (the third hireling
+  // before the trial since 2026-12-02).
   // (Trader runs are slower here by design: that hireling sells instead of mining.)
   for (const r of results.filter((x) => !x.trader && !x.food)) {
     expect(r.times['River Bridge']).toBeDefined();
     expect(r.times['Titanium trial']).toBeDefined();
     // 135, not 125 (2026-11-30): moving cord to the Bench reshuffled the seeds by about ±10 h with the average
     // unchanged (119 h before, 120 h after), so one seed now lands at 132.
-    expect(r.times['Titanium trial']).toBeLessThan(140); // 140 (2026-12-01): the new secrets' dice reshuffled the seeds again (121, 124 and 138 h)
+    // 150 (2026-12-02): slot 3 now opens after the river bridge, so its fee and wage come before the ferry's crowns
+    // (the ferry lands about 12 h later: 109 to 144 h, was 98 to 127).
+    expect(r.times['Titanium trial']).toBeLessThan(150);
     expect(r.times['Hired #3']).toBeDefined();
-    expect(r.times['Hired #3']).toBeGreaterThanOrEqual(r.times['Titanium trial']); // can land in the same loop
+    expect(r.times['Hired #3']).toBeGreaterThanOrEqual(r.times['River Bridge']); // slot 3 opens after the river bridge (2026-12-02)
   }
   // Food runs feed their hirelings.
   for (const r of results.filter((x) => x.food)) {

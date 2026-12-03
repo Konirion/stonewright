@@ -1,9 +1,9 @@
 // "Where your speed comes from" (2026-12-01): every speed bonus on a skill, shown in its Details sheet, in the three
 // groups the game uses (design doc: Bonuses). Gear multiplies, the town and what you've earned add together, and
 // Legacy multiplies on top. Haste, a potion, shortens every step, trips too.
-import { MAGMA, SkillId, TOOL_TIERS } from '../core/data';
-import { buffEffect, enchantBonus, speedParts, toolRung } from '../core/engine';
-import { tackleMult, toolPower } from '../core/formulas';
+import { BUILDINGS, BUILDING_WORK, type BuildingId, MAGMA, SkillId, TOOL_TIERS } from '../core/data';
+import { buffEffect, buildingLevel, enchantBonus, speedParts, toolRung } from '../core/engine';
+import { tackleMult, toolPower, workbenchSpeed } from '../core/formulas';
 import { diarySmeltMult } from '../core/journal';
 import { legacyBonus, oldSmithsMult } from '../core/legacy';
 import { state } from './store';
@@ -11,6 +11,12 @@ import { state } from './store';
 const pct = (x: number) => `${x >= 0 ? '+' : '−'}${+(Math.abs(x) * 100).toFixed(1)}%`;
 const times = (x: number) => `×${x.toFixed(2)}`;
 const row = (label: string, value: string) => `<div class="sk-row bonus"><span>${label}</span><b>${value}</b></div>`;
+
+/** Which skill each levelled building's work trains. */
+const SKILL_OF_WORK: Partial<Record<BuildingId, SkillId>> = {
+  furnace: 'smithing', anvil: 'smithing', sawpit: 'construction', masons: 'construction', kitchen: 'cooking', bench: 'crafting',
+  still: 'herblore', plot: 'farming', dock: 'fishing', sanctum: 'magic',
+};
 
 export function speedBreakdown(sk: SkillId): string {
   // Gear (gathering only): the tool's tier and +n, and enchanting; fishing has tackle.
@@ -25,6 +31,9 @@ export function speedBreakdown(sk: SkillId): string {
   if (sk === 'fishing' && state.tackle > 0) gear.push(row(`Tackle level ${state.tackle}`, times(tackleMult(state.tackle))));
   const parts = speedParts(state, sk);
   const town = parts.map((p) => row(p.label, pct(p.value)));
+  // Buildings (2026-12-02): each one speeds only the work done there, on top of the rest.
+  const homes = BUILDINGS.filter((b) => BUILDING_WORK[b.id] && state.buildings[b.id] && b.id !== 'firepit' && SKILL_OF_WORK[b.id] === sk);
+  const bld = homes.map((b) => row(`${b.name} level ${buildingLevel(state, b.id)} (${BUILDING_WORK[b.id]!.toLowerCase()})`, pct(workbenchSpeed(buildingLevel(state, b.id)) - 1)));
   const sum = parts.reduce((a, p) => a + p.value, 0);
   const legacy = legacyBonus(state);
   const haste = buffEffect(state, 'haste');
@@ -37,6 +46,7 @@ export function speedBreakdown(sk: SkillId): string {
   }
   return `<h4>Where your speed comes from</h4>
     ${gear.length ? `<div class="meta">Gear (multiplies)</div>${gear.join('')}` : ''}
+    ${bld.length ? `<div class="meta">Buildings (each adds to the work done there)</div>${bld.join('')}` : ''}
     <div class="meta">Town and earned (adds up: ${pct(sum)} in all)</div>${town.join('') || row('Nothing yet', '+0%')}
     ${sk === 'mining' || sk === 'woodcutting' || sk === 'fishing' ? '<div class="meta">An area build adds 10% at the spots in its area.</div>' : ''}
     ${legacy > 0 ? `<div class="meta">Legacy (multiplies)</div>${row('Legacy held', pct(legacy))}` : ''}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { setJob, tick, have, packCount, gatherTime, nodeById, itemCap } from '../src/core/engine';
+import { setJob, tick, have, packCount, gatherTime, gatherYield, nodeById, itemCap } from '../src/core/engine';
 import { DIARIES, QUESTS, checkDiaries, checkQuests, currentQuest, doResearch, rollMorning, season } from '../src/core/journal';
 import { advance } from '../src/core/town';
 import { xpForLevel } from '../src/core/formulas';
@@ -49,9 +49,9 @@ describe('Journal', () => {
     s.bank = { stone: 200 };
     expect(doResearch(s, 'whetstones')).toMatch(/Mining 12/);
     s.xp.mining = xpForLevel(20);
-    const slow = gatherTime(s, nodeById('stone'));
+    const before = gatherYield(s, nodeById('stone'));
     expect(doResearch(s, 'whetstones')).toBeNull();
-    expect(slow / gatherTime(s, nodeById('stone'))).toBeCloseTo(1.03, 6);
+    expect(gatherYield(s, nodeById('stone')) - before).toBeCloseTo(0.05, 6); // research gives yield, not speed (2026-12-02)
     s.bank.planks = 100;
     s.xp.construction = xpForLevel(25);
     s.storehouse.ore = 0;
@@ -111,8 +111,8 @@ it('goblin mail: a far-bank goblin letter leads to 2% of the crowns earned this 
   const { equip, fightJob, maxHp } = await import('../src/core/combat');
   const s = newGame(0);
   s.seed = 99;
-  s.buildings = { yard: true };
-  s.projects = ['bridge'];
+  s.buildings = {};
+  s.projects = ['bridge', 'yard']; // the Training Yard is a town project since 2026-12-02
   s.xp.attack = s.xp.defence = xpForLevel(40);
   s.strength = xpForLevel(40);
   s.packId = 'backpack';

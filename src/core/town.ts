@@ -367,6 +367,11 @@ export function projectLock(s: GameState, id: ProjectId): string | null {
     if (!s.diaries.includes(10)) return 'Needs the Last Seam diary';
     if (level(s, 'crafting') < 90) return 'Needs Crafting 90';
   }
+  if (id === 'yard') { // what the Training Yard needed as a building
+    if (!s.buildings.kitchen) return 'Needs the Kitchen';
+    if (level(s, 'cooking') < 5) return 'Needs Cooking 5';
+    if (!s.equip.Weapon && !METALS.some((m) => have(s, gearItem(m.id, 'Weapon')) >= 1)) return 'Needs a weapon to train with';
+  }
   if (p.smithing && level(s, 'smithing') < p.smithing) return `Needs Smithing ${p.smithing}`;
   if (p.leadership && leadershipLevel(s) < p.leadership) return `Needs Leadership ${p.leadership}`;
   if (level(s, 'construction') < p.construction) return `Needs Construction ${p.construction}`;

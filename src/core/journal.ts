@@ -1,6 +1,6 @@
 // The Journal (design doc: Journal): tier quests, area diaries, research, seasons, town events and secrets. No DOM.
 // Every bonus here is small and additive, and most stay hidden until you've earned the knowledge to see them.
-import { AREA_BUILD_TRIP, ItemId, METALS, MetalDef, NodeDef, ProjectId, SkillId, areaBuild } from './data';
+import { AREA_BUILD_TRIP, type BuildingId, ItemId, METALS, MetalDef, NodeDef, ProjectId, SkillId, areaBuild } from './data';
 import { GameState } from './state';
 import { addXp, canAfford, hint, leadershipLevel, level, log, pay } from './engine';
 import { xpPerAction } from './formulas';
@@ -18,7 +18,19 @@ export function tally(s: GameState, key: string, n = 1): void {
 export const tallied = (s: GameState, ...keys: string[]): number => keys.reduce((a, k) => a + (s.tally[k] ?? 0), 0);
 
 type Progress = (s: GameState) => [number, number];
-export interface Step { label: string; progress: Progress; /** The age project: built last, it finishes the quest. */ gate?: boolean }
+/**
+ * What a step asks for, in a form code can act on (2026-12-02; the full-game bot in tests/fullgame-bot.test.ts reads
+ * it). The game itself only uses `progress`.
+ */
+export type StepNeed =
+  | { kind: 'discover'; id: string }
+  | { kind: 'buildings'; ids: BuildingId[] }
+  | { kind: 'tool'; slot: 'pickaxe' | 'axe'; tier: number }
+  | { kind: 'tally'; keys: string[]; goal: number }
+  | { kind: 'outpost'; area: number }
+  | { kind: 'project'; id: ProjectId }
+  | { kind: 'boss'; area: number };
+export interface Step { label: string; progress: Progress; /** The age project: built last, it finishes the quest. */ gate?: boolean; need?: StepNeed }
 
 // ---------- Quests: each tier's trial is a short story ----------
 
@@ -26,19 +38,19 @@ export interface Step { label: string; progress: Progress; /** The age project: 
 export type QuestKey = MetalDef['id'] | 'lastSeam';
 export interface QuestDef { metal: QuestKey; name: string; intro: string; outro: string; steps: Step[]; crowns: number }
 /** The quest's last step: build its age project (design doc: Tiers, Age projects). */
-const gate = (id: ProjectId, name: string): Step => ({ label: `Build ${name}`, progress: (s) => [s.projects.includes(id) ? 1 : 0, 1], gate: true });
-const made = (label: string, keys: string[], goal: number): Step => ({ label, progress: (s) => [tallied(s, ...keys), goal] });
+const gate = (id: ProjectId, name: string): Step => ({ label: `Build ${name}`, progress: (s) => [s.projects.includes(id) ? 1 : 0, 1], gate: true, need: { kind: 'project', id } });
+const made = (label: string, keys: string[], goal: number): Step => ({ label, progress: (s) => [tallied(s, ...keys), goal], need: { kind: 'tally', keys, goal } });
 /** Outside the valley, each age's quest asks for the area's outpost before its age project appears. */
-const outpost = (area: number, name: string): Step => ({ label: `Build the ${name}`, progress: (s) => [s.outposts?.[area] ? 1 : 0, 1] });
+const outpost = (area: number, name: string): Step => ({ label: `Build the ${name}`, progress: (s) => [s.outposts?.[area] ? 1 : 0, 1], need: { kind: 'outpost', area } });
 
 export const QUESTS: QuestDef[] = [
   { metal: 'bronze', name: 'First Forge', crowns: 30,
     intro: 'The old smith by the quarry says iron needs a hotter fire than your furnace. Build a proper smithy and he will show you how.',
     outro: 'The smith lights the new forge and nods. He tells you there is iron in Greyback Hills.',
     steps: [
-      { label: 'Explore Kettle Hollow for copper and tin', progress: (s) => [s.discovered.includes('bronzeOre') ? 1 : 0, 1] },
-      { label: 'Build a Furnace and an Anvil', progress: (s) => [(s.buildings.furnace ? 1 : 0) + (s.buildings.anvil ? 1 : 0), 2] },
-      { label: 'Forge a Bronze pickaxe', progress: (s) => [Math.min(1, s.tools.pickaxe.tier), 1] },
+      { label: 'Explore Kettle Hollow for copper and tin', progress: (s) => [s.discovered.includes('bronzeOre') ? 1 : 0, 1], need: { kind: 'discover', id: 'bronzeOre' } },
+      { label: 'Build a Furnace and an Anvil', progress: (s) => [(s.buildings.furnace ? 1 : 0) + (s.buildings.anvil ? 1 : 0), 2], need: { kind: 'buildings', ids: ['furnace', 'anvil'] } },
+      { label: 'Forge a Bronze pickaxe', progress: (s) => [Math.min(1, s.tools.pickaxe.tier), 1], need: { kind: 'tool', slot: 'pickaxe', tier: 1 } },
       made('Forge a Bronze weapon', ['bronzeWeapon'], 1),
       gate('smithy', 'the smithy'),
     ] },
@@ -53,19 +65,19 @@ export const QUESTS: QuestDef[] = [
   { metal: 'titanium', name: 'Out to Sea', crowns: 500,
     intro: 'Titanium is in the sea cliffs on the Saltreach. Sailors there talk about an island past the reef with blue rock in its cliffs.',
     outro: 'The ferry makes its first crossing to Bluewater Isle. The blue rock in the cliffs is cobalt.',
-    steps: [made('Mine 100 titanium ore', ['titaniumOre'], 100), { label: 'Forge a Titanium pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 4 ? 1 : 0, 1] }, outpost(4, 'Saltreach outpost'), gate('ferry', 'the island ferry')] },
+    steps: [made('Mine 100 titanium ore', ['titaniumOre'], 100), { label: 'Forge a Titanium pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 4 ? 1 : 0, 1], need: { kind: 'tool', slot: 'pickaxe', tier: 4 } }, outpost(4, 'Saltreach outpost'), gate('ferry', 'the island ferry')] },
   { metal: 'cobalt', name: 'Into the Deep', crowns: 1200,
     intro: 'Every piece of cobalt gear needs a cut gem set into it. Traders on the isle talk about an old track over the mountains above Valley Head.',
     outro: 'The high pass is safe for carts again. It leads up to a lake called Mistmere, but no one from the valley has been yet.',
-    steps: [made('Forge 40 cobalt bearings', ['bearings'], 40), { label: 'Forge a Cobalt pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 5 ? 1 : 0, 1] }, outpost(5, 'Bluewater outpost'), gate('highPass', 'Stabilise the high pass')] },
+    steps: [made('Forge 40 cobalt bearings', ['bearings'], 40), { label: 'Forge a Cobalt pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 5 ? 1 : 0, 1], need: { kind: 'tool', slot: 'pickaxe', tier: 5 } }, outpost(5, 'Bluewater outpost'), gate('highPass', 'Stabilise the high pass')] },
   // The Mithril age (plan: Quest 6). Its project, the ash road, leads to the Adamantine age.
   { metal: 'mithril', name: 'Over the Pass', crowns: 3000,
     intro: 'Traders from over the mountains talk about a lake called Mistmere, with a pale metal in the rocks above it. Every piece of mithril gear needs a cut ruby set into it.',
     outro: 'Past Mistmere the track climbs onto black terraces of old ash. The traders call them the Ashen Steps.',
     steps: [
-      { label: 'Explore Mistmere for mithril', progress: (s) => [s.discovered.includes('mithrilOre') ? 1 : 0, 1] },
+      { label: 'Explore Mistmere for mithril', progress: (s) => [s.discovered.includes('mithrilOre') ? 1 : 0, 1], need: { kind: 'discover', id: 'mithrilOre' } },
       made('Mine 300 mithril ore', ['mithrilOre'], 300),
-      { label: 'Forge a Mithril pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 6 ? 1 : 0, 1] },
+      { label: 'Forge a Mithril pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 6 ? 1 : 0, 1], need: { kind: 'tool', slot: 'pickaxe', tier: 6 } },
       outpost(6, 'Mistmere outpost'),
       gate('ashRoad', 'the ash road'),
     ] },
@@ -74,11 +86,11 @@ export const QUESTS: QuestDef[] = [
     intro: 'Up the ash road the ground is warm and black, and the obsidian holds a hard green metal. Every piece of adamantine gear needs a cut diamond set into it. Past the gorge at the top, the traders say, is an old forest.',
     outro: 'Under the roots of Hollowcrown the old road runs downhill for miles, to a ruined city on a dark sea. The traders call it Emberfall. The old smiths lived there.',
     steps: [
-      { label: 'Explore the Ashen Steps for adamantine', progress: (s) => [s.discovered.includes('adamantineOre') ? 1 : 0, 1] },
+      { label: 'Explore the Ashen Steps for adamantine', progress: (s) => [s.discovered.includes('adamantineOre') ? 1 : 0, 1], need: { kind: 'discover', id: 'adamantineOre' } },
       made('Mine 300 adamantine ore', ['adamantineOre'], 300),
-      { label: 'Forge an Adamantine pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 7 ? 1 : 0, 1] },
+      { label: 'Forge an Adamantine pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 7 ? 1 : 0, 1], need: { kind: 'tool', slot: 'pickaxe', tier: 7 } },
       outpost(7, 'Ashen Steps outpost'),
-      { label: 'Build the gorge bridge', progress: (s) => [s.projects.includes('gorgeBridge') ? 1 : 0, 1] },
+      { label: 'Build the gorge bridge', progress: (s) => [s.projects.includes('gorgeBridge') ? 1 : 0, 1], need: { kind: 'project', id: 'gorgeBridge' } },
       made('Chop 200 ironwood logs in Hollowcrown', ['ironwood'], 200),
       outpost(8, 'Hollowcrown outpost'),
       gate('oldWay', 'Clear the old way'),
@@ -88,9 +100,9 @@ export const QUESTS: QuestDef[] = [
     intro: 'The old smiths of Emberfall worked a metal no one makes any more. What is left of it lies in their ruins, half-melted and full of slag: it takes a great deal of scrap, and a long time in the furnace, to win back one bar.',
     outro: 'The great forge burns again. Somewhere below Emberfall, the miners say, there is a seam the old smiths never reached.',
     steps: [
-      { label: 'Explore Emberfall for orichalcum', progress: (s) => [s.discovered.includes('orichalcumOre') ? 1 : 0, 1] },
+      { label: 'Explore Emberfall for orichalcum', progress: (s) => [s.discovered.includes('orichalcumOre') ? 1 : 0, 1], need: { kind: 'discover', id: 'orichalcumOre' } },
       made('Dig 500 orichalcum scrap', ['orichalcumOre'], 500),
-      { label: 'Forge an Orichalcum pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 8 ? 1 : 0, 1] },
+      { label: 'Forge an Orichalcum pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 8 ? 1 : 0, 1], need: { kind: 'tool', slot: 'pickaxe', tier: 8 } },
       outpost(9, 'Emberfall outpost'),
       gate('oldForge', 'Relight the old forge'),
     ] },
@@ -99,10 +111,10 @@ export const QUESTS: QuestDef[] = [
     intro: 'Behind the relit forge there is a sealed shaft. The old smiths dug their orichalcum from a seam down there, and never finished what they were making with it.',
     outro: 'The Masterwork is finished. People walk up from the valley to look at it. Everything keeps running: there are levels to finish, masteries to earn, and new runs to start.',
     steps: [
-      { label: 'Explore the Last Seam', progress: (s) => [s.discovered.includes('seamOre') ? 1 : 0, 1] },
+      { label: 'Explore the Last Seam', progress: (s) => [s.discovered.includes('seamOre') ? 1 : 0, 1], need: { kind: 'discover', id: 'seamOre' } },
       made('Mine 500 seam ore', ['seamOre'], 500),
       outpost(10, 'Seam Camp'),
-      { label: 'Beat the Heart of the Mountain', progress: (s) => [Math.min(1, s.bosses[10] ?? 0), 1] },
+      { label: 'Beat the Heart of the Mountain', progress: (s) => [Math.min(1, s.bosses[10] ?? 0), 1], need: { kind: 'boss', area: 10 } },
       { ...gate('masterwork', 'the Masterwork'), label: 'Forge the Masterwork' },
     ] },
 ];
@@ -175,17 +187,20 @@ export type ResearchEffect =
   | { kind: 'trips'; amount: number } | { kind: 'burn'; amount: number } | { kind: 'commissions'; amount: number }
   | { kind: 'doses'; amount: number } | { kind: 'hireRate'; amount: number } | { kind: 'accuracy'; amount: number }
   | { kind: 'gems'; amount: number } | { kind: 'storage'; amount: number } | { kind: 'seasons' }
-  | { kind: 'growth'; amount: number } | { kind: 'carry'; amount: number };
+  | { kind: 'growth'; amount: number } | { kind: 'carry'; amount: number }
+  // 2026-12-02: research no longer gives speed (buildings and tools do); these replaced the speed books.
+  | { kind: 'yield'; skills: SkillId[]; amount: number } | { kind: 'fuel'; amount: number } | { kind: 'frenzy'; amount: number }
+  | { kind: 'extra'; skills: SkillId[]; amount: number } | { kind: 'bars'; amount: number };
 export interface ResearchDef { id: string; name: string; desc: string; crowns: number; items: Partial<Record<ItemId, number>>; gate: Step; effect: ResearchEffect }
 const lv = (skill: SkillId, n: number, name: string): Step => ({ label: `${name} ${n}`, progress: (s) => [level(s, skill), n] });
 /** A trophy research's gate: you've had the drop at least once. */
 const found = (item: ItemId, label: string): Step => ({ label, progress: (s) => [s.found.includes(item) ? 1 : 0, 1] });
 export const RESEARCH: ResearchDef[] = [
   { id: 'almanac', name: "The Farmer's Almanac", desc: 'An old farmer\'s almanac. You get a note when each season starts, saying what it changes.', crowns: 150, items: { planks: 20 }, gate: lv('farming', 5, 'Farming'), effect: { kind: 'seasons' } },
-  { id: 'whetstones', name: 'Whetstones', desc: 'Notes on keeping an edge. Mining and woodcutting are 3% faster.', crowns: 300, items: { stone: 80 }, gate: lv('mining', 12, 'Mining'), effect: { kind: 'speed', skills: ['mining', 'woodcutting'], amount: 0.03 } },
-  { id: 'bellows', name: 'Better Bellows', desc: 'Plans for a bigger bellows. Smithing is 3% faster.', crowns: 400, items: { bricks: 20, planks: 20 }, gate: lv('smithing', 15, 'Smithing'), effect: { kind: 'speed', skills: ['smithing'], amount: 0.03 } },
+  { id: 'whetstones', name: 'Whetstones', desc: 'Notes on keeping an edge. Mining and woodcutting give 5% more.', crowns: 300, items: { stone: 80 }, gate: lv('mining', 12, 'Mining'), effect: { kind: 'yield', skills: ['mining', 'woodcutting'], amount: 0.05 } },
+  { id: 'bellows', name: 'Better Bellows', desc: 'Plans for a bigger bellows. Smelting burns 10% less fuel.', crowns: 400, items: { bricks: 20, planks: 20 }, gate: lv('smithing', 15, 'Smithing'), effect: { kind: 'fuel', amount: 0.1 } },
   { id: 'ledgers', name: 'Ledgers', desc: 'A merchant\'s old account books. Commissions pay 3% more.', crowns: 600, items: { planks: 40 }, gate: { label: 'Deliver 25 commissions', progress: (s) => [s.stats.commissions, 25] }, effect: { kind: 'commissions', amount: 0.03 } },
-  { id: 'tideTables', name: 'Tide Tables', desc: 'A fisher\'s tide tables. Fishing is 3% faster.', crowns: 600, items: { cord: 20 }, gate: lv('fishing', 15, 'Fishing'), effect: { kind: 'speed', skills: ['fishing'], amount: 0.03 } },
+  { id: 'tideTables', name: 'Tide Tables', desc: "A fisher's tide tables. Fishing frenzies come 10% more often.", crowns: 600, items: { cord: 20 }, gate: lv('fishing', 15, 'Fishing'), effect: { kind: 'frenzy', amount: 0.1 } },
   { id: 'kitchenNotes', name: 'Kitchen Notes', desc: 'A cook\'s notebook. Dishes burn a little less often.', crowns: 800, items: { bricks: 30 }, gate: lv('cooking', 15, 'Cooking'), effect: { kind: 'burn', amount: 0.02 } },
   { id: 'herbal', name: 'An Herbal', desc: 'A book of herbs and how to brew them. Each brew makes 5% more doses.', crowns: 1000, items: { glimmerleaf: 20 }, gate: lv('herblore', 15, 'Herblore'), effect: { kind: 'doses', amount: 0.05 } },
   { id: 'surveying', name: "Surveyor's Chain", desc: 'A survey of the valley\'s paths. Every trip is 2% shorter.', crowns: 1500, items: { hinges: 20 }, gate: lv('construction', 20, 'Construction'), effect: { kind: 'trips', amount: 0.02 } },
@@ -195,12 +210,12 @@ export const RESEARCH: ResearchDef[] = [
   { id: 'deepCharts', name: 'Deep-Mine Charts', desc: 'An old miner\'s charts of the gem seams. Gems turn up 20% more often.', crowns: 4000, items: { gears: 20 }, gate: lv('mining', 35, 'Mining'), effect: { kind: 'gems', amount: 0.2 } },
   // Trophy research (2026-11-29): each hunting ground's drop, worked into a small permanent upgrade. One each, like any research.
   { id: 'boneBeds', name: 'Bonemeal Beds', desc: 'You dig bonemeal deep into every plot. Crops grow 5% faster.', crowns: 800, items: { bonemeal: 40 }, gate: found('bones', 'Find bones'), effect: { kind: 'growth', amount: 0.05 } },
-  { id: 'aprons', name: 'Leather Aprons', desc: 'Heavy leather aprons for the bench. Crafting is 3% faster.', crowns: 1000, items: { leather: 30 }, gate: found('boarHide', 'Find a boar hide'), effect: { kind: 'speed', skills: ['crafting'], amount: 0.03 } },
+  { id: 'aprons', name: 'Leather Aprons', desc: 'Heavy leather aprons for the bench. Crafting sometimes makes a second one: 1 time in 20.', crowns: 1000, items: { leather: 30 }, gate: found('boarHide', 'Find a boar hide'), effect: { kind: 'extra', skills: ['crafting'], amount: 0.05 } },
   { id: 'fangTinctures', name: 'Fang Tinctures', desc: 'Ground wolf fang, steeped and kept. Each brew makes 5% more doses.', crowns: 1500, items: { wolfFang: 30 }, gate: found('wolfFang', 'Find a wolf fang'), effect: { kind: 'doses', amount: 0.05 } },
   { id: 'warPaint', name: 'Goblin War Paint', desc: 'A goblin recipe, made from their own ears. You hit 2% more often.', crowns: 2500, items: { goblinEar: 40 }, gate: found('goblinEar', 'Find a goblin ear'), effect: { kind: 'accuracy', amount: 0.02 } },
-  { id: 'scaleNets', name: 'Scale-Lined Nets', desc: 'Lurker scales sewn into every net and line. Fishing is 3% faster.', crowns: 4000, items: { lurkerScale: 30 }, gate: found('lurkerScale', 'Find a lurker scale'), effect: { kind: 'speed', skills: ['fishing'], amount: 0.03 } },
+  { id: 'scaleNets', name: 'Scale-Lined Nets', desc: 'Lurker scales sewn into every net and line. Fishing gives 5% more.', crowns: 4000, items: { lurkerScale: 30 }, gate: found('lurkerScale', 'Find a lurker scale'), effect: { kind: 'yield', skills: ['fishing'], amount: 0.05 } },
   { id: 'peltPacks', name: 'Pelt-Lined Packs', desc: 'Fell bear pelt padding for every strap. You carry 3% more.', crowns: 6000, items: { bearPelt: 30 }, gate: found('bearPelt', 'Find a fell bear pelt'), effect: { kind: 'carry', amount: 0.03 } },
-  { id: 'crystalFurnace', name: 'Crystal-Lined Furnace', desc: 'Magma crystals set into the furnace walls for good. Smithing is 3% faster.', crowns: 9000, items: { magmaCrystal: 40 }, gate: found('magmaCrystal', 'Find a magma crystal'), effect: { kind: 'speed', skills: ['smithing'], amount: 0.03 } },
+  { id: 'crystalFurnace', name: 'Crystal-Lined Furnace', desc: 'Magma crystals set into the furnace walls for good. Smelting gives 5% more bars.', crowns: 9000, items: { magmaCrystal: 40 }, gate: found('magmaCrystal', 'Find a magma crystal'), effect: { kind: 'bars', amount: 0.05 } },
   { id: 'seasonedRange', name: 'Seasoned Range', desc: 'The kitchen range, rubbed with troll fat and fired until it is black and smooth. Dishes burn a little less.', crowns: 12000, items: { trollFat: 40 }, gate: found('trollFat', 'Find troll fat'), effect: { kind: 'burn', amount: 0.02 } },
   { id: 'guardianCogs', name: 'Guardian Cogs', desc: 'The old smiths built their guardians to work without rest. Fitted to your crew\'s tools, every hireling gains 1 point of work rate.', crowns: 20000, items: { guardianCore: 30 }, gate: found('guardianCore', 'Find a guardian core'), effect: { kind: 'hireRate', amount: 0.01 } },
 ];
@@ -377,4 +392,4 @@ export const diaryXpMult = (s: GameState): number => (diaryDone(s, 3) ? 1.01 : 1
 export const diaryHireRate = (s: GameState): number => (diaryDone(s, 4) ? 0.01 : 0);
 export const gemMult = (s: GameState, _rung: number, _gem: 'sapphire' | 'ruby'): number => 1 + researchAmount(s, 'gems') + (diaryDone(s, 5) ? 0.1 : 0) + (hasSecret(s, 'ringingStone') ? SECRET_EFFECT.gems : 0);
 export const hirelingAreaMult = (_s: GameState, _rung: number): number => 1;
-export const frenzyMult = (s: GameState, _n: NodeDef): number => (hasSecret(s, 'drownedBell') ? SECRET_EFFECT.frenzy : 1);
+export const frenzyMult = (s: GameState, _n: NodeDef): number => (hasSecret(s, 'drownedBell') ? SECRET_EFFECT.frenzy : 1) * (1 + researchAmount(s, 'frenzy'));

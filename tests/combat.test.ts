@@ -1,5 +1,6 @@
+import { buildProject } from '../src/core/town';
 import { describe, expect, it } from 'vitest';
-import { build, have, packCapacity, recipeById, recipeLock, setJob, tick } from '../src/core/engine';
+import { have, packCapacity, recipeById, recipeLock, setJob, tick } from '../src/core/engine';
 import { combatLevel, equip, fightJob, hitChance, maxHit, maxHp, strengthLevel, theirHitChance, xpPerDamage } from '../src/core/combat';
 import { ENEMIES } from '../src/core/data';
 import { xpForLevel } from '../src/core/formulas';
@@ -12,7 +13,8 @@ const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_
 function fighter(L: number, metal: 'bronze' | 'iron' | 'steel' | 'titanium' = 'bronze'): GameState {
   const s = newGame(0);
   s.seed = 12345; // newGame rolls a random seed; fix it so rolls (drops, bosses) repeat run to run
-  s.buildings = { furnace: true, anvil: true, sawpit: true, kitchen: true, yard: true };
+  s.buildings = { furnace: true, anvil: true, sawpit: true, kitchen: true };
+  s.projects = [...s.projects, 'yard'] as typeof s.projects; // town projects since 2026-12-02
   s.xp.attack = s.xp.defence = xpForLevel(L);
   s.strength = xpForLevel(L);
   s.packId = 'backpack';
@@ -125,9 +127,10 @@ describe('Combat', () => {
     s.buildings = { kitchen: true };
     s.xp.cooking = xpForLevel(10);
     s.bank = { titaniumBar: 6, firebricks: 20, hardPlanks: 30 };
-    expect(build(s, 'yard')).toMatch(/weapon/);
+    expect(buildProject(s, 'yard')).toMatch(/weapon/); // a town project since 2026-12-02
     s.bank.bronzeWeapon = 1;
-    expect(build(s, 'yard')).toBeNull();
+    expect(buildProject(s, 'yard')).toBeNull();
+    expect(s.projects).toContain('yard');
   });
 });
 
@@ -176,7 +179,8 @@ describe('Signature drops', () => {
   it('a wolf fang fortifies five brews (+25% doses); Fury needs goblin ears and burns one every 5 minutes', async () => {
     const { setBuff } = await import('../src/core/engine');
     const s = newGame(0);
-    s.buildings = { still: true, yard: true };
+    s.buildings = { still: true };
+    s.projects = [...s.projects, 'yard'] as typeof s.projects; // town projects since 2026-12-02
     s.xp.herblore = xpForLevel(10);
     s.bank = { glimmerleaf: 10, wolfFang: 1 };
     expect(recipeLock(s, recipeById('brew-glimmerleaf-fang'))).toBe('Not discovered yet');
@@ -243,7 +247,7 @@ describe('Early combat', () => {
     expect(equip(s, 'Weapon', 'bronze')).toBeNull();
     expect(fightLock(s, 1)).toBeNull();
     expect(fightLock(s, 2)).toBeNull();
-    expect(fightLock(s, 3)).toMatch(/Training Yard/);
+    expect(fightLock(s, 3)).toMatch(/training yard/i);
   });
 
   it('between trips you rest at home: 1 HP every 6 s, twice as fast with the Training Yard', async () => {
@@ -261,7 +265,7 @@ describe('Early combat', () => {
     tick(s, (maxHp(s) - s.hp) / REST_HP_PER_S + 1); // just past full, still on the walk out (no fighting yet)
     expect(s.hp).toBe(maxHp(s));
     expect(s.job?.phase).toBe('out');
-    s.buildings.yard = true;
+    s.projects.push('yard');
     expect(restRate(s)).toBeCloseTo(2 * REST_HP_PER_S, 9);
   });
 });

@@ -1,4 +1,5 @@
 // The Crew tab: hireling cards and the job picker.
+import { renderWorkshop } from './tab-camp';
 import { choice } from './choice';
 import { ic, gi } from './icons';
 import { hirelingOutput } from '../core/skillinfo';
@@ -124,8 +125,8 @@ export function renderHirelings(): string {
       + (gates[0].met ? '' : "<li class=\"meta\">More once that's done</li>");
     return `<div class="row"><div><div class="name">Slot ${i + 1}</div><ul class="gates">${list}</ul></div></div>`;
   }).join('');
-  return `<div class="rows"><p class="hint">Hirelings take one job each, use your tools, and are paid each morning.</p>
-    ${applicant}${crew ? `<div class="section-label">Your hirelings</div>${payAll}${crew}` : ''}${slots ? `<div class="section-label">Next hireling</div>${slots}` : ''}</div>`;
+  // No intro line (2026-12-02; the Guide explains hirelings). The Workshop's upgrades for the crew are here.
+  return `<div class="rows">${applicant}${crew ? `<div class="section-label">Your hirelings</div>${payAll}${crew}` : ''}${renderWorkshop()}${slots ? `<div class="section-label">Next hireling</div>${slots}` : ''}</div>`;
 }
 
 /** The heading a hireling job sits under in the Job dropdown. */

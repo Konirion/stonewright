@@ -22,9 +22,9 @@ const TOPICS: [string, string, string[]][] = [
     'Saw logs into planks at the Sawpit. Building things in Camp and Town also trains Construction.',
   ]],
   ['camp', 'Camp', [
-    'Build: new buildings, and a list of what you\'ve built.',
+    'Buildings: new buildings, then your buildings. Upgrading a building makes the work done there a little faster: the Furnace for smelting, the Anvil for forging, and so on.',
+    'The training yard and the Workshop are town projects. The Workshop\'s upgrades for your hirelings are on the Crew tab.',
     'Storage: how much of each raw thing the Storehouse holds.',
-    'Benches: a workbench for each skill makes that skill a little faster. The Workshop helps all your hirelings.',
     'Tools: your pickaxe, axe, fishing tools, packs and carts.',
   ]],
   ['ages', 'Ages and quests', [

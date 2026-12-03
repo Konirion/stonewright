@@ -64,7 +64,7 @@ export function statsHave(s: GameState): string[] {
   for (let i = 1; i <= s.tackle; i++) k.push(`tackle:${i}`);
   for (let i = 1; i <= s.straps; i++) k.push(`straps:${i}`);
   for (const [p, n] of Object.entries(s.storehouse)) for (let i = 1; i <= n; i++) k.push(`store:${id(p)}:${i}`);
-  for (const [w, n] of Object.entries(s.workbench)) for (let i = 1; i <= n; i++) k.push(`bench:${id(w)}:${i}`);
+  for (const [b, n] of Object.entries(s.buildingLevels ?? {})) for (let i = 1; i <= (n ?? 0); i++) k.push(`blvl:${id(b)}:${i}`); // building levels (2026-12-02)
   for (const [w, n] of Object.entries(s.workshop)) for (let i = 1; i <= n; i++) k.push(`workshop:${id(w)}:${i}`);
   for (const r of Object.keys(s.rings)) k.push(`ring:${id(r)}`);
   for (const r of s.research) k.push(`research:${id(r)}`);

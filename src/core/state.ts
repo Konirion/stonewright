@@ -1,5 +1,5 @@
 import { STARTING_DISCOVERIES, migrateDiscoveries } from './explore';
-import { levelFromXp } from './formulas';
+import { TOOL_MAX_PLUS, levelFromXp } from './formulas';
 import { BuffId, BuildingId, EnchantTarget, MetalDef, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId, RECIPES, SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
 import type { ChallengeId } from './challenges';
 
@@ -137,7 +137,10 @@ export interface GameState {
   /** Counts cooking attempts, so burn rolls are reproducible. */
   cookRolls: number;
   storehouse: Record<PoolId, number>;
+  /** Old saves only: the per-skill workbenches, converted to building levels on load (2026-12-02). */
   workbench: Record<WorkbenchSkill, number>;
+  /** Building levels (data.ts BUILDING_WORK), keyed by levelKey. */
+  buildingLevels?: Partial<Record<BuildingId, number>>;
   /** Metals whose age project you've built, opening the next age (kept as "trials" so saves load). */
   trials: string[];
   /** In-game seconds played, including offline catch-up. Drives the calendar. */
@@ -426,6 +429,22 @@ export function deserialize(raw: string): GameState | null {
     if ((data.hirelings ?? []).some((h: any) => h.job?.kind === 'chain') && !out.projects.includes('foreman')) out.projects = [...out.projects, 'foreman'];
     // Saves from before exploration: count everything already reached as found.
     if (!data.discovered) out.discovered = migrateDiscoveries(out, (k) => levelFromXp(out.xp[k as SkillId] ?? 0), NODES);
+    // Saves from before the Training Yard and the Workshop were town projects (2026-12-02): built ones count as built.
+    for (const id of ['yard', 'workshop'] as const) if ((data.buildings as Record<string, boolean> | undefined)?.[id] && !out.projects.includes(id)) out.projects = [...out.projects, id];
+    // Saves from before building levels (2026-12-02): each workbench becomes the level of the building it fits. The
+    // Smithy covers both the Furnace and the Anvil, the Carpenter's shed both the Sawpit and the Masons' yard. The
+    // Mining and Logging camps become tool +levels (about 0.55 a camp level: a +level is worth 2.75%, a camp level 1.5%).
+    if (data.buildingLevels === undefined) {
+      const w = (k: string) => (data.workbench?.[k] as number | undefined) ?? 0;
+      out.buildingLevels = Object.fromEntries(([
+        ['furnace', w('smithing')], ['anvil', w('smithing')], ['sawpit', w('construction')], ['masons', w('construction')],
+        ['kitchen', w('cooking')], ['bench', w('crafting')], ['still', w('herblore')], ['plot', w('farming')], ['dock', w('fishing')], ['sanctum', w('magic')],
+      ] as [string, number][]).filter(([, n]) => n > 0).map(([k, n]) => [k, Math.min(40, n)]));
+      for (const [slot, k] of [['pickaxe', 'mining'], ['axe', 'woodcutting']] as const) {
+        const extra = Math.round(0.55 * w(k));
+        if (extra && out.tools[slot].tier > 0) out.tools[slot] = { ...out.tools[slot], plus: Math.min(TOOL_MAX_PLUS, out.tools[slot].plus + extra) };
+      }
+    }
     // Saves from before the run log (2026-12-01): a later run's clock starts now (the first run's started at 0).
     if (data.runStart === undefined && out.legacy.retirements > 0) out.runStart = out.time;
     return out;

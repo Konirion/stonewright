@@ -1,11 +1,11 @@
 // The Camp tab: buildings, tools and packs, vehicles and the Workshop.
 import { gi } from './icons';
-import { HANDCART, NODES, RECIPES, WORKSHOP_TRACKS, workshopCost, BUILDINGS, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, storehouseCost, workbenchCost, OXCART } from '../core/data';
-import { level, cartLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, workbenchLock, oxcartLock, nextOxHolder, toolRung, carriedPlus } from '../core/engine';
+import { HANDCART, NODES, RECIPES, WORKSHOP_TRACKS, workshopCost, BUILDINGS, BUILDING_WORK, buildingLevelCost, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, TOOL_NAMES, TOOL_TIERS, ToolSlot, storehouseCost, OXCART } from '../core/data';
+import { level, cartLock, buildingLevel, buildingLevelLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, oxcartLock, nextOxHolder, toolRung, carriedPlus } from '../core/engine';
 import { storageCap, tackleMult, toolPower, workbenchSpeed, TACKLE_PER_METAL } from '../core/formulas';
 import { AREAS, areaPlace } from '../core/explore';
 import { btn, costHtml, fmt, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, section, tabGrid } from './helpers';
-import { campBenches, campBuildings, campCart, campPools, hasNew, heldAll, nc, nt } from './reveals';
+import { campBuildings, campCart, campPools, hasNew, heldAll, nc, nt } from './reveals';
 import { state, ui } from './store';
 import { WORKSHOP_STEP } from '../core/engine';
 export function renderTools(): string {
@@ -72,26 +72,33 @@ export function renderTools(): string {
   return `<div class="rows">${section('tools', 'Tools', rows)}${state.buildings.dock ? section('fishtools', 'Fishing tool belt', learnLastHtml(fishTools)) : ''}${packs ? section('packs', 'Packs', learnLastHtml(packs)) : ''}</div>`;
 }
 
+/** A building you haven't built: one line while it's locked (what it is in the tooltip), the full card once you can. */
+export function buildRow(x: (typeof BUILDINGS)[number]): string {
+  const lock = buildingLock(state, x.id);
+  const ok = !lock && canAfford(state, x.cost);
+  if (lock) return `<div class="row slim${nc(`bld:${x.id}`)}" title="${x.desc}"><div><div class="name">${x.name}${nt(`bld:${x.id}`)} <span class="lock">· ${lock}</span></div></div></div>`;
+  return `<div class="row${nc(`bld:${x.id}`)}"><div><div class="name">${x.name}${nt(`bld:${x.id}`)}</div><div class="meta">${x.desc}</div>
+    <div class="cost">${costHtml(x.cost)}</div></div>
+    ${btn(`build:${x.id}`, 'Build', { disabled: !ok, primary: ok })}</div>`;
+}
+
 export function renderConstruction(): string {
-  const unbuilt = campBuildings();
-  const b = unbuilt.map((x) => {
-    const lock = buildingLock(state, x.id);
-    const ok = !lock && canAfford(state, x.cost);
-    // Not buildable yet: one line, what it is in the tooltip (2026-12-01). The full card once you can build it.
-    if (lock) return `<div class="row slim${nc(`bld:${x.id}`)}" title="${x.desc}"><div><div class="name">${x.name}${nt(`bld:${x.id}`)} <span class="lock">· ${lock}</span></div></div></div>`;
-    return `<div class="row${nc(`bld:${x.id}`)}"><div><div class="name">${x.name}${nt(`bld:${x.id}`)}</div><div class="meta">${x.desc}</div>
-      <div class="cost">${costHtml(x.cost)}</div></div>
-      ${btn(`build:${x.id}`, 'Build', { disabled: !ok, primary: ok })}</div>`;
-  }).join('');
-  const benchRows = campBenches().map((k) => {
-    const n = state.workbench[k];
-    const cost = workbenchCost(n);
-    const lock = workbenchLock(state, k);
-    const name = SKILLS.find((x) => x.id === k)!.name;
-    return `<div class="row${nc(`bench:${k}`)}"><div><div class="name">${WORKBENCH_NAMES[k]} · level ${n}${nt(`bench:${k}`)}</div>
-      <div class="meta">${name} speed +${((workbenchSpeed(n) - 1) * 100).toFixed(1)}% → +${((workbenchSpeed(n + 1) - 1) * 100).toFixed(1)}%</div>
+  // Production buildings only (2026-12-02); the Training Yard and the Workshop are town projects.
+  const b = campBuildings().map(buildRow).join('');
+  // Your buildings (2026-12-02): each one with levels shows what it speeds up and its next level; the Firepit and the
+  // Kitchen share one cooking level, shown on the Kitchen once it's built.
+  const pct = (n: number) => `${+((workbenchSpeed(n) - 1) * 100).toFixed(1)}%`;
+  const levelled = BUILDINGS.filter((x) => state.buildings[x.id] && BUILDING_WORK[x.id] && !(x.id === 'firepit' && state.buildings.kitchen));
+  const buildingRows = levelled.map((x) => {
+    const n = buildingLevel(state, x.id);
+    const cost = buildingLevelCost(n);
+    const lock = buildingLevelLock(state, x.id);
+    if (lock === 'Maxed') return `<div class="row slim"><div><div class="name">${x.name} <span class="meta">· level ${n}, the top</span></div>
+      <div class="meta">${BUILDING_WORK[x.id]} ${pct(n)} faster</div></div></div>`;
+    return `<div class="row slim"><div><div class="name">${x.name} <span class="meta">· level ${n}</span></div>
+      <div class="meta">${n ? `${BUILDING_WORK[x.id]} ${pct(n)} faster → ${pct(n + 1)}` : `${BUILDING_WORK[x.id]} ${pct(1)} faster at level 1`}</div>
       <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
-      ${btn(`bench:${k}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
+      ${btn(`blvl:${x.id}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
   }).join('');
   const storehouse = campPools().map(([p, name]) => {
     const n = state.storehouse[p];
@@ -101,7 +108,6 @@ export function renderConstruction(): string {
       <div class="cost">${costHtml(cost)}</div></div>
       ${btn(`store:${p}`, 'Upgrade', { disabled: !canAfford(state, cost) })}</div>`;
   }).join('');
-  const nBench = campBenches().length;
   const vehicles = campCart() ? renderVehicles() : '';
   // The next building whose materials you haven't held yet: a nudge, not a plan.
   const nextHidden = BUILDINGS.find((x) => !state.buildings[x.id] && !state.revealed.includes(`bld:${x.id}`) && (!x.requires || state.buildings[x.requires]));
@@ -114,12 +120,13 @@ export function renderConstruction(): string {
   const nBuilt = BUILDINGS.filter((x) => state.buildings[x.id]).length;
   // Camp's tabs (2026-12-02): Build (with what you've built, as a tidy two-column list), Storage, Benches and Tools.
   // A tab shows once it has something in it; a dot marks one with something new.
-  const builtList = nBuilt ? `<div class="section-label">Built (${nBuilt})</div><div class="built-list">${BUILDINGS.filter((x) => state.buildings[x.id])
-    .map((x) => `<div class="built-item" title="${x.desc}"><span class="good" aria-hidden="true">✓</span>${x.name}</div>`).join('')}</div>` : '';
+  // Built ones without levels (the Storehouse, the training yard...) stay a short two-column list.
+  const plain = BUILDINGS.filter((x) => state.buildings[x.id] && !levelled.includes(x) && !(x.id === 'firepit' && state.buildings.kitchen));
+  const builtList = nBuilt ? `<div class="section-label">Your buildings</div>${buildingRows}${plain.length ? `<div class="built-list">${plain
+    .map((x) => `<div class="built-item" title="${x.desc}"><span class="good" aria-hidden="true">✓</span>${x.name}</div>`).join('')}</div>` : ''}` : '';
   const pages: [string, string, string][] = [
-    ['build', 'Build', `${b ? `<div class="section-label">To build</div>${b}` : teaser || '<p class="hint">Nothing new to build yet.</p>'}${builtList}`],
+    ['build', 'Buildings', `${b ? `<div class="section-label">To build</div>${b}` : teaser || '<p class="hint">Nothing new to build yet.</p>'}${builtList}`],
     ['storage', 'Storage', storehouse ? `<div class="section-label">Storehouse capacity</div>${storehouse}` : ''],
-    ['benches', 'Benches', `${nBench ? `<div class="section-label">Skill camps</div>${benchRows}` : ''}${renderWorkshop()}`],
     ['tools', 'Tools', `${renderTools()}${vehicles}`],
   ];
   const shown = pages.filter(([, , html]) => html.trim());
@@ -162,7 +169,7 @@ function oxcartRow(): string {
 }
 
 export function renderWorkshop(): string {
-  if (!state.buildings.workshop) return '';
+  if (!state.projects.includes('workshop')) return '';
   const rows = WORKSHOP_TRACKS.map((t) => {
     const n = state.workshop[t.id];
     const lock = workshopLock(state, t.id);

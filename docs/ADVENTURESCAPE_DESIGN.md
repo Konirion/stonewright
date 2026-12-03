@@ -318,7 +318,7 @@ The most a ring can reach is about 2.75× its base, so the Hauler's Ring tops ou
 
 ## Workshop (built)
 
-The Workshop (40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds the three hireling tracks from Camps, 40 levels each. **Reworked 2026-12-01:** each level now gives twice as much, and each track is paid in its own materials, on a curve that starts cheaper and climbs faster.
+The Workshop (a town project since 2026-12-02, was a Camp building: 40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds the three hireling tracks, shown on the Crew tab, 40 levels each. **Reworked 2026-12-01:** each level now gives twice as much, and each track is paid in its own materials, on a curve that starts cheaper and climbs faster.
 
 | Track | Each level | At level 40 | Paid in |
 |---|---|---|---|
@@ -390,8 +390,9 @@ The last age, past Orichalcum (full plan: docs/PLAN_LAST_SEAM.md). Relighting th
 
 - **Tabs** on Camp, Town and the Journal are rectangular, in balanced rows of at most four, every row stretched to the full width (5 tabs make 3 + 2, 9 make 3 + 3 + 3). They never scroll sideways. A tab shows only once it has something in it, and a small dot marks one with something new.
 - **Skill tiles on phones:** the top of Work shows each skill as an icon with its level, up to six a row in balanced rows. Attack and Defence share one Combat tile at your combat level, and Explore shows Agility. The selected skill's name and progress are in the line below.
-- **Camp:** Build (what to build next, then a tidy two-column list of what you've built), Storage (Storehouse levels), Benches (skill workbenches and the Workshop) and Tools (tools, the fishing tool belt, packs and vehicles).
-- **Town:** Board (commissions and the market stall), Projects (town projects, area builds, roads and the statue), Outposts, Research (moved from the Journal, so it's next to the other spending) and Inn (the Inn and the Strongroom).
+- **Camp:** Buildings (production buildings only: what to build next, then your buildings with their levels; 2026-12-02), Storage (Storehouse levels) and Tools (tools, the fishing tool belt, packs and vehicles). The Benches tab (skill workbenches) is gone.
+- **Crew** (2026-12-02): your hirelings, then the Workshop's three upgrade tracks once its project is built, then the next slot. No intro line; the Guide explains hirelings.
+- **Town:** Board (commissions and the market stall), Projects (town projects, including the Training Yard and the Workshop since 2026-12-02, area builds, roads and the statue), Outposts, Research (moved from the Journal, so it's next to the other spending) and Inn (the Inn and the Strongroom).
 
 ## Help: the Guide and first-run tips (added 2026-12-02)
 
@@ -614,26 +615,45 @@ Items per hour assume 85% efficiency. Bronze storage binds for 27 upgrades, but 
 
 ## Camps, tools, Workshop and hirelings
 
-In the game, these live on the **Camp** tab. Each skill's workbench has its own name:
+In the game, these live on the **Camp** tab.
 
-| Skill | Camp |
+**Building levels (2026-12-02; they replaced the per-skill workbenches).** Each building where work happens has levels on Camp's Build tab, under Your buildings. Each level makes the work done at that building 1.5% faster, so you choose where speed goes:
+
+| Building | Speeds up |
 |---|---|
-| Mining | Mining camp |
-| Woodcutting | Logging camp |
-| Smithing | Smithy |
-| Construction | Carpenter's shed |
-| Farming | Tool shed |
-| Fishing | Fishing hut |
-| Cooking | Larder |
-| Crafting | Jeweller's bench |
-| Herblore | Drying racks |
-| Magic | Ritual circle |
+| Furnace | Smelting, charcoal, bricks, fire clay and firebricks |
+| Anvil | Forging parts, weapons and armour |
+| Sawpit | Sawing planks |
+| Masons' yard | Cutting stone blocks |
+| Firepit, then Kitchen | Cooking (one shared level, shown on the Kitchen once it's built) |
+| Bench | Crafting |
+| Still | Brewing |
+| Farm plots | Planting and harvesting |
+| Dock | Fishing |
+| Sanctum | Enchanting |
 
-Every skill has a camp with the same three parts. Costs rise exponentially while bonuses are flat and additive, so each part slows down on its own and the next tier becomes the way forward.
+**Building level costs (2026-12-02).** Levels stop at 40, so a maxed building does its own work 60% faster. Each level costs one masonry item, one timber and one metal part. At set levels each swaps up a grade and its count drops back down; between swaps it grows 10% a level. Every grade fits in the 40 levels, so the materials follow the ages. Levels 1 to 13 (up to about +20%) stay quick; past level 13 every level costs another 9% on top, so the later metals' bands are real work: level 1 is 15 stone, 15 softwood planks and 5 rivets, level 13 is 48 stone, 18 hardwood planks and 6 hinges, level 25 is 73 cut stone, 34 yew planks and 19 bearings, and level 40 is 319 firebricks, 240 ironwood planks and 45 sigils. Counts below are the ladder's starting counts, before the 1.5x and the ramp:
+
+| Levels | Masonry | Timber | Metal part |
+|---|---|---|---|
+| 1–5 | stone (from 10) | softwood planks (from 10) | bronze rivets (from 3) |
+| 6–8 | stone | softwood planks | iron nails |
+| 9–13 | stone | hardwood planks (from 8) | iron nails, then steel hinges at 11 |
+| 14–16 | cut stone (from 6) | hardwood planks | steel hinges, then titanium gears at 16 |
+| 17–25 | cut stone | teak planks | titanium gears, then cobalt bearings at 21 |
+| 26 | cut stone | yew planks | mithril springs |
+| 27–32 | firebricks (from 6) | yew planks | mithril springs, then adamantine plates at 31 |
+| 33–40 | firebricks | ironwood planks | adamantine plates, then orichalcum sigils at 36 |
+
+Old saves keep their workbench levels as building levels, up to 40.
+
+Mining and woodcutting happen out in the field, so they have no building; their speed comes from tool +levels. Old saves convert each workbench to the building it fits (the Smithy to both the Furnace and the Anvil, the Carpenter's shed to both the Sawpit and the Masons' yard) and the Mining and Logging camps to tool +levels, about 0.55 a camp level, so nobody loses speed.
+
+Costs rise exponentially while bonuses are flat and additive, so each part slows down on its own and the next tier becomes the way forward.
 
 | Camp part | Effect per level | Notes |
 |---|---|---|
-| Workbench | +1.5% action speed | Cost `base × 1.15^n` in planks and stone, plus rivets from level 3 and nails from level 10. Its level can't exceed your Construction level. |
+| Building level | +1.5% speed for the work done at that building, up to level 40 | One masonry item, one timber and one metal part (below). Its level can't exceed your Construction level. |
 | Storehouse | Raises the raw pool cap (gathering camps only) | Cap `200 × 1.09^n` |
 | Specialty | +0.5% input saving or luck | Smithing, Cooking, Herblore and Crafting use it for saving inputs |
 
@@ -722,8 +742,8 @@ Hirelings are the game's parallel income: you still do one job at a time, and ea
 |---|---|---|---|---|---|
 | 1 | First Deal (deliver a commission) | 2 | 400 crowns | Inn level 1 | Late Bronze age (about hour 8 to 12) |
 | 2 | Steel age (the Blast Furnace) | 12 | 1,000 crowns | Inn level 3 | Steel age (about hour 29 to 36) |
-| 3 | Cobalt age (the Island Ferry) | 30 | 3,000 crowns | Bunkhouse | Cobalt age (about hour 103 to 128) |
-| 4 | Journeyman (five skills at 50) | 50 | 12,000 crowns | Bunkhouse level 2 | Mithril |
+| 3 | Titanium age (the river bridge; was the island ferry until 2026-12-02) | 30 | 3,000 crowns | Bunkhouse | Titanium age (about hour 71 to 113 in the sim; the ferry then lands about 12 hours later, 109 to 144, because the fee and wage come first) |
+| 4 | Mithril age (Stabilise the high pass) | 50 | 12,000 crowns | Bunkhouse extension | just after hour 200 in the sim |
 | 5 | The Adamantine age (the Mithril quest) | 70 | 25,000 crowns | The Bunkhouse yew wing (12,000 crowns, 60 yew planks, 30 springs, 60 firebricks, 40 teak planks; Construction 45; added 2026-11-29, since a third Bunkhouse level never existed) | Adamantine |
 
 - **Why crowns bind early.** Leadership 2 takes 150 XP, which your first commission plus the First Deal and Builder achievements cover. The first fee is 400 crowns, which takes about 3 to 8 hours of commissions to save, so the first hireling is a savings goal.
@@ -1026,7 +1046,7 @@ At about 15 signature drops an hour, an hour of fighting goblins keeps Fury runn
 - **Early food (added 2026-11-29):** wild berries, foraged in Kettle Hollow (see Areas and exploration), are a raw food that needs no cooking. Each heals 2 HP, a third of a Shrimp Hash, and they're eaten after any dish. They're slow and fiddly on purpose: an hour of foraging (about 90 berries, 180 HP) feeds about half an hour of fighting quarry rats, while an hour of cooking feeds several hours. They let you fight before you have the Dock, the Plot and the Kitchen, and they share the farm pool's cap. Hirelings don't eat them.
 - **The Training Yard** is now the step up rather than the gate. It opens area 3 and beyond, and its cots halve resting time.
 
-**Training Yard.** The Training Yard (Titanium age: 6 titanium bars, 20 firebricks, 30 hardwood planks, Cooking 5 and a weapon to train with, after the Kitchen) opens the deeper areas. By then most players have fought in areas 1 and 2, and Strength is already in the 20s or 30s from gathering. Saves from before Strength existed start it at 1.
+**Training Yard.** The Training Yard (a town project since 2026-12-02, was a Camp building; Titanium age: 6 titanium bars, 20 firebricks, 30 hardwood planks, Cooking 5 and a weapon to train with, after the Kitchen) opens the deeper areas. By then most players have fought in areas 1 and 2, and Strength is already in the 20s or 30s from gathering. Saves from before Strength existed start it at 1.
 
 **Pacing review (2026-11-28).** The 200-hour scripted player (`tests/hireling-sim.test.ts`) now has two runs that farm, cook and fight after the Titanium trial, playing 4 hours a day while crops keep growing. What it found and what changed:
 
@@ -1073,13 +1093,15 @@ Steps stay on the main line (soft gates). In the sim the quests cost a little ti
 
 **Research.** Named upgrades bought with crowns and materials, in the Kittens style. Each shows up once its gate is met (a skill level, Leadership or commissions delivered), and the next locked one is hinted at. All are small and additive:
 
+Since 2026-12-02 research gives no speed (buildings and tools do); the six speed books became yield, fuel, frenzy, extra-craft and extra-bar bonuses.
+
 | Research | Gate | Effect |
 |---|---|---|
 | The Farmer's Almanac | Farming 5 | Reveals the seasons and their effects |
-| Whetstones | Mining 12 | Mining and woodcutting 3% faster |
-| Better Bellows | Smithing 15 | Smithing 3% faster |
+| Whetstones | Mining 12 | Mining and woodcutting give 5% more (was 3% faster; 2026-12-02) |
+| Better Bellows | Smithing 15 | Smelting burns 10% less fuel (was Smithing 3% faster) |
 | Ledgers | 25 commissions | Commissions pay 3% more |
-| Tide Tables | Fishing 15 | Fishing 3% faster |
+| Tide Tables | Fishing 15 | Fishing frenzies come 10% more often (was 3% faster) |
 | Kitchen Notes | Cooking 15 | Burn chance 2 points lower |
 | An Herbal | Herblore 15 | 5% more doses |
 | Surveyor's Chain | Construction 20 | Every trip 2% shorter |
@@ -1093,12 +1115,12 @@ Steps stay on the main line (soft gates). In the sim the quests cost a little ti
 | Research | Costs | Effect |
 |---|---|---|
 | Bonemeal Beds | 800 crowns, 40 bonemeal | Crops grow 5% faster (the farm's clock runs 5% faster) |
-| Leather Aprons | 1,000 crowns, 30 leather | Crafting 3% faster |
+| Leather Aprons | 1,000 crowns, 30 leather | Crafting sometimes makes a second one, 1 time in 20 (was 3% faster) |
 | Fang Tinctures | 1,500 crowns, 30 wolf fangs | Each brew makes 5% more doses |
 | Goblin War Paint | 2,500 crowns, 40 goblin ears | You hit 2% more often |
-| Scale-Lined Nets | 4,000 crowns, 30 lurker scales | Fishing 3% faster |
+| Scale-Lined Nets | 4,000 crowns, 30 lurker scales | Fishing gives 5% more (was 3% faster) |
 | Pelt-Lined Packs | 6,000 crowns, 30 fell bear pelts | You carry 3% more |
-| Crystal-Lined Furnace | 9,000 crowns, 40 magma crystals | Smithing 3% faster |
+| Crystal-Lined Furnace | 9,000 crowns, 40 magma crystals | Smelting gives 5% more bars (was Smithing 3% faster) |
 | Seasoned Range | 12,000 crowns, 40 troll fat | Dishes burn 2 points less |
 | Guardian Cogs | 20,000 crowns, 30 guardian cores | Every hireling gains 1 point of work rate |
 

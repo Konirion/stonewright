@@ -74,7 +74,9 @@ export const SLOTS: SlotDef[] = [
   { achievement: 'firstDeal', achievementName: 'First Deal', leadership: 2, fee: 400, inn: 1 },
   // Each gate names the project that opens the age, not the age (2026-11-30): it's what you actually build.
   { achievement: 'trial-iron', achievementName: 'Build the blast furnace', leadership: 12, fee: 1000, inn: 3 },
-  { achievement: 'trial-titanium', achievementName: 'Build the island ferry', leadership: 30, fee: 3000, bunkhouse: 1 },
+  // Slot 3 moved from the island ferry to the river bridge (2026-12-02): test players were 150+ hours between their
+  // second and third hireling. The Bunkhouse (firebricks) still keeps it in the Titanium age.
+  { achievement: 'trial-steel', achievementName: 'Build the river bridge', leadership: 30, fee: 3000, bunkhouse: 1 },
   // Slot 4 (balance review 2026-11-28): the Cobalt trial and the bunkhouse extension, instead of Journeyman and a Bunkhouse level that didn't exist.
   { achievement: 'trial-cobalt', achievementName: 'Stabilise the high pass', leadership: 50, fee: 12000, bunkhouse: 2 },
   { achievement: 'trial-mithril', achievementName: 'Build the ash road', leadership: 70, fee: 25000, bunkhouse: 3 },

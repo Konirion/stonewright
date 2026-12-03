@@ -79,7 +79,7 @@ function reachable(s: GameState, area: number, d: Discovery): boolean {
   if (area === 10 && !s.projects.includes('oldForge')) return false;
   if (d.id === 'crossing') return s.trials.includes('iron'); // the Steel age: the bridge is its project
   if (d.id === 'island') return s.trials.includes('steel'); // the Titanium age: the ferry is its project
-  if (d.id.startsWith('enemy:')) return canFight(s) && (area <= 2 || !!s.buildings.yard);
+  if (d.id.startsWith('enemy:')) return canFight(s) && (area <= 2 || s.projects.includes('yard'));
   const n = NODES.find((x) => x.id === d.id);
   if (!n) return true;
   if (n.building && !s.buildings[n.building]) return false;
