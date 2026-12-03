@@ -13,6 +13,7 @@ import { hrs, btn, costHtml, dur, fmt, ordered, section, tabGrid } from './helpe
 import { hasNew, nc, nt, townProjects } from './reveals';
 import { state, ui } from './store';
 import { renderResearch } from './tab-journal';
+import { currentProject, projectNudge } from '../core/nudges';
 import { canPutIn, fundOf, outpostKey, projectKey, stillNeeded } from '../core/funding';
 /** Lining an outpost's tents with fell bear pelts: shown once you've had a pelt. */
 function peltRow(o: (typeof OUTPOSTS)[number]): string {
@@ -142,7 +143,7 @@ export function renderTown(): { projects: string; outposts: string; strong: stri
     const key = projectKey(p.id);
     return `<div class="row${nc(`proj:${p.id}`)}${readyClass(key, p.crowns, p.items, lock)}"><div><div class="name">${gi('project')} ${p.name}${nt(`proj:${p.id}`)}</div><div class="meta">${p.desc}</div>
       <div class="cost">${fundedCost(key, p.crowns, p.items)}</div>
-      ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${fundButtons(key, p.crowns, p.items, lock, `project:${p.id}`)}</div>`;
+      ${lock ? `<div class="lock">${lock}</div>` : ''}${currentProject(state)?.id === p.id && projectNudge(state) ? `<div class="meta nudge-line">${projectNudge(state)}</div>` : ''}</div>${fundButtons(key, p.crowns, p.items, lock, `project:${p.id}`)}</div>`;
   }).join('');
   // A statue in the square (an heirloom): it remembers every retirement.
   const L = state.legacy;

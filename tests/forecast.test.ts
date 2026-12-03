@@ -18,11 +18,24 @@ describe('Away notifications', () => {
     const full = notes.find((n) => n.tag === 'full-clay');
     const crew = notes.find((n) => n.tag === 'crew-1');
     expect(full).toBeDefined();
-    expect(crew?.title).toBe('Mara has stopped');
-    expect(crew!.at).toBeGreaterThanOrEqual(full!.at);
+    expect(crew).toBeUndefined(); // the full note says it already (2026-12-03): no second buzz for Mara
     const last = notes[notes.length - 1];
     expect(last.tag).toBe('offline');
     expect(last.at).toBe(now + offlineLimit(s) * 1000);
+  });
+
+  it('merges notes that land within 10 minutes of each other (2026-12-03)', () => {
+    const s = newGame(0);
+    s.discovered = [...ALL_DISCOVERIES];
+    s.hirelings.push({ id: 1, name: 'Mara Holt', story: '', job: { kind: 'gather', node: 'clay', phase: 'out', t: 0 }, pack: {}, unpaid: false });
+    s.hirelings.push({ id: 2, name: 'Bren Ash', story: '', job: { kind: 'gather', node: 'stone', phase: 'out', t: 0 }, pack: {}, unpaid: false });
+    s.bank.clay = itemCap(s, 'clay')! - 2;
+    s.bank.stone = itemCap(s, 'stone')! - 2;
+    const notes = forecast(s, 0);
+    const full = notes.filter((n) => n.title === 'Storehouse full');
+    expect(full).toHaveLength(1);
+    expect(full[0].body).toMatch(/^No room for more (clay and stone|stone and clay)\.$/);
+    expect(notes.some((n) => n.tag.startsWith('crew-'))).toBe(false);
   });
 
   it('says nothing about things already stopped when you leave', () => {

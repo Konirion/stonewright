@@ -7,6 +7,7 @@ import { have, itemCap } from '../core/engine';
 import type { GameState } from '../core/state';
 import { gi } from './icons';
 import { viewOf } from './reveals';
+import { notifyOn, pushSupported } from './push';
 import { state } from './store';
 
 interface Tip { id: string; text: string; /** The screen it shows on (a view, or a view prefix ending in ':'). */ view: string; when?: (s: GameState) => boolean }
@@ -27,14 +28,25 @@ export const TIPS: Tip[] = [
   { id: 'board', view: 'town:board', text: 'The board is where crowns come from. Make what an order asks for and deliver it before it comes down. New orders go up each morning and evening.' },
   { id: 'research', view: 'town:research', text: 'Research costs crowns and materials, and gives a small bonus for the rest of the run.' },
   { id: 'crew', view: 'crew', text: 'Hirelings each do one job of their own, a bit slower than you, using your tools. They\'re paid each morning, and stop if you can\'t pay.' },
+  // Away alerts (2026-12-03): after your first time away, if the phone can do it and it's off.
+  { id: 'alerts', view: 'work:', when: (s) => (s.stats.offlineS ?? 0) > 600 && pushSupported() && !notifyOn(), text: "Your phone can tell you when a store fills, someone stops working, or time away stops counting. Turn on Away alerts on the Journal's Settings tab." },
   { id: 'journal', view: 'journal', text: 'Your quest is the main path: each one ends with a big build in Town that opens the next age. The Guide tab explains how everything works.' },
 ];
 
 /** The tip to show on this screen now, or null. */
 export function currentTip(): Tip | null {
   if (state.tipsOff) return null;
-  // A save from before tips that's already well under way: count them all as seen, so they don't pile up.
-  if (state.tipsSeen === undefined && state.stats.trips > 20) state.tipsSeen = TIPS.map((x) => x.id);
+  // A save from before tips that's already well under way: count them all as seen, so they don't pile up. Only past the
+  // blast furnace (2026-12-03): before it, the tips still help.
+  if (state.tipsSeen === undefined && state.stats.trips > 20 && state.projects.includes('blastFurnace')) state.tipsSeen = TIPS.map((x) => x.id);
+  // Saves that got every tip marked seen that way before the blast furnace (2026-12-02 to 12-03) get them back, apart
+  // from the first two (how to gather, and the walk home), which they know by now. Seen one by one, the list would
+  // hardly ever hold all of them.
+  if (!state.tipsRestored) {
+    const seen = state.tipsSeen ?? [];
+    if (!state.projects.includes('blastFurnace') && TIPS.every((x) => seen.includes(x.id))) state.tipsSeen = ['start', 'trip'];
+    state.tipsRestored = true;
+  }
   const v = viewOf();
   const seen = state.tipsSeen ?? [];
   return TIPS.find((t) => !seen.includes(t.id) && (t.view.endsWith(':') ? v.startsWith(t.view) : v === t.view) && (!t.when || t.when(state))) ?? null;

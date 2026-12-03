@@ -40,6 +40,8 @@ export interface Commission { id: number; item: ItemId; qty: number; reward: num
   bounty?: { area: number; kills: number; start: number; boss?: boolean } }
 
 export interface Hireling {
+  /** Seconds in a row resting beside a full store, for the early nudge (nudges.ts; 2026-12-03). */
+  restS?: number;
   /** Experience, in hours of work: each hour counts a little more on harder jobs (engine.ts hirelingXpMult). Their level comes from this. */
   workHours?: number;
   /** Hours of work by kind (mining, smithing, trading...), for their title. */
@@ -85,6 +87,8 @@ export interface Stats {
   offlineS?: number;
   /** Anonymous stats' daily snapshot: seconds of your own job by skill or kind ('mining', 'explore', 'idle'). */
   jobS?: Record<string, number>;
+  /** The part of jobS that was time away (offline catch-up), so idle overnight isn't read as idle play (2026-12-03). */
+  jobAwayS?: Record<string, number>;
   /** Times you came back after the offline limit, and the seconds beyond it that didn't count. */
   capHits?: number; capLostS?: number;
   /** Crew seconds (all hirelings added up): working, resting because the Storehouse is full, unpaid, and with no job. */
@@ -231,6 +235,8 @@ export interface GameState {
   secrets: string[];
   /** First-run tips (ui/tips.ts): the ones you've dismissed, and whether tips are off. Kept through retirement. */
   tipsSeen?: string[]; tipsOff?: boolean;
+  /** Set once an old save's skipped tips were given back (tips.ts; 2026-12-03). */
+  tipsRestored?: boolean;
   /** Anonymous stats (core/runlog.ts, ui/stats.ts): a random id made on this device, whether sharing is off, and
    *  milestones waiting to be sent. Kept through retirement. */
   statsId?: string; statsOff?: boolean; statsQueue?: StatEvent[];

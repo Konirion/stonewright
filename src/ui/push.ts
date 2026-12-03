@@ -62,7 +62,18 @@ function send(s: PushSubscriptionJSON, notes: AwayNote[]): void {
     .catch(() => { /* offline: nothing scheduled, nothing lost */ });
 }
 
-/** Going into the background: schedule these. Coming back: pass [] to cancel. */
+/** The last schedule sent this session (times to the minute), so the same one isn't sent twice. */
+let lastSent: string | null = null;
+
+/**
+ * Going into the background: schedule these (2026-12-03: only if they changed since the last send). Coming back
+ * doesn't cancel any more: the next time you leave replaces the schedule, and the service worker drops an alert that
+ * arrives while the game is on screen. That halves the calls to the push server.
+ */
 export function scheduleAway(notes: AwayNote[]): void {
-  if (sub && notifyOn()) send(sub, notes);
+  if (!sub || !notifyOn()) return;
+  const sig = JSON.stringify(notes.map((n) => [Math.round(n.at / 60_000), n.tag, n.body]));
+  if (sig === lastSent) return;
+  lastSent = sig;
+  send(sub, notes);
 }

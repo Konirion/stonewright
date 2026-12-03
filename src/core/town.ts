@@ -501,6 +501,7 @@ export function advance(s: GameState, dt: number): void {
     const step = Math.min(dt, REFRESH_S - (s.time % REFRESH_S));
     const jb = jobBucket(s);
     const js = (s.stats.jobS ??= {}); js[jb] = (js[jb] ?? 0) + step; // anonymous stats: where your time goes
+    if (catchingUp) { const ja = (s.stats.jobAwayS ??= {}); ja[jb] = (ja[jb] ?? 0) + step; } // ...and how much of it was time away
     tick(s, step);
     haulOutposts(s, step);
     s.time += step;

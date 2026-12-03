@@ -55,7 +55,14 @@ self.addEventListener('message', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = {}; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Stonewright', { body: d.body || '', tag: d.tag || undefined, icon: './icon-192.png' }));
+  // The game is on screen (2026-12-03): you can see for yourself, so don't buzz. Phones require every push to show a
+  // notification, so show it silently and close it at once.
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
+    const playing = cs.some((c) => c.visibilityState === 'visible');
+    const tag = d.tag || 'stonewright';
+    return self.registration.showNotification(d.title || 'Stonewright', { body: d.body || '', tag, icon: './icon-192.png', silent: playing })
+      .then(() => playing ? self.registration.getNotifications({ tag }).then((ns) => ns.forEach((n) => n.close())) : undefined);
+  }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

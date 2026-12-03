@@ -89,6 +89,8 @@ export function forecast(state: GameState, now: number): AwayNote[] {
       if (!why) { stopped.delete(h.id); continue; }
       if (stopped.has(h.id)) continue;
       stopped.add(h.id);
+      // Resting beside a store that's full: the "Storehouse full" note already says so (2026-12-03).
+      if (h.job?.kind === 'gather' && h.job.resting && full.has(nodeById(h.job.node).item)) continue;
       notes.push({ at, title: `${h.name.split(' ')[0]} has stopped`, body: why, tag: `crew-${h.id}` });
     }
     if (working && !s.job) {
@@ -97,10 +99,39 @@ export function forecast(state: GameState, now: number): AwayNote[] {
     }
   }
   notes.splice(MAX_NOTES);
+  mergeClose(notes);
   const farm = farmNote(state, now);
   if (farm) notes.push(farm);
   notes.push({ at: now + limit * 1000, title: 'Time away has stopped counting', body: `Stonewright only counts ${hoursMins(limit)} while you're away. Open it to keep things moving.`, tag: 'offline' });
   return notes;
+}
+
+/** Notes this close together become one (2026-12-03), so the phone buzzes once for three stores filling. */
+const MERGE_S = 10 * 60;
+const listOf = (xs: string[]): string => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0]);
+
+/**
+ * Merge "Storehouse full" notes, and "has stopped" notes, that land within 10 minutes of the first of their kind
+ * into one at the last one's time. A note about what you're gathering yourself ("you carry on, dropping...") stays
+ * on its own. Works in place.
+ */
+function mergeClose(notes: AwayNote[]): void {
+  const kinds: [RegExp, (g: AwayNote[]) => AwayNote][] = [
+    [/^full-/, (g) => ({ at: g[g.length - 1].at, title: 'Storehouse full', body: `No room for more ${listOf(g.map((n) => n.body.match(/^No room for more (.*) \(/)?.[1] ?? ''))}.`, tag: g[0].tag })],
+    [/^crew-/, (g) => ({ at: g[g.length - 1].at, title: `${listOf(g.map((n) => n.title.replace(/ has stopped$/, '')))} have stopped`, body: g.map((n) => `${n.title.replace(/ has stopped$/, '')}: ${n.body}`).join(' '), tag: g[0].tag })],
+  ];
+  for (const [re, merge] of kinds) {
+    const mergeable = (n: AwayNote) => re.test(n.tag) && (!re.source.startsWith('^full') || n.body.startsWith('No room for more '));
+    for (let i = 0; i < notes.length; i++) {
+      if (!mergeable(notes[i])) continue;
+      const group = notes.filter((n, j) => j >= i && mergeable(n) && n.at - notes[i].at <= MERGE_S * 1000);
+      if (group.length < 2) continue;
+      const merged = merge(group);
+      notes[i] = merged;
+      for (const n of group.slice(1)) notes.splice(notes.indexOf(n), 1);
+    }
+  }
+  notes.sort((a, b) => a.at - b.at);
 }
 
 /** What your own job makes: the item whose storage it fills. Null for jobs that make nothing to store. */

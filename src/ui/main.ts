@@ -166,7 +166,7 @@ function frame(now: number): void {
 // Background tabs pause requestAnimationFrame, so catch up when the tab comes back.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { saveGame(state); scheduleAway(forecast(state, Date.now())); return; }
-  scheduleAway([]); // back in the game: cancel the away notifications
+  // Back in the game: nothing to cancel (push.ts scheduleAway): the service worker drops alerts while you're playing.
   offlineCatchUp();
   last = performance.now();
 });

@@ -16,6 +16,8 @@ import { PHASE_ICON, POOL_ROWS, btn, dur, fmt, hrs, ordered } from './helpers';
 
 import { POOL_NAMES, setBanner, state, ui } from './store';
 import { crewStatus } from './tab-crew';
+import { nudgesOn, workNudges } from '../core/nudges';
+import { INN_OFFLINE_S } from '../core/data';
 import { forgeName } from '../core/legacy';
 /** A short pointer at what to do next; vague on purpose. */
 export function nextGoal(): string | null {
@@ -69,11 +71,25 @@ function holdings(): Partial<Record<ItemId, number>> {
   return out;
 }
 export function offlineCatchUp(now = Date.now()): void {
-  const before = { crowns: state.crowns, altar: state.altarItems, bank: holdings(), lost: { ...(state.stats.lostByItem ?? {}) }, lv: Object.fromEntries(SKILLS.map((s) => [s.id, level(state, s.id)])) };
+  const before = { crowns: state.crowns, altar: state.altarItems, bank: holdings(), lost: { ...(state.stats.lostByItem ?? {}) }, lv: Object.fromEntries(SKILLS.map((s) => [s.id, level(state, s.id)])),
+    crewRest: state.stats.crewRestS ?? 0, idle: state.stats.jobAwayS?.idle ?? 0, hadJob: !!state.job };
   const awayS = (now - state.lastTick) / 1000;
   const sim = catchUp(state, now);
   if (sim < 60) return;
   setBanner(awaySummary(before, awayS, sim));
+}
+
+/** Early nudges for the away summary (nudges.ts; until the blast furnace is built): what the time away cost. */
+function awayNudges(before: { crewRest?: number; idle?: number; hadJob?: boolean }, awayS: number, sim: number): [string, string][] {
+  if (!nudgesOn(state)) return [];
+  const out: [string, string][] = [];
+  // Only when it's bad (2026-12-03): half or more of the time away lost, for the crew (all of them added up) or for you.
+  const rest = (state.stats.crewRestS ?? 0) - (before.crewRest ?? 0);
+  if (state.hirelings.length && rest >= 0.5 * sim * state.hirelings.length) out.push(['Your crew', `Your hirelings rested for ${dur(rest)} between them, because the Storehouse had no room. Raise its limits on Camp's Storage tab, or give them jobs that use up what's there.`]);
+  const idle = (state.stats.jobAwayS?.idle ?? 0) - (before.idle ?? 0);
+  if (before.hadJob && idle >= 0.5 * sim) out.push(['Your job', `Your job stopped, and you had nothing to do for ${dur(idle)}.`]);
+  if (awayS > offlineLimit(state)) out.push(['Time away', `You were gone ${dur(awayS)}, and only ${dur(offlineLimit(state))} counted. Each Inn level adds ${INN_OFFLINE_S / 60} minutes.`]);
+  return out;
 }
 
 /** How many gains "Made" names before "and N more". */
@@ -82,7 +98,7 @@ const AWAY_MADE = 5;
 const worth = (k: ItemId): number => { try { return itemValueSeconds(k); } catch { return 1; } };
 
 /** The "While you were away" banner: levels, the most valuable things made, crowns, what ran out and what didn't fit. */
-export function awaySummary(before: { crowns: number; altar: number; bank: Partial<Record<ItemId, number>>; lost: Partial<Record<ItemId, number>>; lv: Record<string, number> }, awayS: number, sim: number): string {
+export function awaySummary(before: { crowns: number; altar: number; bank: Partial<Record<ItemId, number>>; lost: Partial<Record<ItemId, number>>; lv: Record<string, number>; crewRest?: number; idle?: number; hadJob?: boolean }, awayS: number, sim: number): string {
   const now = holdings();
   const changes = (Object.keys(ITEMS) as ItemId[])
     .map((k) => [k, (now[k] ?? 0) - (before.bank[k] ?? 0)] as const)
@@ -106,6 +122,7 @@ export function awaySummary(before: { crowns: number; altar: number; bank: Parti
     ['Ran out', ranOut.join(', ')],
     ["Didn't fit", lost.length ? `${lost.slice(0, 3).map(([k, n]) => `${count(k, n)}${pool(k)}`).join(', ')}${lost.length > 3 ? `, and ${lost.length - 3} more` : ''}` : ''],
     ['Also', also],
+    ...awayNudges(before, awayS, sim),
   ] as [string, string][]).filter(([, body]) => body);
   if (!sections.length) sections.push(['Nothing changed', 'Your jobs had nothing to do while you were away.']);
   const all = changes.length ? `<details class="away-all"><summary>Everything that changed</summary><ul>${changes.map(([k, d]) => `<li>${d > 0 ? '+' : '−'}${count(k, d)}</li>`).join('')}</ul></details>` : '';
@@ -246,8 +263,10 @@ export function renderJob(): string {
   const next = goal ? `<button class="next-goal" data-act="help" title="What now?"><span>Next</span> ${goal}</button>`
     : '<div class="help-link"><button class="ghost-btn" data-act="help">What now?</button></div>';
   const train = trainingLine();
+  // Early nudges (nudges.ts), under the Next line until the blast furnace is built.
+  const nudges = workNudges(state).slice(0, 2).map((n) => `<div class="nudge" role="note">${gi('book')}<p>${n}</p></div>`).join('');
   return `<h2>Current job</h2><div class="job-head"><span class="job-title${j ? '' : ' idle'}">${title}</span><span class="job-phase">${phase}</span></div>${train ? `<div class="job-train">${train}</div>` : ''}${runwayHtml()}${body}
-    ${next}${strip}`;
+    ${next}${nudges}${strip}`;
 }
 
 /** Phones only (CSS hides it elsewhere): a small second header row with the date and your crowns. */

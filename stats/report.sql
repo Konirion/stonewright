@@ -87,5 +87,20 @@ SELECT s.pid, s.hours,
 FROM snapshots s JOIN (SELECT pid, MAX(day) AS day FROM snapshots GROUP BY pid) l ON l.pid = s.pid AND l.day = s.day
 ORDER BY s.hours DESC;
 
+-- Idle time, split (2026-12-03): with no job while playing (worth a look) and with no job during time away (expected:
+-- nobody sets a job before bed every night). Away time past the offline limit isn't in the game's hours at all; it
+-- shows as hours_past_cap. The split starts at v0.0.88, so older idle hours show "not split yet".
+SELECT s.pid, s.hours, json_extract(s.data, '$.away') AS away_h, json_extract(s.data, '$.capLostH') AS past_cap_h,
+  json_extract(s.data, '$.job.idle') AS idle_h,
+  CASE WHEN json_extract(s.data, '$.jobAway') IS NULL THEN 'not split yet' ELSE ROUND(COALESCE(json_extract(s.data, '$.job.idle'), 0) - COALESCE(json_extract(s.data, '$.jobAway.idle'), 0), 1) END AS idle_playing,
+  json_extract(s.data, '$.jobAway.idle') AS idle_away
+FROM snapshots s JOIN (SELECT pid, MAX(day) AS day FROM snapshots GROUP BY pid) l ON l.pid = s.pid AND l.day = s.day
+ORDER BY s.hours DESC;
+
+-- Away alerts (2026-12-03): who has the phone notifications on (sent from v0.0.88 on; blank before that).
+SELECT s.pid, s.ver, json_extract(s.data, '$.notify') AS alerts_on
+FROM snapshots s JOIN (SELECT pid, MAX(day) AS day FROM snapshots GROUP BY pid) l ON l.pid = s.pid AND l.day = s.day
+ORDER BY s.hours DESC;
+
 -- Versions in use.
 SELECT ver, COUNT(*) AS players FROM players GROUP BY ver ORDER BY ver DESC LIMIT 10;

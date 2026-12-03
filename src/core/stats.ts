@@ -110,6 +110,8 @@ export interface StatSnapshot {
   lv: Record<string, number>;
   /** Hours of your own job, by skill or kind. */
   job: Record<string, number>;
+  /** The part of `job` that was time away (from v0.0.88). */
+  jobAway: Record<string, number>;
   lost: number; lostByPool: Record<string, number>; kos: number; capHits: number; capLostH: number;
   crownsEarned: number; crowns: number; crew: number; crewUnpaid: number; achievements: number; legacyHeld: number;
   /** Efficiency (2026-12-02): crew hours by state, commissions delivered and missed. Walking is in `job.walking`. */
@@ -122,6 +124,7 @@ export function statSnapshot(s: GameState): StatSnapshot {
     run: s.legacy.retirements + 1, hours: hours(s.time - (s.runStart ?? 0)), away: hours(s.stats.offlineS ?? 0),
     lv: Object.fromEntries(SKILLS.map((sk) => [sk.id, levelFromXp(s.xp[sk.id])])),
     job: Object.fromEntries(Object.entries(s.stats.jobS ?? {}).map(([k, v]) => [k, hours(v)])),
+    jobAway: Object.fromEntries(Object.entries(s.stats.jobAwayS ?? {}).map(([k, v]) => [k, hours(v)])),
     lost: Math.round(Object.values(lost).reduce((a, b) => a + (b ?? 0), 0)),
     lostByPool: Object.fromEntries(Object.entries(lost).map(([k, v]) => [k, Math.round(v ?? 0)])),
     kos: s.stats.knockouts ?? 0, capHits: s.stats.capHits ?? 0, capLostH: hours(s.stats.capLostS ?? 0),

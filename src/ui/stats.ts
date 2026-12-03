@@ -7,6 +7,7 @@ import { SKILLS } from '../core/data';
 import { levelFromXp } from '../core/formulas';
 import { queueStat, runSeconds } from '../core/runlog';
 import { backfillStats, blockers, scanStats, statSnapshot } from '../core/stats';
+import { notifyOn } from './push';
 import { state } from './store';
 
 const SERVER = 'https://stonewright-stats.stonewright-push.workers.dev/ping';
@@ -48,7 +49,7 @@ export async function sendStats(force = false): Promise<void> {
     hours: Math.round(runSeconds(state) / 360) / 10,
     lv: SKILLS.reduce((a, k) => a + levelFromXp(state.xp[k.id]), 0),
     events: batch,
-    snap: statSnapshot(state),
+    snap: { ...statSnapshot(state), notify: notifyOn() ? 1 : 0 }, // notify: away alerts on (2026-12-03)
     stuck: blockers(state),
   };
   sending = true;

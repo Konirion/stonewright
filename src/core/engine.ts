@@ -18,6 +18,7 @@ import { cellarsBonus, goodSoil, checkMastery, heirloomLevel, yardBase, legacyBo
 import { areaTo, eatRation, expedition, exploreLock, exploreSeconds, finishStretch } from './explore';
 import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
 import { SECRET_EFFECT, hasSecret, secretSeen, areaBuilt, areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
+import { CREW_REST_NUDGE_S, nudgesOn } from './nudges';
 import { CHALLENGE_REWARD, HARDCORE, LIGHT_PACK_CARRY, challengeDone, challengeOn } from './challenges';
 
 const LOG_MAX = 60;
@@ -1352,7 +1353,18 @@ export function tick(s: GameState, dt: number): void {
     }
     const fedMult = h.fedBonus ? FED_LEADERSHIP_MULT : 1;
     const rungJob = h.job.kind === 'chain' ? h.step ?? h.job : h.job;
-    if (checkResting(s, h, h.name)) { s.stats.crewRestS = (s.stats.crewRestS ?? 0) + dt; continue; } // resting: no Leadership XP, and it doesn't raise today's wage tier
+    if (checkResting(s, h, h.name)) {
+      s.stats.crewRestS = (s.stats.crewRestS ?? 0) + dt;
+      const was = h.restS ?? 0;
+      h.restS = was + dt;
+      // The early nudge (nudges.ts): once, after 15 minutes in a row, until the blast furnace is built.
+      if (was < CREW_REST_NUDGE_S && h.restS >= CREW_REST_NUDGE_S && nudgesOn(s) && h.job.kind === 'gather') {
+        const first = h.name.split(' ')[0];
+        hint(s, `${first} has rested for 15 minutes: the Storehouse has no room for more ${ITEMS[nodeById(h.job.node).item].name.toLowerCase()}. Raise its limit on Camp's Storage tab, use some up, or give ${first} another job.`);
+      }
+      continue;
+    }
+    h.restS = 0; // resting: no Leadership XP, and it doesn't raise today's wage tier
     s.stats.crewWorkS = (s.stats.crewWorkS ?? 0) + dt;
     const g = hirelingGrowth(s);
     const lvBefore = hirelingLevel(h, g);
