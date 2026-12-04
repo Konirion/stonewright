@@ -278,6 +278,8 @@ describe('The Firepit', () => {
     const d = dishById('grilledShrimp');
     expect(cookLock(s, d)).toMatch(/Firepit/);
     s.buildings = { ...s.buildings, plot: true, dock: true, firepit: true };
+    expect(cookLock(s, d)).toBe('Not discovered yet'); // no shrimp found or caught yet (2026-12-04)
+    s.discovered.push('shrimp');
     expect(cookLock(s, d)).toBeNull();
     expect(cookLock(s, dishById('shrimpHash'))).toMatch(/Kitchen/);
     expect(Object.keys(cookInputs(s, d))).not.toContain('potato'); // fish alone

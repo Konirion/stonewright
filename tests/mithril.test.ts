@@ -71,7 +71,10 @@ describe('Mithril', () => {
     expect(r.inputs.mithrilOre! * slices).toBeCloseTo(75, 6);
     expect(r.inputs.coal! * slices).toBe(96);
     expect((actionTime(r.base, r.rung) * slices) / 60).toBeCloseTo(15.9, 1);
-    expect(recipeLock(overThePass(), r)).toBeNull();
+    const t = overThePass();
+    expect(recipeLock(t, r)).toBe('Not discovered yet'); // no ore found yet: hidden (2026-12-04)
+    t.discovered.push('mithrilOre');
+    expect(recipeLock(t, r)).toBeNull();
     const s = newGame(0);
     s.buildings.furnace = true;
     s.xp.smithing = xpForLevel(50);
@@ -99,6 +102,7 @@ describe('Mithril', () => {
 describe('Food from Mistmere', () => {
   it('char dishes are Cooking 50, and grilled char works on the Firepit', () => {
     const s = overThePass();
+    s.bank.lakeChar = 1; // a fish you've never had stays hidden (2026-12-04)
     for (const id of ['grilledChar', 'charRosti', 'charPie', 'charCloudberry'] as ItemId[]) {
       const d = DISHES.find((x) => x.id === id)!;
       expect(d.level).toBe(50);

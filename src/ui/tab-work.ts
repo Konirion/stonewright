@@ -7,7 +7,7 @@ import { foodPerFish, levelCost, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, areaPlace, areaTo, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
 import { STYLES, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, Style } from '../core/combat';
-import { SKILL_BUILDING, btn, costHtml, fmt, isActive, lcFirst, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
+import { SKILL_BUILDING, btn, costHtml, fmt, isActive, lcFirst, learnLast, learnLastHtml, moreToLearn, ageRow, findHint, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
 import { nc, nt, skillOpen } from './reveals';
 import { skillHead } from './skills';
 import { POOL_NAMES, state, ui } from './store';
@@ -124,6 +124,7 @@ export function renderCooking(): string {
     const lock = cookLock(state, d);
     const gate = lock && lock.startsWith('Needs Cooking') ? moreToLearn([['cooking', d.level]]) : null;
     if (gate) return gate;
+    if (lock === 'Not discovered yet') return findHint(itemName(d.id, 2), d.fish); // a fish you haven't found (2026-12-04)
     const short = lock ? null : cookShort(state, d);
     const active = isActive('cook', d.id);
     const fish = NODES.find((n) => n.item === d.fish)!;
@@ -168,6 +169,7 @@ export function renderSmithing(): string {
     const recipes = RECIPES.filter((r) => r.group === 'gear' && r.id.startsWith(`gear-${m.id}-`) && !r.id.endsWith('-rough'));
     const lock = recipeLock(state, recipes[0]);
     if (lock && level(state, 'smithing') < recipes[0].level) return recipeRow(recipes[0]); // "More to learn"
+    if (lock && m.id !== 'bronze' && recipes[0].trial && !state.trials.includes(recipes[0].trial)) return ageRow(recipes[0].trial); // don't name the next metal (2026-12-04)
     if (lock) return `<div class="row unknown"><div><div class="name">${m.name} gear</div><div class="lock">${lock}</div></div></div>`;
     if (trialProgress(state, m.id) >= GEAR_PIECES.length) return section(`gear-${m.id}`, `${m.name} gear · full set made`, recipes.map(recipeRow).join(''), false);
     const n = trialProgress(state, m.id);
@@ -283,7 +285,9 @@ export function renderCombat(): string {
   const areas = nextLockedOnly(ENEMIES, (e) => !!fightLock(state, e.area) && fightLock(state, e.area) !== 'Wield a weapon first').map((e) => {
     const raw = fightLock(state, e.area);
     const lock = raw === 'Wield a weapon first' ? null : raw; // without a weapon, one notice at the top says so
-    if (lock) return `<div class="row unknown"><div><div class="name">${gi('unknown')} ${e.project ? 'Something across the river' : 'Something deeper in the wilds'}</div><div class="lock">${lock}</div></div></div>`;
+    // An area you can't reach yet isn't named (2026-12-04: it said "explore Bluewater Isle" before the ferry).
+    const reach = knownAreas(state).includes(e.area);
+    if (lock) return `<div class="row unknown"><div><div class="name">${gi('unknown')} ${reach ? `Something ${areaPlace(e.area)}` : 'Something deeper in the wilds'}</div><div class="lock">${reach ? lock : 'Keep exploring and building to unlock more.'}</div></div></div>`;
     const active = isActive('fight', String(e.area));
     const tip = `You hit ${Math.round(hitChance(state, e) * 100)}% of the time; they hit you ${Math.round(theirHitChance(state, e) * 100)}% of the time`;
     // Slim like the other rows: the boss is a short tag, its name in the tooltip.

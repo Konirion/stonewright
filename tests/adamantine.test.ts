@@ -69,7 +69,10 @@ describe('Adamantine', () => {
     expect(r.inputs.adamantineOre! * slices).toBeCloseTo(200, 6);
     expect(r.inputs.coal! * slices).toBe(256);
     expect((actionTime(r.base, r.rung) * slices) / 60).toBeCloseTo(38.2, 1);
-    expect(recipeLock(upTheAshRoad(), r)).toBeNull();
+    const t = upTheAshRoad();
+    expect(recipeLock(t, r)).toBe('Not discovered yet'); // no ore found yet: hidden (2026-12-04)
+    t.discovered.push('adamantineOre');
+    expect(recipeLock(t, r)).toBeNull();
   });
 
   it('gear takes a cut diamond a piece, or three rough diamonds', () => {
@@ -145,6 +148,7 @@ describe('Ashfall', () => {
 describe('Food from the Steps', () => {
   it('crayfish dishes are Cooking 60 and heal whole numbers', () => {
     const s = upTheAshRoad();
+    s.bank.crayfish = 1; // a fish you've never had stays hidden (2026-12-04)
     for (const id of ['grilledCrayfish', 'crayfishBoil', 'crayfishPasty', 'crayfishTart'] as ItemId[]) {
       expect(DISHES.find((d) => d.id === id)!.level).toBe(60);
       expect(cookLock(s, DISHES.find((d) => d.id === id)!)).toBeNull();

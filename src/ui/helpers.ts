@@ -1,8 +1,9 @@
 // Small pieces every panel uses: number formats, buttons, sections, costs and recipe rows.
 import { ic, gi } from './icons';
-import { BuildingId, CROPS, Cost, ITEMS, itemName, ItemId, NODES, PoolId, RECIPES, RecipeDef, SKILLS, SkillId } from '../core/data';
+import { BuildingId, CROPS, Cost, ITEMS, itemName, ItemId, NODES, PoolId, PROJECTS, projectRef, RECIPES, RecipeDef, SKILLS, SkillId } from '../core/data';
 import { brewOutputs, have, itemKnown, inputsOf, level, recipeLock, recipeShort, recipeTime, unfoundInput } from '../core/engine';
-import { DISCOVERIES, areaTo } from '../core/explore';
+import { DISCOVERIES, areaTo, knownAreas } from '../core/explore';
+import { currentQuest } from '../core/journal';
 import { xpPerAction } from '../core/formulas';
 import { Phase } from '../core/town';
 import { GearSlot } from '../core/combat';
@@ -125,12 +126,27 @@ export const learnLastHtml = (html: string): string => {
   return found ? html.replace(LEARN_RE, '') + found[0] : html;
 };
 
-/** In place of a recipe whose coal or logs you haven't found: what it needs and where to look (2026-12-04). */
+/**
+ * In place of a recipe behind an age project (2026-12-04): what unlocks it, without naming the recipe or its metal.
+ * The project is named only once Town shows it (the current age's project, found); otherwise just "keep going".
+ */
+export function ageRow(trial: string): string {
+  const p = PROJECTS.find((x) => x.gate === trial);
+  const seen = !!p && currentQuest(state)?.metal === trial && (!p.discovery || state.discovered.includes(p.discovery));
+  return `<div class="row unknown learn"><div><div class="name">${gi('unknown')} More to learn</div><div class="meta">${seen ? `Next unlock needs ${projectRef(p!)}.` : 'Keep exploring and building to unlock more.'}</div></div></div>`;
+}
+
+/** In place of a recipe whose ore, logs, coal or fish you haven't found: what it needs and where to look (2026-12-04). */
 function findRow(r: RecipeDef, item: ItemId): string {
+  return findHint(itemName(Object.keys(r.outputs)[0] as ItemId, 2), item);
+}
+/** "Find tuna: Tuna dishes need tuna. Explore …", or a plain "keep going" when the area is out of reach. */
+export function findHint(made: string, item: ItemId): string {
   const ids = new Set(NODES.filter((n) => n.item === item).map((n) => n.id));
   const [area, list] = Object.entries(DISCOVERIES).find(([, l]) => l.some((d) => ids.has(d.id))) ?? ['1', []];
+  // An area you can't reach yet isn't named: the row says to keep going instead.
+  if (!knownAreas(state).includes(Number(area))) return `<div class="row unknown learn"><div><div class="name">${gi('unknown')} More to learn</div><div class="meta">Keep exploring and building to unlock more.</div></div></div>`;
   const spot = list.find((d) => ids.has(d.id))?.label ?? 'it';
-  const made = itemName(Object.keys(r.outputs)[0] as ItemId, 2);
   return `<div class="row unknown"><div><div class="name">${gi('unknown')} Find ${ITEMS[item].name.toLowerCase()}</div><div class="meta">${made[0].toUpperCase()}${made.slice(1)} need ${ITEMS[item].name.toLowerCase()}. Explore ${areaTo(Number(area))} to find ${spot}.</div></div></div>`;
 }
 
@@ -141,6 +157,8 @@ export function recipeRow(r: RecipeDef): string {
   // Not yet learned: don't show what it is, just how to get there.
   const gate = lock ? moreToLearn([[r.skill, r.level]]) : null;
   if (gate) return gate;
+  // Behind an age project, or needing something you haven't found: a hint in its place, never its name (2026-12-04).
+  if (lock && r.trial && !state.trials.includes(r.trial)) return ageRow(r.trial);
   const unfound = lock ? unfoundInput(state, use) : null;
   if (unfound) return findRow(r, unfound);
   // Missing inputs show as red numbers; a line only for any other reason (no room in the Storehouse).

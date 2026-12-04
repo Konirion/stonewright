@@ -307,12 +307,12 @@ export function itemKnown(s: GameState, item: ItemId): boolean {
 }
 
 /**
- * A log or coal a recipe needs that you have none of and haven't found where to get (2026-12-03 for logs; coal
- * 2026-12-04: a player tried to smelt steel before finding a coal seam). The recipe stays hidden until you find it.
+ * A gathered input (ore, logs, coal, fish) a recipe needs that you have none of and haven't found where to get
+ * (2026-12-03 for logs; 2026-12-04 coal, then every gathered input: a player tried to smelt steel before finding a
+ * coal seam). The recipe stays hidden until you find it.
  */
 export function unfoundInput(s: GameState, r: RecipeDef): ItemId | null {
   for (const k of Object.keys(r.inputs) as ItemId[]) {
-    if (ITEMS[k].pool !== 'timber' && k !== 'coal') continue;
     const from = NODES.filter((n) => n.item === k);
     if (from.length && have(s, k) <= 0 && !from.some((n) => s.discovered.includes(n.id))) return k;
   }
@@ -1277,6 +1277,8 @@ export function cookInputs(s: GameState, d: DishDef): Cost {
 export function cookLock(s: GameState, d: DishDef): string | null {
   if (d.station === 'firepit' ? !s.buildings.firepit && !s.buildings.kitchen : !s.buildings.kitchen) return d.station === 'firepit' ? 'Needs the Firepit' : 'Needs the Kitchen';
   if (level(s, 'cooking') < d.level) return `Needs Cooking ${d.level}`;
+  // A fish you've never had from a spot you haven't found: hidden, like a recipe's (2026-12-04).
+  if (have(s, d.fish) <= 0 && !NODES.some((n) => n.item === d.fish && s.discovered.includes(n.id))) return 'Not discovered yet';
   return null;
 }
 
