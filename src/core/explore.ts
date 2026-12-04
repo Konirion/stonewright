@@ -142,6 +142,11 @@ export const knownAreas = (s: GameState): number[] => AREAS.map((a) => a.rung)
 
 /** A stretch of exploring: 1, 1.5 and 2 minutes in the valley; outside it, 5 minutes on the Saltreach and 1.8x each area on. */
 export const exploreSeconds = (area: number): number => (area <= VALLEY_AREAS ? [60, 90, 120][Math.max(0, area - 1)] : 300 * 1.8 ** (area - VALLEY_AREAS - 1));
+/**
+ * A stretch runs in parts of about a minute, like a bar's heats (2026-12-04): the bar fills once a part, and the find
+ * (or forage) is rolled when the last part is done. Same total time and odds as one long stretch.
+ */
+export const exploreParts = (area: number): number => Math.max(1, Math.round(exploreSeconds(area) / 60));
 /** Each stretch finds the next thing 1 time in 4, and the 6th stretch always does. */
 export const EXPLORE = { chance: 0.25, pity: 6, agilityActions: 10 };
 

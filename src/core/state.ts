@@ -19,7 +19,8 @@ export type Job =
   /** Hirelings only: keep a production chain going (the Kitchen hand, or making an item from scratch). */
   | { kind: 'chain'; chain: ChainId; item?: ItemId; t: number }
   /** Exploring an area: each stretch may turn up the next thing there (explore.ts). */
-  | { kind: 'explore'; area: number; t: number }
+  | { kind: 'explore'; area: number; t: number; /** Parts of this stretch done (2026-12-04): a stretch runs in 1-minute parts, like heats. */ part?: number;
+      /** Walking out and home (2026-12-04), like a fight. Missing (old saves) means exploring. */ phase?: 'out' | 'explore' | 'back'; then?: Job | null }
   /** Combat: walk out with food, fight until it runs out or the pack is full, walk home and deposit. */
   | { kind: 'fight'; area: number; phase: 'out' | 'fight' | 'back' | 'rest'; t: number; foe?: number; wait?: number; eating?: boolean;
       packed?: boolean; ko?: boolean; then?: Job | null; /** The area's boss is the one in front of you. */ boss?: boolean };

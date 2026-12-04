@@ -13,9 +13,9 @@ import {
   tripTime, VALLEY_AREAS, FIREPIT_BURN, FIREPIT_BURN_CAP, workbenchSpeed, xpPerAction, yieldBonus,
 } from './formulas';
 import { GameState, Job } from './state';
-import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel } from './combat';
+import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel, walkLeg } from './combat';
 import { cellarsBonus, goodSoil, checkMastery, heirloomLevel, yardBase, legacyBonus, legacyStorage, legacyXp, masteryXpMult, oldSmithsMult } from './legacy';
-import { areaTo, eatRation, expedition, exploreLock, exploreSeconds, finishStretch } from './explore';
+import { areaTo, eatRation, expedition, exploreLock, exploreParts, exploreSeconds, finishStretch } from './explore';
 import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
 import { SECRET_EFFECT, hasSecret, secretSeen, areaBuilt, areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
 import { CREW_REST_NUDGE_S, nudgesOn } from './nudges';
@@ -512,6 +512,7 @@ export function stepDuration(s: GameState, job: Job, player = true): number {
 function stepDurationFor(s: GameState, job: Job, player: boolean, tripMult = 1): number {
   let d = baseStepDuration(s, job);
   if (job.kind === 'fight') return fightStep(s, job);
+  if (job.kind === 'explore' && (job.phase === 'out' || job.phase === 'back')) return walkLeg(s, job.area);
   if (job.kind === 'gather' && job.phase !== 'gather') d *= tripMult * (job.short ? 0.5 : 1) * (1 - ROAD_STEP * s.roads) * areaTripMult(s, nodeById(job.node).rung);
   if (!player) return d;
   const trip = job.kind === 'gather' && job.phase !== 'gather' ? 1 - ringEffect(s, 'trip time') : 1;
@@ -541,7 +542,7 @@ function baseStepDuration(s: GameState, job: Job): number {
     case 'fight':
       return fightStep(s, job);
     case 'explore':
-      return exploreSeconds(job.area) / (hasSecret(s, 'whiteStag') ? SECRET_EFFECT.explore : 1);
+      return exploreSeconds(job.area) / exploreParts(job.area) / (hasSecret(s, 'whiteStag') ? SECRET_EFFECT.explore : 1); // one part
   }
 }
 
@@ -558,6 +559,7 @@ const DAY_SECONDS = 1200;
 
 function startJob(next: Job | null): Job | null {
   if (next && next.kind === 'gather') return { kind: 'gather', node: next.node, phase: 'out', t: 0 };
+  if (next && next.kind === 'explore') return { kind: 'explore', area: next.area, phase: 'out', t: 0 };
   return next ? { ...next, t: 0 } : null;
 }
 
@@ -567,6 +569,14 @@ export function setWorkerJob(w: Worker, next: Job | null, s: GameState = w as Ga
   const j = w.job;
   if (j && j.kind === 'fight') { leaveFight(w as GameState, next); return; }
   if (j && j.kind === 'gather' && j.resting) { w.job = startJob(next); return; } // already at home
+  if (j && j.kind === 'explore') {
+    // Exploring (2026-12-04): walk home first, like a fight. Picking the same area again changes nothing.
+    if (next?.kind === 'explore' && next.area === j.area && j.phase !== 'back') return;
+    if (j.phase === 'back') { j.then = next; return; }
+    const leg = walkLeg(s, j.area);
+    w.job = { ...j, phase: 'back', t: j.phase === 'out' ? Math.max(0, leg - j.t) : 0, part: 0, then: next };
+    return;
+  }
   if (j && j.kind === 'gather') {
     const half = tripFor(s, nodeById(j.node).rung) / 2;
     if (j.phase === 'out') w.job = { ...j, phase: 'back', t: Math.max(0, half * (j.short ? 0.5 : 1) - j.t), then: next, short: j.short };
@@ -645,14 +655,32 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
     }
     if (j.kind === 'explore') {
       if (!rules.player) { stop(s, w, rules, "Hirelings don't explore."); break; }
+      if (j.phase === 'out' || j.phase === 'back') { // the walk there and home (2026-12-04)
+        const need = stepDuration(s, j) - j.t;
+        if (dt < need) { j.t += dt; dt = 0; break; }
+        dt -= need;
+        j.t = 0;
+        if (j.phase === 'out') { j.phase = 'explore'; continue; }
+        const next = j.then ?? null;
+        w.job = null;
+        setWorkerJob(w, next, s);
+        continue;
+      }
       const why = exploreLock(s, j.area);
       if (why) { stop(s, w, rules, `Stopped exploring: ${why}.`); break; }
-      if (j.t === 0 && expedition(s, j.area) && !eatRation(s)) { stop(s, w, rules, 'Stopped exploring: you have no food left for the expedition.'); break; }
+      if (j.t === 0 && !j.part && expedition(s, j.area) && !eatRation(s)) {
+        log(s, 'You have no food left for the expedition and head home.');
+        w.job = { ...j, phase: 'back', t: 0, part: 0, then: null };
+        continue;
+      }
       const need = stepDuration(s, j) - j.t;
       if (dt < need) { j.t += dt; dt = 0; break; }
       dt -= need;
       j.t = 0;
-      if (finishStretch(s, j.area, () => rand01(s), addAgility)) { w.job = null; break; }
+      j.part = (j.part ?? 0) + 1;
+      if (j.part < exploreParts(j.area)) continue;
+      j.part = 0;
+      if (finishStretch(s, j.area, () => rand01(s), addAgility)) { w.job = { ...j, phase: 'back', t: 0, part: 0, then: null }; continue; } // found the last thing: walk home
       continue;
     }
     if (j.kind === 'enchant') {

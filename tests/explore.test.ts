@@ -67,3 +67,39 @@ describe('Exploration', () => {
     expect(back.discovered).not.toContain('titaniumOre');
   });
 });
+
+it('a stretch runs in 1-minute parts, like heats, and rolls the find on the last one (2026-12-04)', async () => {
+  const { exploreParts } = await import('../src/core/explore');
+  const { stepDuration } = await import('../src/core/engine');
+  expect(exploreParts(1)).toBe(1);
+  expect(exploreParts(5)).toBe(9); // the island: 9 parts of a minute
+  const s = newGame(0);
+  s.discovered.push('bronzeOre');
+  s.xp.mining = xpForLevel(15);
+  s.job = { kind: 'explore', area: 2, t: 0 };
+  expect(stepDuration(s, s.job) * exploreParts(2)).toBeCloseTo(exploreSeconds(2), 6);
+  const pity = s.explorePity[2] ?? 0;
+  tick(s, stepDuration(s, s.job) + 0.5); // one part: nothing rolled yet
+  expect(s.job?.kind === 'explore' && s.job.part).toBe(1);
+  expect(s.explorePity[2] ?? 0).toBe(pity);
+});
+
+it('exploring walks out first and home again when you switch jobs, like a fight (2026-12-04)', async () => {
+  const { walkLeg } = await import('../src/core/combat');
+  const s = newGame(0);
+  s.discovered.push('bronzeOre');
+  s.xp.mining = xpForLevel(15);
+  setJob(s, { kind: 'explore', area: 2, t: 0 });
+  const leg = walkLeg(s, 2);
+  expect(leg).toBeGreaterThan(0);
+  tick(s, leg / 2);
+  expect(s.job?.kind === 'explore' && s.job.phase).toBe('out');
+  setJob(s, { kind: 'explore', area: 2, t: 0 }); // the same area again: nothing changes
+  expect(s.job?.kind === 'explore' && s.job.phase).toBe('out');
+  tick(s, leg / 2 + 1);
+  expect(s.job?.kind === 'explore' && s.job.phase).toBe('explore');
+  setJob(s, { kind: 'gather', node: 'clay', phase: 'out', t: 0 });
+  expect(s.job?.kind === 'explore' && s.job.phase).toBe('back');
+  tick(s, leg + 0.5);
+  expect(s.job?.kind).toBe('gather');
+});

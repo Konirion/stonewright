@@ -8,7 +8,7 @@ import { ENCHANT_TARGETS, BUILDINGS, Cost, ITEMS, itemName, ItemId, SKILLS } fro
 import { gatherTime, gatherYield, have, itemCap, tripFor, level, nodeById, packCapacity, packCount, recipeById } from '../core/engine';
 import { calendar, catchUp, itemValueSeconds, offlineLimit } from '../core/town';
 import { SEASON_TEXT, researched, season } from '../core/journal';
-import { areaPlace, areaTo, discovered, exploredCount, foraging } from '../core/explore';
+import { areaPlace, areaTo, discovered, exploreParts, exploredCount, foraging } from '../core/explore';
 import { canFight, foeOf, enemyByArea, foodIn, maxHp } from '../core/combat';
 import { activeEffects } from './effects';
 import { currentTraining, trainingFor } from './skills';
@@ -184,8 +184,14 @@ export function jobTitle(): { title: string; phase: string } {
   if (j.kind === 'enchant') return { title: `Enchanting: ${ENCHANT_TARGETS.find((t) => t.id === j.target)!.name}`, phase: `At the sanctum · tier ${j.tier} ${POOL_NAMES[j.pool].toLowerCase()}` };
   if (j.kind === 'explore') {
     const [f, t] = exploredCount(state, j.area);
-    if (foraging(state, j.area)) return { title: `Foraging ${areaPlace(j.area)}`, phase: j.area === 1 ? 'Berries and odds and ends' : 'Odds and ends' };
-    return { title: `Exploring ${areaTo(j.area)}`, phase: f === t ? 'Fully explored' : 'Looking for something new' };
+    const n = exploreParts(j.area);
+    const part = n > 1 ? ` · part ${(j.part ?? 0) + 1} of ${n}` : '';
+    const then = j.then !== undefined ? (j.then === null ? ', then stopping' : ', then switching jobs') : '';
+    const what = foraging(state, j.area) ? `Foraging ${areaPlace(j.area)}` : `Exploring ${areaTo(j.area)}`;
+    if (j.phase === 'out') return { title: what, phase: `Walking out to ${areaTo(j.area)}` };
+    if (j.phase === 'back') return { title: `Exploring ${areaTo(j.area)}`, phase: `Walking home${then}` };
+    if (foraging(state, j.area)) return { title: `Foraging ${areaPlace(j.area)}`, phase: `${j.area === 1 ? 'Berries and odds and ends' : 'Odds and ends'}${part}` };
+    return { title: `Exploring ${areaTo(j.area)}`, phase: `${f === t ? 'Fully explored' : 'Looking for something new'}${part}` };
   }
   if (j.kind === 'fight') {
     const e = enemyByArea(j.area);

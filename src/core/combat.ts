@@ -237,11 +237,12 @@ export const fightJob = (area: number): Job => ({ kind: 'fight', area, phase: 'o
 
 type FightJob = Extract<Job, { kind: 'fight' }>;
 
-function legTime(s: GameState, j: FightJob): number {
-  // The same trips as gathering, with the Handcart, the Wayfarer's Ring and Haste.
+/** One way to an area on foot, for fights and exploring: the same trips as gathering, with the Handcart, the Wayfarer's Ring and roads. */
+export function walkLeg(s: GameState, area: number): number {
   const cart = vehicleTripMult(s, 'you');
-  return (tripFor(s, j.area) / 2) * cart * (1 - ringEffect(s, 'trip time')) * (1 - 0.01 * s.roads) * areaTripMult(s, j.area);
+  return (tripFor(s, area) / 2) * cart * (1 - ringEffect(s, 'trip time')) * (1 - 0.01 * s.roads) * areaTripMult(s, area);
 }
+const legTime = (s: GameState, j: FightJob): number => walkLeg(s, j.area);
 
 /** Seconds the current fight step takes (for progress bars). */
 export function fightStep(s: GameState, j: FightJob): number {

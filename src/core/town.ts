@@ -629,7 +629,7 @@ export function advance(s: GameState, dt: number): void {
 function jobBucket(s: GameState): string {
   const j = s.job;
   if (!j) return 'idle';
-  if ((j.kind === 'gather' || j.kind === 'fight') && (j.phase === 'out' || j.phase === 'back')) return 'walking';
+  if ((j.kind === 'gather' || j.kind === 'fight' || j.kind === 'explore') && (j.phase === 'out' || j.phase === 'back')) return 'walking';
   if (j.kind === 'gather') return NODES.find((n) => n.id === j.node)?.skill ?? 'gather';
   if (j.kind === 'craft') return RECIPES.find((r) => r.id === j.recipe)?.skill ?? 'craft';
   if (j.kind === 'cook') return 'cooking';
