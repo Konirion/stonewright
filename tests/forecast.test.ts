@@ -42,7 +42,12 @@ describe('Away notifications', () => {
     const s = newGame(0);
     s.hirelings.push({ id: 1, name: 'Bren Ash', story: 'fished the river', job: null, pack: {}, unpaid: false });
     const notes = forecast(s, 0);
-    expect(notes.map((n) => n.tag)).toEqual(['offline']);
+    // Except your own job: leaving with none gets a reminder 5 minutes in (2026-12-04).
+    expect(notes.map((n) => n.tag)).toEqual(['nojob', 'offline']);
+    expect(notes[0].at).toBe(5 * 60 * 1000);
+    s.discovered = [...ALL_DISCOVERIES];
+    s.job = { kind: 'gather', node: 'clay', phase: 'out', t: 0 };
+    expect(forecast(s, 0).map((n) => n.tag)).not.toContain('nojob');
   });
 });
 
@@ -143,4 +148,16 @@ it('a fight has no runway, and its key ignores the foe, so a hit never sets off 
   expect(runwayKey(s.job)).toBe(a);
   s.job.area = 4;
   expect(runwayKey(s.job)).not.toBe(a);
+});
+
+it('lures work only while switched on (missing means on), and need one in the Storehouse (2026-12-04)', async () => {
+  const { luring } = await import('../src/core/engine');
+  const { FRENZY } = await import('../src/core/data');
+  const s = newGame(0);
+  expect(luring(s)).toBe(false); // none
+  s.bank.lures = 3;
+  expect(luring(s)).toBe(true);
+  s.useLures = false;
+  expect(luring(s)).toBe(false);
+  expect(FRENZY.lureChance).toBe(1 / 30);
 });

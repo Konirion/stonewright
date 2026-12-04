@@ -289,6 +289,9 @@ export function inputsOf(s: GameState, r: RecipeDef): Cost {
   return Object.fromEntries((Object.entries(fueled) as [ItemId, number][]).map(([k, v]) => [k, k === 'charcoal' || k === 'coal' ? v * (1 - less) : v]));
 }
 
+/** Lures in use: switched on (the default) and at least one in the Storehouse. */
+export const luring = (s: GameState): boolean => s.useLures !== false && have(s, 'lures') >= 1;
+
 /** Why a recipe can't run at all (station or level), or null. Missing inputs are checked separately. */
 /** Have you ever found this item? Uses of combat drops stay hidden until then. */
 export const found = (s: GameState, item: ItemId): boolean => s.found.includes(item);
@@ -749,8 +752,8 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
           if (j.frenzy && (!b || --j.frenzy <= 0)) {
             j.frenzy = undefined;
             if (rules.player) hint(s, 'The frenzy dies down.');
-          } else if (b && !j.frenzy && rollUnder(s, (have(s, 'lures') >= 1 ? FRENZY.lureChance : FRENZY.chance) * frenzyMult(s, n))) {
-            if (have(s, 'lures') >= 1) s.bank.lures = have(s, 'lures') - 1; // a lure is used up by the frenzy it drew
+          } else if (b && !j.frenzy && rollUnder(s, (luring(s) ? FRENZY.lureChance : FRENZY.chance) * frenzyMult(s, n))) {
+            if (luring(s)) s.bank.lures = have(s, 'lures') - 1; // a lure is used up by the frenzy it drew
             j.frenzy = FRENZY.catches;
             tally(s, `frenzy:${n.id}`);
             s.stats.frenzies = (s.stats.frenzies ?? 0) + 1;

@@ -158,6 +158,9 @@ export function refreshBoard(s: GameState, idx: number): void {
   const r = rng(s.seed ^ (idx * 2654435761));
   const list = s.board.list.filter((c) => (c.until ?? 0) > idx);
   s.stats.missed = (s.stats.missed ?? 0) + s.board.list.length - list.length; // came down undelivered (anonymous stats)
+  // The ones you could have filled: you held enough when it came down (2026-12-04). Most lapses are the board turning
+  // over with orders you never had the goods for; these are the ones that cost you.
+  s.stats.missedHad = (s.stats.missedHad ?? 0) + s.board.list.filter((c) => !list.includes(c) && !c.bounty && have(s, c.item) >= c.qty).length;
   const fresh: Commission[] = [];
   // Gear first: weight the newest items a little higher so the board follows your progress. Nothing a build you're
   // paying into still needs (funding.ts): the town doesn't ask for what you're saving up.
@@ -627,12 +630,14 @@ export function catchUp(s: GameState, now: number): number {
   if (elapsed - sim > 60) { s.stats.capHits = (s.stats.capHits ?? 0) + 1; s.stats.capLostS = (s.stats.capLostS ?? 0) + elapsed - sim; }
   s.stats.offlineS = (s.stats.offlineS ?? 0) + sim; // the run log's time away
   const missed = s.stats.missed ?? 0;
+  const missedHad = s.stats.missedHad ?? 0;
   catchingUp = true;
   try { advance(s, sim); } finally { catchingUp = false; }
   // Back from a while away: every order up gets at least two postings (10 minutes) from now, so a board of old
   // orders doesn't empty the moment you look at it.
   if (sim >= REFRESH_S) { const idx = refreshIndex(s.time + 1e-6); for (const c of s.board.list) if (!c.rush) c.until = Math.max(c.until ?? 0, idx + AWAY_MIN_POSTINGS); } // a rush keeps its evening end (2026-12-03)
   s.stats.missedAway = (s.stats.missedAway ?? 0) + (s.stats.missed ?? 0) - missed; // orders that came down while you were away (none now)
+  s.stats.missedHadAway = (s.stats.missedHadAway ?? 0) + (s.stats.missedHad ?? 0) - missedHad; // of those, ones you held the goods for
   // Farming: crops keep growing on the clock past the offline limit, then wait, never spoiling.
   s.farmTime += elapsed - sim;
   s.lastTick = now;

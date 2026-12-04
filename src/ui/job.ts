@@ -83,6 +83,9 @@ export function offlineCatchUp(now = Date.now()): void {
   setBanner(awaySummary(before, awayS, sim));
 }
 
+/** Time away with no job before the away summary says so: 10 minutes. */
+const NO_JOB_AWAY_S = 10 * 60;
+
 /** Nudges for the away summary (nudges.ts; first run, until the Steel age is finished): what the time away cost. */
 function awayNudges(before: { crewRest?: number; idle?: number; hadJob?: boolean }, awayS: number, sim: number): [string, string][] {
   if (!nudgesOn(state)) return [];
@@ -92,6 +95,8 @@ function awayNudges(before: { crewRest?: number; idle?: number; hadJob?: boolean
   if (state.hirelings.length && rest >= 0.5 * sim * state.hirelings.length) out.push(['Your crew', `Your hirelings rested for ${dur(rest)} between them, because the Storehouse was full. Before a long time away, give them jobs that make things: made goods have no limit.`]);
   const idle = (state.stats.jobAwayS?.idle ?? 0) - (before.idle ?? 0);
   if (before.hadJob && idle >= 0.5 * sim) out.push(['Your job', `Your job stopped, and you had nothing to do for ${dur(idle)}.`]);
+  // Left with no job at all (2026-12-04, from the stats: one player had 12 hours of time away with no job).
+  if (!before.hadJob && sim >= NO_JOB_AWAY_S) out.push(['Your job', `You left without a job, so you made nothing yourself for ${dur(sim)}. Pick a job before you go: it keeps going while you're away.`]);
   if (awayS > offlineLimit(state)) out.push(['Time away', `You were gone ${dur(awayS)}, and only ${dur(offlineLimit(state))} counted. Each Inn level adds ${INN_OFFLINE_S / 60} minutes.`]);
   return out;
 }

@@ -1,7 +1,7 @@
 // The Work tab: each skill's page (gathering, smithing, farming, cooking, crafting, herblore, magic, combat) and exploring.
 import { choice } from './choice';
 import { ic, gi } from './icons';
-import { altarCost, PROJECTS, projectRef, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RING_PLUS_STEP, RingId, ringPlusCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, TROLL_FAT , buffTierLevel } from '../core/data';
+import { altarCost, PROJECTS, projectRef, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RING_PLUS_STEP, RingId, ringPlusCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , buffTierLevel } from '../core/data';
 import { UNDER_TIER_PENALTY, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
 import { foodPerFish, levelCost, xpPerAction } from '../core/formulas';
 
@@ -66,7 +66,11 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
   const shown = nextLockedOnly(NODES.filter((n) => n.skill === skill).sort((a, b) => a.level - b.level), (n) => !!nodeLock(state, n));
   const old = shown.filter(older);
   const oldHtml = old.length ? section(`older-${skill}`, `Replaced spots (${old.length})`, group(old), false) : '';
-  return `<div class="rows">${group(shown.filter((n) => !older(n)))}${oldHtml}${drop}</div>`;
+  // Silver lures (2026-12-04): a switch once you've had some, like the magma crystals at the furnace.
+  const lures = skill === 'fishing' && state.bank.lures !== undefined
+    ? optToggle('lures', state.useLures !== false, `${ic('lures')} Silver lures`, `More frenzies at bite time: 1 catch in ${Math.round(1 / FRENZY.lureChance)} starts one, not 1 in ${Math.round(1 / FRENZY.chance)}. Each frenzy uses a lure.`, `${fmt(have(state, 'lures'))} left`)
+    : '';
+  return `<div class="rows">${group(shown.filter((n) => !older(n)))}${oldHtml}${opts(lures)}${drop}</div>`;
 }
 
 export function renderFarming(): string {

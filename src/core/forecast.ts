@@ -62,6 +62,9 @@ export function farmNote(s: GameState, now: number): AwayNote | null {
 }
 
 /** The notes to expect if you leave now. `now` is the real time in ms; the game state is not changed. */
+/** How long after leaving with no job the reminder comes. */
+export const NO_JOB_ALERT_S = 5 * 60;
+
 export function forecast(state: GameState, now: number): AwayNote[] {
   const s = deserialize(serialize(state));
   if (!s) return [];
@@ -72,6 +75,8 @@ export function forecast(state: GameState, now: number): AwayNote[] {
   const full = new Set(items.filter(isFull));
   const stopped = new Set(s.hirelings.filter((h) => stopReason(s, h)).map((h) => h.id));
   let working = !!s.job;
+  // Leaving with no job (2026-12-04): a reminder a few minutes in, while there's still time to come back and pick one.
+  if (!s.job) notes.push({ at: now + NO_JOB_ALERT_S * 1000, title: 'You have no job', body: 'You left without a job, so you are making nothing yourself. Open Stonewright and pick one: it keeps going while you are away.', tag: 'nojob' });
 
   for (let t = STEP_S; t <= limit && notes.length < MAX_NOTES; t += STEP_S) {
     advance(s, STEP_S);

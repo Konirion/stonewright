@@ -168,7 +168,7 @@ Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder
 
 **Frenzies**, only during bite time: 1 catch in 60 starts one ("The water boils with shrimp!"), and the next 20 catches are 1.5× faster again, on top of the bite. A frenzy ends early if the bite time ends. Both bonuses were halved from the first draft so the two together stay small: about +6% from the bite and +2 to 3% more from frenzies over a whole day, or roughly +25% while you fish only at bite times. This is Fishing's mechanic, as burning is Cooking's: it rewards timing your fishing around the clock without punishing you for ignoring it.
 
-**Silver lures (Crafting 20).** One silver bar and 2 cord make 5 lures at the Bench (3 actions' XP at tier 3, a little better Crafting XP than silver jewelry from level 20). While you have a lure in the Storehouse, a frenzy starts on 1 catch in 40 during bite time instead of 1 in 60, and each frenzy uses one lure.
+**Silver lures (Crafting 20).** One silver bar and 2 cord make 5 lures at the Bench (3 actions' XP at tier 3, a little better Crafting XP than silver jewelry from level 20). A **Silver lures** switch on the Fishing page (on by default, shown once you've had lures; added 2026-12-04) uses them: while it's on and you have a lure, a frenzy starts on 1 catch in 30 during bite time instead of 1 in 60 (it was 1 in 40 before the switch), and each frenzy uses one lure. Hirelings fishing use them too.
 
 **Every side skill has a mechanic of its own:**
 
@@ -404,7 +404,7 @@ The last age, past Orichalcum (full plan: docs/PLAN_LAST_SEAM.md). Relighting th
 
 - **The Guide** is a Journal tab: how the game works, in 13 closed topics (getting started, gathering, making things, Camp, ages, Town and crowns, hirelings, exploring, fighting, food, time away, retiring, secrets). It describes the rules, not your save; What now? (under your job) is the one that suggests a next step.
 - **First-run tips** are the tutorial: twelve short notes, each shown once, the first time you reach a screen or a situation (your first full pack, a full Storehouse, your first visit to Camp, Smithing, the board, the Crew tab, the Journal and so on). Each has a Got it button. They're kept through retirement. Settings turns them off, or shows them all again. A save from before tips that's well under way counts them all as seen.
-- **Nudges (added 2026-12-03)** are up to two short notes under the Next line (at the top of the Work tab on phones), found from the anonymous stats. They show on a first run only, until the Steel age is finished: what the age project is short of and where to make it, a full store whose item the project needs, a level the project needs, the quest's next "make N" step and where to do it (when your job does nothing for the quest, or you've had no job for two minutes while playing), and a hireling resting beside a full store for 15 minutes (one log line, their card, and the away summary).
+- **Nudges (added 2026-12-03)** are up to two short notes under the Next line (at the top of the Work tab on phones), found from the anonymous stats. They show on a first run only, until the Steel age is finished: what the age project is short of and where to make it, a full store whose item the project needs, a level the project needs, the quest's next "make N" step and where to do it (when your job does nothing for the quest, or you've had no job for two minutes while playing), and a hireling resting beside a full store for 15 minutes (one log line, their card, and the away summary). The away summary also says when you left with no job and were gone 10 minutes or more (2026-12-04).
 
 ## Saving and backups (added 2026-12-02)
 
@@ -619,7 +619,7 @@ cap(n) = 200 \times 1.09^n \qquad \text{storage binds while } cap(n) < itemsPerH
 
 Items per hour assume 85% efficiency. Bronze storage binds for 27 upgrades, but Orichalcum is limited by the offline cap after only 11. Tune the base cap per pool if you want that crossover earlier or later.
 
-**Away alerts (added 2026-11-29).** With alerts on (Settings, in the Journal), leaving the game sends a small push server the times things are expected to happen in the next four hours: a Storehouse item fills, your job stops, a hireling stops, and time away stops counting. Coming back cancels them. The farm gets one alert of its own for the next bed to be ready, counting any beds that finish within 15 minutes after it, so a full farm doesn't send five alerts. It can be later than four hours, since crops keep growing, and there's none while you, a farmhand or the kitchen hand is tending the farm.
+**Away alerts (added 2026-11-29).** With alerts on (Settings, in the Journal), leaving the game sends a small push server the times things are expected to happen in the next four hours: a Storehouse item fills, your job stops, a hireling stops, and time away stops counting. Leaving with no job sends a reminder 5 minutes in (2026-12-04). Coming back cancels them. The farm gets one alert of its own for the next bed to be ready, counting any beds that finish within 15 minutes after it, so a full farm doesn't send five alerts. It can be later than four hours, since crops keep growing, and there's none while you, a farmhand or the kitchen hand is tending the farm.
 
 ## Camps, tools, Workshop and hirelings
 

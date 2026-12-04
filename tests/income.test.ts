@@ -97,3 +97,19 @@ it('an item you hold an order of is 1.5x as likely on the board, on top of the n
   s.bank.planks -= 1; // just short of an order: no boost
   expect(stockWeights(s, [...pool])[0]).toBe(1);
 });
+
+it('a lapsed order counts as one you could have filled only if you held enough (2026-12-04)', async () => {
+  const { refreshBoard } = await import('../src/core/town');
+  const { newGame: fresh } = await import('../src/core/state');
+  const s = fresh(0);
+  s.board.unlocked = true;
+  s.made = ['planks'];
+  s.board.list = [
+    { id: 1, item: 'planks', qty: 10, reward: 50, until: 1 },
+    { id: 2, item: 'rivets', qty: 10, reward: 50, until: 1 },
+  ];
+  s.bank = { planks: 12, rivets: 3 };
+  refreshBoard(s, 1);
+  expect(s.stats.missed).toBe(2);
+  expect(s.stats.missedHad).toBe(1); // the planks: you had 12 of 10
+});

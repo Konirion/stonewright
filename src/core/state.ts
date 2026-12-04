@@ -95,6 +95,8 @@ export interface Stats {
   crewWorkS?: number; crewRestS?: number; crewUnpaidS?: number; crewIdleS?: number;
   /** Commissions that came down without being delivered, and how many of those came down during time away. */
   missed?: number; missedAway?: number;
+  /** Of the missed orders, the ones you held enough to fill when they came down (2026-12-04), and those while away. */
+  missedHad?: number; missedHadAway?: number;
 }
 
 export interface LogEntry { at: number; msg: string; count?: number; /** A one-time in-world hint, styled apart from plain events. */ hint?: boolean }
@@ -229,6 +231,8 @@ export interface GameState {
   crystalHeat: number;
   /** Set a magma crystal in the furnace when a smelt starts (like bonemeal when planting). */
   useCrystals: boolean;
+  /** Use silver lures while fishing (a switch on the Fishing page, 2026-12-04). Missing means on. */
+  useLures?: boolean;
   /** Crowns and materials put toward town projects and outposts (funding.ts), by 'proj:<id>' or 'outpost:<area>'. */
   funding?: Record<string, { crowns: number; items: Partial<Record<ItemId, number>> }>;
   /** Burn coal instead of charcoal in Bronze and Iron age recipes (a Furnace toggle once you've mined coal). */

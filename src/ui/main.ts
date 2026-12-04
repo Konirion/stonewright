@@ -223,6 +223,7 @@ function act(a: string): void {
     case 'seenend': state.seenEnd = 'lastSeam'; setBanner(''); break;
     case 'fat': state.useFat = !state.useFat; break;
     case 'crystals': state.useCrystals = !state.useCrystals; break;
+    case 'lures': state.useLures = state.useLures === false; break;
     case 'coalfuel': state.coalFuel = !state.coalFuel; break;
     case 'cart': err = buildCart(state); break;
     case 'oxcart': err = buildOxcart(state); break;

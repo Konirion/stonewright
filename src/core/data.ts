@@ -273,7 +273,7 @@ export const BITE_SPEED = 1.25;
  * Frenzies, only during bite time: 1 catch in 60 starts one, and the next 20 catches are 1.5x faster again
  * (on top of the bite). It ends early if the bite time ends.
  */
-export const FRENZY = { chance: 1 / 60, catches: 20, speed: 1.5, /** with a lure in the Storehouse (one is used per frenzy) */ lureChance: 1 / 40 };
+export const FRENZY = { chance: 1 / 60, catches: 20, speed: 1.5, /** with a lure in the Storehouse (one is used per frenzy) */ lureChance: 1 / 30 }; // lures 1 in 30 (2026-12-04, was 1 in 40: now a switch you choose to spend them on)
 
 // Review #5: Stone, Clay and Coal sit at Mining 1 / rung 1. Review #6: a node's tool tier is its rung; one below works at ×4.
 export const NODES: NodeDef[] = [
@@ -617,7 +617,7 @@ export const RECIPES: RecipeDef[] = [
   { id: 'cut-emerald', name: 'Cut an emerald', skill: 'crafting', station: 'bench', level: 40, rung: 5, base: 15, inputs: { emerald: 1 }, outputs: { cutEmerald: 1 }, xpMult: 3 },
   { id: 'cut-ruby', name: 'Cut a ruby', skill: 'crafting', station: 'bench', level: 50, rung: 6, base: 15, inputs: { ruby: 1 }, outputs: { cutRuby: 1 }, xpMult: 3 },
   // Lures (Crafting 20): a mid-level Crafting item. Owning one makes fishing frenzies likelier; each frenzy uses one.
-  { id: 'craft-lures', name: 'Craft silver lures', skill: 'crafting', station: 'bench', level: 20, rung: 3, base: 15, inputs: { silverBar: 1, cord: 2 }, outputs: { lures: 5 }, xpMult: 3 },
+  { id: 'craft-lures', name: 'Craft silver lures', skill: 'crafting', station: 'bench', level: 20, rung: 3, base: 15, inputs: { silverBar: 1, cord: 2 }, outputs: { lures: 5 }, xpMult: 3, note: 'More fishing frenzies at bite time.' },
   { id: 'cut-sapphire', name: 'Cut a sapphire', skill: 'crafting', station: 'bench', level: 30, rung: 4, base: 15, inputs: { sapphire: 1 }, outputs: { cutSapphire: 1 }, xpMult: 3 },
   // Set gems (2026-12-01): a cut gem in gold makes two pieces of gold jewelry, for Crafting 70 to 99.
   { id: 'set-sapphire', name: 'Set a sapphire in gold', skill: 'crafting', station: 'bench', level: 70, rung: 8, base: 30, inputs: { goldBar: 1, cutSapphire: 1 }, outputs: { goldJewelry: 2 }, xpMult: 2 },
