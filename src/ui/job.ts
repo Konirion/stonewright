@@ -39,7 +39,7 @@ export function nextGoal(): string | null {
   if (!state.trials.includes('iron')) return 'Build the blast furnace.';
   if (!b.plot) return 'Build the Farm and grow some crops.';
   // Name a project only once the Town tab shows it (Steel age: the crossing has to be found first).
-  if (!state.trials.includes('steel')) return discovered(state, 'crossing') ? 'Build the river bridge to leave the valley.' : 'Explore the Saltreach for a way across the river.';
+  if (!state.trials.includes('steel')) return discovered(state, 'crossing') ? 'Build the river bridge to leave the valley.' : 'Explore Valley Head for a way across the river.';
   if (!state.projects.includes('bridge')) return 'The Saltreach is across the river. The town needs a bridge.';
   // The ferry only once the island has been found (2026-12-04: it said "build the ferry" before you'd seen the island).
   if (!state.trials.includes('titanium')) {

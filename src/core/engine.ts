@@ -9,7 +9,7 @@ import {
   itemName,
 } from './data';
 import {
-  BASE_ACTION, earlyXpBoost, TOOL_MAX_PLUS, TACKLE_PER_METAL, tackleMult, actionTime, burnChance, foodPerFish, growthHours, levelCost, levelFromXp, rungForLevel, storageCap, toolPower, toolUpgradeCost,
+  BASE_ACTION, earlyXpBoost, TOOL_MAX_PLUS, TACKLE_PER_METAL, tackleMult, actionTime, burnLeft, cookXp, foodPerFish, growthHours, levelFromXp, rungForLevel, storageCap, toolPower, toolUpgradeCost,
   tripTime, VALLEY_AREAS, FIREPIT_BURN, FIREPIT_BURN_CAP, workbenchSpeed, xpPerAction, yieldBonus,
 } from './formulas';
 import { GameState, Job } from './state';
@@ -690,8 +690,8 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         s.stats.dishes += 1;
         if (!s.made.includes(d.id)) s.made.push(d.id);
       }
-      // XP per attempt is levelCost(dish level) / 80; a burnt dish gives 10%.
-      if (rules.player) addXp(s, 'cooking', (levelCost(d.level) / 80) * (d.xpMult ?? 1) * (burnt ? 0.1 : 1));
+      // XP per attempt: formulas.ts cookXp; a burnt dish gives 10%.
+      if (rules.player) addXp(s, 'cooking', cookXp(d.level, d.xpMult) * (burnt ? 0.1 : 1));
       continue;
     }
     if (j.kind === 'gather') {
@@ -1429,8 +1429,11 @@ function checkResting(s: GameState, w: Worker, name: string | null): boolean {
  */
 export function dishBurn(s: GameState, d: DishDef): number {
   const adj = researchAmount(s, 'burn') + (season(s) === 'Winter' ? 0.03 : 0) + (s.secrets.includes('salamanders') ? 0.02 : 0);
-  const pit = d.station === 'firepit' ? FIREPIT_BURN : 0; // an open fire burns more
-  return Math.min(pit ? FIREPIT_BURN_CAP : 1, Math.max(0.01, burnChance(level(s, 'cooking'), d.level) + pit - adj));
+  // Starts at 50% (an open fire 15 points more, up to 60%) and falls in a straight line to none 20 levels above the dish.
+  const left = burnLeft(level(s, 'cooking'), d.level);
+  if (left <= 0) return 0;
+  const start = d.station === 'firepit' ? Math.min(FIREPIT_BURN_CAP, 0.5 + FIREPIT_BURN) : 0.5;
+  return Math.max(0.01, start * left - adj);
 }
 
 /**

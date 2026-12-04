@@ -44,9 +44,11 @@ export const DISCOVERIES: Record<number, Discovery[]> = {
   3: [
     { id: 'coal', label: 'a coal seam' }, { id: 'deepIron', label: 'a deep iron vein' }, { id: 'hardwood', label: 'an oak grove' },
     { id: 'salmon', label: 'a salmon run' }, { id: 'enemy:3', label: 'a wolf den' },
+    // The valley's last find (2026-12-04; it was the Saltreach's first): the bridge built here opens the Saltreach.
+    { id: 'crossing', label: 'a place to cross the river' },
   ],
   4: [
-    { id: 'crossing', label: 'a place to cross the river' }, { id: 'titaniumOre', label: 'a titanium lode' },
+    { id: 'titaniumOre', label: 'a titanium lode' },
     { id: 'goldOre', label: 'a gold vein' }, { id: 'coastOaks', label: 'oaks along the coast' }, { id: 'mouthSalmon', label: 'big salmon at the river mouth' }, { id: 'enemy:4', label: 'a goblin camp' }, { id: 'island', label: 'an island on the horizon' },
   ],
   5: [{ id: 'cobaltOre', label: 'a black-rock cobalt seam' }, { id: 'exotic', label: 'a teak forest' }, { id: 'tuna', label: 'the tuna grounds' }, { id: 'enemy:5', label: 'lurkers on the reef' }],
@@ -66,11 +68,11 @@ export const discoveryArea = (id: string): number => Number(Object.entries(DISCO
 
 /**
  * You only find what you could use: a spot once you have the level (and building) for it, hunting grounds once you
- * can fight there, the river crossing after the Steel trial and the island after Titanium. On the Saltreach,
- * everything past the crossing needs the river bridge; Bluewater Isle needs the ferry.
+ * can fight there, the river crossing (at Valley Head) after the Iron age and the island after Steel. The Saltreach
+ * needs the river bridge; Bluewater Isle needs the ferry.
  */
 function reachable(s: GameState, area: number, d: Discovery): boolean {
-  if (area === 4 && d.id !== 'crossing' && !s.projects.includes('bridge')) return false;
+  if (area === 4 && !s.projects.includes('bridge')) return false;
   if (area === 5 && !s.projects.includes('ferry')) return false;
   if (area === 6 && !s.projects.includes('highPass')) return false;
   if (area === 7 && !s.projects.includes('ashRoad')) return false;
@@ -94,7 +96,7 @@ export const canFind = (s: GameState, id: string): boolean => {
 /** Further areas open once you've found something of your own in the one before (copper and tin, in Kettle Hollow). */
 const openedFrom = (s: GameState, area: number): boolean =>
   // Mistmere is reached over the high pass from the valley head, not from the isle: the pass is what opens it.
-  area === 6 ? s.projects.includes('highPass') : area === 7 ? s.projects.includes('ashRoad') : area === 8 ? s.projects.includes('gorgeBridge') : area === 9 ? s.projects.includes('oldWay') : area === 10 ? s.projects.includes('oldForge')
+  area === 4 ? s.projects.includes('bridge') : area === 5 ? s.projects.includes('ferry') : area === 6 ? s.projects.includes('highPass') : area === 7 ? s.projects.includes('ashRoad') : area === 8 ? s.projects.includes('gorgeBridge') : area === 9 ? s.projects.includes('oldWay') : area === 10 ? s.projects.includes('oldForge')
     : (DISCOVERIES[area - 1] ?? []).some((d) => !STARTING_DISCOVERIES.includes(d.id) && discovered(s, d.id));
 /** What exploring this area could find next, or null. */
 export function nextDiscovery(s: GameState, area: number): Discovery | null {
@@ -106,9 +108,9 @@ export function exploreLock(s: GameState, area: number): string | null {
   if (area === 8 && !s.projects.includes('gorgeBridge')) return 'Needs the gorge bridge';
   if (area === 9 && !s.projects.includes('oldWay')) return 'Needs the old way cleared';
   if (area === 10 && !s.projects.includes('oldForge')) return 'Needs the old forge relit';
-  if (area > 1 && !openedFrom(s, area)) return 'Explore closer to home first';
+  if (area === 4 && !s.projects.includes('bridge')) return 'Needs the river bridge';
   if (area === 5 && !s.projects.includes('ferry')) return 'Needs the island ferry';
-  if (!nextDiscovery(s, area) && area === 4 && !s.projects.includes('bridge')) return 'Build the river bridge to explore further';
+  if (area > 1 && !openedFrom(s, area)) return 'Explore closer to home first';
   if (expedition(s, area) && !rationFor(s)) return 'Bring food: outside the valley, each stretch takes one';
   return null; // with nothing new to find, exploring here is foraging
 }
@@ -117,8 +119,8 @@ export function exploreLock(s: GameState, area: number): string | null {
  * Expeditions (design doc: Areas and exploration, Expeditions): outside the valley, each stretch of exploring
  * eats one piece of food from the Storehouse, the plainest first, so your best dishes stay for fighting.
  */
-/** Looking for the crossing happens from the valley side, so the Saltreach is an expedition only once you're over the bridge. */
-export const expedition = (s: GameState, area: number): boolean => area > VALLEY_AREAS && (area !== 4 || s.projects.includes('bridge'));
+/** Outside the valley (the Saltreach on), each stretch of exploring is an expedition. */
+export const expedition = (_s: GameState, area: number): boolean => area > VALLEY_AREAS;
 export const rationFor = (s: GameState): ItemId | null => [...foods()].reverse().find((f) => (s.bank[f] ?? 0) >= 1) ?? null;
 /** Eat the ration for one stretch. False if there's nothing to eat. */
 export function eatRation(s: GameState): boolean {

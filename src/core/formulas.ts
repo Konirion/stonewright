@@ -110,15 +110,25 @@ export const growthHours = (t: number): number => 2 * 1.25 ** (t - 1);
 export const foodPerFish = (rung: number): number => (rung <= 2 ? 1 : 0.8 ** (rung - 2));
 
 /** Cooking: burn = clamp(0.5 − 0.012 × (cookingLevel − dishLevel), 0.01, 0.5). */
-export const burnChance = (cookingLevel: number, dishLevel: number): number =>
-  Math.min(0.5, Math.max(0.01, 0.5 - 0.012 * (cookingLevel - dishLevel)));
+/** Cooking XP is 1.2× the level curve's (2026-12-04: players found Cooking slow next to the other skills). */
+export const COOK_XP_MULT = 1.2;
+/** XP for one cook of a dish (a burnt one gives 10% of it): levelCost(dish level) / 80, × the dish's own bonus, × 1.2. */
+export const cookXp = (dishLevel: number, xpMult = 1): number => (levelCost(dishLevel) / 80) * xpMult * COOK_XP_MULT;
+
+/** Levels above a dish at which it stops burning (2026-12-04; it used to fall 1.2 points a level to a 1% floor at +41). */
+export const NO_BURN_LEVELS = 20;
+/** How much of a dish's starting burn chance is left at your level: all of it at the dish's level, none 20 above. */
+export const burnLeft = (cookingLevel: number, dishLevel: number): number =>
+  Math.min(1, Math.max(0, 1 - (cookingLevel - dishLevel) / NO_BURN_LEVELS));
+/** A kitchen dish's burn chance: 50% at its level, falling in a straight line to none 20 levels above it. */
+export const burnChance = (cookingLevel: number, dishLevel: number): number => 0.5 * burnLeft(cookingLevel, dishLevel);
 
 /** Cooking: heal = 4 × 1.2^(fishRung−1) + 2 × 1.2^(cropRung−1). */
 // Food heals a whole number of HP (2026-11-29): the formula, rounded up, so a better dish never heals less than a plainer one.
 export const healFor = (fishRung: number, cropRung: number): number => Math.ceil(4 * 1.2 ** (fishRung - 1) + 2 * 1.2 ** (cropRung - 1) - 1e-9);
 /** Grilled fish (the Firepit): the fish part alone, so 4 for shrimp against 6 for a hash. */
 export const healGrilled = (fishRung: number): number => Math.ceil(4 * 1.2 ** (fishRung - 1) - 1e-9);
-/** The Firepit burns 15 points more often than a kitchen, up to FIREPIT_BURN_CAP. Its XP is the same as a kitchen dish's. */
+/** The Firepit starts 15 points higher than a kitchen (up to FIREPIT_BURN_CAP), and also stops burning 20 levels above. Its XP is the same as a kitchen dish's. */
 export const FIREPIT_BURN = 0.15;
 export const FIREPIT_BURN_CAP = 0.6;
 

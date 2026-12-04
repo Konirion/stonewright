@@ -45,9 +45,10 @@ describe('Expeditions', () => {
     expect(have(s, 'shrimpHash')).toBe(5);
   });
 
-  it('looking for the crossing, from the valley side, is free', () => {
+  it('the crossing is found from Valley Head, which is free; the Saltreach is an expedition (2026-12-04)', () => {
     const s = newGame(0);
-    expect(expedition(s, 4)).toBe(false); // no bridge yet
+    expect(expedition(s, 3)).toBe(false);
+    expect(expedition(s, 4)).toBe(true);
   });
 
   it('a stretch eats one, and the job stops when the food runs out', () => {

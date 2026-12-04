@@ -1,9 +1,9 @@
 // The Work tab: each skill's page (gathering, smithing, farming, cooking, crafting, herblore, magic, combat) and exploring.
 import { choice } from './choice';
 import { ic, gi } from './icons';
-import { altarCost, PROJECTS, projectRef, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RING_PLUS_STEP, RingId, ringPlusCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , buffTierLevel } from '../core/data';
+import { altarCost, PROJECTS, projectRef, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RING_PLUS_STEP, RingId, ringPlusCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , buffTierLevel, type DishDef } from '../core/data';
 import { UNDER_TIER_PENALTY, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
-import { foodPerFish, levelCost, xpPerAction } from '../core/formulas';
+import { cookXp, foodPerFish, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, areaPlace, areaTo, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
 import { STYLES, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, Style } from '../core/combat';
@@ -120,7 +120,7 @@ export function renderCooking(): string {
     const lock = buildingLock(state, 'firepit');
     return `<div class="rows"><p class="hint">Build a Firepit to start Cooking${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
-  const rows = nextLockedOnly(DISHES, (d) => !!cookLock(state, d), (d) => d.level).map((d) => {
+  const row = (d: DishDef): string => {
     const lock = cookLock(state, d);
     const gate = lock && lock.startsWith('Needs Cooking') ? moreToLearn([['cooking', d.level]]) : null;
     if (gate) return gate;
@@ -134,17 +134,21 @@ export function renderCooking(): string {
     // What's missing shows in red rather than as a "not enough" line.
     const red = (txt: string, ok: boolean) => (ok ? txt : `<span class="short">${txt}</span>`);
     const hasLog = ['softwood', 'hardwood', 'exotic', 'yew', 'ironwood'].some((k) => have(state, k as ItemId) > 0);
-    const meta = `${red(`${+serving.toFixed(2)} ${ITEMS[d.fish].name.toLowerCase()}`, have(state, d.fish) >= serving - 1e-9)}${d.crop ? ` + ${red(ITEMS[d.crop].name.toLowerCase(), have(state, d.crop) >= 1)}` : ''} + ${red('a log', hasLog)} · ${cookTime(state, d).toFixed(1)} s · ${burn > 0.3 ? 'burns often' : burn > 0.1 ? 'sometimes burns' : 'rarely burns'} · heals ${dishHeal(d.id)}`;
-    const tip = `Lv ${d.level} · ${((levelCost(d.level) / 80) * (d.xpMult ?? 1)).toFixed(1)} XP${pit ? ' · on the Firepit' : ''}`;
+    const meta = `${red(`${+serving.toFixed(2)} ${ITEMS[d.fish].name.toLowerCase()}`, have(state, d.fish) >= serving - 1e-9)}${d.crop ? ` + ${red(ITEMS[d.crop].name.toLowerCase(), have(state, d.crop) >= 1)}` : ''} + ${red('a log', hasLog)} · ${cookTime(state, d).toFixed(1)} s · ${burn > 0.3 ? 'burns often' : burn > 0.1 ? 'sometimes burns' : burn > 0 ? 'rarely burns' : "doesn't burn"} · heals ${dishHeal(d.id)}`;
+    const tip = `Lv ${d.level} · ${cookXp(d.level, d.xpMult).toFixed(1)} XP${pit ? ' · on the Firepit' : ''}`;
     return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ic(d.id)} ${ITEMS[d.id].name} <small class="meta">(you have ${fmt(have(state, d.id))})</small></div>
       <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? btn('stop', 'Stop') : btn(`cook:${d.id}`, d.station === 'firepit' ? 'Grill' : 'Cook', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
-  }).join('');
+  };
+  // Two folding sections (2026-12-04): the Firepit grills fish, the Kitchen cooks meals (a fish and a crop).
+  const list = (ds: DishDef[]) => learnLast(nextLockedOnly(ds, (d) => !!cookLock(state, d), (d) => d.level).map(row));
+  const grill = section('cook-firepit', 'Firepit · grilled fish', list(DISHES.filter((d) => d.station === 'firepit')));
+  const meals = state.buildings.kitchen ? section('cook-kitchen', 'Kitchen · meals', list(DISHES.filter((d) => d.station !== 'firepit'))) : '';
   // Troll fat (Hollowcrown): a greased pan can't burn a dish.
   const fat = found(state, 'trollFat')
     ? optToggle('fat', state.useFat, `${ic('trollFat')} Troll fat in the pan`, `One keeps the next ${TROLL_FAT.cooks} cooks from burning.`, `${fmt(have(state, 'trollFat'))} left${state.fatLeft > 0 ? ` · ${state.fatLeft} cooks on this one` : ''}`)
     : '';
-  return `<div class="rows">${learnLastHtml(rows)}${opts(fat)}</div>`;
+  return `<div class="rows">${grill}${meals}${opts(fat)}</div>`;
 }
 
 export function renderSmithing(): string {

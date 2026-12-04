@@ -32,20 +32,23 @@ describe('Exploration', () => {
     expect(s.agility).toBeGreaterThan(0); // exploring trains Agility
   });
 
-  it('the Far Bank needs its crossing found before the River Bridge shows, and the Ferry needs the island', () => {
+  it("the crossing is Valley Head's last find; the bridge opens the Saltreach; the Ferry needs the island (2026-12-04)", () => {
     const s = newGame(0);
     s.xp.construction = xpForLevel(30);
-    s.discovered.push('coal');
-    expect(nextDiscovery(s, 4)).toBeNull(); // the crossing turns up in the Steel age
+    s.discovered.push(...DISCOVERIES[3].map((d) => d.id).filter((id) => id !== 'crossing'));
+    expect(DISCOVERIES[3].at(-1)!.id).toBe('crossing');
+    expect(nextDiscovery(s, 3)).toBeNull(); // the crossing turns up in the Steel age
+    expect(exploreLock(s, 4)).toMatch(/river bridge/); // the Saltreach is over the river
     s.trials = ['bronze', 'iron'];
     s.tally.coal = 100; s.tally.steelBar = 10; // the Coal and Fire quest's other steps
     s.xp.smithing = xpForLevel(30);
     s.xp.mining = xpForLevel(30);
     expect(projectLock(s, 'bridge')).toMatch(/Not found yet/);
-    expect(nextDiscovery(s, 4)?.id).toBe('crossing');
+    expect(nextDiscovery(s, 3)?.id).toBe('crossing');
     s.discovered.push('crossing');
     expect(projectLock(s, 'bridge')).toBeNull();
     expect(exploreLock(s, 4)).toMatch(/river bridge/);
+    expect(nextDiscovery(s, 4)).toBeNull();
     s.projects.push('bridge');
     s.trials.push('steel');
     expect(nextDiscovery(s, 4)?.id).toBe('titaniumOre');

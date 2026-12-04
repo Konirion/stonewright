@@ -141,7 +141,8 @@ describe('Cooking', () => {
     expect(made).toBeLessThan(170);
     expect(level(s, 'cooking')).toBeGreaterThan(1);
     expect(burnChance(1, 1)).toBe(0.5);
-    expect(burnChance(41, 1)).toBeCloseTo(0.02, 9);
+    expect(burnChance(11, 1)).toBeCloseTo(0.25, 9); // halfway to 20 above (2026-12-04)
+    expect(burnChance(21, 1)).toBe(0); // 20 levels above: no burning
   });
 
   it('hirelings eat a dish a day once there is a Kitchen, and cost the base wage', () => {
@@ -313,4 +314,22 @@ it('better logs burn for more cooks: softwood 1, hardwood 2, teak and yew 3, iro
   s.bank = { softwood: 5, ironwood: 100 }; // ironwood's store is fuller here
   expect(fuelLog(s)).toBe('ironwood');
   expect(cookInputs(s, d).ironwood).toBe(0.25);
+});
+
+it('nothing burns 20 levels above the dish, on the Firepit too; before that it never drops below 1% (2026-12-04)', async () => {
+  const { dishBurn, dishById } = await import('../src/core/engine');
+  const { newGame: fresh } = await import('../src/core/state');
+  const s = fresh(0);
+  s.xp.cooking = xpForLevel(25);
+  expect(dishBurn(s, dishById('grilledShrimp'))).toBe(0); // level 1, 24 above
+  expect(dishBurn(s, dishById('shrimpHash'))).toBe(0); // level 5, 20 above
+  expect(dishBurn(s, dishById('shrimpDumplings'))).toBeCloseTo(0.25, 9); // level 15, 10 above: half of 50%
+  expect(dishBurn(s, dishById('grilledSalmon'))).toBeCloseTo(0.6 * 0.35, 9); // Firepit, level 12, 13 above
+});
+
+it('cooking gives 1.2x the level curve\'s XP per cook (2026-12-04)', async () => {
+  const { cookXp, levelCost, COOK_XP_MULT } = await import('../src/core/formulas');
+  expect(COOK_XP_MULT).toBe(1.2);
+  expect(cookXp(15)).toBeCloseTo((levelCost(15) / 80) * 1.2, 9);
+  expect(cookXp(5, 1.25)).toBeCloseTo((levelCost(5) / 80) * 1.25 * 1.2, 9);
 });
