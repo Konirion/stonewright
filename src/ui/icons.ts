@@ -19,10 +19,11 @@ const COOKED = '#d9a35a';
 const ICON: Partial<Record<ItemId, [string, string]>> = {
   stone: ['stone-block', '#9b9d97'],
   clay: ['stone-sphere', '#b8744c'],
-  coal: ['ore', '#4b4d50'],
+  // Coal is its own shape (2026-12-04): as a dark ore it read as silver on some phones, where the light edge swamped it.
+  coal: ['coal-pile', '#45474b'],
   bronzeOre: ['ore', METAL.bronze], ironOre: ['ore', '#a07e6a'], titaniumOre: ['ore', METAL.titanium],
   cobaltOre: ['ore', METAL.cobalt], silverOre: ['ore', METAL.silver], goldOre: ['ore', METAL.gold],
-  charcoal: ['coal-pile', '#5b4b42'],
+  charcoal: ['log', '#4a3b33'], // a charred log: it's burned from logs
   bronzeBar: ['metal-bar', METAL.bronze], ironBar: ['metal-bar', METAL.iron], steelBar: ['metal-bar', METAL.steel],
   titaniumBar: ['metal-bar', METAL.titanium], cobaltBar: ['metal-bar', METAL.cobalt],
   silverBar: ['metal-bar', METAL.silver], goldBar: ['metal-bar', METAL.gold],

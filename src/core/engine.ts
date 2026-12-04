@@ -303,17 +303,27 @@ export function itemKnown(s: GameState, item: ItemId): boolean {
   return RECIPES.some((r) => (r.outputs as Record<string, number>)[item] && !recipeLock(s, r));
 }
 
+/**
+ * A log or coal a recipe needs that you have none of and haven't found where to get (2026-12-03 for logs; coal
+ * 2026-12-04: a player tried to smelt steel before finding a coal seam). The recipe stays hidden until you find it.
+ */
+export function unfoundInput(s: GameState, r: RecipeDef): ItemId | null {
+  for (const k of Object.keys(r.inputs) as ItemId[]) {
+    if (ITEMS[k].pool !== 'timber' && k !== 'coal') continue;
+    const from = NODES.filter((n) => n.item === k);
+    if (from.length && have(s, k) <= 0 && !from.some((n) => s.discovered.includes(n.id))) return k;
+  }
+  return null;
+}
+
 export function recipeLock(s: GameState, r: RecipeDef): string | null {
   if (r.needsFound && !found(s, r.needsFound)) return 'Not discovered yet';
   // A recipe whose raw input comes from a spot you haven't found yet stays hidden (2026-12-03): no sawing teak
   // planks before you've found the teak forest, however high your Construction is.
-  for (const k of Object.keys(r.inputs) as ItemId[]) {
-    const from = NODES.filter((n) => n.item === k);
-    if (from.length && ITEMS[k].pool === 'timber' && have(s, k) <= 0 && !from.some((n) => s.discovered.includes(n.id))) return 'Not discovered yet';
-  }
   if (!s.buildings[r.station]) return `Needs the ${BUILDINGS.find((b) => b.id === r.station)!.name}`;
   if (level(s, r.skill) < r.level) return `Needs ${SKILL_NAME[r.skill]} ${r.level}`;
   if (r.trial && !s.trials.includes(r.trial)) return `Needs ${ageProjectName(r.trial)}`;
+  if (unfoundInput(s, r)) return 'Not discovered yet'; // last, so an age or level lock is named first
   return null;
 }
 

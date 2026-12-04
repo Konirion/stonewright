@@ -333,3 +333,18 @@ it('a title follows the current job, a make job counting as what it makes (2026-
   h.job = null;
   expect(hirelingTitle(h)).toBe('Green sawyer'); // no job: the work done most
 });
+
+it('steel stays hidden until you find coal or have some, for you and the crew (2026-12-04)', async () => {
+  const { recipeLock, recipeById } = await import('../src/core/engine');
+  const s = base();
+  s.trials = ['bronze', 'iron'];
+  s.projects.push('smithy', 'blastFurnace');
+  s.xp.smithing = xpForLevel(25);
+  s.discovered = s.discovered.filter((d) => d !== 'coal' && d !== 'cinderSeam');
+  const steel = recipeById('smelt-steel');
+  expect(recipeLock(s, steel)).toBe('Not discovered yet');
+  expect(hirelingJobs(s).map((o) => o.id)).not.toContain('chain:make:steelBar');
+  s.discovered.push('coal');
+  expect(recipeLock(s, steel)).toBeNull();
+  expect(hirelingJobs(s).map((o) => o.id)).toContain('chain:make:steelBar');
+});

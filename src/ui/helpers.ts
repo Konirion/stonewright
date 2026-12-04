@@ -1,7 +1,8 @@
 // Small pieces every panel uses: number formats, buttons, sections, costs and recipe rows.
 import { ic, gi } from './icons';
 import { BuildingId, CROPS, Cost, ITEMS, itemName, ItemId, NODES, PoolId, RECIPES, RecipeDef, SKILLS, SkillId } from '../core/data';
-import { brewOutputs, have, itemKnown, inputsOf, level, recipeLock, recipeShort, recipeTime } from '../core/engine';
+import { brewOutputs, have, itemKnown, inputsOf, level, recipeLock, recipeShort, recipeTime, unfoundInput } from '../core/engine';
+import { DISCOVERIES, areaTo } from '../core/explore';
 import { xpPerAction } from '../core/formulas';
 import { Phase } from '../core/town';
 import { GearSlot } from '../core/combat';
@@ -124,6 +125,15 @@ export const learnLastHtml = (html: string): string => {
   return found ? html.replace(LEARN_RE, '') + found[0] : html;
 };
 
+/** In place of a recipe whose coal or logs you haven't found: what it needs and where to look (2026-12-04). */
+function findRow(r: RecipeDef, item: ItemId): string {
+  const ids = new Set(NODES.filter((n) => n.item === item).map((n) => n.id));
+  const [area, list] = Object.entries(DISCOVERIES).find(([, l]) => l.some((d) => ids.has(d.id))) ?? ['1', []];
+  const spot = list.find((d) => ids.has(d.id))?.label ?? 'it';
+  const made = itemName(Object.keys(r.outputs)[0] as ItemId, 2);
+  return `<div class="row unknown"><div><div class="name">${gi('unknown')} Find ${ITEMS[item].name.toLowerCase()}</div><div class="meta">${made[0].toUpperCase()}${made.slice(1)} need ${ITEMS[item].name.toLowerCase()}. Explore ${areaTo(Number(area))} to find ${spot}.</div></div></div>`;
+}
+
 export function recipeRow(r: RecipeDef): string {
   const alt = roughOf(r);
   const use = pickRecipe(r);
@@ -131,6 +141,8 @@ export function recipeRow(r: RecipeDef): string {
   // Not yet learned: don't show what it is, just how to get there.
   const gate = lock ? moreToLearn([[r.skill, r.level]]) : null;
   if (gate) return gate;
+  const unfound = lock ? unfoundInput(state, use) : null;
+  if (unfound) return findRow(r, unfound);
   // Missing inputs show as red numbers; a line only for any other reason (no room in the Storehouse).
   const need = inputsOf(state, use);
   const missing = (Object.entries(need) as [ItemId, number][]).some(([k, v]) => have(state, k) < v - 1e-9);

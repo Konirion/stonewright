@@ -32,16 +32,20 @@ export function nextGoal(): string | null {
   // Something new you could use, waiting to be found close to home.
   if (b.dock && !discovered(state, 'shrimp')) return 'Explore Kettle Hollow for somewhere to fish.';
   if (canFight(state) && !discovered(state, 'enemy:1')) return 'Explore Kettle Hollow for something to fight.';
-  if (!state.trials.includes('bronze')) return 'Build the smithy to open the Iron age.';
+  if (!state.trials.includes('bronze')) return 'Build the smithy.';
   if (state.stats.commissions === 0) return 'Someone in town wants your work. Deliver a commission.';
   if (state.inn < 1) return 'Build the Inn.';
   if (!state.hirelings.length) return 'Save some crowns. Someone may come asking for work.';
-  if (!state.trials.includes('iron')) return 'Build the blast furnace to open the Steel age.';
+  if (!state.trials.includes('iron')) return 'Build the blast furnace.';
   if (!b.plot) return 'Build the Farm and grow some crops.';
   // Name a project only once the Town tab shows it (Steel age: the crossing has to be found first).
   if (!state.trials.includes('steel')) return discovered(state, 'crossing') ? 'Build the river bridge to leave the valley.' : 'Explore the Saltreach for a way across the river.';
   if (!state.projects.includes('bridge')) return 'The Saltreach is across the river. The town needs a bridge.';
-  if (!state.trials.includes('titanium')) return state.outposts?.[4] ? 'Build the island ferry to open the Cobalt age.' : (discovered(state, 'island') ? 'Build the Saltreach outpost. The island ferry comes after it.' : 'Build the Saltreach outpost, and keep exploring the coast.');
+  // The ferry only once the island has been found (2026-12-04: it said "build the ferry" before you'd seen the island).
+  if (!state.trials.includes('titanium')) {
+    if (!discovered(state, 'island')) return state.outposts?.[4] ? 'Explore the Saltreach: there is more out along the coast.' : 'Build the Saltreach outpost, and keep exploring the coast.';
+    return state.outposts?.[4] ? 'Build the island ferry.' : 'Build the Saltreach outpost.';
+  }
   if (!state.trials.includes('cobalt')) return !state.projects.includes('ferry') ? 'Explore the Saltreach: sailors say there is an island out past the reef.' : state.outposts?.[5] ? 'Stabilise the high pass.' : 'Mine cobalt on Bluewater Isle and build the Bluewater outpost.';
   if (!state.trials.includes('mithril')) return !discovered(state, 'mithrilOre') ? 'Cross the high pass and explore Mistmere. Bring food: it is a long way.' : state.outposts?.[6] ? 'Build the ash road.' : 'Mine mithril at Mistmere and build the Mistmere outpost.';
   if (!state.trials.includes('adamantine')) {

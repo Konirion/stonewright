@@ -83,14 +83,14 @@ export const STORE_GROUPS: StoreGroup[] = [
       chain('Flax', 'flax', 'cord'),
       chain('Hemp', 'hemp', 'rope'),
       tiles(['glimmerleaf', 'marshmint', 'emberthyme', 'starfennel', 'dragonroot', 'doses'], 'Herbs'),
-      tiles(['bonemeal']),
     ],
   },
   {
     id: 'spoils', name: 'Spoils', icon: 'skAttack',
     rows: [
       chain('Hides', 'boarHide', 'leather'),
-      tiles(['bones', 'bearPelt', 'wolfFang', 'goblinEar', 'lurkerScale', 'trollFat', 'magmaCrystal', 'guardianCore', 'heartstone']),
+      chain('Bones', 'bones', 'bonemeal'), // ground at the Farm (2026-12-04: they sat in different groups)
+      tiles(['bearPelt', 'wolfFang', 'goblinEar', 'lurkerScale', 'trollFat', 'magmaCrystal', 'guardianCore', 'heartstone']),
     ],
   },
 ];
