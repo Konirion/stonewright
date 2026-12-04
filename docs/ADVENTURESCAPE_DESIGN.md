@@ -168,7 +168,7 @@ Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder
 
 **Frenzies**, only during bite time: 1 catch in 60 starts one ("The water boils with shrimp!"), and the next 20 catches are 1.5× faster again, on top of the bite. A frenzy ends early if the bite time ends. Both bonuses were halved from the first draft so the two together stay small: about +6% from the bite and +2 to 3% more from frenzies over a whole day, or roughly +25% while you fish only at bite times. This is Fishing's mechanic, as burning is Cooking's: it rewards timing your fishing around the clock without punishing you for ignoring it.
 
-**Silver lures (Crafting 20).** One silver bar and 2 cord make 5 lures at the Bench (3 actions' XP at tier 3, a little better Crafting XP than silver jewelry from level 20). A **Silver lures** switch on the Fishing page (on by default, shown once you've had lures; added 2026-12-04) uses them: while it's on and you have a lure, a frenzy starts on 1 catch in 30 during bite time instead of 1 in 60 (it was 1 in 40 before the switch), and each frenzy uses one lure. Hirelings fishing use them too.
+**Silver lures (Crafting 20).** One silver bar and 2 cord make 5 lures at the Bench (3 actions' XP at tier 3, a little better Crafting XP than silver jewelry from level 20). A **Silver lures** switch on the Fishing page (on by default, shown once you've had lures; added 2026-12-04) uses them: while it's on and you have a lure, a frenzy starts on 1 catch in 15 during bite time instead of 1 in 60, and lasts 25 catches instead of 20 (changed 2026-12-04; it was 1 in 40, then 1 in 30). A lure is used only when a frenzy starts, never during one. That makes fishing about 25% faster while the fish are biting, or about 4% over a whole day. Hirelings fishing use them too.
 
 **Every side skill has a mechanic of its own:**
 
@@ -683,7 +683,7 @@ At n = 40 a tool is about ×2.4 its base power, so the exponential part only sho
 
 ## Town: calendar, commissions and crowns
 
-**Calendar.** One in-game day is 20 real minutes, split into Morning, Day, Evening and Night (5 minutes each), and every 365 days is a year (about 122 real hours). A clock in the corner of the screen shows the phase, the day and the year. Offline catch-up advances the clock too, up to the offline limit.
+**Calendar.** One in-game day is 20 real minutes, split into Morning, Day, Evening and Night (5 minutes each), and every 365 days is a year (about 122 real hours). A clock in the corner of the screen shows the phase, the day and the year. Offline catch-up advances the clock too, up to the offline limit. It steps through every phase (fixed 2026-12-04: it used to step a posting at a time, so time away only ever had a Morning or an Evening, and fish that bite in the Day or at Night never bit, frenzied or turned up night secrets while you were away).
 
 **Commission board.** The board opens the first time you forge a piece of gear (a trader in town notices it). Twice a day, at the start of Morning and of Evening, it posts new commissions. Each commission stays up for 2 to 4 postings (one to two days) and then lapses; each posting takes down the ones whose time is up and fills every empty slot, so the board changes a little at each posting and an order you're working toward doesn't vanish at once. The board shows when each one comes down. There is no reroll (removed 2026-11-30): an order you won't fill simply lapses.
 

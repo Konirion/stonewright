@@ -273,7 +273,12 @@ export const BITE_SPEED = 1.25;
  * Frenzies, only during bite time: 1 catch in 60 starts one, and the next 20 catches are 1.5x faster again
  * (on top of the bite). It ends early if the bite time ends.
  */
-export const FRENZY = { chance: 1 / 60, catches: 20, speed: 1.5, /** with a lure in the Storehouse (one is used per frenzy) */ lureChance: 1 / 30 }; // lures 1 in 30 (2026-12-04, was 1 in 40: now a switch you choose to spend them on)
+/**
+ * Frenzies at bite time: 1 catch in 60 starts one, and the next 20 catches are 1.5x faster. With lures switched on and
+ * one in the Storehouse (used only when a frenzy starts, never during one): 1 in 15 and 25 catches (2026-12-04; it was
+ * 1 in 40, then 1 in 30, with no longer frenzy).
+ */
+export const FRENZY = { chance: 1 / 60, catches: 20, speed: 1.5, lureChance: 1 / 15, lureCatches: 25 };
 
 // Review #5: Stone, Clay and Coal sit at Mining 1 / rung 1. Review #6: a node's tool tier is its rung; one below works at ×4.
 export const NODES: NodeDef[] = [

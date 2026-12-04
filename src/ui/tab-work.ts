@@ -68,7 +68,7 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
   const oldHtml = old.length ? section(`older-${skill}`, `Replaced spots (${old.length})`, group(old), false) : '';
   // Silver lures (2026-12-04): a switch once you've had some, like the magma crystals at the furnace.
   const lures = skill === 'fishing' && state.bank.lures !== undefined
-    ? optToggle('lures', state.useLures !== false, `${ic('lures')} Silver lures`, `More frenzies at bite time: 1 catch in ${Math.round(1 / FRENZY.lureChance)} starts one, not 1 in ${Math.round(1 / FRENZY.chance)}. Each frenzy uses a lure.`, `${fmt(have(state, 'lures'))} left`)
+    ? optToggle('lures', state.useLures !== false, `${ic('lures')} Silver lures`, `More frenzies at bite time, and longer: 1 catch in ${Math.round(1 / FRENZY.lureChance)} starts one (not 1 in ${Math.round(1 / FRENZY.chance)}) and it lasts ${FRENZY.lureCatches} catches (not ${FRENZY.catches}). Each frenzy uses a lure.`, `${fmt(have(state, 'lures'))} left`)
     : '';
   return `<div class="rows">${group(shown.filter((n) => !older(n)))}${oldHtml}${opts(lures)}${drop}</div>`;
 }

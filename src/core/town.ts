@@ -577,10 +577,16 @@ export function upgradeInn(s: GameState): string | null {
  * Advance everything by dt seconds: jobs, the clock, the board, wages, applicants and achievements.
  * Steps stop at every morning and evening so long catch-ups pay wages and post boards in order.
  */
+/** One phase of the day (Morning, Day, Evening, Night): a quarter of DAY_S. */
+const PHASE_S = DAY_S / 4;
+
 export function advance(s: GameState, dt: number): void {
   let guard = 0;
   while (dt > 1e-9 && guard++ < 100_000) {
-    const step = Math.min(dt, REFRESH_S - (s.time % REFRESH_S));
+    // Steps end at each posting and at each phase of the day (2026-12-04): with postings alone, a 10-minute step began
+    // in Morning or Evening and ran on through Day or Night, so time away never had a Day or a Night (no shrimp bite,
+    // no frenzies, no night secrets).
+    const step = Math.min(dt, REFRESH_S - (s.time % REFRESH_S), PHASE_S - (s.time % PHASE_S));
     const jb = jobBucket(s);
     const js = (s.stats.jobS ??= {}); js[jb] = (js[jb] ?? 0) + step; // anonymous stats: where your time goes
     if (catchingUp) { const ja = (s.stats.jobAwayS ??= {}); ja[jb] = (ja[jb] ?? 0) + step; } // ...and how much of it was time away

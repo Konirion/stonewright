@@ -159,5 +159,21 @@ it('lures work only while switched on (missing means on), and need one in the St
   expect(luring(s)).toBe(true);
   s.useLures = false;
   expect(luring(s)).toBe(false);
-  expect(FRENZY.lureChance).toBe(1 / 30);
+  expect(FRENZY.lureChance).toBe(1 / 15);
+  expect(FRENZY.lureCatches).toBe(25);
+});
+
+it('frenzies and lures work during time away, the same as while playing (2026-12-04)', async () => {
+  const { catchUp } = await import('../src/core/town');
+  const s = newGame(0);
+  s.discovered = [...ALL_DISCOVERIES];
+  s.buildings = { ...s.buildings, dock: true };
+  s.fishTools = ['net'];
+  s.storehouse = { ore: 30, timber: 30, fish: 30, farm: 30 }; // room for 4 hours of shrimp
+  s.bank.lures = 100;
+  s.job = { kind: 'gather', node: 'shrimp', phase: 'out', t: 0 };
+  s.lastTick = 0;
+  catchUp(s, 4 * 3600 * 1000);
+  expect(s.stats.frenzies ?? 0).toBeGreaterThan(0);
+  expect(s.bank.lures).toBe(100 - (s.stats.frenzies ?? 0)); // one lure for each frenzy
 });

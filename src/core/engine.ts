@@ -753,8 +753,10 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
             j.frenzy = undefined;
             if (rules.player) hint(s, 'The frenzy dies down.');
           } else if (b && !j.frenzy && rollUnder(s, (luring(s) ? FRENZY.lureChance : FRENZY.chance) * frenzyMult(s, n))) {
-            if (luring(s)) s.bank.lures = have(s, 'lures') - 1; // a lure is used up by the frenzy it drew
-            j.frenzy = FRENZY.catches;
+            // A lure is used only when a frenzy starts (this roll never happens during one), and its frenzy runs longer.
+            const lured = luring(s);
+            if (lured) s.bank.lures = have(s, 'lures') - 1;
+            j.frenzy = lured ? FRENZY.lureCatches : FRENZY.catches;
             tally(s, `frenzy:${n.id}`);
             s.stats.frenzies = (s.stats.frenzies ?? 0) + 1;
             if (rules.player) hint(s, `The ${fish} are rising in a frenzy.`);
