@@ -132,10 +132,12 @@ export function renderCooking(): string {
     // Icons with amounts, like the smithing rows (2026-12-04; it was words): what's missing shows in red, the names
     // are in each icon's tooltip. The log is whichever wood you'd burn.
     const need = cookInputs(state, d);
-    const meta = `${iconAmounts(need, need, true)} · ${cookTime(state, d).toFixed(1)} s · ${burn > 0.3 ? 'burns often' : burn > 0.1 ? 'sometimes burns' : burn > 0 ? 'rarely burns' : "doesn't burn"} · heals ${dishHeal(d.id)}`;
+    // Three lines (2026-12-04): the name and count, the ingredients, then time, burn and heal, each kept whole.
+    const [burnTxt, burnTone] = burn > 0.3 ? ['burns often', 'warn'] : burn > 0.1 ? ['sometimes burns', ''] : burn > 0 ? ['rarely burns', ''] : ["doesn't burn", 'ok'];
+    const stats = `<span>${cookTime(state, d).toFixed(1)} s</span><span class="${burnTone}">${burnTxt}</span><span>heals ${dishHeal(d.id)}</span>`;
     const tip = `Lv ${d.level} · ${cookXp(d.level, d.xpMult).toFixed(1)} XP${pit ? ' · on the Firepit' : ''}`;
-    return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ic(d.id)} ${ITEMS[d.id].name} <small class="meta">(you have ${fmt(have(state, d.id))})</small></div>
-      <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    return `<div class="row cook-row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ic(d.id)} ${ITEMS[d.id].name} <small class="meta have">have ${fmt(have(state, d.id))}</small></div>
+      <div class="meta io">${iconAmounts(need, need, true)}</div><div class="meta cook-stats">${stats}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? btn('stop', 'Stop') : btn(`cook:${d.id}`, d.station === 'firepit' ? 'Grill' : 'Cook', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
   };
   // Two folding sections (2026-12-04): the Firepit grills fish, the Kitchen cooks meals (a fish and a crop).
