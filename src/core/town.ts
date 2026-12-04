@@ -116,6 +116,23 @@ export function makeCommission(item: ItemId, roll: number, id: number, ages = 0)
   return { id, item, qty, reward };
 }
 
+/** An item you hold at least one typical order of is this much more likely to be asked for (2026-12-04). */
+export const STOCKED_WEIGHT = 1.5;
+
+/**
+ * How likely each made item is to be asked for: newer ones a little more (the i-th of n weighs 2i + 1, as the old
+ * square-root pick did), and ×1.5 for anything you hold a typical order's worth of, so a pile of something you've
+ * made is a bit more likely to find a buyer.
+ */
+export function stockWeights(s: GameState, pool: ItemId[]): number[] {
+  return pool.map((k, i) => (2 * i + 1) * (have(s, k) >= makeCommission(k, 0.5, 0, s.trials.length).qty ? STOCKED_WEIGHT : 1));
+}
+function pickWeighted<T>(items: T[], weights: number[], u: number): T {
+  let left = u * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < items.length; i++) { left -= weights[i]; if (left < 0) return items[i]; }
+  return items[items.length - 1];
+}
+
 /** A commission stays up for 2 to 4 postings (one to two days), so the board changes a little at each posting. */
 export const COMMISSION_POSTINGS: [number, number] = [2, 4];
 
@@ -148,7 +165,7 @@ export function refreshBoard(s: GameState, idx: number): void {
   const pool = s.made.filter((k) => !saving.has(k)).length ? s.made.filter((k) => !saving.has(k)) : s.made;
   const [lo, hi] = COMMISSION_POSTINGS;
   for (let i = list.length; i < boardSlots(s); i++) {
-    let pick = pool[Math.min(pool.length - 1, Math.floor(Math.sqrt(r()) * pool.length))];
+    let pick = pickWeighted(pool, stockWeights(s, pool), r());
     // Prefer something not already on the board. With few things made, a repeat of a new order becomes a bigger
     // order instead; a repeat of one already up leaves the slot empty until a later posting.
     for (let g = 0; g < 6 && [...list, ...fresh].some((c) => c.item === pick); g++) pick = pool[Math.floor(r() * pool.length)];

@@ -1351,11 +1351,25 @@ const TITLE_ROLES: Record<string, string> = {
   mining: 'miner', woodcutting: 'woodcutter', fishing: 'angler', farming: 'farmhand', smithing: 'smith', construction: 'sawyer',
   crafting: 'crafter', herblore: 'brewer', cooking: 'cook', trading: 'trader', 'odd jobs': 'hand',
 };
-/** A hireling's title, from their level and the work they've done most: "Seasoned miner". */
-export function hirelingTitle(h: { workHours?: number; jobHours?: Record<string, number> }, g = HIRELING_GROWTH): string {
+/** The kind of work a job is for a title. A make job counts as what it makes (planks: sawyer), not the step it's on. */
+function titleKind(j: Job): string {
+  if (j.kind !== 'chain') return jobKind(j);
+  if (j.chain === 'kitchen') return 'cooking';
+  const item = j.item;
+  if (!item) return 'odd jobs';
+  if (CROPS.some((c) => c.id === item)) return 'farming';
+  if (DISHES.some((d) => d.id === item)) return 'cooking';
+  return RECIPES.find((r) => (r.outputs[item] ?? 0) > 0)?.skill ?? NODES.find((n) => n.item === item)?.skill ?? 'odd jobs';
+}
+/**
+ * A hireling's title, from their level and their current job: "Seasoned miner". With no job, the work they've done
+ * most. (Changed 2026-12-04: it was always the work done most, so a hireling moved to coal stayed a "sawyer" for days.)
+ */
+export function hirelingTitle(h: { workHours?: number; jobHours?: Record<string, number>; job?: Job | null }, g = HIRELING_GROWTH): string {
   const lv = hirelingLevel(h, g);
   const rank = [...TITLE_RANKS].reverse().find(([n]) => lv >= n)![1];
-  const top = Object.entries(h.jobHours ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const j = h.job && (h.job.kind === 'gather' || h.job.kind === 'fight') && h.job.then !== undefined ? h.job.then : h.job; // the job they're walking home to start
+  const top = j ? titleKind(j) : Object.entries(h.jobHours ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
   return `${rank} ${top ? TITLE_ROLES[top] ?? 'hand' : 'hand'}`;
 }
 export const hirelingLevelHours = (n: number, g = HIRELING_GROWTH): number => 2 * g ** (n - 1);

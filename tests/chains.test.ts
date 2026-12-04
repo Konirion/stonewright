@@ -321,3 +321,15 @@ it('changing a make job ends the old step: a trip turns home, a craft stops (202
   advance(s, 1);
   expect(h.step).toMatchObject({ kind: 'craft', recipe: 'smelt-bronze' });
 });
+
+it('a title follows the current job, a make job counting as what it makes (2026-12-04)', async () => {
+  const { hirelingTitle } = await import('../src/core/engine');
+  const h = { workHours: 0, jobHours: { construction: 50 }, job: { kind: 'gather', node: 'coal', phase: 'out', t: 0 } } as never as Parameters<typeof hirelingTitle>[0];
+  expect(hirelingTitle(h)).toBe('Green miner');
+  h.job = { kind: 'chain', chain: 'make', item: 'planks', t: 0 };
+  expect(hirelingTitle(h)).toBe('Green sawyer');
+  h.job = { kind: 'gather', node: 'coal', phase: 'back', t: 0, then: { kind: 'trade', t: 0 } };
+  expect(hirelingTitle(h)).toBe('Green trader'); // walking home to start trading
+  h.job = null;
+  expect(hirelingTitle(h)).toBe('Green sawyer'); // no job: the work done most
+});

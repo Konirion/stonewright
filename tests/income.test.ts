@@ -85,3 +85,15 @@ describe('Trader duty', () => {
     expect(s.log.some((l) => /sold 20 iron ore from full stores/.test(l.msg))).toBe(true);
   });
 });
+
+it('an item you hold an order of is 1.5x as likely on the board, on top of the newer-is-likelier weight (2026-12-04)', async () => {
+  const { stockWeights, makeCommission, STOCKED_WEIGHT } = await import('../src/core/town');
+  const { newGame: fresh } = await import('../src/core/state');
+  const s = fresh(0);
+  const pool = ['planks', 'rivets', 'bronzeWeapon'] as const;
+  expect(stockWeights(s, [...pool])).toEqual([1, 3, 5]);
+  s.bank.planks = makeCommission('planks', 0.5, 0, 0).qty;
+  expect(stockWeights(s, [...pool])).toEqual([STOCKED_WEIGHT, 3, 5]);
+  s.bank.planks -= 1; // just short of an order: no boost
+  expect(stockWeights(s, [...pool])[0]).toBe(1);
+});
