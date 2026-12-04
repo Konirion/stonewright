@@ -3,15 +3,15 @@ import { choice } from './choice';
 import { ic, gi } from './icons';
 import { altarCost, PROJECTS, projectRef, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RING_PLUS_STEP, RingId, ringPlusCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , buffTierLevel, type DishDef } from '../core/data';
 import { UNDER_TIER_PENALTY, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
-import { cookXp, foodPerFish, xpPerAction } from '../core/formulas';
+import { cookXp, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, areaPlace, areaTo, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
 import { STYLES, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, Style } from '../core/combat';
-import { SKILL_BUILDING, btn, costHtml, fmt, isActive, lcFirst, learnLast, learnLastHtml, moreToLearn, ageRow, findHint, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
+import { SKILL_BUILDING, btn, costHtml, fmt, isActive, lcFirst, learnLast, learnLastHtml, moreToLearn, ageRow, findHint, iconAmounts, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
 import { nc, nt, skillOpen } from './reveals';
 import { skillHead } from './skills';
 import { POOL_NAMES, state, ui } from './store';
-import { dishBurn } from '../core/engine';
+import { cookInputs, dishBurn } from '../core/engine';
 import { jobTitleFor } from './tab-crew';
 export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
   if (skill === 'fishing' && !state.buildings.dock) {
@@ -127,14 +127,12 @@ export function renderCooking(): string {
     if (lock === 'Not discovered yet') return findHint(itemName(d.id, 2), d.fish); // a fish you haven't found (2026-12-04)
     const short = lock ? null : cookShort(state, d);
     const active = isActive('cook', d.id);
-    const fish = NODES.find((n) => n.item === d.fish)!;
     const pit = d.station === 'firepit';
     const burn = dishBurn(state, d);
-    const serving = 1 / foodPerFish(fish.rung);
-    // What's missing shows in red rather than as a "not enough" line.
-    const red = (txt: string, ok: boolean) => (ok ? txt : `<span class="short">${txt}</span>`);
-    const hasLog = ['softwood', 'hardwood', 'exotic', 'yew', 'ironwood'].some((k) => have(state, k as ItemId) > 0);
-    const meta = `${red(`${+serving.toFixed(2)} ${ITEMS[d.fish].name.toLowerCase()}`, have(state, d.fish) >= serving - 1e-9)}${d.crop ? ` + ${red(ITEMS[d.crop].name.toLowerCase(), have(state, d.crop) >= 1)}` : ''} + ${red('a log', hasLog)} · ${cookTime(state, d).toFixed(1)} s · ${burn > 0.3 ? 'burns often' : burn > 0.1 ? 'sometimes burns' : burn > 0 ? 'rarely burns' : "doesn't burn"} · heals ${dishHeal(d.id)}`;
+    // Icons with amounts, like the smithing rows (2026-12-04; it was words): what's missing shows in red, the names
+    // are in each icon's tooltip. The log is whichever wood you'd burn.
+    const need = cookInputs(state, d);
+    const meta = `${iconAmounts(need, need, true)} · ${cookTime(state, d).toFixed(1)} s · ${burn > 0.3 ? 'burns often' : burn > 0.1 ? 'sometimes burns' : burn > 0 ? 'rarely burns' : "doesn't burn"} · heals ${dishHeal(d.id)}`;
     const tip = `Lv ${d.level} · ${cookXp(d.level, d.xpMult).toFixed(1)} XP${pit ? ' · on the Firepit' : ''}`;
     return `<div class="row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ic(d.id)} ${ITEMS[d.id].name} <small class="meta">(you have ${fmt(have(state, d.id))})</small></div>
       <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>

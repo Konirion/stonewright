@@ -89,7 +89,8 @@ export function isActive(kind: string, id: string): boolean {
 const times = (c: Cost, n: number): Cost => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, Math.round(v! * n * 1e6) / 1e6]));
 const qty = (v: number) => (v < 1 && Number.isInteger(1 / v) ? `1/${1 / v}` : Number.isInteger(v) ? fmt(v) : String(+v.toFixed(2)));
 /** A cost as icons with numbers ("1 [ore] + 1 [charcoal]"), names in a tooltip: fits a recipe on one line on phones. */
-export const iconAmounts = (c: Cost, need?: Cost) => ordered(c)
+/** Icons with amounts ("30 [ore] + 48 [coal]"), in the usual item order, or in the order given with `keep`. */
+export const iconAmounts = (c: Cost, need?: Cost, keep = false) => (keep ? (Object.entries(c) as [ItemId, number][]) : ordered(c))
   .map(([k, v]) => `<span class="amt${need && have(state, k) < (need[k] ?? 0) - 1e-9 ? ' short' : ''}" title="${ITEMS[k].name}${need && have(state, k) < (need[k] ?? 0) - 1e-9 ? `: you have ${fmt(have(state, k), 1)}` : ''}">${qty(v)} ${ic(k)}</span>`).join(' + ');
 export const amounts = (c: Cost) => ordered(c)
   .map(([k, v]) => `${v < 1 && Number.isInteger(1 / v) ? `1/${1 / v}` : Number.isInteger(v) ? fmt(v) : String(+v.toFixed(2))} ${ITEMS[k].name}`).join(' + ');
