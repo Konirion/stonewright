@@ -104,7 +104,7 @@ export function renderHirelings(): string {
   const crew = state.hirelings.map((h) => {
     const current = jobId(queuedJob(h.job));
     const cur = jobs.find((o) => o.id === current);
-    const pick = `<button class="job-pick" data-act="pick:${h.id}" aria-haspopup="dialog" aria-label="Change job for ${h.name}">${cur ? `${jobIcon(cur.job)} ${cur.label}` : current || 'Idle'}<span class="caret" aria-hidden="true">▾</span></button>`;
+    const pick = `<button class="job-pick" data-act="pick:${h.id}" aria-haspopup="dialog" aria-label="Change job for ${h.name}">${cur ? `${jobIcon(cur.job)}<span class="jp-label">${cur.label}</span>` : `<span class="jp-label">${current || 'Idle'}</span>`}<span class="caret" aria-hidden="true">▾</span></button>`;
     const st = crewStatus(h);
     const status = `<span class="${st.tone}">${st.text}</span>`;
     const cart = hirelingHasCart(state, state.hirelings.indexOf(h));

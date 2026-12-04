@@ -1,6 +1,10 @@
 // The Storehouse's tabs: items grouped by what they are, not by the skill that makes them. A chain row shows a raw
 // item next to what it becomes (ore → bar, logs → planks, sapphire → cut sapphire). No DOM, so tests can check it.
-import { DISHES, METALS, gearItem, type ItemId } from '../core/data';
+import { DISHES, ITEMS, METALS, gearItem, type ItemId } from '../core/data';
+
+/** The fish, in the order you reach them, and the crops in the order a fish's dishes are listed. */
+const FOOD_FISH: ItemId[] = ['shrimp', 'salmon', 'tuna', 'lakeChar', 'crayfish', 'shark'];
+const CROP_ORDER: ItemId[] = ['potato', 'wheat', 'tomato', 'cloudberries'];
 
 /** A row: a chain (raw → made, with a label) or loose items shown as tiles. */
 /** A row: a chain (raw → made), a set on one line (a metal's gear), or loose items, one row each. */
@@ -63,8 +67,12 @@ export const STORE_GROUPS: StoreGroup[] = [
   {
     id: 'food', name: 'Food', icon: 'skCooking',
     rows: [
-      tiles(['shrimp', 'salmon', 'tuna', 'lakeChar', 'crayfish', 'shark'], 'Fish'),
-      tiles(DISHES.map((d) => d.id), 'Dishes'),
+      // Each fish next to its grilled form, then each fish's dishes on one line, by crop (2026-12-04).
+      ...FOOD_FISH.map((f) => chain(ITEMS[f].name, f, DISHES.find((d) => d.fish === f && d.station === 'firepit')!.id)),
+      ...FOOD_FISH.map((f): StoreRow => ({
+        label: `${ITEMS[f].name} dishes`,
+        line: DISHES.filter((d) => d.fish === f && d.crop).sort((a, b) => CROP_ORDER.indexOf(a.crop!) - CROP_ORDER.indexOf(b.crop!)).map((d) => d.id),
+      })),
       tiles(['berries', 'cloudberries'], 'Berries'),
     ],
   },
