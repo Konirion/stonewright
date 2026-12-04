@@ -113,3 +113,39 @@ it('a lapsed order counts as one you could have filled only if you held enough (
   expect(s.stats.missed).toBe(2);
   expect(s.stats.missedHad).toBe(1); // the planks: you had 12 of 10
 });
+
+it('the board never asks for what the current age project still needs, paid into or not (2026-12-04)', async () => {
+  const { refreshBoard } = await import('../src/core/town');
+  const { currentQuest } = await import('../src/core/journal');
+  const { PROJECTS } = await import('../src/core/data');
+  const { newGame: fresh } = await import('../src/core/state');
+  const s = fresh(0);
+  s.trials = ['bronze', 'iron', 'steel'];
+  s.projects = ['smithy', 'blastFurnace', 'bridge'];
+  const age = PROJECTS.find((p) => p.gate === currentQuest(s)?.metal)!;
+  const needs = Object.keys(age.items);
+  expect(needs).toContain('firebricks');
+  s.board.unlocked = true;
+  s.made = ['planks', 'nails', 'firebricks'];
+  for (let i = 0; i < 200; i++) {
+    s.board.list = [];
+    refreshBoard(s, i);
+    expect(s.board.list.filter((c) => needs.includes(c.item))).toEqual([]);
+  }
+});
+
+it('with the age project covered plus an order, its items are asked for again (2026-12-04)', async () => {
+  const { refreshBoard, makeCommission } = await import('../src/core/town');
+  const { currentQuest } = await import('../src/core/journal');
+  const { PROJECTS } = await import('../src/core/data');
+  const { newGame: fresh } = await import('../src/core/state');
+  const s = fresh(0);
+  s.trials = ['bronze', 'iron', 'steel'];
+  s.projects = ['smithy', 'blastFurnace', 'bridge'];
+  const age = PROJECTS.find((p) => p.gate === currentQuest(s)?.metal)!;
+  s.board.unlocked = true;
+  s.made = ['firebricks'];
+  s.bank.firebricks = age.items.firebricks! + makeCommission('firebricks', 0.5, 0, 3).qty;
+  refreshBoard(s, 0);
+  expect(s.board.list.some((c) => c.item === 'firebricks')).toBe(true);
+});

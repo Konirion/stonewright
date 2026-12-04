@@ -165,6 +165,15 @@ export function refreshBoard(s: GameState, idx: number): void {
   // Gear first: weight the newest items a little higher so the board follows your progress. Nothing a build you're
   // paying into still needs (funding.ts): the town doesn't ask for what you're saving up.
   const saving = savingFor(s);
+  // Nor anything the current age project still needs, paid into or not, while filling an order would leave you short
+  // of it (2026-12-04: firebricks were asked for while the ferry needed them). Hold the project's amount plus an
+  // order's worth and orders come back, so early planks still sell.
+  const age = PROJECTS.find((p) => p.gate === currentQuest(s)?.metal && !s.projects.includes(p.id));
+  if (age) {
+    for (const [k, n] of Object.entries(stillNeeded(s, projectKey(age.id), age.crowns, age.items).items) as [ItemId, number][]) {
+      if (have(s, k) < n + makeCommission(k, 0.5, 0, s.trials.length).qty) saving.add(k);
+    }
+  }
   const pool = s.made.filter((k) => !saving.has(k)).length ? s.made.filter((k) => !saving.has(k)) : s.made;
   const [lo, hi] = COMMISSION_POSTINGS;
   for (let i = list.length; i < boardSlots(s); i++) {
