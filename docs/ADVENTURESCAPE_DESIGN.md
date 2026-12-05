@@ -883,6 +883,8 @@ Growth runs from 2 h (tier 1) through 4.9 h (tier 5) to 14.9 h (tier 10). Total 
 | Starfennel | 55 | 6.1 h | Potions (brewed at Herblore 50; also foraged wild on the Ashen Steps) |
 | Dragonroot | 80 | 11.9 h | Potions (brewed at Herblore 70; also foraged wild at Emberfall) |
 
+Cloudberries, starfennel and dragonroot also need their area found before you can plant them (added 2026-12-04): something discovered at Mistmere, the Ashen Steps or Emberfall, or some of the crop in hand. Farming level alone used to show cloudberries before you'd been to Mistmere.
+
 | Plots | 1 crop | 2 crops (each) | 3 crops (each) | 4 crops (each) |
 |---|---|---|---|---|
 | 1 | 12 | 6 | 4 | 3 |

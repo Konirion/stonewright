@@ -15,7 +15,7 @@ import {
 import { GameState, Job } from './state';
 import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel, walkLeg } from './combat';
 import { cellarsBonus, goodSoil, checkMastery, heirloomLevel, yardBase, legacyBonus, legacyStorage, legacyXp, masteryXpMult, oldSmithsMult } from './legacy';
-import { areaTo, eatRation, expedition, exploreLock, exploreParts, exploreSeconds, finishStretch } from './explore';
+import { areaTo, eatRation, expedition, exploreLock, exploreParts, exploreSeconds, exploredCount, finishStretch } from './explore';
 import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
 import { SECRET_EFFECT, hasSecret, secretSeen, areaBuilt, areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
 import { CREW_REST_NUDGE_S, nudgesOn } from './nudges';
@@ -1103,6 +1103,16 @@ function farmNow(s: GameState, owner?: number): boolean {
 }
 
 export const cropById = (id: ItemId) => CROPS.find((c) => c.id === id)!;
+/** Crops that grow wild in a far area, and that area (Farming). */
+const WILD_CROP_AREA: Partial<Record<ItemId, number>> = { cloudberries: 6, starfennel: 7, dragonroot: 9 };
+/**
+ * A far area's crop can be grown once you've found something in that area or held some (2026-12-04): Farming
+ * level alone showed cloudberries before anyone had reached Mistmere.
+ */
+export function cropFound(s: GameState, id: ItemId): boolean {
+  const area = WILD_CROP_AREA[id];
+  return area === undefined || have(s, id) > 0 || (s.tally[id] ?? 0) > 0 || exploredCount(s, area)[0] > 0;
+}
 export const growthSeconds = (crop: ItemId): number => growthHours(cropById(crop).rung) * 3600;
 export const bedReadyAt = (b: { crop: ItemId; plantedAt: number | null }): number | null =>
   b.plantedAt === null ? null : b.plantedAt + growthSeconds(b.crop);
@@ -1180,6 +1190,7 @@ export function setBedCrop(s: GameState, i: number, crop: ItemId): string | null
   const c = cropById(crop);
   if (!c) return 'Unknown crop';
   if (level(s, 'farming') < c.level) return `Needs Farming ${c.level}`;
+  if (!cropFound(s, crop)) return 'Not discovered yet';
   // A sown plot keeps growing what's in it; the pick is sown after the harvest.
   if (b.plantedAt === null) { b.crop = crop; delete b.next; } else if (crop === b.crop) delete b.next; else b.next = crop;
   return null;

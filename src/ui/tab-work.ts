@@ -2,7 +2,7 @@
 import { choice } from './choice';
 import { ic, gi } from './icons';
 import { altarCost, PROJECTS, projectRef, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RING_PLUS_STEP, RingId, ringPlusCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , buffTierLevel, type DishDef } from '../core/data';
-import { UNDER_TIER_PENALTY, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
+import { UNDER_TIER_PENALTY, cropFound, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
 import { cookXp, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, areaPlace, areaTo, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
@@ -84,7 +84,7 @@ export function renderFarming(): string {
     // Only crops you can grow now (and whatever is in the plot), so the list doesn't show what's ahead.
     // Grouped: food, then herbs, then crops for crafting (flax and hemp), each by level (2026-12-03).
     const cropGroup = (c: (typeof CROPS)[number]) => (c.use === 'Food' ? 0 : c.use === 'Potions' ? 1 : 2);
-    const opts = CROPS.filter((c) => fl >= c.level || c.id === b.crop || c.id === b.next)
+    const opts = CROPS.filter((c) => (fl >= c.level && cropFound(state, c.id)) || c.id === b.crop || c.id === b.next)
       .sort((x, y) => cropGroup(x) - cropGroup(y) || x.level - y.level)
       .map((c) => ({ value: c.id, label: c.name, icon: ic(c.id), note: c.use, group: ['Food', 'Herbs', 'Crafting'][cropGroup(c)] }));
     const ready = bedReadyAt(b);

@@ -333,3 +333,18 @@ it('cooking gives 1.2x the level curve\'s XP per cook (2026-12-04)', async () =>
   expect(cookXp(15)).toBeCloseTo((levelCost(15) / 80) * 1.2, 9);
   expect(cookXp(5, 1.25)).toBeCloseTo((levelCost(5) / 80) * 1.25 * 1.2, 9);
 });
+
+it("a far area's crop needs that area found, not only the Farming level (2026-12-04)", async () => {
+  const { cropFound, setBedCrop } = await import('../src/core/engine');
+  const { newGame } = await import('../src/core/state');
+  const { xpForLevel } = await import('../src/core/formulas');
+  const s = newGame(0);
+  s.xp.farming = xpForLevel(50);
+  s.beds = [{ crop: 'potato', plantedAt: null, left: 0 }];
+  expect(cropFound(s, 'potato')).toBe(true);
+  expect(cropFound(s, 'cloudberries')).toBe(false);
+  expect(setBedCrop(s, 0, 'cloudberries')).toBe('Not discovered yet');
+  s.discovered.push('mithrilOre'); // something found at Mistmere
+  expect(cropFound(s, 'cloudberries')).toBe(true);
+  expect(setBedCrop(s, 0, 'cloudberries')).toBeNull();
+});
