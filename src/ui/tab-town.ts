@@ -63,10 +63,16 @@ function builtOutpost(o: (typeof OUTPOSTS)[number], crew: string): string {
     : `<div class="row"><div><div class="name">${gi('built')} Enlarge to level ${lv + 1}</div><div class="meta">The crew carries ${fmt(o.haulPerHour / 2)} more an hour, and the walk is a little shorter.</div>
       <div class="cost"><span class="${state.crowns < uc.crowns ? 'short' : ''}">${fmt(uc.crowns)} crowns</span>, ${costHtml(uc.items)}</div>${ul ? `<div class="lock">${ul}</div>` : ''}</div>
       ${btn(`outpostup:${o.area}`, 'Enlarge', { disabled: !canUp })}</div>`;
-  return `<div class="op-card open">${head}<div class="op-body">
+  // Stat tiles like the Legacy page (2026-12-05): waiting, time to clear, and the crew's rate and wage.
+  const home = op.unpaid ? '<b class="bad">Stopped</b>' : waiting < 1 ? '<b>—</b>' : stuck ? '<b class="warn">Stores full</b>' : `<b>${hrs(w.mins! * 60)}</b>`;
+  const tiles = `<div class="op-stats">
+      <div class="op-stat"><span class="lg-label">Waiting</span><b>${fmt(waiting)}</b><span class="meta">items</span></div>
+      <div class="op-stat"><span class="lg-label">Home in</span>${home}<span class="meta">at this rate</span></div>
+      <div class="op-stat"><span class="lg-label">Crew</span><b>${fmt(haulRate(state, o))}/h</b><span class="meta">${upkeepFor(state, o)} crowns a day</span></div></div>`;
+  return `<div class="op-card open">${head}<div class="op-body">${tiles}
     <div class="op-sec">Waiting to be carried home</div>${items || '<div class="meta">Nothing waiting. Your trips ' + areaPlace(o.area) + ' end here.</div>'}
     ${op.unpaid ? '<div class="lock">The crew is unpaid and has stopped carrying. They start again the next morning you can pay them.</div>' : ''}
-    <div class="meta op-crew">${crew}</div>
+    <div class="meta op-crew">The crew is paid each morning. Unpaid, they stop carrying.</div>
     <div class="op-sec">Upgrades</div><div class="op-ups">${enlarge}${outpostBuildingRow(o)}${peltRow(o)}</div></div></div>`;
 }
 

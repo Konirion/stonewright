@@ -109,13 +109,26 @@ export function renderHirelings(): string {
     const status = `<span class="${st.tone}">${st.text}</span>`;
     const cart = hirelingHasCart(state, state.hirelings.indexOf(h));
     const fed = h.fedBonus && h.lastMeal ? `ate your ${ITEMS[h.lastMeal].name.toLowerCase()}` : state.buildings.kitchen ? 'ate at the Inn' : '';
-    const details = [`${Math.round(hirelingRateFor(state, h) * 100)}% speed`, fed, state.oxHolders.includes(h.id) ? `Ox cart (carries ${OXCART.carry})` : cart ? `Handcart (carries ${HANDCART.carry})` : `carries ${HIRELING_CARRY}`, `wage ${dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h))}`].filter(Boolean).join(' · ');
-    // Compact card (2026-12-01): their story is in the name's tooltip, and Job, Plots and Amount share one wrapping row.
-    return `<div class="row crew-card"><div><div class="name" title="${h.name.split(' ')[0]} ${h.story}.">${gi('hireling')} ${h.name} <span class="meta">· ${hirelingTitle(h, hirelingGrowth(state))}, level ${hirelingLevel(h, hirelingGrowth(state))}</span></div><div class="crew-status">${status}${h.unpaid ? btn(`paynow:${h.id}`, `Pay ${dailyWage(state, !!mealFor(state), wageTier(h))}`, { disabled: state.crowns < dailyWage(state, !!mealFor(state), wageTier(h)), primary: state.crowns >= dailyWage(state, !!mealFor(state), wageTier(h)) }) : ''}</div>${crewOutput(h) ? `<div class="meta crew-out">${crewOutput(h)}</div>` : ''}
-      <div class="bar"><i style="width:${Math.round(hirelingLevelProgress(h, hirelingGrowth(state)) * 100)}%"></i></div>
-      <div class="meta">${details}</div>
-      <div class="crew-assign"><div class="assign">Job ${pick}</div>${plotsPicker(h)}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}</div>${h.job?.kind === 'trade' ? tradeCats() : ''}</div>
-      <div class="job-btns">${state.carts > 0 ? hirelingHasCart(state, state.hirelings.indexOf(h)) ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : ''}</div></div>`;
+    const wageNow = dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h));
+    const carry = state.oxHolders.includes(h.id) ? ['Ox cart', OXCART.carry] : cart ? ['Handcart', HANDCART.carry] : ['On foot', HIRELING_CARRY];
+    const g = hirelingGrowth(state);
+    const lv = hirelingLevel(h, g);
+    // Cards like the Legacy page (2026-12-05): name and level, status, what they bring in, three stat tiles, then the
+    // job and its settings. Their story is in the name's tooltip.
+    const tiles = `<div class="cr-stats">
+        <div class="cr-stat"><span class="lg-label">Speed</span><b>${Math.round(hirelingRateFor(state, h) * 100)}%</b><span class="meta">of yours</span></div>
+        <div class="cr-stat"><span class="lg-label">Carries</span><b>${carry[1]}</b><span class="meta">${carry[0]}</span></div>
+        <div class="cr-stat"><span class="lg-label">Wage</span><b>${gi('crown')} ${wageNow}</b><span class="meta">a day</span></div></div>`;
+    const cartBtn = state.carts > 0 ? cart ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : '';
+    const out = crewOutput(h);
+    const pay = h.unpaid ? btn(`paynow:${h.id}`, `Pay ${dailyWage(state, !!mealFor(state), wageTier(h))}`, { disabled: state.crowns < dailyWage(state, !!mealFor(state), wageTier(h)), primary: state.crowns >= dailyWage(state, !!mealFor(state), wageTier(h)) }) : '';
+    return `<div class="cr-card">
+      <div class="cr-head"><span class="cr-ic">${gi('hireling')}</span><div class="cr-who"><div class="name" title="${h.name.split(' ')[0]} ${h.story}.">${h.name}</div>
+        <div class="meta">${hirelingTitle(h, g)}</div></div><span class="cr-lv">Lv ${lv}</span></div>
+      <div class="bar cr-bar" title="Progress to level ${lv + 1}"><i style="width:${Math.round(hirelingLevelProgress(h, g) * 100)}%"></i></div>
+      <div class="crew-status">${status}${pay}</div>${out ? `<div class="cr-out">${out}</div>` : ''}
+      ${tiles}${fed ? `<div class="meta">Fed: ${fed}.</div>` : ''}
+      <div class="crew-assign"><div class="assign">Job ${pick}</div>${plotsPicker(h)}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}${cartBtn ? `<div class="cr-cart">${cartBtn}</div>` : ''}</div>${h.job?.kind === 'trade' ? tradeCats() : ''}</div>`;
   }).join('');
   // Pay all (2026-12-01): with two or more waiting on their wage, one button pays everyone you can afford.
   const unpaid = state.hirelings.filter((h) => h.unpaid);
