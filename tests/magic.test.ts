@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  assignCart, build, buildCart, buildingLock, freeCarts, craftRing, hirelingHasCart, stepDuration, enchantBonus, enchantLock, gatherTime, have, nodeById, packCapacity, ringEffect,
+  assignCart, wearRing, build, buildCart, buildingLock, freeCarts, craftRing, hirelingHasCart, stepDuration, enchantBonus, enchantLock, gatherTime, have, nodeById, packCapacity, ringEffect,
   setJob, tick,
 } from '../src/core/engine';
 import { xpPerAction } from '../src/core/formulas';
-import { GameState, newGame as freshGame } from '../src/core/state';
+import { GameState, deserialize, newGame as freshGame, serialize } from '../src/core/state';
 import { buildProject, upgradeInn } from '../src/core/town';
 import { ALL_DISCOVERIES } from '../src/core/explore';
 /** These tests aren't about exploring: start with every spot already found. */
@@ -19,14 +19,24 @@ function mage(): GameState {
 }
 
 describe('Magic', () => {
-  it("the Sanctum needs Crafting 30, Construction 20 and uses up a Hauler's Ring", () => {
+  it("the Sanctum needs Crafting 30, Construction 20 and a Hauler's Ring, which you keep (2026-12-05)", () => {
     expect(buildingLock(newGame(0), 'sanctum')).toMatch(/Crafting 30/);
     const s = mage();
     expect(build(s, 'sanctum')).toMatch(/Hauler's Ring/);
     craftRing(s, 'hauler');
+    wearRing(s, 'hauler');
     expect(build(s, 'sanctum')).toBeNull();
-    expect(s.rings.hauler).toBeUndefined();
-    expect(s.ringOn).toBeNull();
+    expect(s.rings.hauler).toBeDefined();
+    expect(s.ringOn).toBe('hauler');
+  });
+
+  it("a save whose Sanctum took the Hauler's Ring gets it back, at the + the log shows (2026-12-05)", () => {
+    const s = mage();
+    s.buildings.sanctum = true;
+    s.log = [{ at: 0, msg: "Hauler's Ring is now +10." }, { at: 0, msg: "Hauler's Ring is now +9." }];
+    const back = deserialize(serialize(s))!;
+    expect(back.rings.hauler).toEqual({ plus: 10 });
+    expect(deserialize(serialize(back))!.rings.hauler).toEqual({ plus: 10 }); // only once
   });
 
   it('each Enchant action spends 20 raw items of one tier and adds 1.2^(tier − 1) enchantment', () => {
@@ -51,6 +61,7 @@ describe('Magic', () => {
     craftRing(s, 'prospector'); // no gold: stays unmade
     s.bank.cutSapphire = 1;
     craftRing(s, 'wayfarer');
+    s.ringOn = null; // the Hauler's Ring stays after the Sanctum (2026-12-05): take it off to measure the pack alone
     s.enchant.pack = 300;
     s.packId = 'satchel';
     expect(packCapacity(s)).toBe(Math.floor(20 * (1 + 0.25 * (1 - 0.99 ** 300))));

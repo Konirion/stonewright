@@ -110,18 +110,38 @@ export function pickRecipe(r: RecipeDef): RecipeDef {
   return alt && recipeShort(state, r) && !recipeShort(state, alt) ? alt : r;
 }
 
+/**
+ * Locked things (standardised 2026-12-05): every list shows what's still locked as one "More to learn" row that never
+ * names the thing, only what it takes, in one of three plain forms: a skill level ("Next unlock at Smithing 30."),
+ * a place to explore ("Explore Greyback Hills more.", with an Explore button), or the age project once Town shows it.
+ * Anything else is just VAGUE.
+ */
+export const VAGUE = 'Keep exploring and building to unlock more.';
+export const teaser = (text: string, extra = ''): string =>
+  `<div class="row unknown learn"><div><div class="name">${gi('unknown')} More to learn</div><div class="meta">${text}</div></div>${extra}</div><!--/learn-->`;
+/** "Explore Greyback Hills more." with an Explore button, for an area you know; otherwise the vague line. */
+export function exploreTeaser(area: number): string {
+  return knownAreas(state).includes(area) ? teaser(`Explore ${areaTo(area)} more.`, btn(`explore:${area}`, 'Explore')) : teaser(VAGUE);
+}
+/** Any lock reason as a teaser: a skill level says which, and everything else stays vague. */
+export function lockTeaser(lock: string, area?: number): string {
+  const sk = SKILLS.find((x) => new RegExp(`^Needs ${x.name} \d+`).test(lock));
+  if (sk) return teaser(`Next unlock at ${sk.name} ${/\d+/.exec(lock)![0]}.`);
+  if (area !== undefined && /^Not (found|discovered) yet/.test(lock)) return exploreTeaser(area);
+  return teaser(VAGUE);
+}
 /** A thing you haven't the level for yet: say what level, not what it is. Null if every level is met. */
 export function moreToLearn(reqs: [SkillId, number | undefined][]): string | null {
   const miss = reqs.find(([k, v]) => v !== undefined && level(state, k) < v);
   if (!miss) return null;
   const name = SKILLS.find((x) => x.id === miss[0])!.name;
-  return `<div class="row unknown learn"><div><div class="name">${gi('unknown')} More to learn</div><div class="meta">Next unlock at ${name} ${miss[1]}.</div></div></div>`;
+  return teaser(`Next unlock at ${name} ${miss[1]}.`);
 }
 export const isLearn = (h: string) => h.startsWith('<div class="row unknown learn"');
 /** A list's rows with its "More to learn" teaser last, and only the nearest one. */
 export const learnLast = (rows: string[], after = ''): string => rows.filter((h) => !isLearn(h)).join('') + after + (rows.find(isLearn) ?? '');
 /** The same for a list that's already joined: lift the teasers out and put the first back at the end. */
-export const LEARN_RE = /<div class="row unknown learn">.*?<\/div><\/div><\/div>/gs;
+export const LEARN_RE = /<div class="row unknown learn">.*?<!--\/learn-->/gs;
 export const learnLastHtml = (html: string): string => {
   const found = html.match(LEARN_RE);
   return found ? html.replace(LEARN_RE, '') + found[0] : html;
@@ -134,21 +154,14 @@ export const learnLastHtml = (html: string): string => {
 export function ageRow(trial: string): string {
   const p = PROJECTS.find((x) => x.gate === trial);
   const seen = !!p && currentQuest(state)?.metal === trial && (!p.discovery || state.discovered.includes(p.discovery));
-  return `<div class="row unknown learn"><div><div class="name">${gi('unknown')} More to learn</div><div class="meta">${seen ? `Next unlock needs ${projectRef(p!)}.` : 'Keep exploring and building to unlock more.'}</div></div></div>`;
+  return teaser(seen ? `Next unlock needs ${projectRef(p!)}.` : VAGUE);
 }
 
-/** In place of a recipe whose ore, logs, coal or fish you haven't found: what it needs and where to look (2026-12-04). */
-function findRow(r: RecipeDef, item: ItemId): string {
-  return findHint(itemName(Object.keys(r.outputs)[0] as ItemId, 2), item);
-}
-/** "Find tuna: Tuna dishes need tuna. Explore …", or a plain "keep going" when the area is out of reach. */
-export function findHint(made: string, item: ItemId): string {
+/** In place of a recipe whose ore, logs, coal or fish you haven't found: where to look, never what's missing (2026-12-05). */
+export function findHint(item: ItemId): string {
   const ids = new Set(NODES.filter((n) => n.item === item).map((n) => n.id));
-  const [area, list] = Object.entries(DISCOVERIES).find(([, l]) => l.some((d) => ids.has(d.id))) ?? ['1', []];
-  // An area you can't reach yet isn't named: the row says to keep going instead.
-  if (!knownAreas(state).includes(Number(area))) return `<div class="row unknown learn"><div><div class="name">${gi('unknown')} More to learn</div><div class="meta">Keep exploring and building to unlock more.</div></div></div>`;
-  const spot = list.find((d) => ids.has(d.id))?.label ?? 'it';
-  return `<div class="row unknown"><div><div class="name">${gi('unknown')} Find ${ITEMS[item].name.toLowerCase()}</div><div class="meta">${made[0].toUpperCase()}${made.slice(1)} need ${ITEMS[item].name.toLowerCase()}. Explore ${areaTo(Number(area))} to find ${spot}.</div></div></div>`;
+  const area = Object.entries(DISCOVERIES).find(([, l]) => l.some((d) => ids.has(d.id)))?.[0] ?? '1';
+  return exploreTeaser(Number(area));
 }
 
 export function recipeRow(r: RecipeDef): string {
@@ -161,7 +174,7 @@ export function recipeRow(r: RecipeDef): string {
   // Behind an age project, or needing something you haven't found: a hint in its place, never its name (2026-12-04).
   if (lock && r.trial && !state.trials.includes(r.trial)) return ageRow(r.trial);
   const unfound = lock ? unfoundInput(state, use) : null;
-  if (unfound) return findRow(r, unfound);
+  if (unfound) return findHint(unfound);
   // Missing inputs show as red numbers; a line only for any other reason (no room in the Storehouse).
   const need = inputsOf(state, use);
   const missing = (Object.entries(need) as [ItemId, number][]).some(([k, v]) => have(state, k) < v - 1e-9);

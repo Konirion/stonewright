@@ -4,7 +4,7 @@ import { FERTILE_MAX, FERTILE_STEP, fertileCost, HANDCART, NODES, RECIPES, WORKS
 import { level, fertileLock, cartLock, buildingLevel, buildingLevelLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, oxcartLock, nextOxHolder, toolRung, carriedPlus } from '../core/engine';
 import { storageCap, tackleMult, toolPower, workbenchSpeed, TACKLE_PER_METAL } from '../core/formulas';
 import { AREAS, areaPlace } from '../core/explore';
-import { btn, costHtml, fmt, learnLast, learnLastHtml, moreToLearn, nextLockedOnly, section, tabGrid } from './helpers';
+import { ageRow, btn, costHtml, fmt, learnLast, learnLastHtml, lockTeaser, moreToLearn, nextLockedOnly, section, tabGrid, teaser as learnTeaser } from './helpers';
 import { campBuildings, campCart, campPools, hasNew, heldAll, nc, nt } from './reveals';
 import { state, ui } from './store';
 import { WORKSHOP_STEP } from '../core/engine';
@@ -25,6 +25,8 @@ export function renderTools(): string {
     if (toolGate) forge.push([next, toolGate]);
     else if (next <= METALS.length) {
       const lock = toolCraftLock(state, slot, next);
+      // Behind the last age's project: a hint, never the next metal's name (2026-12-05).
+      if (lock && next >= 2 && !state.trials.includes(METALS[next - 2].id)) { forge.push([next, ageRow(METALS[next - 2].id)]); return h; }
       const cost = toolCraftCost(next);
       const carry = carriedPlus(state, slot, next); // starts as fast as the one it replaces
       forge.push([next, `<div class="row"><div><div class="name">Forge a ${TOOL_TIERS[next]} ${TOOL_NAMES[slot].toLowerCase()}${carry ? ` +${carry}` : ''}</div>
@@ -37,7 +39,7 @@ export function renderTools(): string {
   const rows = owned + learnLast(forge.sort((a, b) => a[0] - b[0]).map(([, h]) => h));
   const packs = nextLockedOnly(PACKS.filter((p) => p.cost && packLock(state, p.id) !== 'Owned'), (p) => !!packLock(state, p.id)).slice(0, 2).map((p) => {
     const lock = packLock(state, p.id);
-    const gate = lock ? moreToLearn([['smithing', p.smithing], ['crafting', p.crafting], ['construction', p.construction]]) : null;
+    const gate = lock ? moreToLearn([['smithing', p.smithing], ['crafting', p.crafting], ['construction', p.construction]]) ?? lockTeaser(lock) : null;
     if (gate) return gate;
     return `<div class="row"><div><div class="name">${gi('pack')} ${p.name} (carry ${p.carry})</div>
       <div class="meta"><span class="cost">${costHtml(p.cost!)}</span></div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
@@ -63,7 +65,7 @@ export function renderTools(): string {
   const fishTools = tackle + FISH_TOOLS.map((t) => {
     const lock = fishToolLock(state, t.id);
     if (lock === 'Owned') return '';
-    const gate = lock ? moreToLearn([['smithing', t.smithing]]) : null;
+    const gate = lock ? moreToLearn([['smithing', t.smithing]]) ?? (t.trial && !state.trials.includes(t.trial) ? ageRow(t.trial) : lockTeaser(lock)) : null;
     if (gate) { if (fishGated) return ''; fishGated = true; return gate; } // only the nearest one
     const ok = !lock && canAfford(state, t.cost);
     return `<div class="row"><div><div class="name">${gi('rod')} ${t.name}</div><div class="cost">${costHtml(t.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
@@ -118,7 +120,7 @@ export function renderConstruction(): string {
   const gettable = (k: ItemId) => have(state, k) > 0 || RECIPES.some((r) => (r.outputs[k] ?? 0) > 0 && !recipeLock(state, r)) || NODES.some((n) => n.item === k && !nodeLock(state, n));
   const reach = nextHidden ? (Object.keys(nextHidden.cost) as ItemId[]).every((k) => heldAll({ [k]: 1 }) || gettable(k)) : false;
   const teaser = !b && missing.length && reach
-    ? `<div class="row unknown"><div><div class="name">${gi('unknown')} Something to build</div><div class="meta">Gather ${missing.join(', ')} and plans will come to you.</div></div></div>` : '';
+    ? learnTeaser(`Gather ${missing.join(', ')} and plans will come to you.`) : '';
   const nBuilt = BUILDINGS.filter((x) => state.buildings[x.id]).length;
   // Camp's tabs (2026-12-02): Build (with what you've built, as a tidy two-column list), Storage, Benches and Tools.
   // A tab shows once it has something in it; a dot marks one with something new.

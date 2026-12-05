@@ -2,10 +2,9 @@
 // something new. Rates come from running a copy of the game, so walking, hauling and every bonus are counted
 // without being listed. Unlocks are only levels, never what they are (design preferences: keep it obscured).
 import { CROPS, DIAMOND, DISHES, EMERALD, ENEMIES, ITEMS, METALS, NODES, RECIPES, RUBY, SAPPHIRE, SKILLS, type ItemId, type SkillId } from './data';
-import { cookLock, level, nodeLock, recipeLock, setJob } from './engine';
+import { cookInputs, cookLock, dishById, have, inputsOf, level, nodeLock, recipeById, recipeLock, setJob } from './engine';
 import { areaPlace, areaTo, exploreLock, foraging, knownAreas } from './explore';
 import { xpForLevel } from './formulas';
-import { hirelingJobs } from './hirelings';
 import { fightJob, fightLock } from './combat';
 import { deserialize, serialize, type GameState, type Job } from './state';
 import { advance } from './town';
@@ -62,14 +61,29 @@ function jobSkill(job: Job): SkillId | null {
   return null;
 }
 
-/** Up to three things you could do right now to train `skill`, most XP an hour first. */
+/**
+ * The ideal case for a rate (2026-12-05): every input for the job in stock for the whole sample, and Storehouse pools
+ * big enough that nothing fills up. So a recipe you're short of still shows what it would give.
+ */
+export function fullStock(s: GameState): void {
+  const j = s.job;
+  const need = j?.kind === 'cook' ? cookInputs(s, dishById(j.dish))
+    : j?.kind === 'craft' ? (() => { const r = recipeById(j.recipe); const rough = RECIPES.find((x) => x.id === `${r.id}-rough`); return { ...(rough ? inputsOf(s, rough) : {}), ...inputsOf(s, r) }; })()
+    : {};
+  for (const [k, v] of Object.entries(need) as [ItemId, number][]) s.bank[k] = Math.max(have(s, k), v * 100_000);
+  for (const p of Object.keys(s.storehouse) as (keyof GameState['storehouse'])[]) s.storehouse[p] = Math.max(s.storehouse[p], 40);
+}
+
+/** Up to three things you could do right now to train `skill`, most XP an hour first, with a full stock of inputs. */
 export function howToTrain(state: GameState, skill: SkillId, max = 3): { label: string; perHour: number }[] {
   const options: { label: string; job: Job; setup?: (s: GameState) => void }[] = [];
   if (skill === 'attack' || skill === 'defence') {
     const style = skill === 'attack' ? 'accurate' : 'defensive';
-    for (const e of ENEMIES) if (!fightLock(state, e.area)) options.push({ label: `Fight ${e.name.toLowerCase()}s`, job: fightJob(e.area), setup: (s) => { s.style = style; } });
+    for (const e of ENEMIES) if (!fightLock(state, e.area)) options.push({ label: `Fight ${e.name.toLowerCase()}s`, job: fightJob(e.area), setup: (s) => { s.style = style; fullStock(s); } });
   } else {
-    for (const o of hirelingJobs(state)) if (o.job.kind !== 'chain' && jobSkill(o.job) === skill) options.push({ label: o.label, job: o.job });
+    // Your own jobs, not the crew's (2026-12-05): with the foreman's office the crew's cooking and crafting jobs become
+    // make-from-scratch chains, which this skipped, so Cooking and the other making skills listed nothing.
+    for (const o of playerJobList(state)) if (jobSkill(o.job) === skill) options.push({ label: o.label, job: o.job, setup: fullStock });
   }
   return options
     .map((o) => ({ label: o.label, perHour: xpRates(state, o.job, o.setup)[skill] ?? 0 }))
@@ -146,6 +160,15 @@ const PICKER_SAMPLE_S = 900;
  * trains most, from a short run on a copy of the game). Gathering, crafting, cooking, farming, fighting and exploring.
  */
 export function playerJobs(s: GameState): PlayerJob[] {
+  return playerJobList(s).map((o) => {
+    const r = xpRates(s, o.job, fullStock, PICKER_SAMPLE_S); // ideal: a full stock of inputs (2026-12-05)
+    const best = Math.max(0, ...Object.entries(r).filter(([k]) => SKILLS.some((x) => x.id === k) || k === 'agility').map(([, v]) => v ?? 0));
+    return { ...o, perHour: best };
+  });
+}
+
+/** Every job you could start yourself right now, without rates. */
+function playerJobList(s: GameState): Omit<PlayerJob, 'perHour'>[] {
   const skillName = (id: string) => SKILLS.find((x) => x.id === id)?.name ?? id;
   const out: Omit<PlayerJob, 'perHour'>[] = [];
   for (const n of NODES) {
@@ -171,9 +194,5 @@ export function playerJobs(s: GameState): PlayerJob[] {
     const f = foraging(s, a);
     out.push({ id: `explore:${a}`, label: f ? `Forage ${areaPlace(a)}` : `Explore ${areaTo(a)}`, group: 'Explore', job: { kind: 'explore', area: a, t: 0 }, icon: a === 1 && f ? 'berries' : null, note: f ? 'Odds and ends' : 'Something new' });
   }
-  return out.map((o) => {
-    const r = xpRates(s, o.job, undefined, PICKER_SAMPLE_S);
-    const best = Math.max(0, ...Object.entries(r).filter(([k]) => SKILLS.some((x) => x.id === k) || k === 'agility').map(([, v]) => v ?? 0));
-    return { ...o, perHour: best };
-  });
+  return out;
 }

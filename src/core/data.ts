@@ -487,8 +487,8 @@ export const BUILDINGS: BuildingDef[] = [
   { id: 'bench', name: 'Bench', desc: 'Opens Crafting: packs, jewellery, gem cutting and rings.', cost: { ironBar: 4, planks: 30 }, skills: { construction: 5 }, requires: 'anvil' },
   // Still (iron pipes, Farming 10). Opens Herblore.
   { id: 'still', name: 'Still', desc: 'Opens Herblore: brew herbs into potion doses for buffs.', cost: { pipes: 20, planks: 30, stone: 30 }, skills: { farming: 10 }, requires: 'plot' },
-  // Titanium age: the Sanctum (firebricks, titanium gears, a Hauler's Ring and a cut sapphire). Opens Magic.
-  { id: 'sanctum', name: 'Sanctum', desc: "Opens Magic: enchant rings, tools and packs with surplus raw materials. Uses up a Hauler's Ring.", cost: { firebricks: 30, gears: 20, cutSapphire: 1 }, skills: { crafting: 30, construction: 20 } },
+  // Titanium age: the Sanctum (firebricks, titanium gears and a cut sapphire; you need a Hauler's Ring, and keep it since 2026-12-05). Opens Magic.
+  { id: 'sanctum', name: 'Sanctum', desc: "Opens Magic: enchant rings, tools and packs with surplus raw materials. Needs a Hauler's Ring (you keep it).", cost: { firebricks: 30, gears: 20, cutSapphire: 1 }, skills: { crafting: 30, construction: 20 } },
   // Titanium age (Skills and unlocks): the Training Yard (titanium bars, firebricks, Cooking 10, a weapon). Opens combat.
   // Mason's yard (2026-12-01): cuts quarry stone into blocks, the stone for the area builds and the later projects.
   { id: 'masons', name: "Mason's yard", desc: 'Cut quarry stone into square blocks. Slow work, but the blocks keep, and the later builds need them.', cost: { stone: 60, planks: 30, bronzeBar: 4 }, skills: { construction: 12 }, requires: 'sawpit' },

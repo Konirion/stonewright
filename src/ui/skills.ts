@@ -118,7 +118,7 @@ export function renderSkillSheet(): string {
     return `<div class="sk-row">${gi('unknown')}<span><b>Something new at ${name} ${l}</b><small>${l - lv} level${l - lv === 1 ? '' : 's'} away${away}</small></span></div>`;
   }).join('');
   const how = attr ? `<h4>How it trains</h4><p class="meta">${attr.trains}</p>`
-    : !rate ? `<h4>How to train</h4>${sh.how.length ? sh.how.map((o, i) => `<div class="sk-row"><span class="sk-n">${i + 1}</span><span><b>${o.label}</b><small>about ${fmt(o.perHour)} XP an hour</small></span></div>`).join('') : '<p class="empty">Nothing you can do right now trains this. Check what it needs on its page.</p>'}` : '';
+    : `<h4>${rate ? 'Ways to train' : 'How to train'}</h4>${sh.how.length ? sh.how.map((o, i) => `<div class="sk-row"><span class="sk-n">${i + 1}</span><span><b>${o.label}</b><small>about ${fmt(o.perHour)} XP an hour</small></span></div>`).join('') : '<p class="empty">Nothing you can do right now trains this. Check what it needs on its page.</p>'}`;
   return `<button class="sheet-back" data-act="pickclose" aria-label="Close" tabindex="-1"></button>
     <div class="sheet" role="dialog" aria-modal="true" aria-label="${name} details">
       <div class="sheet-head"><span class="grip" aria-hidden="true"></span><h3>${name} ${lv}</h3><button class="x" data-act="pickclose" aria-label="Close">✕</button></div>
@@ -136,7 +136,7 @@ export function renderSkillSheet(): string {
 
 export function openSkillSheet(sk: SkillId | AttrId): void {
   ui.picker = null;
-  ui.skillSheet = { skill: sk, how: isAttr(sk) || currentTraining()?.skill === sk ? [] : howToTrain(state, sk) };
+  ui.skillSheet = { skill: sk, how: isAttr(sk) ? [] : howToTrain(state, sk, 5) }; // shown while training it too (2026-12-05)
   history.pushState({ picker: true }, '');
   document.body.classList.add('sheet-open');
 }

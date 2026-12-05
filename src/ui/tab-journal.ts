@@ -5,7 +5,7 @@ import { canAfford, nodeLock } from '../core/engine';
 import { ACHIEVEMENTS } from '../core/hirelings';
 import { DIARIES, QUESTS, RESEARCH, SECRETS, researchCrowns, nextSecretLead, Step, currentQuest, diaryDone, questDone, researchLock, researched, stepDone } from '../core/journal';
 import { HEIRLOOMS, LEGACY_PER_ROOT, ownedHeirloomLevel, heirloomNextCost, keepBookCost, legacyBonus, legacyStorage, legacyXp, retireLock, retirePoints } from '../core/legacy';
-import { btn, costHtml, fmt, section, tabGrid } from './helpers';
+import { VAGUE, btn, costHtml, fmt, section, tabGrid, teaser } from './helpers';
 import { achievementShown, isNew, nc, newKeys, nt } from './reveals';
 import { renderLog } from './tab-store';
 
@@ -207,7 +207,7 @@ export function renderResearch(): string {
     const ok = !researchLock(state, r) && state.crowns >= researchCrowns(state, r) && canAfford(state, r.items);
     return `<div class="row${nc(`study:${r.id}`)}"><div><div class="name">${gi('book')} ${r.name}${nt(`study:${r.id}`)}</div><div class="meta">${r.desc}</div>
       <div class="cost"><span class="${state.crowns < researchCrowns(state, r) ? 'short' : ''}">${fmt(researchCrowns(state, r))} crowns</span>, ${costHtml(r.items)}</div></div>${btn(`study:${r.id}`, 'Study', { disabled: !ok, primary: ok })}</div>`;
-  }).join('') + (locked.length ? `<div class="row unknown"><div><div class="name">${gi('unknown')} More to learn</div><div class="lock">Next: ${locked[0].gate.label}</div></div></div>` : '')
+  }).join('') + (locked.length ? teaser(VAGUE) : '')
     + (studied.length ? section('studied', `Studied (${studied.length})`, studied.map((r) => `<div class="row done"><div><div class="name">${gi('book')} ${r.name}</div><div class="meta">${r.desc}</div></div></div>`).join(''), false) : '');
   return open.length || studied.length ? research : '';
 }

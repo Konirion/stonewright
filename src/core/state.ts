@@ -468,6 +468,12 @@ export function deserialize(raw: string): GameState | null {
         if (extra && out.tools[slot].tier > 0) out.tools[slot] = { ...out.tools[slot], plus: Math.min(TOOL_MAX_PLUS, out.tools[slot].plus + extra) };
       }
     }
+    // The Sanctum used to take your Hauler's Ring (until 2026-12-05). Give it back, at the + the log last showed.
+    if (out.buildings.sanctum && !out.rings.hauler) {
+      const plus = Math.max(0, ...out.log.map((e) => Number(/Hauler's Ring is now \+(\d+)/.exec(e.msg)?.[1] ?? 0)));
+      out.rings = { ...out.rings, hauler: { plus } };
+      out.log = [{ at: out.lastTick, msg: `The Sanctum no longer keeps your Hauler's Ring. It's back${plus ? ` at +${plus}` : ''}.` }, ...out.log];
+    }
     // Saves from before the run log (2026-12-01): a later run's clock starts now (the first run's started at 0).
     if (data.runStart === undefined && out.legacy.retirements > 0) out.runStart = out.time;
     return out;

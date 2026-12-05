@@ -61,3 +61,33 @@ describe('Your job picker', () => {
     expect(jobs.some((j) => j.id.startsWith('craft:'))).toBe(false); // no Furnace yet
   });
 });
+
+it("How to train lists dishes and recipes even with the foreman's office (2026-12-05)", async () => {
+  const { howToTrain } = await import('../src/core/skillinfo');
+  const { newGame } = await import('../src/core/state');
+  const { ALL_DISCOVERIES } = await import('../src/core/explore');
+  const s = newGame(0);
+  s.discovered = [...ALL_DISCOVERIES];
+  s.buildings = { ...s.buildings, firepit: true, dock: true };
+  s.projects = [...s.projects, 'foreman'];
+  s.bank = { shrimp: 200, softwood: 200 };
+  const how = howToTrain(s, 'cooking');
+  expect(how.length).toBeGreaterThan(0);
+  expect(how[0].label).toMatch(/^Cook /);
+  expect(how[0].perHour).toBeGreaterThan(0);
+});
+
+it('rates are the ideal case: a full stock of inputs for the whole hour (2026-12-05)', async () => {
+  const { howToTrain } = await import('../src/core/skillinfo');
+  const { newGame } = await import('../src/core/state');
+  const { ALL_DISCOVERIES } = await import('../src/core/explore');
+  const s = newGame(0);
+  s.discovered = [...ALL_DISCOVERIES];
+  s.buildings = { ...s.buildings, firepit: true, dock: true };
+  s.bank = {}; // nothing in stock
+  const empty = howToTrain(s, 'cooking');
+  s.bank = { shrimp: 2, softwood: 2 }; // a little
+  const some = howToTrain(s, 'cooking');
+  expect(empty[0].perHour).toBeGreaterThan(0);
+  expect(some[0].perHour).toBeCloseTo(empty[0].perHour, 0); // stock on hand doesn't change it
+});

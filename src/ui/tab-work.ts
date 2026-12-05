@@ -1,13 +1,13 @@
 // The Work tab: each skill's page (gathering, smithing, farming, cooking, crafting, herblore, magic, combat) and exploring.
 import { choice } from './choice';
 import { ic, gi } from './icons';
-import { altarCost, PROJECTS, projectRef, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RING_PLUS_STEP, RingId, ringPlusCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, SKILLS, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , buffTierLevel, type DishDef } from '../core/data';
+import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RING_PLUS_STEP, RingId, ringPlusCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , buffTierLevel, type DishDef } from '../core/data';
 import { UNDER_TIER_PENALTY, cropFound, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
 import { cookXp, xpPerAction } from '../core/formulas';
 
-import { DISCOVERIES, areaName, canFind, areaPlace, areaTo, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
+import { DISCOVERIES, areaName, canFind, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
 import { STYLES, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, Style } from '../core/combat';
-import { SKILL_BUILDING, btn, costHtml, fmt, isActive, lcFirst, learnLast, learnLastHtml, moreToLearn, ageRow, findHint, iconAmounts, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
+import { SKILL_BUILDING, VAGUE, btn, costHtml, fmt, isActive, lcFirst, learnLast, learnLastHtml, lockTeaser, moreToLearn, teaser, exploreTeaser, ageRow, findHint, iconAmounts, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
 import { nc, nt, skillOpen } from './reveals';
 import { skillHead } from './skills';
 import { POOL_NAMES, state, ui } from './store';
@@ -28,19 +28,9 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
     list.map((n) => {
       const lock = nodeLock(state, n);
       if (lock) {
-        if (lock.startsWith('Not found yet') && !canFind(state, n.id)) {
-          // Not something you could look for yet: just say what it takes.
-          // Say what's in the way: the level, or the way there.
-          // Past the valley: the coast (the Saltreach and the isle), then the high country (three bands, Areas).
-          const where = n.rung >= 6 ? 'up in the high country' : n.rung >= 4 ? 'down by the coast' : skill === 'mining' ? 'deeper in the hills' : skill === 'woodcutting' ? 'further into the woods' : 'further along the shore';
-          const way = n.project && !state.projects.includes(n.project) ? `Needs ${projectRef(PROJECTS.find((p) => p.id === n.project)!)}` : exploreLock(state, n.rung);
-          const need = level(state, n.skill) < n.level ? `Needs ${SKILLS.find((x) => x.id === n.skill)!.name} ${n.level}` : way ?? 'More turns up as you level up and explore';
-          return `<div class="row unknown"><div><div class="name">${gi('unknown')} Something ${where}</div><div class="lock">${need}</div></div></div>`;
-        }
-        if (lock.startsWith('Not found yet')) {
-          const can = true;
-          return `<div class="row unknown"><div><div class="name">${gi('unknown')} Something more ${areaPlace(n.rung)}</div><div class="meta">Explore ${areaTo(n.rung)} to find it.</div></div>${can ? btn(`explore:${n.rung}`, 'Explore') : ''}</div>`;
-        }
+        // Not found yet (standardised 2026-12-05): the level it needs, else where to explore, else keep going.
+        if (lock.startsWith('Not found yet') && !canFind(state, n.id)) return moreToLearn([[n.skill, n.level]]) ?? teaser(VAGUE);
+        if (lock.startsWith('Not found yet')) return exploreTeaser(n.rung);
         // Found but not yet usable: show what it is, where, and what it needs.
         return `<div class="row unknown"><div><div class="name">${ic(n.item)} ${n.name} <span class="meta">· ${areaName(n.rung)}</span></div><div class="lock">${lock}</div></div></div>`;
       }
@@ -124,7 +114,7 @@ export function renderCooking(): string {
     const lock = cookLock(state, d);
     const gate = lock && lock.startsWith('Needs Cooking') ? moreToLearn([['cooking', d.level]]) : null;
     if (gate) return gate;
-    if (lock === 'Not discovered yet') return findHint(itemName(d.id, 2), d.fish); // a fish you haven't found (2026-12-04)
+    if (lock === 'Not discovered yet') return findHint(d.fish); // a fish you haven't found (2026-12-04)
     const short = lock ? null : cookShort(state, d);
     const active = isActive('cook', d.id);
     const pit = d.station === 'firepit';
@@ -174,7 +164,7 @@ export function renderSmithing(): string {
     const lock = recipeLock(state, recipes[0]);
     if (lock && level(state, 'smithing') < recipes[0].level) return recipeRow(recipes[0]); // "More to learn"
     if (lock && m.id !== 'bronze' && recipes[0].trial && !state.trials.includes(recipes[0].trial)) return ageRow(recipes[0].trial); // don't name the next metal (2026-12-04)
-    if (lock) return `<div class="row unknown"><div><div class="name">${m.name} gear</div><div class="lock">${lock}</div></div></div>`;
+    if (lock) return lockTeaser(lock);
     if (trialProgress(state, m.id) >= GEAR_PIECES.length) return section(`gear-${m.id}`, `${m.name} gear · full set made`, recipes.map(recipeRow).join(''), false);
     const n = trialProgress(state, m.id);
     return section(`gear-${m.id}`, `${m.name} gear · ${n} of ${GEAR_PIECES.length} forged`, recipes.map(recipeRow).join(''));
@@ -203,8 +193,7 @@ export function renderCrafting(): string {
     const eff = r.base * (1 + 0.05 * (made?.plus ?? 0));
     if (!made) {
       const lock = ringLock(state, r.id);
-      const gate = lock && state.buildings.bench ? moreToLearn([['crafting', r.crafting]]) : null;
-      if (gate) return gate;
+      if (lock) return lockTeaser(lock); // never the ring's name (2026-12-05)
       const ok = !lock && canAfford(state, r.cost);
       return `<div class="row"><div><div class="name">${gi('ring')} ${r.name}</div><div class="meta">+${(r.base * 100).toFixed(1)}% ${r.effect} · Crafting ${r.crafting}</div>
         <div class="cost">${costHtml(r.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn(`ring:${r.id}`, 'Make', { disabled: !ok, primary: ok })}</div>`;
@@ -291,7 +280,7 @@ export function renderCombat(): string {
     const lock = raw === 'Wield a weapon first' ? null : raw; // without a weapon, one notice at the top says so
     // An area you can't reach yet isn't named (2026-12-04: it said "explore Bluewater Isle" before the ferry).
     const reach = knownAreas(state).includes(e.area);
-    if (lock) return `<div class="row unknown"><div><div class="name">${gi('unknown')} ${reach ? `Something ${areaPlace(e.area)}` : 'Something deeper in the wilds'}</div><div class="lock">${reach ? lock : 'Keep exploring and building to unlock more.'}</div></div></div>`;
+    if (lock) return reach ? lockTeaser(lock, e.area) : teaser(VAGUE);
     const active = isActive('fight', String(e.area));
     const tip = `You hit ${Math.round(hitChance(state, e) * 100)}% of the time; they hit you ${Math.round(theirHitChance(state, e) * 100)}% of the time`;
     // Slim like the other rows: the boss is a short tag, its name in the tooltip.

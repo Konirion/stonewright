@@ -1740,9 +1740,9 @@ export function build(s: GameState, id: BuildingId): string | null {
   const lock = buildingLock(s, id);
   if (lock) return fail(lock);
   if (!canAfford(s, b.cost)) return fail('Not enough materials');
-  if (id === 'sanctum' && !s.rings.hauler) return fail("Needs a Hauler's Ring to set in the altar");
+  // The Sanctum needs a Hauler's Ring but no longer takes it (2026-12-05): giving up an upgraded ring was too harsh.
+  if (id === 'sanctum' && !s.rings.hauler) return fail("Needs a Hauler's Ring");
   pay(s, b.cost);
-  if (id === 'sanctum') { delete s.rings.hauler; if (s.ringOn === 'hauler') s.ringOn = null; }
   s.buildings[id] = true;
   if (id === 'plot') s.beds = Array.from({ length: 3 + Math.min(3, heirloomLevel(s, 'extraBed')) }, () => ({ crop: 'potato' as ItemId, plantedAt: null, left: 0 }));
   addXp(s, 'construction', 20 * xpPerAction(1));
