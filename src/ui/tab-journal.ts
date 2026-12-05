@@ -91,7 +91,6 @@ export function renderLegacy(): string {
   const lock = retireLock(state);
   if (!retirementKnown()) return '';
   const pct = (b: number) => `+${Math.round(b * 100)}%`;
-  const after = LEGACY_PER_ROOT.speed * Math.sqrt(L.held + pts.total); // the speed bonus after retiring
   const heir = HEIRLOOMS.map((h) => {
     // A ladder: what you have now, what the next level gives, and its price.
     const lv = ownedHeirloomLevel(state, h.id);
@@ -106,14 +105,24 @@ export function renderLegacy(): string {
     `<div class="row"><div><div class="name">${gi('books')} Keep ${r.name} for good</div><div class="meta">Known at the start of every future run.</div></div>${btn(`keepbook:${r.id}`, `${keepBookCost(r.id)} Legacy`, { disabled: L.held < keepBookCost(r.id) })}</div>`).join('');
   const kept = L.keptResearch.length ? `<div class="meta">In the family library: ${L.keptResearch.map((id) => RESEARCH.find((r) => r.id === id)!.name).join(', ')}.</div>` : '';
   const mast = L.masteries.length ? `<div class="meta good">Mastered: ${L.masteries.map((k) => SKILLS.find((x) => x.id === k)!.name).join(', ')}.</div>` : '';
-  const retireRow = `<div class="row"><div><div class="name">${gi('candle')} Retire</div>
-      <div class="meta">Hand the forge to an apprentice and start again. Skills, items, buildings, hirelings and town reset; diaries, secrets, achievements, masteries and Legacy stay.</div>
-      <div class="meta">Retiring now earns <strong>${pts.total} Legacy</strong> (${pts.xp} for XP, ${pts.ages} for ages, ${pts.diaries} for diaries, ${pts.achievements} for achievements). Your speed bonus would go to ${pct(after)}. Choose a normal run or a challenge when you retire.</div>
-      ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${!lock ? retireChoice() : btn('retire', 'Retire…', { disabled: true })}</div>`;
   const smiths = L.oldSmiths ? '<div class="meta good">Legacy of the Old Smiths: smelting 5% faster and Smithing XP 5% higher, in every run.</div>' : '';
-  return `${smiths}<div class="board-head"><span>${gi('candle')} ${L.held} Legacy held · ${pct(legacyBonus(state))} speed, ${pct(legacyStorage(state))} storage, ${pct(legacyXp(state))} XP</span><span class="meta">${L.retirements} retirement${L.retirements === 1 ? '' : 's'}</span></div>
-    <p class="hint">Points you hold make every run faster. Spending them buys a better start, but lowers the bonus.</p>${mast}${kept}
-    ${challengeNow()}${retireRow}${section('challenges', 'Challenge runs', challengeRows(), false)}${section('heirlooms', 'Heirlooms', heir + books, false)}`;
+  // Laid out as cards (2026-12-04): what Legacy gives you now, then what retiring would earn.
+  const n = L.held + pts.total;
+  const stat = (label: string, now: number, per: number) => `<div class="lg-stat"><span class="lg-label">${label}</span><b>${pct(now)}</b>${
+    !lock && pts.total > 0 ? `<span class="lg-after">${pct(per * Math.sqrt(n))} after retiring</span>` : ''}</div>`;
+  const summary = `<div class="lg-card">
+      <div class="lg-held">${gi('candle')}<b>${fmt(L.held)}</b><span>Legacy held<br><span class="meta">${L.retirements} retirement${L.retirements === 1 ? '' : 's'}</span></span></div>
+      <div class="lg-stats">${stat('Speed', legacyBonus(state), LEGACY_PER_ROOT.speed)}${stat('Storage', legacyStorage(state), LEGACY_PER_ROOT.storage)}${stat('XP', legacyXp(state), LEGACY_PER_ROOT.xp)}</div>
+      <p class="hint">Points you hold make every run faster. Spending them buys a better start, but lowers the bonus.</p>${smiths}${mast}${kept}</div>`;
+  const parts = ([['XP', pts.xp], ['Ages', pts.ages], ['Diaries', pts.diaries], ['Achievements', pts.achievements]] as [string, number][])
+    .map(([k, v]) => `<span class="lg-part">${k} <b>${v}</b></span>`).join('');
+  const retireRow = `<div class="lg-card lg-retire"><div class="name">${gi('candle')} Retire</div>
+      <div class="lg-earn">Retiring now earns <b>${pts.total} Legacy</b></div><div class="lg-parts">${parts}</div>
+      <div class="lg-keep"><div><span class="lg-label">Starts over</span>Skills, items, buildings, hirelings and the town</div>
+        <div><span class="lg-label">You keep</span>Diaries, secrets, achievements, masteries and Legacy</div></div>
+      <p class="hint">Hand the forge to an apprentice and start again, as a normal run or a challenge.</p>
+      ${lock ? `<div class="lock">${lock}</div>` : ''}<div class="lg-go">${!lock ? retireChoice() : btn('retire', 'Retire…', { disabled: true })}</div></div>`;
+  return `${summary}${challengeNow()}${retireRow}${section('challenges', 'Challenge runs', challengeRows(), false)}${section('heirlooms', 'Heirlooms', heir + books, false)}`;
 }
 
 /** This run's challenge, if any: its rule, its goal and how to give up (2026-12-01). */
