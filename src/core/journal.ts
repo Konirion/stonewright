@@ -151,7 +151,7 @@ const rare = (label: string, key: string): Step => ({ label, progress: (s) => [M
 export const DIARIES: DiaryDef[] = [
   { area: 1, name: 'Kettle Hollow', reward: 'Every trip, anywhere, is 2% shorter.',
     tasks: [made('Mine 500 stone, clay or copper and tin', ['stone', 'clay', 'bronzeOre'], 500), made('Chop 300 softwood logs', ['softwood'], 300), beat(1, 'Old Gnawtooth'), rare('Catch shrimp in a frenzy', 'frenzy:shrimp')] },
-  { area: 2, name: 'Greyback Hills', reward: 'Everything you gather comes in 1% heavier.',
+  { area: 2, name: 'Greyback Hills', reward: 'You gather 1% more of everything.',
     tasks: [made('Mine 300 iron ore', ['ironOre'], 300), made('Harvest 100 wheat', ['wheat'], 100), beat(2, 'Ironbristle'), rare('Mine in Greyback Hills while a tinker is in town', 'tinker:hills')] },
   { area: 3, name: 'Valley Head', reward: 'You learn 1% faster in every skill.',
     tasks: [made('Mine 300 coal', ['coal'], 300), made('Catch 100 salmon', ['salmon'], 100), beat(3, 'Greymaw'), rare('Find a sapphire at Valley Head', 'gem:sapphire:3')] },
@@ -163,7 +163,7 @@ export const DIARIES: DiaryDef[] = [
     tasks: [made('Mine 500 mithril ore', ['mithrilOre'], 500), made('Chop 300 yew logs', ['yew'], 300), beat(6, 'Old Greyfoot'), rare('Catch char in the fog', 'fog:lakeChar')] },
   { area: 7, name: 'The Ashen Steps', reward: 'Every smelt, of every metal, is 2% faster.',
     tasks: [made('Mine 500 adamantine ore', ['adamantineOre'], 500), made('Catch 100 crayfish', ['crayfish'], 100), beat(7, 'The Ash Wyrm'), rare('See salamanders in the hot springs', 'secret:salamanders')] },
-  { area: 8, name: 'Hollowcrown', reward: 'Every plank you saw comes out 2% bigger.',
+  { area: 8, name: 'Hollowcrown', reward: 'You saw 2% more planks.',
     tasks: [made('Chop 400 ironwood logs', ['ironwood'], 400), made('Saw 100 ironwood planks', ['ironwoodPlanks'], 100), beat(8, 'Old Mossback'), rare('Chop ironwood in a warm rain', 'rain:ironwood')] },
   { area: 9, name: 'Emberfall', reward: 'You learn Smithing 3% faster.',
     tasks: [made('Dig 1,000 orichalcum scrap', ['orichalcumOre'], 1000), made('Catch 100 sharks', ['shark'], 100), beat(9, 'The Last Warden'), rare('Dig in the ruins during an ashfall', 'ashfall:9')] },
@@ -384,7 +384,7 @@ export const areaBuilt = (s: GameState, area: number): boolean => { const p = ar
 export const areaTripMult = (s: GameState, area: number): number => 1 - researchAmount(s, 'trips') - (diaryDone(s, 1) ? 0.02 : 0) - (areaBuilt(s, area) ? AREA_BUILD_TRIP : 0) - (challengeDone(s, 'light') ? CHALLENGE_REWARD.lightTrips : 0) + (area === 7 && eventOn(s, 'ashfall') ? 0.1 : 0);
 /** The Ashen Steps diary's boon: every smelt is 2% faster. */
 export const diarySmeltMult = (s: GameState): number => (diaryDone(s, 7) ? 1.02 : 1);
-/** The Hollowcrown diary's boon: planks 2% bigger. The Emberfall diary's: Smithing XP 3% higher. */
+/** The Hollowcrown diary's boon: 2% more planks from sawing. The Emberfall diary's: Smithing XP 3% higher. */
 export const diaryPlankMult = (s: GameState): number => (diaryDone(s, 8) ? 1.02 : 1);
 export const diarySmithXp = (s: GameState): number => (diaryDone(s, 9) ? 1.03 : 1) * (hasSecret(s, 'smithMural') ? SECRET_EFFECT.smithXp : 1);
 export const areaYieldMult = (s: GameState, _n: NodeDef): number => (diaryDone(s, 2) ? 1.01 : 1);

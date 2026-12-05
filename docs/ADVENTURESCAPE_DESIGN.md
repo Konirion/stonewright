@@ -1110,7 +1110,7 @@ Steps stay on the main line (soft gates). In the sim the quests cost a little ti
 | Area | Diary | Rare task | Boon (account-wide) |
 |---|---|---|---|
 | 1 | Quarry and Pines | Catch shrimp in a frenzy | Every trip 2% shorter |
-| 2 | The Hills | Mine in the hills while a tinker is in town | Gathering 1% heavier |
+| 2 | The Hills | Mine in the hills while a tinker is in town | Gathering yield +1% |
 | 3 | The Coal Pits | Find a sapphire in the coal pits | 1% more XP in every skill |
 | 4 | The Saltreach | Win a fight there during a storm | Hirelings +1 point of rate |
 | 5 | The Deep Caves | Find a ruby in the deep caves | Gems 10% more often |
