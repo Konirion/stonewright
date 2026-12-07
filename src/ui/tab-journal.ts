@@ -1,9 +1,9 @@
 // The Journal tab: quests, diaries, research, secrets, Legacy and achievements.
 import { gi } from './icons';
-import { METALS, NODES, SKILLS } from '../core/data';
+import { HUNT, METALS, NODES, SKILLS } from '../core/data';
 import { canAfford, nodeLock } from '../core/engine';
 import { ACHIEVEMENTS } from '../core/hirelings';
-import { DIARIES, QUESTS, RESEARCH, SECRETS, researchCrowns, nextSecretLead, Step, currentQuest, diaryDone, questDone, researchLock, researched, stepDone } from '../core/journal';
+import { DIARIES, HUNTS, huntDone, QUESTS, RESEARCH, SECRETS, researchCrowns, nextSecretLead, Step, currentQuest, diaryDone, questDone, researchLock, researched, stepDone } from '../core/journal';
 import { HEIRLOOMS, LEGACY_PER_ROOT, ownedHeirloomLevel, heirloomNextCost, keepBookCost, legacyBonus, legacyStorage, legacyXp, retireLock, retirePoints } from '../core/legacy';
 import { VAGUE, btn, fmt, priceHtml, section, tabGrid, teaser } from './helpers';
 import { achievementShown, isNew, nc, newKeys, nt } from './reveals';
@@ -37,6 +37,13 @@ export function renderJournal(): string {
     : '<p class="hint">Every quest in this version is done.</p>';
   const finished = QUESTS.filter((x) => questDone(state, x));
   const done = finished.length ? section('quests-done', `Completed quests (${finished.length})`, finished.map((x) => `<div class="row done"><div><div class="name">${gi('quest')} ${x.name}</div><div class="meta">${x.outro}</div></div><span class="good">Done</span></div>`).join(''), false) : '';
+  // Hunting grounds (2026-12-07): optional, one for each area whose monsters you've found. They never block a quest.
+  const hunts = HUNTS.filter((h) => state.discovered.includes(`enemy:${h.area}`)).map((h) => {
+    const fin = huntDone(state, h.area);
+    return `<div class="row${fin ? ' done' : ''}"><div><div class="name">${gi('quest')} ${h.name}</div>
+      ${fin ? `<div class="meta good">Trips there are ${Math.round(HUNT.trip * 100)}% shorter.</div>` : `${h.steps.map(stepRow).join('')}<div class="meta">Optional. Trips there are ${Math.round(HUNT.trip * 100)}% shorter once it's done.</div>`}</div>${fin ? '<span class="good">Done</span>' : ''}</div>`;
+  }).join('');
+  const huntSection = hunts ? section('hunts', 'Hunting grounds', hunts, false) : '';
   // Diaries: only for areas you've reached (you can gather there).
   const reached = Math.max(1, ...NODES.filter((n) => !nodeLock(state, n)).map((n) => n.rung));
   const diaries = DIARIES.filter((d) => d.area <= reached).map((d) => {
@@ -77,7 +84,7 @@ export function renderJournal(): string {
     : t === 'bestiary' ? renderBestiary()
     : t === 'trophies' ? renderTrophyHall()
     : t === 'runlog' ? renderRunLog()
-    : `${quest}${done}`;
+    : `${quest}${huntSection}${done}`;
   return `${strip}<div class="rows">${body}</div>`;
 }
 

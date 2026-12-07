@@ -221,6 +221,7 @@ it("a hireling's 'about N an hour' matches what they bring in over a long stretc
     s.storehouse.ore = 40;
     if (withOutpost) { for (const [k, v] of Object.entries(outpostDef(4)!.items)) s.bank[k as keyof typeof s.bank] = v; expect(buildOutpost(s, 4)).toBeNull(); }
     s.hirelings.push({ id: 1, name: 'Ada Fenwick', story: '', job: null, pack: {}, unpaid: false });
+    s.bosses[4] = 1; // the crew needs Chief Skabble beaten (2026-12-07)
     expect(assign(s, 1, 'gather:titaniumOre')).toBeNull();
     const shown = hirelingOutput(s, 1).find((o) => o.item === 'titaniumOre')!.perHour;
     const before = s.bank.titaniumOre ?? 0;
@@ -268,6 +269,7 @@ describe('Harder work teaches hirelings more (2026-12-02)', () => {
       s.tools.pickaxe.tier = node.rung; // a pickaxe good enough for the spot
       s.discovered.push(node.id);
       s.xp.mining = 1e9; // and the level for it
+      s.bosses[node.rung] = 1; // the crew needs the area's boss beaten (2026-12-07)
       s.hirelings = [{ id: 1, name: 'Lio Test', story: '', job: { kind: 'gather', node: node.id, phase: 'gather', t: 0 }, pack: {}, unpaid: false } as never];
       for (let i = 0; i < 60; i++) tick(s, 60);
       return s.hirelings[0].workHours ?? 0;

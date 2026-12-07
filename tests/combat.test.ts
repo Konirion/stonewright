@@ -346,3 +346,53 @@ it('Training yard levels: 4% more drops and 5% faster rest a level, to 10, Const
   expect(yardLevelLock(s)).toBe('Top level');
   expect(restRate(s) / r0).toBeCloseTo(1.5, 9);
 });
+
+describe('Bosses in the main line (2026-12-07)', () => {
+  it('hirelings won\'t work outside the valley until the area\'s boss is beaten; you still can', async () => {
+    const { crewLock, nodeLock } = await import('../src/core/engine');
+    const { hirelingJobs } = await import('../src/core/hirelings');
+    const { NODES } = await import('../src/core/data');
+    const s = freshGame(0);
+    s.discovered = [...ALL_DISCOVERIES];
+    s.projects.push('bridge', 'ferry');
+    s.xp.mining = xpForLevel(40);
+    s.tools.pickaxe = { tier: 5, plus: 0 };
+    const ti = NODES.find((n) => n.item === 'titaniumOre')!;
+    const coal = NODES.find((n) => n.item === 'coal')!;
+    expect(nodeLock(s, ti)).toBeNull();
+    expect(crewLock(s, ti)).toBe("Hirelings won't work on the Saltreach until Chief Skabble is beaten");
+    expect(crewLock(s, coal)).toBeNull(); // Valley Head: no gate
+    expect(hirelingJobs(s).some((j) => j.id === `gather:${ti.id}`)).toBe(false);
+    s.bosses[4] = 1;
+    expect(crewLock(s, ti)).toBeNull();
+    expect(hirelingJobs(s).some((j) => j.id === `gather:${ti.id}`)).toBe(true);
+  });
+
+  it('each age quest from Titanium asks for the boss of its own area, before its outpost (Titanium: the Yard first)', async () => {
+    const { QUESTS } = await import('../src/core/journal');
+    const bossOf = (metal: string) => QUESTS.find((q) => q.metal === metal)!.steps.filter((st) => st.need?.kind === 'boss').map((st) => (st.need as { area: number }).area);
+    expect(bossOf('steel')).toEqual([2]);
+    expect(bossOf('titanium')).toEqual([4]);
+    expect(bossOf('cobalt')).toEqual([5]);
+    expect(bossOf('mithril')).toEqual([6]);
+    expect(bossOf('adamantine')).toEqual([7]);
+    expect(bossOf('orichalcum')).toEqual([9]);
+    const steps = QUESTS.find((q) => q.metal === 'titanium')!.steps.map((st) => st.label);
+    expect(steps.slice(2, 5)).toEqual(['Build the training yard', 'Beat Chief Skabble on the Saltreach', 'Build the Saltreach outpost']);
+  });
+
+  it('a hunting ground: 200 fights and the boss make trips there 5% shorter, said once', async () => {
+    const { HUNTS, areaTripMult, checkHunt, huntDone } = await import('../src/core/journal');
+    expect(HUNTS.map((h) => h.name)).toContain('Clear the pit wolves');
+    const s = freshGame(0);
+    const before = areaTripMult(s, 3);
+    s.tally['kill:3'] = 200;
+    expect(huntDone(s, 3)).toBe(false);
+    s.bosses[3] = 1;
+    expect(huntDone(s, 3)).toBe(true);
+    expect(areaTripMult(s, 3)).toBeCloseTo(before - 0.05, 9);
+    expect(areaTripMult(s, 2)).toBeCloseTo(before, 9);
+    checkHunt(s, 3); checkHunt(s, 3);
+    expect(s.log.filter((l) => l.msg === 'You cleared the pit wolves at Valley Head. Trips there are now 5% shorter.').length).toBe(1);
+  });
+});

@@ -1,10 +1,11 @@
 // The Journal (design doc: Journal): tier quests, area diaries, research, seasons, town events and secrets. No DOM.
 // Every bonus here is small and additive, and most stay hidden until you've earned the knowledge to see them.
-import { AREA_BUILD_TRIP, type BuildingId, ItemId, METALS, MetalDef, NodeDef, ProjectId, SkillId, areaBuild } from './data';
+import { AREA_BUILD_TRIP, type BuildingId, ENEMIES, HUNT, ItemId, METALS, MetalDef, NodeDef, ProjectId, SkillId, areaBuild } from './data';
 import { GameState } from './state';
 import { addXp, canAfford, hint, leadershipLevel, level, log, pay, addCrowns } from './engine';
 import { xpPerAction } from './formulas';
 import { noteMilestone } from './runlog';
+import { areaPlace } from './explore';
 import { CHALLENGE_REWARD, challengeDone, challengeOn } from './challenges';
 
 const DAY_S = 1200;
@@ -40,6 +41,16 @@ export interface QuestDef { metal: QuestKey; name: string; intro: string; outro:
 /** The quest's last step: build its age project (design doc: Tiers, Age projects). */
 const gate = (id: ProjectId, name: string): Step => ({ label: `Build ${name}`, progress: (s) => [s.projects.includes(id) ? 1 : 0, 1], gate: true, need: { kind: 'project', id } });
 const made = (label: string, keys: string[], goal: number): Step => ({ label, progress: (s) => [tallied(s, ...keys), goal], need: { kind: 'tally', keys, goal } });
+/**
+ * From the Titanium age, each age's quest asks for the boss of its own area, just before the outpost (2026-12-07: so
+ * combat matters to the main line). Hirelings won't work an area outside the valley until its boss is beaten either
+ * (engine.ts crewLock), so the newest resources wait on the fight. Each boss is beaten with that age's own gear, at
+ * about its level: Skabble with titanium at 30, the Pale Lurker with cobalt at 40. The Titanium quest asks for the
+ * Training Yard first, since the Saltreach is past it.
+ */
+const boss = (area: number, place: string): Step => ({ label: `Beat ${ENEMIES.find((e) => e.area === area)!.boss.replace(/^The /, 'the ')} ${place}`, progress: (s) => [Math.min(1, s.bosses[area] ?? 0), 1], need: { kind: 'boss', area } });
+/** The Training Yard (opens area 3 on), before the first area-boss step. */
+const yardStep: Step = { label: 'Build the training yard', progress: (s) => [s.projects.includes('yard') ? 1 : 0, 1], need: { kind: 'project', id: 'yard' } };
 /** Outside the valley, each age's quest asks for the area's outpost before its age project appears. */
 const outpost = (area: number, name: string): Step => ({ label: `Build the ${name}`, progress: (s) => [s.outposts?.[area] ? 1 : 0, 1], need: { kind: 'outpost', area } });
 
@@ -67,32 +78,34 @@ export const QUESTS: QuestDef[] = [
       { label: 'Beat Ironbristle in the hills', progress: (s) => [Math.min(1, s.bosses[2] ?? 0), 1], need: { kind: 'boss', area: 2 } },
       gate('bridge', 'the river bridge')] },
   { metal: 'titanium', name: 'Out to Sea', crowns: 500,
-    intro: 'Titanium is in the sea cliffs on the Saltreach. Sailors there talk about an island past the reef with blue rock in its cliffs.',
+    intro: 'Titanium is in the sea cliffs on the Saltreach. Sailors there talk about an island past the reef with blue rock in its cliffs. The dune goblins will not let anyone build there while their chief, Skabble, is about.',
     outro: 'The ferry makes its first crossing to Bluewater Isle. The blue rock in the cliffs is cobalt.',
-    steps: [made('Mine 100 titanium ore', ['titaniumOre'], 100), { label: 'Forge a Titanium pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 4 ? 1 : 0, 1], need: { kind: 'tool', slot: 'pickaxe', tier: 4 } }, outpost(4, 'Saltreach outpost'), gate('ferry', 'the island ferry')] },
+    steps: [made('Mine 100 titanium ore', ['titaniumOre'], 100), { label: 'Forge a Titanium pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 4 ? 1 : 0, 1], need: { kind: 'tool', slot: 'pickaxe', tier: 4 } }, yardStep, boss(4, 'on the Saltreach'), outpost(4, 'Saltreach outpost'), gate('ferry', 'the island ferry')] },
   { metal: 'cobalt', name: 'Into the Deep', crowns: 1200,
-    intro: 'Every piece of cobalt gear needs a cut gem set into it. Traders on the isle talk about an old track over the mountains above Valley Head.',
+    intro: 'Every piece of cobalt gear needs a cut gem set into it. Traders on the isle talk about an old track over the mountains above Valley Head. The Pale Lurker takes nets from the reef, and the fishers want it gone before they help build an outpost.',
     outro: 'The high pass is safe for carts again. It leads up to a lake called Mistmere, but no one from the valley has been yet.',
-    steps: [made('Forge 40 cobalt bearings', ['bearings'], 40), { label: 'Forge a Cobalt pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 5 ? 1 : 0, 1], need: { kind: 'tool', slot: 'pickaxe', tier: 5 } }, outpost(5, 'Bluewater outpost'), gate('highPass', 'Stabilise the high pass')] },
+    steps: [made('Forge 40 cobalt bearings', ['bearings'], 40), { label: 'Forge a Cobalt pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 5 ? 1 : 0, 1], need: { kind: 'tool', slot: 'pickaxe', tier: 5 } }, boss(5, 'on Bluewater Isle'), outpost(5, 'Bluewater outpost'), gate('highPass', 'Stabilise the high pass')] },
   // The Mithril age (plan: Quest 6). Its project, the ash road, leads to the Adamantine age.
   { metal: 'mithril', name: 'Over the Pass', crowns: 3000,
-    intro: 'Traders from over the mountains talk about a lake called Mistmere, with a pale metal in the rocks above it. Every piece of mithril gear needs a cut ruby set into it.',
+    intro: 'Traders from over the mountains talk about a lake called Mistmere, with a pale metal in the rocks above it. Every piece of mithril gear needs a cut ruby set into it. A huge old bear, Old Greyfoot, holds the lake shore.',
     outro: 'Past Mistmere the track climbs onto black terraces of old ash. The traders call them the Ashen Steps.',
     steps: [
       { label: 'Explore Mistmere for mithril', progress: (s) => [s.discovered.includes('mithrilOre') ? 1 : 0, 1], need: { kind: 'discover', id: 'mithrilOre' } },
       made('Mine 300 mithril ore', ['mithrilOre'], 300),
       { label: 'Forge a Mithril pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 6 ? 1 : 0, 1], need: { kind: 'tool', slot: 'pickaxe', tier: 6 } },
+      boss(6, 'at Mistmere'),
       outpost(6, 'Mistmere outpost'),
       gate('ashRoad', 'the ash road'),
     ] },
   // The Adamantine age (plan: Quest 7): two areas, since level 70 has no new metal. The Ashen Steps, then Hollowcrown.
   { metal: 'adamantine', name: 'The Ashen Steps', crowns: 6000,
-    intro: 'Up the ash road the ground is warm and black, and the obsidian holds a hard green metal. Every piece of adamantine gear needs a cut diamond set into it. Past the gorge at the top, the traders say, is an old forest.',
+    intro: 'Up the ash road the ground is warm and black, and the obsidian holds a hard green metal. Every piece of adamantine gear needs a cut diamond set into it. Past the gorge at the top, the traders say, is an old forest. Something large lives under the terraces, and the traders call it the Ash Wyrm.',
     outro: 'Under the roots of Hollowcrown the old road runs downhill for miles, to a ruined city on a dark sea. The traders call it Emberfall. The old smiths lived there.',
     steps: [
       { label: 'Explore the Ashen Steps for adamantine', progress: (s) => [s.discovered.includes('adamantineOre') ? 1 : 0, 1], need: { kind: 'discover', id: 'adamantineOre' } },
       made('Mine 300 adamantine ore', ['adamantineOre'], 300),
       { label: 'Forge an Adamantine pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 7 ? 1 : 0, 1], need: { kind: 'tool', slot: 'pickaxe', tier: 7 } },
+      boss(7, 'on the Ashen Steps'),
       outpost(7, 'Ashen Steps outpost'),
       { label: 'Build the gorge bridge', progress: (s) => [s.projects.includes('gorgeBridge') ? 1 : 0, 1], need: { kind: 'project', id: 'gorgeBridge' } },
       made('Chop 200 ironwood logs in Hollowcrown', ['ironwood'], 200),
@@ -101,12 +114,13 @@ export const QUESTS: QuestDef[] = [
     ] },
   // The Orichalcum age (plan: Quest 8). Its project opens the Last Seam.
   { metal: 'orichalcum', name: 'The Old Smiths', crowns: 10000,
-    intro: 'The old smiths of Emberfall worked a metal no one makes any more. What is left of it lies in their ruins, half-melted and full of slag: it takes a great deal of scrap, and a long time in the furnace, to win back one bar.',
+    intro: 'The old smiths of Emberfall worked a metal no one makes any more. What is left of it lies in their ruins, half-melted and full of slag: it takes a great deal of scrap, and a long time in the furnace, to win back one bar. The last of their guardians still keeps watch over the halls.',
     outro: 'The great forge burns again. Somewhere below Emberfall, the miners say, there is a seam the old smiths never reached.',
     steps: [
       { label: 'Explore Emberfall for orichalcum', progress: (s) => [s.discovered.includes('orichalcumOre') ? 1 : 0, 1], need: { kind: 'discover', id: 'orichalcumOre' } },
       made('Dig 500 orichalcum scrap', ['orichalcumOre'], 500),
       { label: 'Forge an Orichalcum pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 8 ? 1 : 0, 1], need: { kind: 'tool', slot: 'pickaxe', tier: 8 } },
+      boss(9, 'at Emberfall'),
       outpost(9, 'Emberfall outpost'),
       gate('oldForge', 'Relight the old forge'),
     ] },
@@ -122,6 +136,28 @@ export const QUESTS: QuestDef[] = [
       { ...gate('masterwork', 'the Masterwork'), label: 'Forge the Masterwork' },
     ] },
 ];
+
+// ---------- Hunting grounds (design doc: Combat, Hunting grounds; 2026-12-07) ----------
+
+/** An optional quest for each area with monsters: win HUNT.kills fights there and beat its boss. Never blocks the main line. */
+export interface HuntDef { area: number; name: string; steps: Step[] }
+const plural = (name: string): string => (name.endsWith('f') ? name.slice(0, -1) + 'ves' : name + 's');
+export const HUNTS: HuntDef[] = ENEMIES.filter((e) => e.area < 10).sort((a, b) => a.area - b.area).map((e) => ({
+  area: e.area,
+  name: `Clear the ${plural(e.name.toLowerCase())}`,
+  steps: [
+    { label: `Beat ${HUNT.kills} ${plural(e.name.toLowerCase())}`, progress: (s) => [s.tally[`kill:${e.area}`] ?? 0, HUNT.kills] },
+    { label: `Beat ${e.boss.replace(/^The /, 'the ')}`, progress: (s) => [Math.min(1, s.bosses[e.area] ?? 0), 1] },
+  ],
+}));
+export const huntDone = (s: GameState, area: number): boolean => (s.tally[`kill:${area}`] ?? 0) >= HUNT.kills && (s.bosses[area] ?? 0) > 0;
+/** After a fight: say so the first time a hunting ground is cleared. */
+export function checkHunt(s: GameState, area: number): void {
+  const h = HUNTS.find((x) => x.area === area);
+  if (!h || !huntDone(s, area) || s.hunts.includes(area)) return;
+  s.hunts.push(area);
+  log(s, `You cleared the ${h.name.replace(/^Clear the /, '')} ${areaPlace(area)}. Trips there are now ${Math.round(HUNT.trip * 100)}% shorter.`);
+}
 
 export const questDone = (s: GameState, q: QuestDef): boolean => s.trials.includes(q.metal);
 export const stepDone = (s: GameState, st: Step): boolean => { const [c, g] = st.progress(s); return c >= g; };
@@ -421,7 +457,7 @@ export const secretChance = (s: GameState, id: string, first: number, again: num
 // Diary boons are account-wide (small, and kept through retirement); research adds to them.
 /** Is this area's area build built? */
 export const areaBuilt = (s: GameState, area: number): boolean => { const p = areaBuild(area); return !!p && s.projects.includes(p.id); };
-export const areaTripMult = (s: GameState, area: number): number => 1 - researchAmount(s, 'trips') - (diaryDone(s, 1) ? 0.02 : 0) - (areaBuilt(s, area) ? AREA_BUILD_TRIP : 0) - (challengeDone(s, 'light') ? CHALLENGE_REWARD.lightTrips : 0) + (area === 7 && eventOn(s, 'ashfall') ? 0.1 : 0);
+export const areaTripMult = (s: GameState, area: number): number => 1 - researchAmount(s, 'trips') - (diaryDone(s, 1) ? 0.02 : 0) - (areaBuilt(s, area) ? AREA_BUILD_TRIP : 0) - (huntDone(s, area) ? HUNT.trip : 0) - (challengeDone(s, 'light') ? CHALLENGE_REWARD.lightTrips : 0) + (area === 7 && eventOn(s, 'ashfall') ? 0.1 : 0);
 /** The Ashen Steps diary's boon: every smelt is 2% faster. */
 export const diarySmeltMult = (s: GameState): number => (diaryDone(s, 7) ? 1.02 : 1);
 /** The Hollowcrown diary's boon: 2% more planks from sawing. The Emberfall diary's: Smithing XP 3% higher. */

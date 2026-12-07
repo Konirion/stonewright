@@ -1,6 +1,6 @@
 // Hirelings, Leadership and achievements. Design doc: "Hirelings, Leadership and achievements". No DOM.
 import { DISHES, ITEMS, ItemId, METALS, NODES, PROJECTS, RECIPES, SKILLS, itemName } from './data';
-import { addLeadership, chainLock, hint, itemKnown, cookLock, fedBonusFor, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob, type Worker } from './engine';
+import { addLeadership, chainLock, crewLock, hint, itemKnown, cookLock, fedBonusFor, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob, type Worker } from './engine';
 import { GameState, Hireling, Job } from './state';
 import { hasHeirloom, heirloomLevel } from './legacy';
 import { SECRETS } from './journal';
@@ -227,7 +227,7 @@ export function turnAway(s: GameState, refreshIdx: number): void {
 export function hirelingJobs(s: GameState): { id: string; label: string; job: Job }[] {
   const out: { id: string; label: string; job: Job }[] = [];
   for (const n of NODES) {
-    if (nodeLock(s, n)) continue;
+    if (nodeLock(s, n) || crewLock(s, n)) continue; // not behind an unbeaten boss (2026-12-07)
     const verb = n.skill === 'mining' ? 'Mine' : n.skill === 'fishing' ? 'Fish' : 'Chop';
     out.push({ id: `gather:${n.id}`, label: `${verb} ${n.name.toLowerCase()}`, job: { kind: 'gather', node: n.id, phase: 'out', t: 0 } });
   }

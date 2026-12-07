@@ -19,6 +19,7 @@ function atEmberfall() {
   const s = newGame(0);
   s.trials.push('bronze', 'iron', 'steel', 'titanium', 'cobalt', 'mithril', 'adamantine');
   s.projects.push('smithy', 'blastFurnace', 'bridge', 'ferry', 'highPass', 'ashRoad', 'gorgeBridge', 'oldWay');
+  for (const a of [1,2,3,4,5,6,7,8,9]) s.bosses[a] = 1; // quests and hirelings need each area's boss (2026-12-07)
   s.discovered = ALL_DISCOVERIES.filter((d) => !['orichalcumOre', 'shark', 'enemy:9'].includes(d));
   s.buildings = { ...s.buildings, furnace: true, anvil: true, sawpit: true, bench: true, plot: true, dock: true, firepit: true, kitchen: true, still: true };
   s.projects = [...s.projects, 'yard'] as typeof s.projects; // town projects since 2026-12-02

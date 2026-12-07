@@ -3,8 +3,8 @@ import { renderWorkshop } from './tab-camp';
 import { choice } from './choice';
 import { ic, gi } from './icons';
 import { hirelingOutput } from '../core/skillinfo';
-import { GEAR_TARGET, HANDCART, CHAINS, DISHES, ITEMS, itemName, ItemId, RECIPES, SKILLS, OXCART } from '../core/data';
-import { freeCarts, hirelingGrowth, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, HIRELING_CARRY, nodeById, recipeById } from '../core/engine';
+import { GEAR_TARGET, HANDCART, CHAINS, DISHES, ITEMS, itemName, ItemId, NODES, RECIPES, SKILLS, OXCART } from '../core/data';
+import { crewLock, nodeLock, freeCarts, hirelingGrowth, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, HIRELING_CARRY, nodeById, recipeById } from '../core/engine';
 import { SLOTS, dailyWage, wageTier, mealFor, hireLock, applicantShown, hirelingJobs, jobId, queuedJob, slotGates, type Gate } from '../core/hirelings';
 import { GameState } from '../core/state';
 import { btn, fmt, hrs } from './helpers';
@@ -223,9 +223,15 @@ export function renderPicker(): string {
     <div class="sheet" role="dialog" aria-modal="true" aria-label="Job for ${h.name}">
       <div class="sheet-head"><span class="grip" aria-hidden="true"></span><h3>Job for ${h.name}</h3><button class="x" data-act="pickclose" aria-label="Close">✕</button></div>
       <div class="sheet-tabs">${tabs}</div>
-      <div class="sheet-list">${rows || '<p class="empty">No jobs here yet.</p>'}</div>
+      <div class="sheet-list">${rows || '<p class="empty">No jobs here yet.</p>'}${bossNote(group)}</div>
       <div class="sheet-foot"><button data-act="pickjob:${h.id}:"${current === '' ? ' class="on"' : ''}>Set idle</button></div>
     </div>`;
+}
+
+/** Spots you can work but the crew won't, until the area's boss is beaten (engine.ts crewLock, 2026-12-07). */
+function bossNote(group: string): string {
+  const why = [...new Set(NODES.filter((n) => SKILLS.find((x) => x.id === n.skill)!.name === group && !nodeLock(state, n)).map((n) => crewLock(state, n)).filter((x): x is string => !!x))];
+  return why.map((w) => `<p class="hint">${w}.</p>`).join('');
 }
 
 export function openPicker(id: number): void {

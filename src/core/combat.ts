@@ -1,12 +1,12 @@
 // Combat (design doc: Combat). Melee only, fought as a job: walk out with food, fight until the food runs out or the
 // pack is full of loot, walk home and deposit. Numbers are tuned in sim/sim8_combat.py. No DOM.
-import { BOSS, ENEMIES, EnemyDef, SIGNATURE_DROP, YARD_DROP_STEP, YARD_REST_STEP, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem, projectRef, PROJECTS } from './data';
+import { BOSS, CREW_BOSS_FROM, ENEMIES, EnemyDef, SIGNATURE_DROP, YARD_DROP_STEP, YARD_REST_STEP, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem, projectRef, PROJECTS } from './data';
 import { healFor, healGrilled, levelFromXp } from './formulas';
 import { GameState, Job } from './state';
 import { addXp, buffEffect, deposit, tripFor, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility, vehicleTripMult, addCrowns, roadMult } from './engine';
 import { AGILITY_ACTIONS_PER_TRIP } from './data';
-import { areaTripMult, eventOn, researchAmount, secretChance, secretFound, tally } from './journal';
-import { areaTo } from './explore';
+import { areaTripMult, checkHunt, eventOn, researchAmount, secretChance, secretFound, tally } from './journal';
+import { areaPlace, areaTo } from './explore';
 import { buildingLevel, outpostAt } from './outposts';
 /** The Bathhouse's extra: from level 3, fighting on the Ashen Steps, you're whole again after every trip. */
 const bathheals = (s: GameState, area: number): boolean => area === 7 && outpostAt(s, 7) && !s.outposts[7]?.unpaid && buildingLevel(s, 7) >= 3;
@@ -296,6 +296,9 @@ function killBoss(s: GameState, j: FightJob, e: EnemyDef): void {
   addCrowns(s, BOSS.crowns * j.area);
   if (j.area >= COMBAT_GEM.minArea) { const g = combatGem(j.area); s.bank[g] = have(s, g) + 1; }
   log(s, s.bosses[j.area] === 1 ? `You beat ${e.name}!` : `You beat ${e.name} again.`);
+  // Outside the valley, the crew wouldn't work here until now (data.ts CREW_BOSS_FROM).
+  if (s.bosses[j.area] === 1 && j.area >= CREW_BOSS_FROM && s.hirelings.length) log(s, `Your hirelings will work ${areaPlace(j.area)} now.`);
+  checkHunt(s, j.area);
   j.boss = undefined;
   j.foe = undefined;
   j.wait = RESPAWN;
@@ -306,6 +309,7 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
   s.stats.kills = (s.stats.kills ?? 0) + 1;
   s.bossPity[j.area] = (s.bossPity[j.area] ?? 0) + 1;
   tally(s, `kill:${j.area}`);
+  checkHunt(s, j.area);
   if (eventOn(s, 'storm')) tally(s, `storm:${j.area}`); // diaries: a fight won in a storm
   // A secret: one dune goblin in 3,000 is carrying goblin mail (1 in 300 once you know to check their pockets).
   // The letter points at a stash worth 2% of the crowns you've earned this run: a decent chunk, never silly.

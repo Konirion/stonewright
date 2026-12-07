@@ -414,6 +414,8 @@ function buildAge(s: GameState, metal: keyof typeof AGE) {
   if (id === 'bridge') ensureFound(s, 'crossing');
   if (id === 'ferry') ensureFound(s, 'island');
   if (o) {
+    // The area's boss comes first (2026-12-07): the quest asks for it before the outpost, and the crew won't work there without it.
+    if (!questBoss(s, o.area)) { note(`boss ${o.area}`); return; }
     if (s.crowns < o.crowns) return;
     for (const [k, v] of Object.entries(o.items) as [ItemId, number][]) if (k !== bar) stockUp(s, k, v);
     buildOutpost(s, o.area);
@@ -456,7 +458,7 @@ function cook(s: GameState, dish: ItemId, until: () => boolean, maxS = 1800) {
 /** Combat runs: wear the best gear you can, train your lowest combat stat in the highest area within reach. */
 function fight(s: GameState, maxS = 1800) {
   for (const slot of ['Weapon', 'Body', 'Shield', 'Helm'] as const) {
-    for (const m of ['titanium', 'steel', 'iron', 'bronze'] as const) if (equip(s, slot, m) === null) break;
+    for (const m of ['cobalt', 'titanium', 'steel', 'iron', 'bronze'] as const) if (equip(s, slot, m) === null) break;
   }
   const a = level(s, 'attack'), d = level(s, 'defence'), st = strengthLevel(s);
   s.style = a <= d && a <= st ? 'accurate' : d <= st ? 'defensive' : 'aggressive';
@@ -495,22 +497,26 @@ function prepFood(s: GameState, n: number) {
 
 /** A quest boss (2026-12-06): wear the best gear, train the lowest combat stat, and fight in its area until it's beaten. */
 let BOSS_S = 0;
-/** Attack and Defence to reach before going after a quest boss (Ironbristle: about 10, with 10 to 20 meals). */
-const BOSS_READY = 10;
+/** Attack and Defence to reach before going after a quest boss: 5 under its monsters' level (Ironbristle: 10, with 10 to 20 meals). */
+const bossReady = (area: number) => ENEMIES.find((e) => e.area === area)!.level - 5;
 function huntBoss(s: GameState, area: number, maxS = 3600) {
   if (s.bosses[area]) return;
   ensureFound(s, `enemy:${area}`);
   for (const slot of ['Weapon', 'Body', 'Shield', 'Helm'] as const) {
-    for (const m of ['titanium', 'steel', 'iron', 'bronze'] as const) if (equip(s, slot, m) === null) break;
+    for (const m of ['cobalt', 'titanium', 'steel', 'iron', 'bronze'] as const) if (equip(s, slot, m) === null) break;
   }
   const a = level(s, 'attack'), d = level(s, 'defence'), st = strengthLevel(s);
   s.style = a <= d && a <= st ? 'accurate' : d <= st ? 'defensive' : 'aggressive';
-  // Train first (on the area before, then the boss's own ground once combat level allows) to BOSS_READY, with 15+ meals.
-  if (Math.min(a, d) < BOSS_READY || dishCount(s) < 15) {
+  // Train first (on the area before, then the boss's own ground once combat level allows) to bossReady, with 15+ meals.
+  const READY = bossReady(area);
+  if (Math.min(a, d) < READY || dishCount(s) < 15) {
     const t0 = s.time;
-    const train = combatLevel(s) + 4 >= ENEMIES.find((e) => e.area === area)!.level ? area : area - 1; // the boss's own ground once you can hold it
+    // The toughest ground you can hold (2026-12-07; was the area before the boss's): more XP a kill.
+    const grounds = ENEMIES.filter((e) => e.area <= area && e.level <= combatLevel(s) + 5).map((e) => e.area).sort((x, y) => y - x);
+    for (const g of grounds) ensureFound(s, `enemy:${g}`);
+    const train = grounds.find((g) => !fightLock(s, g)) ?? area - 1;
     ensureFound(s, `enemy:${train}`);
-    if (!fightLock(s, train)) { setJob(s, fightJob(train)); drive(s, () => !s.job || (s.bosses[area] ?? 0) > 0 || (Math.min(level(s, 'attack'), level(s, 'defence')) >= BOSS_READY && dishCount(s) >= 15), maxS); settle(s); }
+    if (!fightLock(s, train)) { setJob(s, fightJob(train)); drive(s, () => !s.job || (s.bosses[area] ?? 0) > 0 || (Math.min(level(s, 'attack'), level(s, 'defence')) >= READY && dishCount(s) >= 15), maxS); settle(s); }
     FIGHT_S += s.time - t0; BOSS_S += s.time - t0;
     if ((s.bosses[area] ?? 0) > 0) (s.stats as unknown as { bossHours?: number }).bossHours = BOSS_S / 3600;
     return;
@@ -521,6 +527,30 @@ function huntBoss(s: GameState, area: number, maxS = 3600) {
   FIGHT_S += t; BOSS_S += t;
   settle(s);
   if ((s.bosses[area] ?? 0) > 0) (s.stats as unknown as { bossHours?: number }).bossHours = BOSS_S / 3600; // time spent getting ready and hunting
+}
+
+/** The Training Yard (opens area 3 on): Cooking 5, hard planks, firebricks and titanium bars. */
+function buildYard(s: GameState) {
+  if (s.projects.includes('yard')) return;
+  if (!s.buildings.kitchen) { prepFood(s, 10); build(s, 'kitchen'); } // players who haven't cooked yet: Dock, net, Firepit, then the Kitchen
+  if (level(s, 'cooking') < 5 && s.buildings.kitchen) {
+    gatherTo(s, 'shrimp', 200, 1800);
+    if (have(s, 'softwood') < 60) gatherTo(s, 'softwood', 120, 900); // every cook burns a log
+    cook(s, 'shrimpHash', () => level(s, 'cooking') >= 5, 3600);
+  }
+  if (have(s, 'hardPlanks') < 30) craft(s, 'saw-hardwood', () => have(s, 'hardPlanks') >= 30, 900);
+  if (have(s, 'firebricks') < 20) { gatherTo(s, 'clay', 150); craft(s, 'mix-fireclay', () => have(s, 'fireClay') >= 40, 900); craft(s, 'fire-firebricks', () => have(s, 'firebricks') >= 20, 900); }
+  buildProject(s, 'yard');
+}
+
+/** An age quest's boss (2026-12-07): the Yard, the best set, 30 meals, then train and hunt (up to six hours a round). */
+function questBoss(s: GameState, area: number): boolean {
+  if (s.bosses[area]) return true;
+  if (area > 2) { buildYard(s); if (!s.projects.includes('yard')) return false; }
+  for (const m of ['cobalt', 'titanium', 'steel'] as const) if (s.trials.includes(m)) { forgeSet(s, m); break; }
+  prepFood(s, 30);
+  huntBoss(s, area, 6 * 3600);
+  return !!s.bosses[area];
 }
 
 interface Result { seed: number; trader: boolean; food: boolean; times: Record<string, number>; end: string; state: GameState; persona?: string; bought?: Record<string, number> }
@@ -537,6 +567,8 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
   const marks = () => {
     mark('Board open', s.board.unlocked);
     mark('Ironbristle', (s.bosses[2] ?? 0) > 0);
+    mark('Chief Skabble', (s.bosses[4] ?? 0) > 0);
+    mark('Pale Lurker', (s.bosses[5] ?? 0) > 0);
     mark('Still', !!s.buildings.still); mark('Sanctum', !!s.buildings.sanctum); mark('Herblore 15', level(s, 'herblore') >= 15); mark('Magic 10', level(s, 'magic') >= 10); mark('Crafting 30', level(s, 'crafting') >= 30);
     mark('First Deal', s.achievements.includes('firstDeal'));
     mark('Leadership 2', leadershipLevel(s) >= 2);
@@ -718,6 +750,12 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       }
       craft(s, 'smelt-titanium', () => false, 3600);
       if (s.tools.pickaxe.tier < 4) forgeTool(s, 'pickaxe', 4);
+      // Skabble (2026-12-07): the Yard as soon as there are bars for it, then a couple of hours a round training and
+      // hunting, alongside the mining, rather than all of it at the end of the age.
+      if (!s.bosses[4] && (s.projects.includes('yard') || have(s, 'titaniumBar') >= 6)) {
+        buildYard(s);
+        if (s.projects.includes('yard')) { if (s.trials.includes('steel') && level(s, 'attack') >= 30) forgeSet(s, 'titanium'); prepFood(s, 30); huntBoss(s, 4, 2 * 3600); }
+      }
       if (s.tools.pickaxe.tier >= 4 && level(s, 'smithing') >= 38 && level(s, 'construction') >= 20) buildAge(s, 'titanium');
       if (s.tools.pickaxe.tier >= 4 && s.trials.includes('titanium')) forgeSet(s, 'titanium');
     }
@@ -939,7 +977,9 @@ it('hireling slots unlock at a sensible pace, with crowns binding first', () => 
     // (the ferry lands about 12 h later: 109 to 144 h, was 98 to 127).
     // 160 (2026-12-03): 20-second planting changed crop prices, which reshuffled the board and the seeds by up to
     // ±17 h with the average unchanged (132 h before, 134 h after); seed 33, which doesn't farm, now lands at 154.
-    expect(r.times['Titanium trial']).toBeLessThan(160);
+    // 185 (2026-12-07; was 160): the Titanium quest now asks for the Training Yard and Chief Skabble, about 40 h of
+    // cooking and training Attack and Defence from 10 to 30 for a player who hasn't fought since Ironbristle.
+    expect(r.times['Titanium trial']).toBeLessThan(185);
     expect(r.times['Hired #3']).toBeDefined();
     expect(r.times['Hired #3']).toBeGreaterThanOrEqual(r.times['River Bridge']); // slot 3 opens after the river bridge (2026-12-02)
   }

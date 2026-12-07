@@ -17,6 +17,7 @@ function overThePass() {
   const s = newGame(0);
   s.trials.push('bronze', 'iron', 'steel', 'titanium', 'cobalt');
   s.projects.push('smithy', 'blastFurnace', 'bridge', 'ferry', 'highPass');
+  for (const a of [1,2,3,4,5,6]) s.bosses[a] = 1; // quests and hirelings need each area's boss (2026-12-07)
   s.discovered = ALL_DISCOVERIES.filter((d) => !['mithrilOre', 'yew', 'lakeChar', 'enemy:6'].includes(d));
   s.buildings = { ...s.buildings, furnace: true, anvil: true, sawpit: true, bench: true, plot: true, dock: true, firepit: true, kitchen: true };
   s.projects = [...s.projects, 'yard'] as typeof s.projects; // town projects since 2026-12-02
@@ -169,6 +170,8 @@ describe('Over the Pass', () => {
     s.xp.smithing = xpForLevel(40); s.xp.construction = xpForLevel(30);
     expect(projectLock(s, 'ferry')).toBe('Needs the Saltreach outpost');
     s.outposts[4] = { stock: {} };
+    expect(projectLock(s, 'ferry')).toMatch(/Finish Out to Sea first/); // the Yard and Chief Skabble too (2026-12-07)
+    s.bosses[4] = 1; s.projects.push('yard');
     expect(projectLock(s, 'ferry')).toMatch(/Needs a bigger Storehouse: it holds 200 hardwood logs, this needs 500/); // in one go (2026-12-06)
     s.storehouse.timber = 12;
     expect(projectLock(s, 'ferry')).toBeNull();

@@ -1,5 +1,5 @@
 // Game rules that change state. No DOM.
-import { AREA_BUILD_SPEED, BUFFS, projectRef, PROJECTS, DIAMOND, MAGMA, OXCART, TROLL_FAT } from './data';
+import { AREA_BUILD_SPEED, BUFFS, projectRef, PROJECTS, DIAMOND, MAGMA, OXCART, TROLL_FAT, CREW_BOSS_FROM, ENEMIES } from './data';
 import { STAT_LEVELS, queueStat } from './runlog';
 import {
   ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, buffTier, buffTierLevel, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RING_PLUS_STEP, RingId,
@@ -16,7 +16,7 @@ import { GameState, Job } from './state';
 import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel, walkLeg } from './combat';
 import { cartShedRoom, fittingBonus, storeBonus } from './works';
 import { cellarsBonus, cutCost, priceCut, goodSoil, checkMastery, heirloomLevel, yardBase, legacyBonus, legacyStorage, legacyXp, masteryXpMult, oldSmithsMult } from './legacy';
-import { areaTo, eatRation, expedition, exploreLock, exploreParts, exploreSeconds, exploredCount, finishStretch } from './explore';
+import { areaPlace, areaTo, eatRation, expedition, exploreLock, exploreParts, exploreSeconds, exploredCount, finishStretch } from './explore';
 import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
 import { craftMult, SECRET_EFFECT, hasSecret, secretSeen, areaBuilt, areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
 import { CREW_REST_NUDGE_S, nudgesOn } from './nudges';
@@ -176,6 +176,16 @@ export function nodeLock(s: GameState, n: NodeDef): string | null {
   }
   if (tiersShort(s, n) >= 2) return `Needs at least ${withArticle(TOOL_TIERS[neededToolTier(n) - 1])} ${TOOL_NAMES[n.tool].toLowerCase()}`;
   return null;
+}
+
+/**
+ * Why hirelings won't gather at a spot, or null (data.ts CREW_BOSS_FROM, 2026-12-07): from the Saltreach on, not until
+ * you've beaten the area's boss. You can still go yourself. A node's rung is its area.
+ */
+export function crewLock(s: GameState, n: NodeDef): string | null {
+  if (n.rung < CREW_BOSS_FROM || (s.bosses[n.rung] ?? 0) > 0) return null;
+  const e = ENEMIES.find((x) => x.area === n.rung);
+  return e ? `Hirelings won't work ${areaPlace(n.rung)} until ${e.boss.replace(/^The /, 'the ')} is beaten` : null;
 }
 
 /** The time of day (the town clock: 20-minute days, four phases). */
@@ -777,6 +787,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       const n = nodeById(j.node);
       // Hirelings don't walk out to fill a pool that's already full: they wait at home until there's room.
       if (!rules.player && checkResting(s, w, rules.name)) { dt = 0; break; }
+      if (!rules.player) { const cl = crewLock(s, n); if (cl) { stop(s, w, rules, `Stopped: ${cl}.`); break; } }
       if (j.phase === 'gather') {
         const lock = nodeLock(s, n);
         if (lock) { stop(s, w, rules, `Stopped: ${lock}.`); break; }
@@ -1046,7 +1057,8 @@ export const kitchenTarget = (s: GameState): number => 20 + 10 * s.hirelings.len
 
 /** The fastest unlocked node for an item (hirelings get no XP, so speed is all that matters). */
 function bestNode(s: GameState, item: ItemId): NodeDef | null {
-  return NODES.filter((n) => n.item === item && !nodeLock(s, n)).sort((a, b) => a.rung - b.rung)[0] ?? null;
+  // Chains are only ever a hireling's job, so spots behind an unbeaten boss are left out (crewLock).
+  return NODES.filter((n) => n.item === item && !nodeLock(s, n) && !crewLock(s, n)).sort((a, b) => a.rung - b.rung)[0] ?? null;
 }
 
 type Step = { job: Job; goal: { item: ItemId; qty: number } | null };

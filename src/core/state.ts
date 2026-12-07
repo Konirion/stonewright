@@ -237,6 +237,8 @@ export interface GameState {
   bosses: Record<number, number>;
   /** Kills in each area since its boss last turned up (2026-12-06; at BOSS.pityKills it's waiting next trip). */
   bossPity: Record<number, number>;
+  /** Hunting grounds cleared this run (journal.ts HUNTS), so each is announced once. */
+  hunts: number[];
   /** Mining actions at tier-5 nodes since the last ruby. */
   rubyPity: number;
   /** Mining actions since the last emerald (2026-12-03). */
@@ -384,6 +386,7 @@ export function newGame(now = Date.now()): GameState {
     found: [],
     bosses: {},
     bossPity: {},
+    hunts: [],
     rubyPity: 0,
     diamondPity: 0,
     crystalHeat: 0,

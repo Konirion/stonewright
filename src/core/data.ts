@@ -1097,6 +1097,18 @@ export const SIGNATURE_DROP = { chance: 1 / 8, pity: 16 };
  * trips), so you can train on the ordinary ones in between.
  */
 export const BOSS = { chance: 0.04, perPack: 10, pityKills: 300, backAfter: 100, hp: 5, hit: 1.5, accuracy: 1.5, defence: 10, drops: 3, crowns: 10 };
+/**
+ * Bosses and the crew (design doc: Combat, Bosses; 2026-12-07): outside the valley (the Saltreach on), hirelings won't
+ * gather in an area until you've beaten its boss. You can still gather there yourself. A soft gate: the fight can wait,
+ * at a cost. Not from Valley Head: its pits are behind the Training Yard, which takes titanium bars, so the crew would
+ * have had no coal for the whole Steel age.
+ */
+export const CREW_BOSS_FROM = 4;
+/**
+ * Hunting grounds (design doc: Combat, Hunting grounds; 2026-12-07): an optional quest for each area with monsters.
+ * Win 200 fights there and beat its boss, and trips there are 5% shorter for the rest of the run.
+ */
+export const HUNT = { kills: 200, trip: 0.05 };
 /** Leather straps (Crafting): +2% carry each, up to 5. Strap n + 1 costs 5(n + 1) leather and needs Crafting 15 + 5n. */
 /**
  * Leather straps on your pack: +2% carry each. Up to 10 (2026-12-03; was 5): straps 6 to 10 need Crafting 40 to 60,

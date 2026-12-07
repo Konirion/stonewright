@@ -455,6 +455,8 @@ class Bot {
         const r = RECIPES.find((x) => x.id === `gear-${m.id}-${p}`);
         const item = r && (Object.keys(r.outputs)[0] as ItemId);
         if (!r || !item || have(s, item) >= 1 || recipeLock(s, r)) continue;
+        // Gear set with a cut gem only when the gems are in stock (2026-12-07: it spent 120 h after sapphires before a boss).
+        if ((Object.keys(r.inputs) as ItemId[]).some((k) => /^cut/.test(k) && have(s, k) < (r.inputs[k] ?? 0))) continue;
         if (this.depth < 4) { this.craft(r, item, 1); any = true; }
       }
       autoEquip(s);
@@ -508,8 +510,16 @@ class Bot {
     const s = this.s;
     const before = s.bosses[area] ?? 0;
     const e = ENEMIES.find((x) => x.area === area)!;
+    if (area > 2 && !s.projects.includes('yard') && (!this.building('kitchen') || !this.project('yard'))) return false; // area 3 on is behind the Training Yard, which needs the Kitchen
     for (let i = 0; i < 40 && (s.bosses[area] ?? 0) <= before; i++) {
-      if (combatLevel(s) < e.level + 5) { if (!this.fightTrain(3600)) return false; continue; }
+      if (Math.min(level(s, 'attack'), level(s, 'defence')) < e.level - 5) { // like the sim: 5 under its monsters
+        // Train the lowest of Attack and Defence (2026-12-07: it trained Attack only, and met Greymaw at Defence 1).
+        const low: SkillId = level(s, 'attack') <= level(s, 'defence') ? 'attack' : 'defence';
+        s.style = low === 'attack' ? (strengthLevel(s) < level(s, 'attack') ? 'aggressive' : 'accurate') : 'defensive';
+        const ok = this.fightTrain(3600);
+        if (!ok) return false;
+        continue;
+      }
       this.gearUp();
       if (!this.food(60)) return false;
       if (!discovered(s, `enemy:${area}`) && !this.explore(discoveryArea(`enemy:${area}`), () => discovered(s, `enemy:${area}`))) return false;
@@ -653,7 +663,7 @@ class Bot {
         return this.get(item, have(s, item) + (g - c));
       }
       case 'outpost': return this.outpost(n.area);
-      case 'project': return n.id === 'masterwork' ? this.masterwork() : this.project(n.id);
+      case 'project': return n.id === 'masterwork' ? this.masterwork() : (n.id !== 'yard' || this.building('kitchen')) && this.project(n.id); // the Yard needs the Kitchen
       case 'boss': return this.boss(n.area);
     }
   }

@@ -92,7 +92,8 @@ function candidates(s: GameState): Buy[] {
 }
 
 /** Hours of base work a price is worth (crowns at 10 seconds each, like commissions). */
-const hoursOf = (b: Buy) => (b.crowns * 10 + Object.entries(b.items).reduce((a, [k, v]) => a + (v as number) * itemValueSeconds(k as ItemId), 0)) / 3600;
+const worth = (k: ItemId): number => { try { return itemValueSeconds(k); } catch { return 60; } }; // drops (wolf fangs) have no price: call them a minute each
+const hoursOf = (b: Buy) => (b.crowns * 10 + Object.entries(b.items).reduce((a, [k, v]) => a + (v as number) * worth(k as ItemId), 0)) / 3600;
 
 /** Crowns to keep back for the current age project (planners save; impulsive players spend). */
 function reserveFor(s: GameState, p: Persona): number {
