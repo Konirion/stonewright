@@ -1,17 +1,17 @@
 // The Work tab: each skill's page (gathering, smithing, farming, cooking, crafting, herblore, magic, combat) and exploring.
 import { choice } from './choice';
 import { ic, gi } from './icons';
-import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RING_PLUS_STEP, RingId, ringPlusCost, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , buffTierLevel, type DishDef } from '../core/data';
+import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RING_PLUS_STEP, RingId, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , buffTierLevel, type DishDef } from '../core/data';
 import { UNDER_TIER_PENALTY, cropFound, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
 import { cookXp, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
 import { STYLES, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, Style } from '../core/combat';
-import { SKILL_BUILDING, VAGUE, btn, costHtml, fmt, isActive, lcFirst, learnLast, learnLastHtml, lockTeaser, moreToLearn, teaser, exploreTeaser, ageRow, findHint, iconAmounts, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
+import { SKILL_BUILDING, VAGUE, btn, costHtml, fmt, pctBonus, isActive, lcFirst, learnLast, learnLastHtml, lockTeaser, moreToLearn, teaser, exploreTeaser, ageRow, findHint, iconAmounts, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
 import { nc, nt, skillOpen } from './reveals';
 import { skillHead } from './skills';
 import { POOL_NAMES, state, ui } from './store';
-import { cookInputs, dishBurn } from '../core/engine';
+import { cookInputs, dishBurn, ringPlusCost_ } from '../core/engine';
 import { jobTitleFor } from './tab-crew';
 export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
   if (skill === 'fishing' && !state.buildings.dock) {
@@ -41,7 +41,9 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
         : '';
       const frenzy = state.job?.kind === 'gather' && state.job.node === n.id && state.job.frenzy && biting(state, n);
       const bite = n.bite ? (frenzy ? ' · <span class="good">frenzy!</span>' : biting(state, n) ? ' · <span class="good">biting now</span>' : '') : '';
-      const meta = `Lv ${n.level} · ${t < MIN_ACTION_S ? `${MIN_ACTION_S.toFixed(1)} s each, ×${floorMult(t).toFixed(1)} yield` : `${t.toFixed(1)} s each`}${bite}`;
+      // Everything that used to be hover-only is on the row (2026-12-06: phones can't hover): XP each, and yield past 100%.
+      const y = gatherYield(state, n) * (t < MIN_ACTION_S ? floorMult(t) : 1);
+      const meta = `Level ${n.level} · ${t < MIN_ACTION_S ? MIN_ACTION_S.toFixed(1) : t.toFixed(1)} s · ${xpPerAction(n.rung).toFixed(1)} XP${y > 1.005 ? ` · ${pctBonus(y)} yield` : ''}${bite}`;
       const tip = `${areaName(n.rung)} · ${xpPerAction(n.rung).toFixed(1)} XP each · yield ×${gatherYield(state, n).toFixed(3)}${n.bite ? ` · bites best in the ${n.bite.toLowerCase()}` : ''}`;
       return `<div class="row slim${active ? ' active' : ''}${nc(`node:${n.id}`)}" title="${tip}"><div><div class="name">${ic(n.item)} ${n.name}${nt(`node:${n.id}`)}</div>
         <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : slow}</div>
@@ -114,7 +116,7 @@ export function renderCooking(): string {
     const lock = cookLock(state, d);
     const gate = lock && lock.startsWith('Needs Cooking') ? moreToLearn([['cooking', d.level]]) : null;
     if (gate) return gate;
-    if (lock === 'Not discovered yet') return findHint(d.fish); // a fish you haven't found (2026-12-04)
+    if (lock === 'Not found yet') return findHint(d.fish); // a fish you haven't found (2026-12-04)
     const short = lock ? null : cookShort(state, d);
     const active = isActive('cook', d.id);
     const pit = d.station === 'firepit';
@@ -124,8 +126,8 @@ export function renderCooking(): string {
     const need = cookInputs(state, d);
     // Three lines (2026-12-04): the name and count, the ingredients, then time, burn and heal, each kept whole.
     const [burnTxt, burnTone] = burn > 0.3 ? ['burns often', 'warn'] : burn > 0.1 ? ['sometimes burns', ''] : burn > 0 ? ['rarely burns', ''] : ["doesn't burn", 'ok'];
-    const stats = `<span>${cookTime(state, d).toFixed(1)} s</span><span class="${burnTone}">${burnTxt}</span><span>heals ${dishHeal(d.id)}</span>`;
-    const tip = `Lv ${d.level} · ${cookXp(d.level, d.xpMult).toFixed(1)} XP${pit ? ' · on the Firepit' : ''}`;
+    const stats = `<span>${cookTime(state, d).toFixed(1)} s</span><span>${cookXp(d.level, d.xpMult).toFixed(1)} XP</span><span class="${burnTone}">${burnTxt}</span><span>heals ${dishHeal(d.id)}</span>`;
+    const tip = `Level ${d.level} · ${cookXp(d.level, d.xpMult).toFixed(1)} XP${pit ? ' · on the Firepit' : ''}`;
     return `<div class="row cook-row${active ? ' active' : ''}" title="${tip}"><div><div class="name">${ic(d.id)} ${ITEMS[d.id].name} <small class="meta have">have ${fmt(have(state, d.id))}</small></div>
       <div class="meta io">${iconAmounts(need, need, true)}</div><div class="meta cook-stats">${stats}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? btn('stop', 'Stop') : btn(`cook:${d.id}`, d.station === 'firepit' ? 'Grill' : 'Cook', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
@@ -199,7 +201,7 @@ export function renderCrafting(): string {
         <div class="cost">${costHtml(r.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn(`ring:${r.id}`, 'Make', { disabled: !ok, primary: ok })}</div>`;
     }
     const up = ringUpgradeLock(state, r.id);
-    const upCost = ringPlusCost(r, made.plus);
+    const upCost = ringPlusCost_(state, r, made.plus);
     return `<div class="row${worn ? ' active' : ''}"><div><div class="name">${gi('ring')} ${r.name}${made.plus ? ` +${made.plus}` : ''}${worn ? ' <span class="good">Worn</span>' : ''}</div>
       <div class="meta">+${(eff * 100).toFixed(1)}% ${r.effect}${up ? '' : ` → +${((eff + r.base * RING_PLUS_STEP) * 100).toFixed(1)}%`}</div>
       ${up ? '' : `<div class="cost">${costHtml(upCost)}</div>`}</div>
@@ -208,8 +210,8 @@ export function renderCrafting(): string {
   const sl = strapLock(state);
   const straps = found(state, 'boarHide') || state.straps > 0
     ? `<div class="section-label">Pack straps</div><div class="row"><div><div class="name">${gi('straps')} Leather straps${state.straps ? ` ×${state.straps}` : ''}</div>
-      <div class="meta">Each one helps your pack carry a little more.</div>${sl === 'Maxed' ? '' : `<div class="cost">${costHtml(strapCost(state.straps))}</div>`}${sl && sl !== 'Maxed' ? `<div class="lock">${sl}</div>` : ''}</div>
-      ${sl === 'Maxed' ? '<span class="good">Done</span>' : btn('strap', 'Stitch', { disabled: !!sl || !canAfford(state, strapCost(state.straps)) })}</div>` : '';
+      <div class="meta">Each one helps your pack carry a little more.</div>${sl === 'Top level' ? '' : `<div class="cost">${costHtml(strapCost(state.straps))}</div>`}${sl && sl !== 'Top level' ? `<div class="lock">${sl}</div>` : ''}</div>
+      ${sl === 'Top level' ? '<span class="good">Top level</span>' : btn('strap', 'Upgrade', { disabled: !!sl || !canAfford(state, strapCost(state.straps)) })}</div>` : '';
   return `<div class="rows">${learnLast(recipes)}
     <div class="section-label">Rings</div>${learnLastHtml(rings)}${straps}</div>`;
 }
@@ -245,14 +247,14 @@ export function renderMagic(): string {
       <div class="meta">Raw items the Storehouse can't hold are drawn into the altar instead of lost, if you can channel their tier. It's weaker than enchanting by hand and teaches you nothing.</div>
       <div class="assign">Feeds ${choice('altar', 'The altar feeds', state.altar ?? '', [{ value: '', label: 'Nothing', note: 'Overflow is lost' }, ...owned.map((t) => ({ value: t.id, label: t.name, icon: gi('sparkle') }))], (v) => { setAltar(state, v === '' ? null : v as EnchantTarget); })}</div>
       ${state.altar && !altarReady(state) ? '<div class="lock">Make that ring first</div>' : ''}${state.altarItems >= 1 ? `<div class="meta">Drawn in so far: ${fmt(state.altarItems)} items.</div>` : ''}
-      ${altarRow()}</div>${altarLock(state) === 'Maxed' ? '' : btn('altarup', 'Attune', { disabled: !!altarLock(state) || !canAfford(state, altarCost(state.altarLevel)) })}</div>
+      ${altarRow()}</div>${altarLock(state) === 'Top level' ? '' : btn('altarup', 'Upgrade', { disabled: !!altarLock(state) || !canAfford(state, altarCost(state.altarLevel)) })}</div>
     <div class="section-label">Enchantments</div>${list}</div>`;
 }
 
 export function altarRow(): string {
   const lock = altarLock(state);
   const lv = state.altarLevel ? `<div class="meta">Attuned ${'I II III IV V'.split(' ')[state.altarLevel - 1]}.</div>` : '';
-  if (lock === 'Maxed') return `${lv}<div class="meta">Fully attuned.</div>`;
+  if (lock === 'Top level') return `${lv}<div class="meta">Fully attuned.</div>`;
   return `${lv}<div class="cost">Attune: ${costHtml(altarCost(state.altarLevel))}</div>${lock ? `<div class="lock">${lock}</div>` : ''}`;
 }
 
@@ -285,7 +287,7 @@ export function renderCombat(): string {
     const tip = `You hit ${Math.round(hitChance(state, e) * 100)}% of the time; they hit you ${Math.round(theirHitChance(state, e) * 100)}% of the time`;
     // Slim like the other rows: the boss is a short tag, its name in the tooltip.
     const boss = state.bosses[e.area] ? ` · <span class="good" title="Beat ${e.boss}${state.bosses[e.area] > 1 ? ` ×${state.bosses[e.area]}` : ''}">boss beaten</span>` : '';
-    return `<div class="row slim${active ? ' active' : ''}" title="${tip}"><div><div class="name">${gi('combat')} ${e.name}</div><div class="meta io">Lv ${e.level} · ${areaName(e.area)} · hits up to ${e.maxHit}${boss}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    return `<div class="row slim${active ? ' active' : ''}" title="${tip}"><div><div class="name">${gi('combat')} ${e.name}</div><div class="meta io">Level ${e.level} · ${areaName(e.area)} · hits up to ${e.maxHit}${boss}</div><div class="meta">You hit ${Math.round(hitChance(state, e) * 100)}% of the time, they hit ${Math.round(theirHitChance(state, e) * 100)}%</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? btn('stop', 'Stop') : btn(`fight:${e.area}`, 'Fight', { disabled: !!lock || !armed, primary: !lock && armed })}</div>`;
   }).join('');
   // Compact: one line each for style, gear and food (2026-12-01).

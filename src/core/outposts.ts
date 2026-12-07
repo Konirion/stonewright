@@ -82,8 +82,8 @@ export const peltLevel = (s: GameState, area: number): number => s.outposts?.[ar
 /** Level n takes 4n pelts and 5n rope. */
 export const peltCost = (s: GameState, area: number): Partial<Record<ItemId, number>> => { const n = peltLevel(s, area) + 1; return { bearPelt: 4 * n, rope: 5 * n }; };
 export function peltLock(s: GameState, area: number): string | null {
-  if (!outpostAt(s, area)) return 'Build the outpost first';
-  if (peltLevel(s, area) >= PELT_MAX) return 'Fully lined';
+  if (!outpostAt(s, area)) return 'Needs the outpost';
+  if (peltLevel(s, area) >= PELT_MAX) return 'Top level';
   if (!(s.tally.bearPelt ?? 0) && !have(s, 'bearPelt')) return 'Needs fell bear pelts';
   return null;
 }
@@ -114,8 +114,8 @@ export function outpostUpgradeCost(s: GameState, area: number): { crowns: number
   };
 }
 export function upgradeLock(s: GameState, area: number): string | null {
-  if (!outpostAt(s, area)) return 'Build it first';
-  if (outpostLevel(s, area) >= OUTPOST_MAX) return 'As big as it gets';
+  if (!outpostAt(s, area)) return 'Needs the outpost';
+  if (outpostLevel(s, area) >= OUTPOST_MAX) return 'Top level';
   const c = outpostUpgradeCost(s, area);
   if (level(s, 'construction') < c.construction) return `Needs Construction ${c.construction}`;
   return null;
@@ -242,8 +242,8 @@ export function buildingCost(s: GameState, area: number): { crowns: number; item
   return { crowns: Math.round(b.crowns * 1.5 ** (n - 1)), items: Object.fromEntries(Object.entries(b.items).map(([k, v]) => [k, (v ?? 0) * n])), construction: b.construction + 2 * (n - 1) };
 }
 export function buildingLock(s: GameState, area: number): string | null {
-  if (!outpostAt(s, area)) return 'Build the outpost first';
-  if (buildingLevel(s, area) >= BUILDING_MAX) return 'As big as it gets';
+  if (!outpostAt(s, area)) return 'Needs the outpost';
+  if (buildingLevel(s, area) >= BUILDING_MAX) return 'Top level';
   const c = buildingCost(s, area);
   if (level(s, 'construction') < c.construction) return `Needs Construction ${c.construction}`;
   return null;

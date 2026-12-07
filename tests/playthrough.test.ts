@@ -100,7 +100,8 @@ it('a scripted player reaches Iron tools without stalling', () => {
     if (level(s, 'smithing') >= 10 && level(s, 'mining') >= 10 && s.trials.includes('bronze')) break;
   }
   // Iron: mine at x4 with the Bronze pickaxe, smelt, forge the Iron pickaxe.
-  gatherTo(s, 'ironOre', 8); gatherTo(s, 'softwood', 20); craftAll(s, 'charcoal', 60);
+  gatherTo(s, 'ironOre', 24); gatherTo(s, 'softwood', 30); craftAll(s, 'charcoal', 60); // 4 ore a bar before Furnace Notes (2026-12-06)
+  if (have(s, 'planks') < 4) { gatherTo(s, 'softwood', 20); craftAll(s, 'saw-softwood', 12 * 10); }
   smeltAll(s, 'iron');
   expect(craftTool(s, 'pickaxe', 2)).toBeNull(); mark('Iron pickaxe');
 

@@ -96,7 +96,7 @@ describe('Inn', () => {
     expect(upgradeInn(s)).toBeNull();
     expect(s.crowns).toBe(1000 - Math.round(150 * 1.3));
     s.inn = 20;
-    expect(upgradeInn(s)).toMatch(/As big as it gets/);
+    expect(upgradeInn(s)).toMatch(/Top level/);
     expect(offlineLimit(s)).toBe(4 * 3600 + 20 * 20 * 60); // 10 h 40 min
   });
 });
@@ -147,7 +147,7 @@ it('sawing teak waits until you have found the teak forest (2026-12-03)', async 
   s.buildings = { sawpit: true };
   s.xp.construction = 1e7;
   const saw = RECIPES.find((r) => r.id === 'saw-exotic')!;
-  expect(recipeLock(s, saw)).toBe('Not discovered yet');
+  expect(recipeLock(s, saw)).toBe('Not found yet');
   s.discovered.push('exotic');
   expect(recipeLock(s, saw)).toBeNull();
 });

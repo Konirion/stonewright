@@ -1,4 +1,5 @@
 // Reveals and New marks: what to show yet, and what you have not looked at.
+import { CART_SHED, STORE_BUILDINGS, storeShown, worksShown } from '../core/works';
 import { HANDCART, BUILDINGS, Cost, PROJECTS, ItemId, NODES, RECIPES, SKILLS, SkillId, WORKBENCH_SKILLS, storehouseCost, workbenchCost } from '../core/data';
 import { buildingLock, have, level, nodeLock, recipeLock } from '../core/engine';
 import { ACHIEVEMENTS } from '../core/hirelings';
@@ -44,6 +45,10 @@ export function liveKeys(): [string, string][] {
   for (const r of RECIPES) if (skillOpen(r.skill) && !recipeLock(state, r)) out.push([`recipe:${r.id}`, skillView(r.skill)]);
   for (const b of campBuildings()) out.push([`bld:${b.id}`, 'build:build']);
   for (const [p] of campPools()) out.push([`store:${p}`, 'build:storage']);
+  // New in Camp (2026-12-06): storage buildings and Works as they open.
+  for (const b of [...STORE_BUILDINGS, CART_SHED]) if (storeShown(state, b.trial)) out.push([`storeb:${b.id}`, 'build:storage']);
+  for (const w of worksShown(state)) out.push([`works:${w.id}`, 'build:works']);
+  if (state.trials.includes('bronze')) out.push(['treasury', 'town:inn']); // the Treasury (2026-12-06)
   if (campCart()) out.push(['cart', 'build:tools']);
   if (state.board.unlocked) for (const p of townProjects()) out.push([`proj:${p.id}`, 'town:projects']);
   if (state.achievements.includes('regularSupplier')) out.push(['stall', 'crew']);

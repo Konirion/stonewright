@@ -50,6 +50,7 @@ describe('Steel tier', () => {
 
   it('hardwood saws 5 logs into 4 planks', () => {
     const s = newGame(0);
+    s.research.push('smelt1', 'smelt2', 'smelt3', 'saw1', 'saw2', 'saw3', 'spin1', 'spin2', 'spin3'); // the old ratios: every craft-efficiency book read (2026-12-06)
     s.xp.construction = 1e6;
     s.buildings.sawpit = true;
     s.bank.hardwood = 10;

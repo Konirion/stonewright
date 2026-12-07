@@ -1,18 +1,41 @@
 // Hireling simulation: a scripted player plays the real rules (commissions, Inn, hiring, wages) and we record when
 // each hireling slot's gates are met. Run: npx vitest run tests/hireling-sim.test.ts
-import { expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+
+// PROF=<file>: write a CPU profile of this file's runs (2026-12-06), for speeding the sims up. Node's modules are
+// loaded at run time (the tests have no Node types).
+const PROF_FILE = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.PROF;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let profiler: any = null;
+beforeAll(async () => {
+  if (!PROF_FILE) return;
+  const { Session } = await import(/* @vite-ignore */ 'node:inspector' as string);
+  profiler = new Session(); profiler.connect(); profiler.post('Profiler.enable'); profiler.post('Profiler.start');
+});
+afterAll(async () => {
+  if (!profiler) return;
+  const { writeFileSync } = await import(/* @vite-ignore */ 'node:fs' as string);
+  await new Promise<void>((done) => profiler.post('Profiler.stop', (_e: unknown, r: { profile: unknown }) => { writeFileSync(PROF_FILE!, JSON.stringify(r.profile)); done(); }));
+});
 import {
   agilityLevel, build, buyBed, canAfford, chainLock, craftPack, craftRing, wearRing, cookLock, cookShort, craftFishTool, craftTool, dishById, have, itemCap, leadershipLevel, level,
-  nodeById, recipeById, recipeLock, recipeShort, setBedCrop, setJob, upgradeStorehouse,
+  nodeById, nodeLock, recipeById, recipeLock, recipeShort, setBedCrop, setJob, upgradeStorehouse,
+  enchantBonus, enchantLock, magicTier, rawOfTier, ringLock, setAltar, setBuff, upgradeAltar, upgradeRing,
 } from '../src/core/engine';
-import { DISHES, ItemId, METALS, TOOL_HANDLE_PLANKS, TOOL_WOOD, PROJECTS, ProjectId, RECIPES, bedCost, innCost, maxBeds, roadCost, storehouseCost } from '../src/core/data';
+import { RINGS, type RingId, altarCost } from '../src/core/data';
+import { BUILDINGS, DISHES, ITEMS, ItemId, NODES, type NodeDef, METALS, TOOL_HANDLE_PLANKS, TOOL_WOOD, PROJECTS, ProjectId, RECIPES, bedCost, innCost, maxBeds, roadCost, storehouseCost } from '../src/core/data';
 import { SLOTS, assign, hire, slotGates } from '../src/core/hirelings';
 import { GameState, newGame } from '../src/core/state';
 import { combatLevel, equip, fightJob, fightLock, strengthLevel } from '../src/core/combat';
 import { ENEMIES } from '../src/core/data';
+import { STORE_BUILDINGS, buildStore, storeCost, storeLock } from '../src/core/works';
+import { RESEARCH, doResearch, researchLock } from '../src/core/journal';
+import { offlineLimit, treasuryCost, treasuryLock, upgradeTreasury } from '../src/core/town';
+import { purseCap } from '../src/core/engine';
+import { PERSONAS, type Persona, type Shopper, seeded, shop, wander } from './players';
 import { currentQuest } from '../src/core/journal';
 import { discovered, discoveryArea, expedition, exploreLock, foraging, rationFor } from '../src/core/explore';
-import { advance, buildProject, buildRoad, deliver, displayTrophy, roadLock, upgradeInn } from '../src/core/town';
+import { advance, buildProject, buildRoad, deliver, displayTrophy, innCost_, innLock, projectLock, roadLock, upgradeInn } from '../src/core/town';
 import { OUTPOSTS, buildOutpost } from '../src/core/outposts';
 
 const STEP = 30;
@@ -27,7 +50,143 @@ let ROUGH_ONLY = false;
 /** Train Crafting to 30 in the Steel age (alongside the Pack Frame) instead of after Titanium. */
 let CRAFT_EARLY = false;
 const kitchenHandOn = (s: GameState) => FOOD_BY_HIRELING && s.hirelings.length >= 2 && !!s.buildings.kitchen && !chainLock(s, 'kitchen');
-const H = (s: GameState) => +(s.time / 3600).toFixed(1);
+const H = (s: GameState) => +((DAY ? DAY.real : s.time) / 3600).toFixed(1);
+
+// ---------- A day in the life (2026-12-06) ----------
+// Real players don't play all day. With DAY set, the sim keeps a real clock beside the game's: each day is 10 hours of
+// check-ins every 30 to 75 minutes (or sooner, when a store fills and the phone says so; was 1 to 2 hours until the
+// user said they look in at least hourly), 4 hours away, 2 more hours of check-ins, then 8 hours asleep. Between
+// check-ins jobs run on their own and the player only reacts at the next one. People pick jobs to fit the gap (a long
+// one before time away, a short one when back soon), so when a job ends while you're away the sim starts the gathering
+// job you'd have picked instead: the best ore or logs with room in the store. That slightly flatters the player (the
+// short job's output is kept too).
+// Time away counts only up to the offline limit (4 hours plus the Inn's), as in the game: past it, time passes with
+// no progress (crops still grow).
+interface DayClock { real: number; presentUntil: number; nextCheck: number; lastSeen: number; rnd: () => number; checkIns: number; storeAlerts: number; lostS: number; idleS: number; fullSeen: Set<string> }
+let DAY: DayClock | null = null;
+/** The current run's milestone check (2026-12-06): drive calls it every 10 minutes, so times aren't late by a whole round (3 to 8 hours). */
+let MARKS: (() => void) | null = null;
+const DAY_PHASES = { checksA: 10 * 3600, afk: 14 * 3600, checksB: 16 * 3600 }; // then sleep to 24 h
+const dayPos = (real: number) => real % (24 * 3600);
+const inChecks = (real: number) => { const p = dayPos(real); return p < DAY_PHASES.checksA || (p >= DAY_PHASES.afk && p < DAY_PHASES.checksB); };
+const phaseEnd = (real: number) => { const p = dayPos(real), d = real - p; return p < DAY_PHASES.checksA ? d + DAY_PHASES.checksA : p < DAY_PHASES.afk ? d + DAY_PHASES.afk : p < DAY_PHASES.checksB ? d + DAY_PHASES.checksB : d + 24 * 3600; };
+/**
+ * Where the time goes (2026-12-06, FERRY=1): between two hours of play, the time on each job, and what the island
+ * ferry is still waiting on at each round of the main loop (weighted by the time until the next round).
+ */
+interface Trace { from: number; to: number; byJob: Record<string, number>; why: Record<string, number>; lastRound: number; lastWhy: string }
+let TRACE: Trace | null = null;
+const inTrace = (s: GameState) => !!TRACE && s.time >= TRACE.from && s.time < TRACE.to;
+function traceStep(s: GameState) {
+  if (!inTrace(s)) return;
+  const j = s.job as { kind: string; node?: string; recipe?: string; dish?: string; area?: number } | null;
+  const k = j ? `${j.kind} ${j.node ?? j.recipe ?? j.dish ?? j.area ?? ''}`.trim() : 'no job';
+  TRACE!.byJob[k] = (TRACE!.byJob[k] ?? 0) + STEP;
+}
+function ferryWhy(s: GameState): string {
+  if (s.projects.includes('ferry')) return 'built';
+  const p = PROJECTS.find((x) => x.id === 'ferry')!;
+  const out: string[] = [];
+  if (!discovered(s, 'island')) out.push('island not found');
+  if (!s.outposts?.[4]) out.push('Saltreach outpost');
+  if (level(s, 'smithing') < 38) out.push('Smithing 38');
+  if (level(s, 'construction') < 20) out.push('Construction 20');
+  if (s.tools.pickaxe.tier < 4) out.push('Titanium pickaxe');
+  if (s.crowns < p.crowns) out.push('crowns');
+  for (const [k, v] of Object.entries(p.items) as [ItemId, number][]) if (have(s, k) < v) out.push((itemCap(s, k) ?? Infinity) < v ? `${k} (no room)` : k);
+  return out.join(' + ') || `everything in hand; the game says: ${projectLock(s, 'ferry') ?? 'buildable'}`;
+}
+function traceRound(s: GameState) {
+  if (!TRACE) return;
+  if (s.time < TRACE.from) { TRACE.lastRound = s.time; return; }
+  const from = Math.max(TRACE.lastRound, TRACE.from), to = Math.min(s.time, TRACE.to);
+  if (to > from && TRACE.lastWhy) TRACE.why[TRACE.lastWhy] = (TRACE.why[TRACE.lastWhy] ?? 0) + (to - from);
+  if (to > from) { const len = to - from; const b = len < 1800 ? 'round < 0.5 h' : len < 3 * 3600 ? 'round 0.5-3 h' : len < 8 * 3600 ? 'round 3-8 h' : 'round 8 h+'; TRACE.why[b] = (TRACE.why[b] ?? 0) + 1; }
+  TRACE.lastRound = s.time;
+  TRACE.lastWhy = ferryWhy(s);
+}
+
+/**
+ * Build the next age project the moment it's ready (2026-12-06): the sim's main loop takes 3 to 8 hours a round, so a
+ * ferry that was a few crowns short waited up to 18 hours fully paid for. Players see "ready to build" within the hour.
+ * Checked every 10 minutes of play while a job runs.
+ */
+const AGE_ORDER: ProjectId[] = ['smithy', 'blastFurnace', 'bridge', 'ferry', 'highPass'];
+function buildWhenReady(s: GameState) {
+  for (const id of AGE_ORDER) if (!s.projects.includes(id) && !projectLock(s, id)) buildProject(s, id); // refuses (changing nothing) if crowns or goods are short
+}
+/**
+ * Deliver from stock (2026-12-06): the board turns over every in-game day (20 minutes), and the main loop works it once a
+ * round, so the sim missed nearly every posting. Every 10 minutes, hand in what's already made, keeping back what the
+ * next age project needs.
+ */
+function deliverFromStock(s: GameState) {
+  const next = PROJECTS.find((p) => p.id === AGE_ORDER.find((x) => !s.projects.includes(x)));
+  // Kept back: the next age project's goods, any unbuilt building's, the Bunkhouse's, and 30 meals for the crew.
+  const costs = [next?.items ?? {}, ...BUILDINGS.filter((b) => !s.buildings[b.id]).map((b) => b.cost), s.projects.includes('bunkhouse') ? {} : PROJECTS.find((p) => p.id === 'bunkhouse')!.items];
+  for (const c of [...s.board.list]) {
+    if (c.bounty || c.special) continue;
+    const keep = Math.max(0, ...costs.map((x) => (x as Partial<Record<ItemId, number>>)[c.item as ItemId] ?? 0)) + (DISHES.some((d) => d.id === c.item) ? 30 : 0);
+    if (have(s, c.item) - keep >= c.qty) deliver(s, c.id);
+  }
+}
+
+/** Raw items whose store is full now. */
+const POOLED = (Object.keys(ITEMS) as ItemId[]).filter((k) => ITEMS[k].pool);
+const fullNow = (s: GameState) => POOLED.filter((k) => (s.bank[k] ?? 0) > 0 && (itemCap(s, k) ?? Infinity) <= have(s, k) + 0.5);
+function checkIn(d: DayClock, s: GameState) {
+  d.checkIns++;
+  buildWhenReady(s);
+  d.presentUntil = d.real + (5 + d.rnd() * 10) * 60; // a short session: 5 to 15 minutes of choices
+  d.fullSeen = new Set(fullNow(s));
+  const next = d.real + (0.5 + 0.75 * d.rnd()) * 3600; // the next one in 30 to 75 minutes, or just before the phase ends
+  d.nextCheck = Math.min(next, phaseEnd(d.real) - 300);
+}
+/** The job you'd have left running to fill the gap: the best ore or logs with plenty of room left in the store. */
+function gapJob(s: GameState): NodeDef | undefined {
+  const room = (n: NodeDef) => ((itemCap(s, n.item) ?? 1e9) - have(s, n.item)) / (itemCap(s, n.item) ?? 1e9);
+  return NODES.filter((n) => (n.skill === 'mining' || n.skill === 'woodcutting') && !nodeLock(s, n) && room(n) > 0.25)
+    .sort((a, b) => b.rung - a.rung || room(b) - room(a))[0];
+}
+/** One step of play: live while you're there, then on the offline limit while you're away. */
+function stepDay(d: DayClock, s: GameState) {
+  const present = d.real < d.presentUntil;
+  if (present) d.lastSeen = d.real;
+  if (present || d.real - d.lastSeen < offlineLimit(s)) {
+    if (!s.job && !present) { const n = gapJob(s); if (n) { s.dropMode = false; setJob(s, { kind: 'gather', node: n.id, phase: 'out', t: 0 }); } }
+    advance(s, STEP); if (!s.job && !present) d.idleS += STEP;
+  }
+  else { s.farmTime += STEP; d.lostS += STEP; } // past the offline limit: nothing moves but the crops
+  d.real += STEP;
+  // Coming back from being away, or waking up: check in at once.
+  if (inChecks(d.real) && !inChecks(d.real - STEP)) d.nextCheck = d.real;
+  // A store filled while you were out: the phone tells you, and you look (once for each newly full store).
+  if (!present && inChecks(d.real) && Math.floor(d.real / STEP) % 10 === 0) { // every 5 minutes
+    const fresh = fullNow(s).filter((k) => !d.fullSeen.has(k));
+    if (fresh.length) { d.storeAlerts++; d.nextCheck = d.real; for (const k of fresh) d.fullSeen.add(k); }
+  }
+}
+/**
+ * Run the current job until `stop` (or maxS seconds), the same for every helper. Always-on runs step straight through.
+ * Day runs only hand back control while you're there: if the job ends while you're away it sits until the next check-in.
+ */
+
+/** Watchdog for day runs (2026-12-06): a run that takes over a minute of real computer time stops and says where it was. */
+let DEADLINE = Infinity;
+const heapMb = () => ((globalThis as { process?: { memoryUsage: () => { heapUsed: number } } }).process?.memoryUsage().heapUsed ?? 0) / 1e6;
+const watchdog = (s: GameState, where: string) => { if (Date.now() > DEADLINE || heapMb() > 900) { DEADLINE = Infinity; throw new Error(`watchdog (${Math.round(heapMb())} MB): ${where} at sim hour ${H(s)} (game ${(s.time / 3600).toFixed(1)} h), quest ${currentQuest(s)?.name}, job ${JSON.stringify(s.job)} · log ${s.log.length} · discovered ${s.discovered.length} · seen ${s.seen.length} · research ${s.research.length} · stats keys ${Object.keys(s.stats).length} · state ${JSON.stringify(s).length} chars`); } };
+function drive(s: GameState, stop: () => boolean, maxS: number): number {
+  if (DAY) watchdog(s, 'drive');
+  let t = 0;
+  if (!DAY) { while (!stop() && t < maxS) { if (TRACE) traceStep(s); advance(s, STEP); t += STEP; if (s.time % 600 < STEP) { deliverFromStock(s); buildWhenReady(s); MARKS?.(); } } return t; }
+  const d = DAY;
+  for (;;) {
+    if (d.real >= d.nextCheck && inChecks(d.real) && d.real >= d.presentUntil) checkIn(d, s);
+    if (d.real < d.presentUntil && (stop() || t >= maxS)) return t;
+    stepDay(d, s); t += STEP;
+    if (s.time % 600 < STEP) { if (d.real < d.presentUntil) deliverFromStock(s); MARKS?.(); } // only while you're there
+  }
+}
 const SKILLS_AT = (s: GameState) => (Object.keys(s.xp) as (keyof GameState['xp'])[]).filter((k) => level(s, k) >= 50).join('/') || 'none';
 
 function settle(s: GameState) { setJob(s, null); let g = 0; while (s.job && g++ < 100) advance(s, 5); }
@@ -38,8 +197,7 @@ function explore(s: GameState, area: number, until: () => boolean, maxS = 3600) 
   if (expedition(s, area) && !rationFor(s)) forageBerries(s, 40);
   if (exploreLock(s, area) || foraging(s, area)) return; // nothing to find: don't forage by accident
   setJob(s, { kind: 'explore', area, t: 0 });
-  let t = 0;
-  while (s.job && !until() && t < maxS) { advance(s, STEP); t += STEP; }
+  drive(s, () => !s.job || until(), maxS);
   settle(s);
 }
 /** Forage Kettle Hollow until there are `n` wild berries (expedition rations for a player who doesn't cook). */
@@ -49,7 +207,7 @@ function forageBerries(s: GameState, n: number) {
   let t = 0;
   while (have(s, 'berries') < n && t < 3 * 3600) {
     if (!s.job) setJob(s, { kind: 'explore', area: 1, t: 0 }); // stops once after the last find
-    advance(s, STEP); t += STEP;
+    t += drive(s, () => !s.job || have(s, 'berries') >= n, 3 * 3600 - t) + 1;
   }
   settle(s);
 }
@@ -57,22 +215,22 @@ function forageBerries(s: GameState, n: number) {
 const ensureFound = (s: GameState, id: string) => { if (!discovered(s, id)) explore(s, discoveryArea(id), () => discovered(s, id)); };
 
 function gatherTo(s: GameState, node: string, target: number, maxS = 3600) {
+  if (DAY) watchdog(s, `gatherTo ${JSON.stringify([...arguments].slice(1, 3))}`);
   ensureFound(s, node);
   const item = nodeById(node).item as ItemId;
   const goal = Math.min(target, (itemCap(s, item) ?? Infinity) - 15);
   if (have(s, item) >= goal) return;
   setJob(s, { kind: 'gather', node, phase: 'out', t: 0 });
-  let t = 0;
-  while (have(s, item) < goal && s.job && t < maxS) { advance(s, STEP); t += STEP; }
+  drive(s, () => !s.job || have(s, item) >= goal, maxS);
   settle(s);
 }
 
 /** Run a recipe until `until` is true, it stops, or maxS passes. */
 function craft(s: GameState, recipe: string, until: () => boolean, maxS = 3600) {
+  if (DAY) watchdog(s, `craft ${JSON.stringify([...arguments].slice(1, 3))}`);
   if (recipeLock(s, recipeById(recipe)) || recipeShort(s, recipeById(recipe))) return;
   setJob(s, { kind: 'craft', recipe, t: 0 });
-  let t = 0;
-  while (s.job && !until() && t < maxS) { advance(s, STEP); t += STEP; }
+  drive(s, () => !s.job || until(), maxS);
   settle(s);
 }
 
@@ -91,6 +249,7 @@ function workTheBoard(s: GameState) {
 
 /** Top up an item to `n` by making it (parts from bars, bricks, planks, firebricks). Bars come from each age's smelting. */
 function stockUp(s: GameState, item: ItemId, n: number) {
+  if (DAY) watchdog(s, `stockUp ${JSON.stringify([...arguments].slice(1, 3))}`);
   if (have(s, item) >= n) return;
   const make: Partial<Record<ItemId, () => void>> = {
     rivets: () => craft(s, 'forge-rivets', () => have(s, 'rivets') >= n || have(s, 'bronzeBar') < 1, 900),
@@ -112,8 +271,125 @@ function stockUp(s: GameState, item: ItemId, n: number) {
       craft(s, 'fire-firebricks', () => have(s, 'firebricks') >= n || have(s, 'fireClay') < 2, 1800);
     },
     stone: () => gatherTo(s, 'stone', n),
+    cutStone: () => { if (!s.buildings.masons && level(s, 'construction') >= 12) { gatherTo(s, 'stone', 80); stockUp(s, 'planks', 30); build(s, 'masons'); } if (s.buildings.masons) { gatherTo(s, 'stone', 4 * (n - have(s, 'cutStone')) + 20); craft(s, 'cut-stone', () => have(s, 'cutStone') >= n || have(s, 'stone') < 4, 2400); } },
+    cord: () => { if (have(s, 'flax') >= 2) craft(s, 'bench-cord', () => have(s, 'cord') >= n || have(s, 'flax') < 2, 1800); },
+    flax: () => { if (s.buildings.plot) { setBedCrop(s, 0, 'flax'); tendFarm(s, 1800); } }, // for A Spinning Wheel (2026-12-06)
+    hardwood: () => gatherTo(s, 'hardwood', n),
+    softwood: () => gatherTo(s, 'softwood', n),
+    clay: () => gatherTo(s, 'clay', n),
   };
-  make[item]?.();
+  if (make[item]) { make[item]!(); return; }
+  // Any other raw item: gather it, if there's a spot for it (2026-12-06, for research and Storehouse costs).
+  const node = NODES.find((x) => x.item === item && !nodeLock(s, x));
+  if (node) gatherTo(s, node.id, n);
+}
+
+/** Craft efficiency (2026-12-06): read each family's books in order when the gate is met and crowns allow. */
+const EFF_BOOKS = ['smelt1', 'saw1', 'spin1', 'smelt2', 'saw2', 'spin2', 'smelt3', 'saw3', 'spin3'];
+function study(s: GameState) {
+  if (DAY) watchdog(s, `study ${JSON.stringify([...arguments].slice(1, 3))}`);
+  for (const id of EFF_BOOKS) {
+    const r = RESEARCH.find((x) => x.id === id)!;
+    if (researchLock(s, r) || s.crowns < r.crowns + 300) continue;
+    for (const [k, v] of Object.entries(r.items) as [ItemId, number][]) stockUp(s, k, v);
+    if (canAfford(s, r.items)) doResearch(s, id);
+  }
+}
+
+/**
+ * Area builds (2026-12-06): the small build in each area (10% faster gathering and shorter trips there). Every run
+ * builds one once its area's resource is found and the crowns are spare, keeping the age project's crowns back.
+ */
+const AREA = !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.AREA;
+const AREA_BUILD_IDS: ProjectId[] = ['quarrySteps', 'hillTrack', 'coalChute', 'cliffHoist', 'slipway'];
+function areaBuilds(s: GameState) {
+  if (DAY) watchdog(s, 'areaBuilds');
+  for (const id of AREA_BUILD_IDS) {
+    if (s.projects.includes(id)) continue;
+    const p = PROJECTS.find((x) => x.id === id)!;
+    if (!discovered(s, p.discovery!) || level(s, 'construction') < p.construction || s.crowns < p.crowns + 1500) continue;
+    for (const [k, v] of Object.entries(p.items) as [ItemId, number][]) stockUp(s, k, v);
+    buildProject(s, id);
+    return; // one a round
+  }
+}
+
+/**
+ * Magic, Herblore and Crafting bonuses (2026-12-06, ARCANE runs): rings (made, worn, +n), the Still with glimmerleaf
+ * potions (Harvest, Haste, Burden, Learning on at the best tier), and the Sanctum with the altar on the pickaxe plus
+ * ten minutes of enchanting by hand when an ore-store item is most of the way full.
+ */
+let ARCANE = false;
+const ARCANE_STATS = { brewS: 0, enchantS: 0 };
+function arcane(s: GameState) {
+  if (DAY) watchdog(s, 'arcane');
+  // Rings: the best one for gathering you have on (yield, then trips, then carry), and +n when it's in stock.
+  for (const r of RINGS) if (!s.rings[r.id] && !ringLock(s, r.id) && canAfford(s, r.cost)) craftRing(s, r.id);
+  const best = (['prospector', 'wayfarer', 'hauler'] as RingId[]).find((id) => s.rings[id]);
+  if (best) { wearRing(s, best); for (let i = 0; i < 3 && upgradeRing(s, best) === null; i++); }
+  // Herblore: the Still once Farming 10, one bed of glimmerleaf, brew it, and every buff on at its best tier.
+  if (s.buildings.plot && !s.buildings.still && level(s, 'farming') >= 10) {
+    if (have(s, 'pipes') < 20) craft(s, 'forge-pipes', () => have(s, 'pipes') >= 20 || have(s, 'ironBar') < 1, 600);
+    stockUp(s, 'planks', 30); stockUp(s, 'stone', 30);
+    build(s, 'still');
+  }
+  if (s.buildings.still) {
+    for (let i = 0; i < Math.min(2, s.beds.length); i++) setBedCrop(s, i, 'glimmerleaf'); // two beds of it
+    if (have(s, 'glimmerleaf') < 5) tendFarm(s, 600);
+    // Brew about ten minutes a round while Herblore is low (training it), then only to keep doses up.
+    if (have(s, 'glimmerleaf') >= 1 && (level(s, 'herblore') < 20 || have(s, 'doses') < 30)) {
+      const t0 = s.time;
+      craft(s, 'brew-glimmerleaf', () => have(s, 'glimmerleaf') < 1 || (level(s, 'herblore') >= 20 && have(s, 'doses') >= 40), 600);
+      ARCANE_STATS.brewS += s.time - t0;
+    }
+    for (const id of ['haste', 'harvest', 'burden', 'learning'] as const) for (let t = 3; t >= 0; t--) if (setBuff(s, id, t) === null) break;
+  }
+  // Magic: the Sanctum once Crafting 30, the altar on the pickaxe, then enchanting by hand with surplus ore.
+  if (!s.buildings.sanctum && s.rings.hauler && level(s, 'crafting') >= 30 && level(s, 'construction') >= 20) {
+    if (have(s, 'cutSapphire') < 1 && have(s, 'sapphire') >= 1) craft(s, 'cut-sapphire', () => have(s, 'cutSapphire') >= 1, 300);
+    if (have(s, 'cutSapphire') >= 1) { stockUp(s, 'firebricks', 30); stockUp(s, 'gears', 20); build(s, 'sanctum'); }
+  }
+  if (s.buildings.sanctum) {
+    if (!s.altar) setAltar(s, 'tool:pickaxe');
+    if (canAfford(s, altarCost(s.altarLevel))) upgradeAltar(s);
+    // About ten minutes a round: surplus ore first; while Magic is under 30, the best tier you can channel anyway (training).
+    for (let tier = magicTier(s); tier >= 1; tier--) {
+      const items = rawOfTier(s, 'ore', tier).sort((a, b) => b.have - a.have);
+      let full = items.find((x) => x.have >= 0.8 * (itemCap(s, x.item) ?? Infinity));
+      if (!full && level(s, 'magic') < 30) { // training: gather some of the tier's commonest ore-store item, then spend it
+        const node = NODES.find((n) => items.some((x) => x.item === n.item) && !nodeLock(s, n));
+        if (node && have(s, node.item) < 100) gatherTo(s, node.id, 120, 900);
+        full = rawOfTier(s, 'ore', tier).sort((a, b) => b.have - a.have)[0];
+        if (full && full.have < 60) full = undefined;
+      }
+      if (!full || enchantLock(s, 'tool:pickaxe', 'ore', tier)) continue;
+      const t0 = s.time;
+      setJob(s, { kind: 'enchant', target: 'tool:pickaxe', pool: 'ore', tier, t: 0 });
+      drive(s, () => !s.job || have(s, full.item) < 40, 600);
+      settle(s);
+      ARCANE_STATS.enchantS += s.time - t0;
+      break;
+    }
+  }
+}
+
+/**
+ * Room for n of a raw item (2026-12-06: raw items go into a project all at once): Storehouse levels, and the
+ * storage building for that store when it's open, stocking what each costs first.
+ */
+function makeRoom(s: GameState, item: ItemId, n: number) {
+  if (DAY) watchdog(s, `makeRoom ${JSON.stringify([...arguments].slice(1, 3))}`);
+  const pool = ITEMS[item].pool;
+  if (!pool) return;
+  for (let i = 0; i < 40 && (itemCap(s, item) ?? Infinity) < n + 20; i++) {
+    const yard = STORE_BUILDINGS.find((b) => b.pool === pool && !storeLock(s, b.id));
+    if (yard) { for (const [k, v] of Object.entries(storeCost(s, yard.id)) as [ItemId, number][]) stockUp(s, k, v); if (buildStore(s, yard.id) === null) continue; }
+    const cost = storehouseCost(pool, s.storehouse[pool]);
+    for (const [k, v] of Object.entries(cost) as [ItemId, number][]) stockUp(s, k, v);
+    if (upgradeStorehouse(s, pool) !== null) break;
+  }
+  const st = s.stats as unknown as { capWalls?: string[] };
+  if ((itemCap(s, item) ?? Infinity) < n && (st.capWalls?.length ?? 0) < 20) st.capWalls = [...(st.capWalls ?? []), `${item} ${n} > ${itemCap(s, item)} at ${(s.time / 3600).toFixed(0)} h`]; // at most 20 (day runs check often)
 }
 
 /** Forge a tool: stock its handle's planks first (tools take planks since 2026-12-02), then the bars are on hand. */
@@ -126,13 +402,15 @@ function forgeTool(s: GameState, slot: 'pickaxe' | 'axe', tier: number) {
 /** The age project that opens the age after `metal`, once its bars are in hand: stock the rest, then build it. */
 const AGE: Record<string, ProjectId> = { bronze: 'smithy', iron: 'blastFurnace', steel: 'bridge', titanium: 'ferry', cobalt: 'highPass' };
 function buildAge(s: GameState, metal: keyof typeof AGE) {
+  if (DAY) watchdog(s, `buildAge ${JSON.stringify([...arguments].slice(1, 3))}`);
   if (s.trials.includes(metal)) return;
   const id = AGE[metal];
   const p = PROJECTS.find((x) => x.id === id)!;
   const bar = `${metal}Bar` as ItemId;
   // Outside the valley the area's outpost comes first (its project only appears once the outpost is built).
   const o = p.outpost && !s.outposts?.[p.outpost] ? OUTPOSTS.find((x) => x.area === p.outpost)! : null;
-  if (have(s, bar) < (p.items[bar] ?? 0) + (o?.items[bar] ?? 0)) return; // smelt more first
+  const note = (m: string) => { if (TRACE && inTrace(s) && metal === 'titanium') TRACE.why[`  sim's ferry step: ${m}`] = (TRACE.why[`  sim's ferry step: ${m}`] ?? 0) + 1; };
+  if (have(s, bar) < (p.items[bar] ?? 0) + (o?.items[bar] ?? 0)) { note(`bars ${Math.floor(have(s, bar))}/${p.items[bar]}`); return; } // smelt more first
   if (id === 'bridge') ensureFound(s, 'crossing');
   if (id === 'ferry') ensureFound(s, 'island');
   if (o) {
@@ -141,8 +419,8 @@ function buildAge(s: GameState, metal: keyof typeof AGE) {
     buildOutpost(s, o.area);
     if (!s.outposts?.[o.area]) return;
   }
-  for (const [k, v] of Object.entries(p.items) as [ItemId, number][]) if (k !== bar) stockUp(s, k, v);
-  buildProject(s, id);
+  for (const [k, v] of Object.entries(p.items) as [ItemId, number][]) if (k !== bar) { makeRoom(s, k, v); stockUp(s, k, v); }
+  note(`build: ${buildProject(s, id) ?? 'built'}`);
 }
 
 function forgeSet(s: GameState, metal: 'bronze' | 'iron' | 'steel' | 'titanium' | 'cobalt') {
@@ -160,8 +438,7 @@ function forgeSet(s: GameState, metal: 'bronze' | 'iron' | 'steel' | 'titanium' 
 function tendFarm(s: GameState, maxS = 1800) {
   if (!s.buildings.plot) return;
   setJob(s, { kind: 'farm', t: 0 });
-  let t = 0;
-  while (s.job && t < maxS) { advance(s, STEP); t += STEP; }
+  drive(s, () => !s.job, maxS);
   settle(s);
 }
 
@@ -172,9 +449,7 @@ function cook(s: GameState, dish: ItemId, until: () => boolean, maxS = 1800) {
   const d = dishById(dish);
   if (cookLock(s, d) || cookShort(s, d)) return;
   setJob(s, { kind: 'cook', dish, t: 0 });
-  let t = 0;
-  while (s.job && !until() && t < maxS) { advance(s, STEP); t += STEP; }
-  COOK_S += t;
+  COOK_S += drive(s, () => !s.job || until(), maxS);
   settle(s);
 }
 
@@ -190,22 +465,79 @@ function fight(s: GameState, maxS = 1800) {
   const area = [...ENEMIES].reverse().find((e) => !fightLock(s, e.area) && e.level <= combatLevel(s) + 4)?.area ?? 1;
   if (fightLock(s, area)) return;
   setJob(s, fightJob(area));
-  let t = 0;
-  while (s.job && t < maxS) { advance(s, STEP); t += STEP; }
-  FIGHT_S += t;
+  FIGHT_S += drive(s, () => !s.job, maxS);
   settle(s);
 }
 
-interface Result { seed: number; trader: boolean; food: boolean; times: Record<string, number>; end: string; state: GameState }
+/**
+ * Food for a boss fight (2026-12-06): Ironbristle can't be beaten without it (iron gear, level 10: 0% with no food,
+ * 75% with 10 meals, 100% with 20). The Plot, flax for cord, the Dock, a net, the Firepit, then shrimp on the fire.
+ */
+const dishCount = (s: GameState) => DISHES.reduce((a, d) => a + have(s, d.id), 0);
+function prepFood(s: GameState, n: number) {
+  if (dishCount(s) >= n) return;
+  if (!s.buildings.plot) { if (have(s, 'nails') < 60) craft(s, 'forge-nails', () => have(s, 'nails') >= 60, 600); build(s, 'plot'); }
+  if (!s.buildings.plot) return;
+  if (!s.buildings.dock) {
+    if (level(s, 'farming') < 5 || have(s, 'cord') < 20) { setBedCrop(s, 0, 'flax'); tendFarm(s, 900); }
+    if (!s.buildings.bench) build(s, 'bench');
+    if (have(s, 'cord') < 20) craft(s, 'bench-cord', () => have(s, 'cord') >= 20 || have(s, 'flax') < 1, 900);
+    stockUp(s, 'nails', 80); stockUp(s, 'planks', 40);
+    build(s, 'dock');
+  }
+  if (s.buildings.dock && !s.fishTools.includes('net')) craftFishTool(s, 'net');
+  if (s.buildings.dock && !s.buildings.firepit && !s.buildings.kitchen) { gatherTo(s, 'stone', 40); gatherTo(s, 'clay', 20); gatherTo(s, 'softwood', 30); build(s, 'firepit'); }
+  if (!s.fishTools.includes('net') || !(s.buildings.firepit || s.buildings.kitchen)) return;
+  if (have(s, 'shrimp') < n - dishCount(s)) gatherTo(s, 'shrimp', n + 10, 1800);
+  const hash = level(s, 'cooking') >= 5 && have(s, 'potato') >= 1 && !!s.buildings.kitchen;
+  cook(s, hash ? 'shrimpHash' : 'grilledShrimp', () => dishCount(s) >= n || have(s, 'shrimp') < 1, 1800);
+}
 
-function play(seed: number, trader = false, maxHours = 200, food = false, combat = false, from?: GameState): Result {
+/** A quest boss (2026-12-06): wear the best gear, train the lowest combat stat, and fight in its area until it's beaten. */
+let BOSS_S = 0;
+/** Attack and Defence to reach before going after a quest boss (Ironbristle: about 10, with 10 to 20 meals). */
+const BOSS_READY = 10;
+function huntBoss(s: GameState, area: number, maxS = 3600) {
+  if (s.bosses[area]) return;
+  ensureFound(s, `enemy:${area}`);
+  for (const slot of ['Weapon', 'Body', 'Shield', 'Helm'] as const) {
+    for (const m of ['titanium', 'steel', 'iron', 'bronze'] as const) if (equip(s, slot, m) === null) break;
+  }
+  const a = level(s, 'attack'), d = level(s, 'defence'), st = strengthLevel(s);
+  s.style = a <= d && a <= st ? 'accurate' : d <= st ? 'defensive' : 'aggressive';
+  // Train first (on the area before, then the boss's own ground once combat level allows) to BOSS_READY, with 15+ meals.
+  if (Math.min(a, d) < BOSS_READY || dishCount(s) < 15) {
+    const t0 = s.time;
+    const train = combatLevel(s) + 4 >= ENEMIES.find((e) => e.area === area)!.level ? area : area - 1; // the boss's own ground once you can hold it
+    ensureFound(s, `enemy:${train}`);
+    if (!fightLock(s, train)) { setJob(s, fightJob(train)); drive(s, () => !s.job || (s.bosses[area] ?? 0) > 0 || (Math.min(level(s, 'attack'), level(s, 'defence')) >= BOSS_READY && dishCount(s) >= 15), maxS); settle(s); }
+    FIGHT_S += s.time - t0; BOSS_S += s.time - t0;
+    if ((s.bosses[area] ?? 0) > 0) (s.stats as unknown as { bossHours?: number }).bossHours = BOSS_S / 3600;
+    return;
+  }
+  if (fightLock(s, area)) return;
+  setJob(s, fightJob(area));
+  const t = drive(s, () => !s.job || (s.bosses[area] ?? 0) > 0, maxS);
+  FIGHT_S += t; BOSS_S += t;
+  settle(s);
+  if ((s.bosses[area] ?? 0) > 0) (s.stats as unknown as { bossHours?: number }).bossHours = BOSS_S / 3600; // time spent getting ready and hunting
+}
+
+interface Result { seed: number; trader: boolean; food: boolean; times: Record<string, number>; end: string; state: GameState; persona?: string; bought?: Record<string, number> }
+
+function play(seed: number, trader = false, maxHours = 200, food = false, combat = false, from?: GameState, persona?: Persona): Result {
   const s = from ?? newGame(0);
-  COOK_S = 0; FIGHT_S = 0;
+  // A player type (tests/players.ts, 2026-12-06): random quick buys, plans and side tasks on top of the main line.
+  const rnd = seeded(seed * 7919 + (persona ? PERSONAS.indexOf(persona) + 1 : 0));
+  const me: Shopper = { bought: {}, goal: null, goalSince: 0 };
+  COOK_S = 0; FIGHT_S = 0; BOSS_S = 0;
   s.seed = seed;
   const times: Record<string, number> = {};
   const mark = (k: string, cond: boolean) => { if (cond && times[k] === undefined) times[k] = H(s); };
   const marks = () => {
     mark('Board open', s.board.unlocked);
+    mark('Ironbristle', (s.bosses[2] ?? 0) > 0);
+    mark('Still', !!s.buildings.still); mark('Sanctum', !!s.buildings.sanctum); mark('Herblore 15', level(s, 'herblore') >= 15); mark('Magic 10', level(s, 'magic') >= 10); mark('Crafting 30', level(s, 'crafting') >= 30);
     mark('First Deal', s.achievements.includes('firstDeal'));
     mark('Leadership 2', leadershipLevel(s) >= 2);
     mark('Inn 1', s.inn >= 1);
@@ -268,6 +600,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
     mark('Combat level 25', combatLevel(s) >= 25);
     mark('Combat level 35', combatLevel(s) >= 35);
   };
+  MARKS = marks;
 
   gatherTo(s, 'stone', 30); gatherTo(s, 'clay', 20); gatherTo(s, 'softwood', 20);
   build(s, 'furnace');
@@ -275,7 +608,11 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
   build(s, 'sawpit');
 
   let nextDay = 4 * 3600;
-  while (s.time < maxHours * 3600) {
+  while ((DAY ? DAY.real : s.time) < maxHours * 3600) {
+    const realBefore = DAY?.real;
+    if (TRACE) traceRound(s);
+    buildWhenReady(s); // before the round's other spending
+    if (DAY) watchdog(s, 'main loop');
     // Combat runs play 4 hours a day: the farm keeps growing through the other 20 (crops grow in real time).
     if (combat && s.time >= nextDay) { s.farmTime += 20 * 3600; nextDay += 4 * 3600; }
     // Basics, storage and planks.
@@ -283,6 +620,25 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
     const needC = s.hirelings.length >= 1 ? innCost(s.inn).construction : 1;
     craft(s, 'saw-softwood', () => have(s, 'planks') >= 80 && level(s, 'construction') >= needC, 2400);
     for (const p of ['ore', 'timber'] as const) if (canAfford(s, storehouseCost(p, s.storehouse[p])) && s.storehouse[p] < 8) upgradeStorehouse(s, p);
+    study(s);
+    if (AREA || ARCANE) areaBuilds(s); // opt-in (AREA=1): in the base runs they took the Bunkhouse's crowns and made the Titanium age ~10 h longer
+    if (ARCANE) arcane(s);
+    // The purse (2026-12-06): raise the Treasury when it's most of the way full.
+    if (s.crowns > 0.7 * purseCap(s) && !treasuryLock(s)) { for (const [k, v] of Object.entries(treasuryCost(s)) as [ItemId, number][]) stockUp(s, k, v); upgradeTreasury(s); }
+    // The Inn (2026-12-06): more time away is worth it to everyone, so build it once Construction allows and the crowns are spare.
+    if (s.board.unlocked && s.inn >= 1 && !innLock(s) && s.crowns >= innCost_(s).crowns * 1.5 + (s.trials.includes('steel') && !s.projects.includes('bunkhouse') ? 3500 : 200)) /* the Bunkhouse comes first */ { for (const [k, v] of Object.entries(innCost_(s).items) as [ItemId, number][]) stockUp(s, k, v); upgradeInn(s); }
+    if (persona) {
+      shop(s, persona, rnd, me, (k, n) => stockUp(s, k, n));
+      const side = wander(s, persona, rnd, {
+        gatherTo: (node, n, maxS) => gatherTo(s, node, n, maxS),
+        tendFarm: () => tendFarm(s, 900),
+        fight: (maxS) => fight(s, maxS),
+        // Cook whichever dish it can right now (the first one with its fish and crop in stock).
+        cook: (maxS) => { const d = DISHES.find((x) => !cookLock(s, x) && !cookShort(s, x)); if (!d) return false; cook(s, d.id, () => false, maxS); return true; },
+        craft: (recipe, maxS) => craft(s, recipe, () => false, maxS),
+      });
+      if (side) me.bought[`side: ${side}`] = (me.bought[`side: ${side}`] ?? 0) + 1;
+    }
 
     // Bronze: ore, plus logs burned into charcoal for fuel.
     gatherTo(s, 'bronzeOre', 1e9); gatherTo(s, 'softwood', 1e9);
@@ -319,10 +675,13 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       gatherTo(s, 'coal', 1e9, 2400);
       craft(s, 'smelt-steel', () => false, 3600);
       if (s.tools.pickaxe.tier < 3) forgeTool(s, 'pickaxe', 3);
+      // Ironbristle (2026-12-06): the Steel quest's boss. Once the bars are in, forge iron gear, cook, train and hunt it.
+      if (!s.bosses[2] && have(s, 'steelBar') >= 25) { forgeSet(s, 'iron'); prepFood(s, 20); huntBoss(s, 2, 6 * 3600); } // Ironbristle, the Steel quest's boss: the last step, so up to six hours a round on it (steel gear waits for the Steel trial)
       if (level(s, 'smithing') >= 28 && level(s, 'construction') >= 15) buildAge(s, 'steel');
       if (s.tools.pickaxe.tier >= 3 && s.trials.includes('steel')) forgeSet(s, 'steel');
       // Keep Steel going: spare bars become swords for the board and Smithing XP, which keeps coal and iron in demand.
-      while (have(s, 'steelBar') >= 60 && s.trials.includes('steel')) craft(s, 'gear-steel-weapon', () => false, 12 * 1.44 * 10);
+      // Spare steel into swords, while it can (a sword takes iron bars too: stop when one doesn't get made, 2026-12-06).
+      for (let g = 0; g < 50 && have(s, 'steelBar') >= 60 && s.trials.includes('steel'); g++) { const before = have(s, 'steelBar'); craft(s, 'gear-steel-weapon', () => false, 12 * 1.44 * 10); if (have(s, 'steelBar') >= before) break; }
     }
 
     // Woodcutting and Construction for the projects: better axes, Woodcutting 20 for hardwood, Construction 15/20.
@@ -397,8 +756,9 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       buildProject(s, 'bunkhouse2');
     }
     // Roads: spend spare crowns on paving (keep a reserve for wages).
-    const reserve = s.trials.includes('cobalt') ? 1500 : 9500; // save for the high pass before paving
-    for (let g = 0; g < 25 && !roadLock(s) && s.crowns > roadCost(s.roads).crowns + reserve; g++) {
+    // Save for the high pass before paving; the reserve has to fit in the purse (2026-12-06).
+    const reserve = Math.min(s.trials.includes('cobalt') ? 1500 : 9500, 0.5 * purseCap(s));
+    for (let g = 0; g < 25 && s.projects.includes('bunkhouse') && !roadLock(s) && s.crowns > roadCost(s.roads).crowns + reserve; g++) { // the Bunkhouse first
       if (have(s, 'bearings') < roadCost(s.roads).items.bearings!) {
         if (have(s, 'cobaltBar') >= 1) craft(s, 'forge-bearings', () => have(s, 'bearings') >= 40, 300); else break;
       }
@@ -437,7 +797,9 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       if (!s.buildings.plot && have(s, 'nails') < 60) craft(s, 'forge-nails', () => have(s, 'nails') >= 60, 600);
       if (!s.buildings.plot) build(s, 'plot');
       const packsDone = s.packId === 'packFrame';
-      const cordNeed = packsDone ? 0 : 70;
+      // Cord for packs, and for timber Storehouse levels from 4 (they need room for the ferry's 500 logs, 2026-12-06).
+      const roomForLogs = s.trials.includes('steel') && !s.trials.includes('titanium') && (itemCap(s, 'hardwood') ?? 0) < 520;
+      const cordNeed = Math.max(packsDone ? 0 : 70, roomForLogs ? 2 * (storehouseCost('timber', s.storehouse.timber).cord ?? 0) + 10 : 0);
       if (s.buildings.plot && have(s, 'cord') < cordNeed) {
         if (!food) s.beds.forEach((b, i) => setBedCrop(s, i, 'flax'));
         else setBedCrop(s, 0, 'flax');
@@ -533,15 +895,16 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       if (cur !== want && assign(s, h.id, want) !== null && cur === '') assign(s, h.id, 'gather:softwood');
     });
     marks();
+    if (DAY && DAY.real === realBefore) stepDay(DAY, s); // a round with nothing to do still lets time pass
   }
   marks();
   if ((globalThis as any).QDBG) { const q = currentQuest(s); console.log('QDBG', seed, q?.name, q?.steps.map((st) => st.label + ' ' + st.progress(s).join('/')).join(' | ')); }
   const spent = PROJECTS.filter((p) => s.projects.includes(p.id)).reduce((a, p) => a + p.crowns, 0) + 1000 * s.trophies.length;
   const foodNote = food ? ` · Farming ${level(s, 'farming')} Fishing ${level(s, 'fishing')} Cooking ${level(s, 'cooking')} · ${s.stats.meals ?? 0} meals saved ${Math.round(s.stats.mealSavings ?? 0)} crowns` : '';
-  const end = `${trader ? 'Trader ' : food ? 'Food   ' : '       '}${H(s)} h${foodNote} · Strength ${strengthLevel(s)} · Agility ${agilityLevel(s)} (${s.stats.shortcuts ?? 0} shortcuts in ${s.stats.trips} trips) · lost to full storehouses ${Math.round(s.lostToCap)} · Construction ${level(s, 'construction')} Crafting ${level(s, 'crafting')} · spent ${spent} on projects · Mining ${level(s, 'mining')} Smithing ${level(s, 'smithing')} · roads ${s.roads} · lost by pool ${JSON.stringify(Object.fromEntries(Object.entries(s.stats.lostByPool ?? {}).map(([k, v]) => [k, Math.round(v as number)])))} · storehouse ${JSON.stringify(s.storehouse)} · skills at 50: ${SKILLS_AT(s)} · Leadership ${leadershipLevel(s)} · ${Math.floor(s.crowns)} crowns · earned ${Math.round(s.stats.crownsEarned + (s.stats.traderCrowns ?? 0))} (stall ${Math.round(s.stats.traderCrowns ?? 0)}) from ${s.stats.commissions} commissions · Inn ${s.inn} · Construction ${level(s, 'construction')}`;
+  const end = `${trader ? 'Trader ' : food ? 'Food   ' : '       '}${H(s)} h${foodNote} · Ironbristle took ${((s.stats as unknown as { bossHours?: number }).bossHours ?? 0).toFixed(1)} h of prep and fighting (Attack ${level(s, 'attack')}) · Strength ${strengthLevel(s)} · Agility ${agilityLevel(s)} (${s.stats.shortcuts ?? 0} shortcuts in ${s.stats.trips} trips) · lost to full storehouses ${Math.round(s.lostToCap)} · Construction ${level(s, 'construction')} Crafting ${level(s, 'crafting')} · spent ${spent} on projects · Mining ${level(s, 'mining')} Smithing ${level(s, 'smithing')} · roads ${s.roads} · lost by pool ${JSON.stringify(Object.fromEntries(Object.entries(s.stats.lostByPool ?? {}).map(([k, v]) => [k, Math.round(v as number)])))} · storehouse ${JSON.stringify(s.storehouse)} · storage buildings ${JSON.stringify(s.stores ?? {})} · storage walls ${JSON.stringify((s.stats as unknown as { capWalls?: string[] }).capWalls ?? [])} · skills at 50: ${SKILLS_AT(s)} · Leadership ${leadershipLevel(s)} · ${Math.floor(s.crowns)} crowns · earned ${Math.round(s.stats.crownsEarned + (s.stats.traderCrowns ?? 0))} (stall ${Math.round(s.stats.traderCrowns ?? 0)}) from ${s.stats.commissions} commissions · Inn ${s.inn} · Construction ${level(s, 'construction')}`;
   const combatNote = combat ? `
         combat: Attack ${level(s, 'attack')} Defence ${level(s, 'defence')} Strength ${strengthLevel(s)} (combat level ${combatLevel(s)}) · ${s.stats.kills ?? 0} kills · ${s.stats.eaten ?? 0} eaten · ${s.stats.knockouts ?? 0} knockouts · bosses met ${s.stats.bossesMet ?? 0}, beaten ${Object.values(s.bosses).reduce((a, b) => a + b, 0)} · crops ${s.stats.crops} dishes ${s.stats.dishes} meals ${s.stats.meals ?? 0} beds ${s.beds.length} farmTime ${(s.farmTime / 3600).toFixed(0)} h · fought ${(FIGHT_S / 3600).toFixed(1)} h, cooked ${(COOK_S / 3600).toFixed(1)} h · drops ${['bones', 'boarHide', 'wolfFang', 'goblinEar'].map((k) => `${k} ${Math.floor(have(s, k as ItemId))}`).join(', ')}` : '';
-  return { seed, trader, food, times, end: end + combatNote, state: s };
+  return { seed, trader, food, times, end: end + combatNote, state: s, persona: persona?.name, bought: me.bought };
 }
 
 it('hireling slots unlock at a sensible pace, with crowns binding first', () => {
@@ -561,8 +924,9 @@ it('hireling slots unlock at a sensible pace, with crowns binding first', () => 
     expect(r.times['Hired #2']).toBeLessThan(60); // Iron-age Crafting (Bench, packs) costs a few hours here; review #38
   }
   expect(SLOTS.map((x) => x.fee).slice(0, 2)).toEqual([400, 1000]);
-  // Steel: the River Bridge (the Steel age's project) lands within about two and a half days of play.
-  for (const r of results) expect(r.times['Steel trial']).toBeLessThan(65);
+  // Steel: the River Bridge lands by about hour 90 (2026-12-06; was 65): the Steel quest now asks for Ironbristle, about 12 h of
+  // training, cooking and fighting for a player who hasn't fought before.
+  for (const r of results) expect(r.times['Steel trial']).toBeLessThan(90);
   // Titanium: bridge, trial and the third hireling all arrive within about eight days of play (the third hireling
   // before the trial since 2026-12-02).
   // (Trader runs are slower here by design: that hireling sells instead of mining.)
@@ -666,3 +1030,113 @@ it.skipIf(!(globalThis as { process?: { env: Record<string, string | undefined> 
   }
   console.log(['', ...out].join(String.fromCharCode(10)));
 }, 600_000);
+
+// Player types (2026-12-06, tests/players.ts): the same main line, but each type buys upgrades in its own random order
+// (quick buys against longer plans) and wanders off to other work now and then. Shows how much the order matters.
+it('player types reach the ages at a similar pace, whatever order they buy things in', () => {
+  const runs = PERSONAS.flatMap((p) => [11, 22].map((seed) => play(seed, false, 200, true, false, undefined, p)));
+  const keys = ['Bronze trial', 'Iron trial', 'Steel trial', 'Found the island', 'Titanium trial', 'Hired #3', 'Kitchen', 'Smithing 40', 'Attack 10', 'Attack 20', 'Combat level 25'];
+  const rows = keys.map((k) => `${k.padEnd(20)} ${runs.map((r) => String(r.times[k] ?? '—').padStart(10)).join('')}`);
+  const head = `${''.padEnd(20)} ${runs.map((r) => `${r.persona} ${r.seed}`.padStart(10)).join('')}`;
+  const buys = runs.map((r) => `${`${r.persona} ${r.seed}`.padEnd(13)} ${Object.entries(r.bought ?? {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+  const ends = runs.map((r) => `${`${r.persona} ${r.seed}`.padEnd(13)} combat level ${combatLevel(r.state)} (Attack ${level(r.state, 'attack')}, Defence ${level(r.state, 'defence')}, Strength ${strengthLevel(r.state)}) · Fishing ${level(r.state, 'fishing')} · Cooking ${level(r.state, 'cooking')} · Crafting ${level(r.state, 'crafting')} · storehouse ${JSON.stringify(r.state.storehouse)} · buildings ${JSON.stringify(r.state.buildingLevels ?? {})} · stores ${JSON.stringify(r.state.stores ?? {})} · works ${Object.keys(r.state.works ?? {}).length} · research ${r.state.research.length} · crowns ${Math.round(r.state.crowns)} · lost to full stores ${Math.round(r.state.lostToCap)} · crowns lost ${Math.round(r.state.stats.crownsLost ?? 0)}`);
+  console.log(['', 'Player types: hours of play at each milestone (food runs)', head, ...rows, '', 'What each bought (and side tasks):', ...buys, '', ...ends].join(String.fromCharCode(10)));
+  for (const r of runs) expect(r.times['Steel trial']).toBeDefined();
+}, 10 * 60 * 1000);
+
+// Every bonus (2026-12-06, BONUS=1): a player who buys every upgrade the shop offers as soon as they can (building
+// levels, fittings, tool +n, Workshop, research, storage, Inn, Treasury, roads), against the plain run that buys none.
+const BONUS = !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.BONUS;
+(BONUS ? it : it.skip)('every bonus: how much sooner the ages come', () => {
+  const maxer: Persona = { name: 'Maxer', impulse: 1, plan: 1, reserve: 0.3, wander: 0, tastes: {} };
+  // Food runs (the farm is needed for glimmerleaf). "Arcane" adds Magic, Herblore and Crafting bonuses (see arcane()).
+  // A player after Magic trains Crafting to 30 in the Steel age (CRAFT_EARLY), or the Sanctum only comes after the Titanium age.
+  const arc = (seed: number, p?: Persona): Result => { ARCANE = true; CRAFT_EARLY = true; ARCANE_STATS.brewS = 0; ARCANE_STATS.enchantS = 0; try { const r = play(seed, false, 200, true, false, undefined, p); return { ...r, persona: `${p ? 'Max+' : ''}Arcane`, arc: { ...ARCANE_STATS } } as Result; } finally { ARCANE = false; CRAFT_EARLY = false; } };
+  const runs = [11, 22, 33].flatMap((seed) => [play(seed, false, 200, true, false), play(seed, false, 200, true, false, undefined, maxer), arc(seed), arc(seed, maxer)]);
+  const keys = ['Iron trial', 'Steel trial', 'Found the island', 'Titanium trial', 'Bunkhouse', 'Hired #3', 'Still', 'Herblore 15', 'Crafting 30', 'Sanctum', 'Magic 10'];
+  const head = `${''.padEnd(18)} ${runs.map((r) => `${r.persona ?? 'plain'} ${r.seed}`.padStart(14)).join('')}`;
+  const rows = keys.map((k) => `${k.padEnd(18)} ${runs.map((r) => String(r.times[k] ?? '—').padStart(14)).join('')}`);
+  const buys = runs.filter((r) => r.persona).map((r) => {
+    const st = r.state;
+    const a = (r as Result & { arc?: typeof ARCANE_STATS }).arc;
+    return `${r.persona} ${r.seed}: ${Object.entries(r.bought ?? {}).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} ${n}`).join(', ')} · buildings ${JSON.stringify(st.buildingLevels ?? {})} · tools +${st.tools.pickaxe.plus}/+${st.tools.axe.plus} · research ${st.research.length} · area builds ${AREA_BUILD_IDS.filter((id) => st.projects.includes(id)).length}`
+      + (a ? ` · rings ${JSON.stringify(st.rings)} on ${st.ringOn} · Still ${!!st.buildings.still} Herblore ${level(st, 'herblore')} buffs ${JSON.stringify(st.buffs)} (brewing ${(a.brewS / 3600).toFixed(1)} h) · Sanctum ${!!st.buildings.sanctum} Magic ${level(st, 'magic')} pickaxe enchant +${(100 * enchantBonus(st, 'tool:pickaxe')).toFixed(1)}% (by hand ${(a.enchantS / 3600).toFixed(1)} h, altar ${Math.round(st.altarItems)} items)` : '');
+  });
+  console.log(['', 'Every bonus vs none (hours, food runs)', head, ...rows, '', ...buys].join(String.fromCharCode(10)));
+}, 10 * 60 * 1000);
+
+// A day in the life (2026-12-06): the same player types on a real schedule (see DayClock): 10 hours of check-ins every
+// 1 to 2 hours or when a store fills, 4 hours away, 2 more hours of check-ins, 8 hours asleep. Milestones are in real
+// days. Shows how much the offline limit and idle time between check-ins cost a normal player.
+function playDays(seed: number, persona: Persona, days: number): Result & { day: DayClock } {
+  const d: DayClock = { real: 0, presentUntil: 0, nextCheck: 0, lastSeen: 0, rnd: seeded(seed * 104729 + PERSONAS.indexOf(persona)), checkIns: 0, storeAlerts: 0, lostS: 0, idleS: 0, fullSeen: new Set() };
+  DAY = d;
+  DEADLINE = Date.now() + 60_000;
+  try { return { ...play(seed, false, days * 24, true, false, undefined, persona), day: d }; } finally { DAY = null; }
+}
+it('a day in the life: check-ins, time away and sleep', () => {
+  const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+  const DAYS = Number(env.DAYS ?? 10); // DAYS=21 for longer runs
+  const seeds = (env.SEEDS ?? '11,22').split(',').map(Number);
+  const runs = PERSONAS.flatMap((p) => seeds.map((seed) => playDays(seed, p, DAYS)));
+  const keys = ['Bronze trial', 'Iron trial', 'Steel trial', 'Found the island', 'Titanium trial', 'Hired #2', 'Hired #3', 'Kitchen', 'Attack 10'];
+  const day = (h: number | undefined) => (h === undefined ? '—' : `day ${(h / 24 + 1).toFixed(1)}`);
+  const head = `${''.padEnd(20)} ${runs.map((r) => `${r.persona} ${r.seed}`.padStart(13)).join('')}`;
+  const rows = keys.map((k) => `${k.padEnd(20)} ${runs.map((r) => day(r.times[k]).padStart(13)).join('')}`);
+  const realH = DAYS * 24;
+  const stats = runs.map((r) => `${`${r.persona} ${r.seed}`.padEnd(13)} ${(r.state.time / 3600).toFixed(0)} game hours in ${realH} real (${Math.round((100 * r.state.time) / 3600 / realH)}%) · ${(r.day.checkIns / DAYS).toFixed(1)} check-ins a day, ${r.day.storeAlerts} from a full store · lost past the offline limit ${(r.day.lostS / 3600 / DAYS).toFixed(1)} h a day · idle while away ${(r.day.idleS / 3600 / DAYS).toFixed(1)} h a day · Inn ${r.state.inn} (away limit ${(offlineLimit(r.state) / 3600).toFixed(1)} h) · lost to full stores ${Math.round(r.state.lostToCap)}`);
+  console.log(['', `A day in the life: real days to each milestone (${DAYS} days; 10 h of check-ins, 4 h away, 2 h of check-ins, 8 h asleep)`, head, ...rows, '', ...stats].join(String.fromCharCode(10)));
+  for (const r of runs) expect(r.times['Iron trial']).toBeDefined();
+}, 20 * 60 * 1000);
+
+// How long the island ferry really takes (2026-12-06, FERRY=1): from the island found, its goods from empty stores
+// (hirelings gathering alongside), and the board's crowns with a purse big enough to see the rate.
+(((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.FERRY) ? it : it.skip)('ferry: real hours', async () => {
+  const { serialize, deserialize } = await import('../src/core/state');
+  const out: string[] = [];
+  for (const seed of [11, 22, 33]) {
+    const full = play(seed, false, 200);
+    const tIsland = full.times['Found the island'];
+    const base = play(seed, false, tIsland).state;
+    const clone = () => deserialize(serialize(base))!;
+    const p = PROJECTS.find((x) => x.id === 'ferry')!;
+    // A) the goods, from nothing in stock (hirelings keep gathering alongside, as in play)
+    const s = clone();
+    for (const k of Object.keys(p.items)) s.bank[k as ItemId] = 0;
+    const t0 = s.time;
+    for (let i = 0; i < 80 && !Object.entries(p.items).every(([k, v]) => have(s, k as ItemId) >= (v as number)); i++) {
+      const short = (Object.entries(p.items) as [ItemId, number][]).find(([k, v]) => k !== 'titaniumBar' && have(s, k) < v);
+      if (short) { if (short[0] === 'gears' && have(s, 'titaniumBar') < 1) { gatherTo(s, 'titaniumOre', 1e9, 1800); craft(s, 'smelt-titanium', () => have(s, 'titaniumBar') >= 15, 1800); } makeRoom(s, short[0], short[1]); stockUp(s, short[0], short[1]); continue; }
+      gatherTo(s, 'titaniumOre', 1e9, 1800); craft(s, 'smelt-titanium', () => have(s, 'titaniumBar') >= 25, 1800);
+    }
+    const goodsH = (s.time - t0) / 3600;
+    const ok = Object.entries(p.items).map(([k, v]) => `${k} ${Math.floor(have(s, k as ItemId))}/${v}`).join(', ');
+    // B) 3,000 crowns from the board, doing useful gathering while waiting for postings
+    const c = clone();
+    c.crowns = 0;
+    c.stores = { ...(c.stores ?? {}), treasury: 20 }; // a purse big enough to see the earning rate
+    const e0 = c.stats.crownsEarned, t1 = c.time;
+    let boardS = 0;
+    const marks: string[] = [];
+    for (let i = 0; i < 2000 && c.stats.crownsEarned - e0 < 9000; i++) {
+      const b0 = c.time; const before = c.stats.crownsEarned - e0; workTheBoard(c); boardS += c.time - b0;
+      if (c.time === b0) { gatherTo(c, 'titaniumOre', 1e9, 600); if (c.time === b0) advance(c, 600); } // wait for postings
+      for (const m of [3000, 6000, 9000]) if (before < m && c.stats.crownsEarned - e0 >= m) marks.push(`${m}: ${((c.time - t1) / 3600).toFixed(1)} h (${(boardS / 3600).toFixed(1)} h making)`);
+    }
+    out.push(`seed ${seed}: island found at ${tIsland} h · goods ${goodsH.toFixed(1)} h (${ok}) · crowns from the board: ${marks.join(', ')} · ferry built in the full run at ${full.times['Titanium trial']} h`);
+  }
+  // C) the full run between finding the island and the ferry: time by job, and what the ferry waited on.
+  for (const seed of [11, 22, 33]) {
+    const full = play(seed, false, 200);
+    const from = full.times['Found the island'] * 3600, to = full.times['Titanium trial'] * 3600;
+    TRACE = { from, to, byJob: {}, why: {}, lastRound: 0, lastWhy: '' };
+    try { play(seed, false, full.times['Titanium trial'] + 1); } finally { /* read below */ }
+    const tr = TRACE; TRACE = null;
+    const hrs = (x: number) => (x / 3600).toFixed(1);
+    const jobs = Object.entries(tr.byJob).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `    ${k.padEnd(32)} ${hrs(v)} h`);
+    const why = Object.entries(tr.why).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => k.startsWith('  sim') || k.startsWith('round') ? `    ${String(v).padStart(5)}x  ${k}` : `    ${hrs(v).padStart(5)} h  ${k}`);
+    const inWin = Object.entries(full.times).filter(([, h]) => h * 3600 >= from && h * 3600 <= to).sort((a, b) => a[1] - b[1]).map(([k, h]) => `${k} ${h}`).join(' · ');
+    out.push('', `seed ${seed}: island at ${hrs(from)} h, ferry at ${hrs(to)} h (${hrs(to - from)} h). Milestones in between: ${inWin}`, '  Time by job:', ...jobs, '  What the ferry was waiting on (by time):', ...why);
+  }
+  console.log(['', 'Island ferry, measured', ...out].join(String.fromCharCode(10)));
+}, 10 * 60 * 1000);

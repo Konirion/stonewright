@@ -1,6 +1,6 @@
 // The Storehouse, the log, the tab bar and the phone bottom bar.
 import { ic, gi } from './icons';
-import { ITEMS, ItemId, SKILLS } from '../core/data';
+import { ITEMS, ItemId } from '../core/data';
 import { have, itemCap } from '../core/engine';
 import { deliverLock } from '../core/town';
 import { applicantShown } from '../core/hirelings';
@@ -29,17 +29,17 @@ export function renderMobileNav(): string {
       ['crew', gi('tabCrew'), 'Crew', applicantShown(state)] as [string, string, string, boolean],
     ] : []),
     ['store', gi('tabStore'), 'Storage', false],
-    ['more', gi('tabMore'), 'More', false],
+    ['more', gi('tabMore'), 'Journal', false], // 'Journal' everywhere (2026-12-06; was 'More' on phones)
   ];
-  // The latest two log lines sit just above the tabs; tap them for the full log (More).
+  // The latest two log lines sit just above the tabs; tap them for the full log (Journal).
   const recent = state.log.slice(0, 2).map((l) => `<span class="${l.hint ? 'hint-line' : ''}">${l.msg}${l.count ? ` ×${l.count}` : ''}</span>`).join('');
   return `<button class="mlog" data-act="mtab:more:log" aria-label="Latest log, open the full log">${recent}</button>
     <div class="mtabs">${items.map(([id, icon, label, d]) => `<button class="${active === id ? 'on' : ''}" data-act="mtab:${id}" aria-label="${label}"><span aria-hidden="true">${icon}</span>${label}${d ? dot(d) : ndot(hasNew((v) => (id === 'work' ? v.startsWith('work:') || v === 'explore' : id === 'more' ? v === 'journal' : viewIs(v, id === 'camp' ? 'build' : id))))}</button>`).join('')}</div>`;
 }
 
 export function renderActions(): string {
-  const skillName = ui.explorePage ? 'Explore' : SKILLS.find((x) => x.id === ui.skill)!.name;
-  const tabs: [string, string][] = [['work', skillName], ['build', 'Camp']];
+  // 'Work' on every screen size (2026-12-06; the desktop tab used to take the current skill's name).
+  const tabs: [string, string][] = [['work', 'Work'], ['build', 'Camp']];
   if (state.board.unlocked) {
     tabs.push(['town', `Town${state.board.list.some((c) => !deliverLock(state, c)) ? ' •' : ''}`]);
     tabs.push(['crew', `Crew${applicantShown(state) ? ' •' : ''}`]);
@@ -75,8 +75,10 @@ export function renderBank(): string {
     if ('chain' in r) {
       if (!r.chain.some(match)) return '';
       const [a, b] = r.chain;
-      if (!b) return line(r.label, '<span class="st-cell st-none">iron ore and coal</span>', cell(a)); // steel: no ore of its own
-      const show = (k: ItemId) => (known(k) ? cell(k) : '<span class="st-cell st-none">none yet</span>');
+      // One placeholder everywhere (2026-12-06): a dash for something you haven't had yet. Steel has no ore of its own.
+      const none = '<span class="st-cell st-none" aria-label="none yet">–</span>';
+      if (!b) return line(`${r.label} <small class="meta">iron ore + coal</small>`, none, cell(a));
+      const show = (k: ItemId) => (known(k) ? cell(k) : none);
       return line(r.label, show(a), show(b));
     }
     if ('line' in r) { // a metal's gear on one line: only the pieces you've had

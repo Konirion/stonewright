@@ -40,12 +40,13 @@ describe('Exploration', () => {
     expect(nextDiscovery(s, 3)).toBeNull(); // the crossing turns up in the Steel age
     expect(exploreLock(s, 4)).toMatch(/river bridge/); // the Saltreach is over the river
     s.trials = ['bronze', 'iron'];
-    s.tally.coal = 100; s.tally.steelBar = 10; // the Coal and Fire quest's other steps
+    s.tally.coal = 100; s.tally.steelBar = 25; s.bosses[2] = 1; // Coal and Fire: 25 bars and Ironbristle since 2026-12-06 // the Coal and Fire quest's other steps
     s.xp.smithing = xpForLevel(30);
     s.xp.mining = xpForLevel(30);
     expect(projectLock(s, 'bridge')).toMatch(/Not found yet/);
     expect(nextDiscovery(s, 3)?.id).toBe('crossing');
     s.discovered.push('crossing');
+    s.storehouse.ore = 13; // room for 600 stone in one go
     expect(projectLock(s, 'bridge')).toBeNull();
     expect(exploreLock(s, 4)).toMatch(/river bridge/);
     expect(nextDiscovery(s, 4)).toBeNull();

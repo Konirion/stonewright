@@ -40,7 +40,7 @@ export function renderBestiary(): string {
       : '<div class="meta">Something bigger lives here too.</div>';
     return `<div class="row beast"><div>
       <div class="name">${gi('combat')} ${e.name} <span class="meta">· ${areaName(e.area)} · ${fmt(kills)} beaten</span></div>
-      <div class="meta">Lv ${e.level} · ${fmt(e.hp)} HP · hits up to ${e.maxHit} · defence ${e.defence} · you hit ${pct(hitChance(state, e))}, it hits ${pct(theirHitChance(state, e))}</div>
+      <div class="meta">Level ${e.level} · ${fmt(e.hp)} HP · hits up to ${e.maxHit} · defence ${e.defence} · you hit ${pct(hitChance(state, e))}, it hits ${pct(theirHitChance(state, e))}</div>
       <div class="kit-line"><span class="meta">Drops</span><span class="kit-icons">${dropIcons}</span></div>
       ${boss}
     </div></div>`;

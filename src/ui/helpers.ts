@@ -1,7 +1,7 @@
 // Small pieces every panel uses: number formats, buttons, sections, costs and recipe rows.
 import { ic, gi } from './icons';
 import { BuildingId, CROPS, Cost, ITEMS, itemName, ItemId, NODES, PoolId, PROJECTS, projectRef, RECIPES, RecipeDef, SKILLS, SkillId } from '../core/data';
-import { brewOutputs, have, itemKnown, inputsOf, level, recipeLock, recipeShort, recipeTime, unfoundInput } from '../core/engine';
+import { brewOutputs, have, inputsOf, level, recipeLock, recipeShort, recipeTime, unfoundInput } from '../core/engine';
 import { DISCOVERIES, areaTo, knownAreas } from '../core/explore';
 import { currentQuest } from '../core/journal';
 import { xpPerAction } from '../core/formulas';
@@ -62,9 +62,17 @@ export const ordered = (c: Cost) => (Object.entries(c) as [ItemId, number][])
   .sort(([a], [b]) => Number(FUEL.has(a)) - Number(FUEL.has(b)) || (ITEM_TIER.get(b) ?? 0) - (ITEM_TIER.get(a) ?? 0) || (ITEM_ORDER.get(a) ?? 0) - (ITEM_ORDER.get(b) ?? 0));
 export function costHtml(c: Cost): string {
   return ordered(c)
-    // Something you haven't come across yet shows as ??? (2026-12-03).
-    .map(([k, v]) => `<span class="${have(state, k) + 1e-9 < v ? 'short' : ''}">${fmt(v, isBar(k) ? 2 : 0)} ${itemKnown(state, k) ? itemName(k, v) : '<span title="Not found yet">???</span>'}</span>`)
+    // Every item by name, lowercase as in a sentence (2026-12-06: unseen items used to show as ???, which hid what to make).
+    .map(([k, v]) => `<span class="${have(state, k) + 1e-9 < v ? 'short' : ''}">${fmt(v, isBar(k) ? 2 : 0)} ${itemName(k, v).toLowerCase()}</span>`)
     .join(', ');
+}
+/** A multiplier as a bonus, the way every bonus is shown (2026-12-06): 1.52 → "+52%", 0.8 → "−20%". */
+export const pctBonus = (x: number): string => `${x >= 1 ? '+' : '−'}${Math.round(Math.abs(x - 1) * 100)}%`;
+/** A price with crowns: always the crown icon and amount first, then the items (2026-12-06, one style everywhere). */
+export function priceHtml(crowns: number, items: Cost = {}): string {
+  const c = crowns ? `<span class="${state.crowns < crowns ? 'short' : ''}">${gi('crown')} ${fmt(crowns)}</span>` : '';
+  const its = costHtml(items);
+  return [c, its].filter(Boolean).join(', ');
 }
 /** A small on/off switch for a setting (coal fuel, magma crystals, troll fat, bonemeal); group them in <div class="opts">. */
 export const optToggle = (act: string, on: boolean, label: string, tip: string, note = '') =>
@@ -185,9 +193,9 @@ export function recipeRow(r: RecipeDef): string {
   const altLine = alt ? `<div class="meta">or ${iconAmounts(alt.inputs, alt.inputs)}${use === alt ? ' <span class="good">(using rough)</span>' : ''}</div>` : '';
   // One line of icons with numbers; the names, XP and any note are in the tooltip.
   const inOut = r.heats
-    ? `${iconAmounts(times(inputsOf(state, r), r.heats), need)} → ${iconAmounts(times(r.outputs, r.heats))} · ${r.heats} × ${recipeTime(state, r).toFixed(1)} s`
-    : `${iconAmounts(inputsOf(state, r), need)} → ${iconAmounts(brewOutputs(state, r))} · ${recipeTime(state, r).toFixed(1)} s`; // brews show their real doses
-  const tip = `${amounts(r.heats ? times(inputsOf(state, r), r.heats) : inputsOf(state, r))} → ${amounts(r.heats ? times(r.outputs, r.heats) : brewOutputs(state, r))}${r.heats ? ` in ${r.heats} heats` : ''} · Lv ${r.level} · ${xp.toFixed(1)} XP each${r.note ? ` · ${r.note}` : ''}`;
+    ? `${iconAmounts(times(inputsOf(state, r), r.heats), need)} → ${iconAmounts(times(r.outputs, r.heats))} · ${r.heats} × ${recipeTime(state, r).toFixed(1)} s · ${xp.toFixed(1)} XP`
+    : `${iconAmounts(inputsOf(state, r), need)} → ${iconAmounts(brewOutputs(state, r))} · ${recipeTime(state, r).toFixed(1)} s · ${xp.toFixed(1)} XP`; // brews show their real doses; XP on the row since 2026-12-06 (no hover on phones)
+  const tip = `${amounts(r.heats ? times(inputsOf(state, r), r.heats) : inputsOf(state, r))} → ${amounts(r.heats ? times(r.outputs, r.heats) : brewOutputs(state, r))}${r.heats ? ` in ${r.heats} heats` : ''} · Level ${r.level} · ${xp.toFixed(1)} XP each${r.note ? ` · ${r.note}` : ''}`;
   return `<div class="row slim${active ? ' active' : ''}${nc(`recipe:${r.id}`)}" title="${tip}"><div><div class="name">${ic(Object.keys(r.outputs)[0] as ItemId)} ${r.name}${nt(`recipe:${r.id}`)}</div>
     <div class="meta io">${inOut}</div>${altLine}
     ${short ? `<div class="meta short">${short[0].toUpperCase()}${short.slice(1)}</div>` : ''}

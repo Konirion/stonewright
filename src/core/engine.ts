@@ -14,10 +14,11 @@ import {
 } from './formulas';
 import { GameState, Job } from './state';
 import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel, walkLeg } from './combat';
-import { cellarsBonus, goodSoil, checkMastery, heirloomLevel, yardBase, legacyBonus, legacyStorage, legacyXp, masteryXpMult, oldSmithsMult } from './legacy';
+import { cartShedRoom, fittingBonus, storeBonus } from './works';
+import { cellarsBonus, cutCost, priceCut, goodSoil, checkMastery, heirloomLevel, yardBase, legacyBonus, legacyStorage, legacyXp, masteryXpMult, oldSmithsMult } from './legacy';
 import { areaTo, eatRation, expedition, exploreLock, exploreParts, exploreSeconds, exploredCount, finishStretch } from './explore';
 import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
-import { SECRET_EFFECT, hasSecret, secretSeen, areaBuilt, areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
+import { craftMult, SECRET_EFFECT, hasSecret, secretSeen, areaBuilt, areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
 import { CREW_REST_NUDGE_S, nudgesOn } from './nudges';
 import { CHALLENGE_REWARD, HARDCORE, LIGHT_PACK_CARRY, challengeDone, challengeOn } from './challenges';
 
@@ -66,12 +67,34 @@ export function pay(s: GameState, cost: Cost): void {
 
 export const itemCap = (s: GameState, item: ItemId): number | null => {
   const pool = ITEMS[item].pool;
-  return pool ? Math.floor((storageCap(s.storehouse[pool]) + yardBase(s)) * (1 + researchAmount(s, 'storage') + legacyStorage(s) + cellarsBonus(s) + (challengeDone(s, 'ironman') ? CHALLENGE_REWARD.ironmanStorage : 0))
+  // Storage in layers (2026-12-06): the Cart shed adds to the base, storage buildings add a % with the rest.
+  return pool ? Math.floor((storageCap(s.storehouse[pool]) + yardBase(s) + cartShedRoom(s)) * (1 + storeBonus(s, pool) + researchAmount(s, 'storage') + legacyStorage(s) + cellarsBonus(s) + (challengeDone(s, 'ironman') ? CHALLENGE_REWARD.ironmanStorage : 0))
     * (challengeOn(s, 'hardcore') ? HARDCORE.storage : 1)) : null; // Hardcore ironman: half; Ironman's reward: 10% more
 };
 
 export const packCapacity = (s: GameState): number => Math.min(challengeOn(s, 'light') ? LIGHT_PACK_CARRY : Infinity, // On Foot (a challenge run)
   Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0, hasOxcart(s, 'you') ? OXCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (Math.min(99, strengthLevel(s)) - 1) + STRAP_CARRY * s.straps + researchAmount(s, 'carry'))));
+
+/** Strength: +0.5% pack capacity per level (Attributes). */
+/** Roads (2026-12-06): each level cuts every trip leg by 1% of what's left, so 25 levels is −22%, 50 is −39%, 100 is −63%. */
+export const roadMult = (s: GameState): number => (1 - ROAD_STEP) ** s.roads;
+
+/**
+ * The purse (2026-12-06): crowns have a cap, like Kittens' gold. 3,000 to start, 25% more for each Treasury level.
+ * Crowns past it are lost (counted in stats.crownsLost); a commission can't be handed in while the purse is full.
+ * Crowns you already hold above it are kept.
+ */
+export const PURSE_BASE = 3000;
+export const PURSE_STEP = 1.25;
+export const purseCap = (s: GameState): number => Math.floor(PURSE_BASE * PURSE_STEP ** (s.stores?.treasury ?? 0));
+/** Add crowns up to the purse; returns how many went in. */
+export function addCrowns(s: GameState, n: number): number {
+  const room = Math.max(0, purseCap(s) - s.crowns);
+  const got = Math.min(n, room);
+  s.crowns += got;
+  if (n > got) s.stats.crownsLost = (s.stats.crownsLost ?? 0) + (n - got);
+  return got;
+}
 
 /** Strength: +0.5% pack capacity per level (Attributes). */
 export const STRENGTH_CARRY = 0.5 / 98; // +50% carry at level 99 exactly (changed 2026-11-30 from 0.5%, which gave +49%)
@@ -202,27 +225,39 @@ export const gatherYield = (s: GameState, n: NodeDef): number =>
  * the way adds together (this list), and Legacy multiplies on top. Haste, a potion, shortens every step, trips too.
  */
 export interface SpeedPart { label: string; value: number }
+/**
+ * Every speed term, with its label made only when asked (2026-12-06: speedFor runs on every step, and building the
+ * labels was a tenth of a sim's time). speedParts lists them for the UI; speedFor only adds them up.
+ */
+function speedTerms(s: GameState, skill: SkillId, area: number | undefined, building: BuildingId | undefined, add: (label: () => string, value: number) => void): void {
+  // The building the work happens at (2026-12-02; replaced the per-skill workbenches).
+  if (building && BUILDING_WORK[building]) {
+    const name = () => BUILDINGS.find((b) => b.id === levelKey(building))!.name;
+    add(() => `${name()} level ${buildingLevel(s, building)}`, workbenchSpeed(buildingLevel(s, building)) - 1);
+    add(() => `${name()} fittings`, fittingBonus(s, building)); // 2026-12-06
+  }
+  add(() => 'Research', researchAmount(s, 'speed', skill));
+  add(() => `${season(s)}`, seasonSpeed(s, skill));
+  const ghost = s.secrets.includes('ghostLight') && skill === 'smithing' ? 0.02 : 0; // the ghost light (a secret)
+  add(() => "Today's event", eventSpeed(s, skill) - ghost);
+  add(() => 'The ghost light (a secret)', ghost);
+  add(() => 'One Pair of Hands (a challenge)', challengeDone(s, 'lone') ? CHALLENGE_REWARD.loneSpeed : 0);
+  add(() => 'Hardcore Ironman (a challenge)', challengeDone(s, 'hardcore') ? CHALLENGE_REWARD.hardcoreSpeed : 0);
+  add(() => 'A Quiet Life (a challenge)', challengeDone(s, 'peaceful') && (skill === 'smithing' || skill === 'crafting') ? CHALLENGE_REWARD.craftSpeed : 0);
+  // An area build makes gathering in its own area faster (Town: Area builds). A node's rung is its area.
+  if (area !== undefined) add(() => 'Area build', areaBuilt(s, area) ? AREA_BUILD_SPEED : 0);
+}
 export function speedParts(s: GameState, skill: SkillId, area?: number, building?: BuildingId): SpeedPart[] {
   const out: SpeedPart[] = [];
-  const add = (label: string, value: number) => { if (Math.abs(value) > 1e-9) out.push({ label, value }); };
-  // The building the work happens at (2026-12-02; replaced the per-skill workbenches).
-  if (building && BUILDING_WORK[building]) add(`${BUILDINGS.find((b) => b.id === levelKey(building))!.name} level ${buildingLevel(s, building)}`, workbenchSpeed(buildingLevel(s, building)) - 1);
-  add('Research', researchAmount(s, 'speed', skill));
-  add(`${season(s)}`, seasonSpeed(s, skill));
-  const ghost = s.secrets.includes('ghostLight') && skill === 'smithing' ? 0.02 : 0; // the ghost light (a secret)
-  add("Today's event", eventSpeed(s, skill) - ghost);
-  add('The ghost light (a secret)', ghost);
-  add('One Pair of Hands (a challenge)', challengeDone(s, 'lone') ? CHALLENGE_REWARD.loneSpeed : 0);
-  add('Hardcore Ironman (a challenge)', challengeDone(s, 'hardcore') ? CHALLENGE_REWARD.hardcoreSpeed : 0);
-  add('A Quiet Life (a challenge)', challengeDone(s, 'peaceful') && (skill === 'smithing' || skill === 'crafting') ? CHALLENGE_REWARD.craftSpeed : 0);
-  // An area build makes gathering in its own area faster (Town: Area builds). A node's rung is its area.
-  if (area !== undefined) add('Area build', areaBuilt(s, area) ? AREA_BUILD_SPEED : 0);
+  speedTerms(s, skill, area, building, (label, value) => { if (Math.abs(value) > 1e-9) out.push({ label: label(), value }); });
   return out;
 }
 
 /** A skill's speed from the town and Legacy (gear is applied by the action itself). `area`: a gathering spot's area. */
 export function speedFor(s: GameState, skill: SkillId, area?: number, building?: BuildingId): number {
-  return (1 + speedParts(s, skill, area, building).reduce((a, p) => a + p.value, 0)) * (1 + legacyBonus(s));
+  let sum = 0;
+  speedTerms(s, skill, area, building, (_label, value) => { if (Math.abs(value) > 1e-9) sum += value; });
+  return (1 + sum) * (1 + legacyBonus(s));
 }
 
 /** A building's level (the Firepit shares the Kitchen's). */
@@ -281,8 +316,13 @@ export function recipeTime(s: GameState, r: RecipeDef): number {
  * a coal costs about the same work as a charcoal, so this is a convenience, not a bonus).
  */
 export function inputsOf(s: GameState, r: RecipeDef): Cost {
-  const fueled = !s.coalFuel || r.inputs.charcoal === undefined || r.id === 'charcoal' ? r.inputs
-    : (({ charcoal, ...rest }) => ({ ...rest, coal: (rest.coal ?? 0) + charcoal! }))(r.inputs);
+  // Craft efficiency (2026-12-06, journal.ts craftMult): the raw items a recipe turns into goods cost up to twice as
+  // much until the family's books are read. Fuel (charcoal, coal) and charcoal itself are left alone.
+  const m = r.id === 'charcoal' ? 1 : craftMult(s, r.station);
+  const base: Cost = m === 1 ? r.inputs : Object.fromEntries((Object.entries(r.inputs) as [ItemId, number][])
+    .map(([k, v]) => [k, ITEMS[k].pool && k !== 'coal' && k !== 'charcoal' ? v * m : v]));
+  const fueled = !s.coalFuel || base.charcoal === undefined || r.id === 'charcoal' ? base
+    : (({ charcoal, ...rest }) => ({ ...rest, coal: (rest.coal ?? 0) + charcoal! }))(base);
   // Better Bellows (research, 2026-12-02): smelting burns less fuel.
   const less = isSmelt(r) ? researchAmount(s, 'fuel') : 0;
   if (!less) return fueled;
@@ -311,22 +351,33 @@ export function itemKnown(s: GameState, item: ItemId): boolean {
  * (2026-12-03 for logs; 2026-12-04 coal, then every gathered input: a player tried to smelt steel before finding a
  * coal seam). The recipe stays hidden until you find it.
  */
-export function unfoundInput(s: GameState, r: RecipeDef): ItemId | null {
+export function unfoundInput(s: GameState, r: RecipeDef, depth = 0): ItemId | null {
   for (const k of Object.keys(r.inputs) as ItemId[]) {
+    if (have(s, k) > 0) continue;
     const from = NODES.filter((n) => n.item === k);
-    if (from.length && have(s, k) <= 0 && !from.some((n) => s.discovered.includes(n.id))) return k;
+    if (from.length) {
+      if (!from.some((n) => s.discovered.includes(n.id))) return k;
+      continue;
+    }
+    // A made input counts as unfound when every recipe for it is (2026-12-07: mithril springs and gear showed
+    // before the mithril vein was found, because only gathered inputs were checked).
+    if (depth >= 4) continue;
+    const makers = RECIPES.filter((x) => (x.outputs[k] ?? 0) > 0);
+    // Name the gathered item at the bottom (mithril ore, not the bar), so the hint points at the right place.
+    const under = makers.map((x) => unfoundInput(s, x, depth + 1));
+    if (makers.length && under.every((u) => u)) return under[0];
   }
   return null;
 }
 
 export function recipeLock(s: GameState, r: RecipeDef): string | null {
-  if (r.needsFound && !found(s, r.needsFound)) return 'Not discovered yet';
+  if (r.needsFound && !found(s, r.needsFound)) return 'Not found yet';
   // A recipe whose raw input comes from a spot you haven't found yet stays hidden (2026-12-03): no sawing teak
   // planks before you've found the teak forest, however high your Construction is.
   if (!s.buildings[r.station]) return `Needs the ${BUILDINGS.find((b) => b.id === r.station)!.name}`;
   if (level(s, r.skill) < r.level) return `Needs ${SKILL_NAME[r.skill]} ${r.level}`;
   if (r.trial && !s.trials.includes(r.trial)) return `Needs ${ageProjectName(r.trial)}`;
-  if (unfoundInput(s, r)) return 'Not discovered yet'; // last, so an age or level lock is named first
+  if (unfoundInput(s, r)) return 'Not found yet'; // last, so an age or level lock is named first
   return null;
 }
 
@@ -356,7 +407,7 @@ export interface WorkerRules { name: string | null; carry: number; player: boole
 /** Hirelings carry a hired satchel (Hirelings: hauling). */
 export const HIRELING_CARRY = 20;
 /** Workshop: each level is +0.5% (hireling speed, carry), or +0.5 points of rate for Mentors (doubled 2026-12-01). */
-export const WORKSHOP_STEP = 0.005; // +0.5% a level (doubled 2026-12-01)
+export const WORKSHOP_STEP = 0.01; // +1% a level, 20 levels (2026-12-06; was +0.5% over 40)
 export const hirelingCarry = (s: GameState): number => (challengeOn(s, 'light') ? LIGHT_PACK_CARRY : Math.floor(HIRELING_CARRY * (1 + WORKSHOP_STEP * s.workshop.harness)));
 const playerRules = (s: GameState): WorkerRules => ({ name: null, carry: packCapacity(s), player: true, tripMult: vehicleTripMult(s, 'you') });
 /** Who has an Ox cart (it's used instead of a Handcart). */
@@ -422,7 +473,7 @@ export function setAltar(s: GameState, target: EnchantTarget | null): void {
 
 export function altarLock(s: GameState): string | null {
   if (!s.buildings.sanctum) return 'Needs the Sanctum';
-  if (s.altarLevel >= ALTAR_MAX) return 'Maxed';
+  if (s.altarLevel >= ALTAR_MAX) return 'Top level';
   const need = 10 * (s.altarLevel + 1);
   if (level(s, 'magic') < need) return `Needs Magic ${need}`;
   return null;
@@ -513,7 +564,7 @@ function stepDurationFor(s: GameState, job: Job, player: boolean, tripMult = 1):
   let d = baseStepDuration(s, job);
   if (job.kind === 'fight') return fightStep(s, job);
   if (job.kind === 'explore' && (job.phase === 'out' || job.phase === 'back')) return walkLeg(s, job.area);
-  if (job.kind === 'gather' && job.phase !== 'gather') d *= tripMult * (job.short ? 0.5 : 1) * (1 - ROAD_STEP * s.roads) * areaTripMult(s, nodeById(job.node).rung);
+  if (job.kind === 'gather' && job.phase !== 'gather') d *= tripMult * (job.short ? 0.5 : 1) * roadMult(s) * areaTripMult(s, nodeById(job.node).rung);
   if (!player) return d;
   const trip = job.kind === 'gather' && job.phase !== 'gather' ? 1 - ringEffect(s, 'trip time') : 1;
   return (d * trip) / (1 + buffEffect(s, 'haste'));
@@ -1190,7 +1241,7 @@ export function setBedCrop(s: GameState, i: number, crop: ItemId): string | null
   const c = cropById(crop);
   if (!c) return 'Unknown crop';
   if (level(s, 'farming') < c.level) return `Needs Farming ${c.level}`;
-  if (!cropFound(s, crop)) return 'Not discovered yet';
+  if (!cropFound(s, crop)) return 'Not found yet';
   // A sown plot keeps growing what's in it; the pick is sown after the harvest.
   if (b.plantedAt === null) { b.crop = crop; delete b.next; } else if (crop === b.crop) delete b.next; else b.next = crop;
   return null;
@@ -1240,10 +1291,10 @@ export function craftFishTool(s: GameState, id: FishToolId): string | null {
 /** Tackle: the next level's metal, cost and lock (Tools). Line is cord up to Titanium, rope after. */
 export function tackleInfo(s: GameState): { metal: MetalDef | null; cost: Cost; lock: string | null } {
   const max = METALS.length * TACKLE_PER_METAL;
-  if (s.tackle >= max) return { metal: null, cost: {}, lock: 'Maxed' };
+  if (s.tackle >= max) return { metal: null, cost: {}, lock: 'Top level' };
   const m = METALS[Math.floor(s.tackle / TACKLE_PER_METAL)];
   const part = PARTS.find((p) => p.metal === m.id)!;
-  const cost: Cost = { [part.id]: toolUpgradeCost(m.rung, s.tackle, part.perBar), ...(m.rung <= 4 ? { cord: 6 } : { rope: 6 }) };
+  const cost: Cost = { [part.id]: Math.ceil(toolUpgradeCost(m.rung, s.tackle, part.perBar) * priceCut(s, s.tackle)), ...(m.rung <= 4 ? { cord: 6 } : { rope: 6 }) };
   const lock = !s.fishTools.length ? 'Needs a fishing tool' : !s.buildings.anvil ? 'Needs the Anvil'
     : level(s, 'smithing') < m.level ? `Needs Smithing ${m.level}` : null;
   return { metal: m, cost, lock };
@@ -1319,7 +1370,7 @@ export function cookLock(s: GameState, d: DishDef): string | null {
   if (d.station === 'firepit' ? !s.buildings.firepit && !s.buildings.kitchen : !s.buildings.kitchen) return d.station === 'firepit' ? 'Needs the Firepit' : 'Needs the Kitchen';
   if (level(s, 'cooking') < d.level) return `Needs Cooking ${d.level}`;
   // A fish you've never had from a spot you haven't found: hidden, like a recipe's (2026-12-04).
-  if (have(s, d.fish) <= 0 && !NODES.some((n) => n.item === d.fish && s.discovered.includes(n.id))) return 'Not discovered yet';
+  if (have(s, d.fish) <= 0 && !NODES.some((n) => n.item === d.fish && s.discovered.includes(n.id))) return 'Not found yet';
   return null;
 }
 
@@ -1430,8 +1481,13 @@ export function hirelingTitle(h: { workHours?: number; jobHours?: Record<string,
 }
 export const hirelingLevelHours = (n: number, g = HIRELING_GROWTH): number => 2 * g ** (n - 1);
 export function hirelingLevel(h: { workHours?: number }, g = HIRELING_GROWTH): number {
-  let lv = 1, left = h.workHours ?? 0;
-  while (lv < 99 && left >= hirelingLevelHours(lv, g)) { left -= hirelingLevelHours(lv, g); lv++; }
+  // Closed form (2026-12-06, for speed): the hours to reach level L are 2 × (g^(L−1) − 1) / (g − 1). Then a step
+  // either way, so it matches the old loop exactly at the edges.
+  const w = h.workHours ?? 0;
+  const reach = (L: number) => (2 * (g ** (L - 1) - 1)) / (g - 1);
+  let lv = Math.max(1, Math.min(99, 1 + Math.floor(Math.log(1 + (w * (g - 1)) / 2) / Math.log(g))));
+  while (lv > 1 && reach(lv) > w + 1e-9) lv--;
+  while (lv < 99 && reach(lv + 1) <= w + 1e-9) lv++;
   return lv;
 }
 /** Progress (0..1) through a hireling's current level. */
@@ -1512,7 +1568,7 @@ export function tick(s: GameState, dt: number): void {
       // The early nudge (nudges.ts): once, after 15 minutes in a row, until the blast furnace is built.
       if (was < CREW_REST_NUDGE_S && h.restS >= CREW_REST_NUDGE_S && nudgesOn(s) && h.job.kind === 'gather') {
         const first = h.name.split(' ')[0];
-        hint(s, `${first} has rested for 15 minutes: the Storehouse has no room for more ${ITEMS[nodeById(h.job.node).item].name.toLowerCase()}. Raise its limit on Camp's Storage tab, or give ${first} a job that makes something: made goods have no limit.`);
+        hint(s, `${first} has rested for 15 minutes: the Storehouse has no room for more ${ITEMS[nodeById(h.job.node).item].name.toLowerCase()}. Raise its limit on Camp's Storehouse tab, or give ${first} a job that makes something: made goods have no limit.`);
       }
       continue;
     }
@@ -1560,7 +1616,7 @@ export function buffLock(s: GameState, id: BuffId, tier: number): string | null 
   if (!s.buildings.still) return 'Needs the Still';
   if (!BUFF_TIERS[tier]) return 'No such tier';
   if (have(s, 'doses') <= 0) return 'No potion doses';
-  if (id === 'fury' && !found(s, 'goblinEar')) return 'Not discovered yet';
+  if (id === 'fury' && !found(s, 'goblinEar')) return 'Not found yet';
   const def = BUFFS.find((x) => x.id === id)!; // each buff opens at its own Herblore level (2026-12-02)
   if (level(s, 'herblore') < def.herblore) return `Needs Herblore ${def.herblore}`;
   if (level(s, 'herblore') < buffTierLevel(id, tier)) return `Needs Herblore ${buffTierLevel(id, tier)}`; // each buff's tiers open at their own levels
@@ -1603,7 +1659,7 @@ export function craftRing(s: GameState, id: RingId): string | null {
 export function ringUpgradeLock(s: GameState, id: RingId): string | null {
   const have_ = s.rings[id];
   if (!have_) return 'Not made yet';
-  if (have_.plus >= RING_MAX_PLUS) return 'Maxed';
+  if (have_.plus >= RING_MAX_PLUS) return 'Top level';
   return null;
 }
 
@@ -1612,7 +1668,7 @@ export function upgradeRing(s: GameState, id: RingId): string | null {
   if (lock) return lock;
   const r = RINGS.find((x) => x.id === id)!;
   const n = s.rings[id]!.plus;
-  const cost = ringPlusCost(r, n);
+  const cost = cutCost(s, ringPlusCost(r, n), n);
   if (!canAfford(s, cost)) return 'Not enough materials';
   pay(s, cost);
   s.rings[id]!.plus = n + 1;
@@ -1681,16 +1737,24 @@ export function buildCart(s: GameState): string | null {
 
 // ---------- Workshop ----------
 
+/** Repeat-upgrade costs for this save, with Family know-how taken off (legacy.ts cutCost). The UI shows these too. */
+export const workshopCost_ = (s: GameState, track: WorkshopTrack): Cost => cutCost(s, workshopCost(track, s.workshop[track]), s.workshop[track]);
+export const storehouseCost_ = (s: GameState, pool: PoolId): Cost => cutCost(s, storehouseCost(pool, s.storehouse[pool]), s.storehouse[pool]);
+export const buildingLevelCost_ = (s: GameState, id: BuildingId): Cost => { const n = buildingLevel(s, id); return cutCost(s, buildingLevelCost(id, n), n); };
+export const ringPlusCost_ = (s: GameState, r: (typeof RINGS)[number], n: number): Cost => cutCost(s, ringPlusCost(r, n), n);
+
 export function workshopLock(s: GameState, track: WorkshopTrack): string | null {
   if (!s.projects.includes('workshop')) return 'Needs the Workshop';
-  if (s.workshop[track] >= WORKSHOP_MAX) return 'Maxed';
+  if (s.workshop[track] >= WORKSHOP_MAX) return 'Top level';
   return null;
 }
 
 export function upgradeWorkshop(s: GameState, track: WorkshopTrack): string | null {
   const lock = workshopLock(s, track);
   if (lock) return lock;
-  const cost = workshopCost(track, s.workshop[track]);
+  const cost = workshopCost_(s, track);
+  const room = roomLock(s, cost); // its raw item has to fit (2026-12-06)
+  if (room) return room;
   if (!canAfford(s, cost)) return 'Not enough materials';
   pay(s, cost);
   s.workshop[track] += 1;
@@ -1703,7 +1767,7 @@ export function upgradeWorkshop(s: GameState, track: WorkshopTrack): string | nu
 
 export function strapLock(s: GameState): string | null {
   if (!s.buildings.bench) return 'Needs the Bench';
-  if (s.straps >= STRAPS_MAX) return 'Maxed';
+  if (s.straps >= STRAPS_MAX) return 'Top level';
   if (level(s, 'crafting') < strapLevel(s.straps)) return `Needs Crafting ${strapLevel(s.straps)}`;
   return null;
 }
@@ -1790,10 +1854,10 @@ export function carriedPlus(s: GameState, slot: ToolSlot, tier: number): number 
 export function toolUpgradeInfo(s: GameState, slot: ToolSlot): { cost: Cost; lock: string | null } {
   const t = s.tools[slot];
   if (t.tier === 0) return { cost: {}, lock: 'Worn tools cannot be upgraded' };
-  if (t.plus >= TOOL_MAX_PLUS) return { cost: {}, lock: 'Maxed' };
+  if (t.plus >= TOOL_MAX_PLUS) return { cost: {}, lock: 'Top level' };
   const m = METALS[t.tier - 1];
   const part = PARTS.find((p) => p.metal === m.id)!;
-  const parts = toolUpgradeCost(m.rung, t.plus, part.perBar);
+  const parts = Math.ceil(toolUpgradeCost(m.rung, t.plus, part.perBar) * priceCut(s, t.plus));
   const cost = { [part.id]: parts, [TOOL_WOOD[m.id]]: Math.max(1, Math.ceil(parts / 5)) }; // a plank for every five parts
   return { cost, lock: s.buildings.anvil ? null : 'Needs the Anvil' };
 }
@@ -1837,7 +1901,9 @@ export function craftPack(s: GameState, id: string): string | null {
 
 export function upgradeStorehouse(s: GameState, pool: PoolId): string | null {
   const n = s.storehouse[pool];
-  const cost = storehouseCost(pool, n);
+  const cost = storehouseCost_(s, pool);
+  const room = roomLock(s, cost); // the raw part has to fit (2026-12-06)
+  if (room) return fail(room);
   if (!canAfford(s, cost)) return fail('Not enough materials');
   pay(s, cost);
   s.storehouse[pool] = n + 1;
@@ -1851,8 +1917,20 @@ export function buildingLevelLock(s: GameState, id: BuildingId): string | null {
   if (!BUILDING_WORK[id]) return 'No levels';
   if (!s.buildings[id]) return 'Not built';
   const n = buildingLevel(s, id);
-  if (n >= BUILDING_MAX_LEVEL) return 'Maxed';
-  if (n >= level(s, 'construction')) return `Level ${n + 1} needs Construction ${n + 1}`;
+  if (n >= BUILDING_MAX_LEVEL) return 'Top level';
+  // No Construction gate on levels (2026-12-06): Construction is for putting a building up. The Storehouse is the wall.
+  return roomLock(s, buildingLevelCost_(s, id));
+}
+
+/**
+ * The Kittens storage wall (2026-12-06): a price that asks for more of a raw item than the Storehouse can hold can't
+ * be paid yet. Says how much it holds and how much is needed, or null.
+ */
+export function roomLock(s: GameState, cost: Cost): string | null {
+  for (const [k, v] of Object.entries(cost) as [ItemId, number][]) {
+    const cap = itemCap(s, k);
+    if (cap !== null && v > cap) return `Needs a bigger Storehouse: it holds ${cap.toLocaleString('en-GB')} ${itemName(k, cap).toLowerCase()}, this needs ${Math.ceil(v).toLocaleString('en-GB')}`;
+  }
   return null;
 }
 
@@ -1861,7 +1939,7 @@ export function upgradeBuildingLevel(s: GameState, id: BuildingId): string | nul
   const lock = buildingLevelLock(s, id);
   if (lock) return fail(lock);
   const n = buildingLevel(s, id);
-  const cost = buildingLevelCost(n);
+  const cost = buildingLevelCost_(s, id);
   if (!canAfford(s, cost)) return fail('Not enough materials');
   pay(s, cost);
   s.buildingLevels = { ...(s.buildingLevels ?? {}), [levelKey(id)]: n + 1 };

@@ -19,8 +19,8 @@ const fullStores = (s: GameState): ItemId[] => (Object.keys(ITEMS) as ItemId[]).
 export const TIPS: Tip[] = [
   { id: 'start', view: 'work:', text: 'Tap Gather on a spot to start. You do one job at a time, and it keeps going even when the game is closed, for up to 4 hours to start. The Next line under your job says what to aim for.' },
   { id: 'trip', view: 'work:', when: (s) => s.stats.trips >= 1, text: 'When your pack is full you walk home and put everything in the Storehouse, then walk back out. A bigger pack means fewer walks.' },
-  { id: 'full', view: 'work:', when: (s) => fullStores(s).length > 0, text: 'Part of the Storehouse is full. Raise its limit on Camp\'s Storage tab, or use some up. While it\'s full, gathering that thing stops at home.' },
-  { id: 'camp', view: 'build:', text: 'Camp is where you build. New buildings open new skills and recipes. Storage raises how much the Storehouse holds, and Tools is where you make and upgrade your tools.' },
+  { id: 'full', view: 'work:', when: (s) => fullStores(s).length > 0, text: 'Part of the Storehouse is full. Raise its limit on Camp\'s Storehouse tab, or use some up. While it\'s full, gathering that thing stops at home.' },
+  { id: 'camp', view: 'build:', text: 'Camp is where you build. New buildings open new skills and recipes. The Storehouse tab makes your stores bigger, and Tools is where you make and upgrade your tools.' },
   { id: 'explore', view: 'explore', text: 'Exploring turns up new spots and enemies, a little at a time. Areas further out take longer. It also trains Agility, which finds shortcuts on your walks.' },
   { id: 'smithing', view: 'work:smithing', text: 'Smelt ore into bars at the Furnace, then forge the bars at the Anvil. Charcoal and bricks are in the Kiln at the top.' },
   { id: 'cooking', view: 'work:cooking', text: 'Cooked fish heals you in a fight, and your crew eats what you cook. Some attempts burn.' },

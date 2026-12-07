@@ -75,8 +75,8 @@ Rungs 8 and 10 (levels 70 and 90) have no new metal; treat them as rows that reu
 |---|---|---|---|
 | Iron | The Smithy | 30 bronze bars, 40 rivets, 60 planks, 40 bricks, 100 stone | Smithing 8 |
 | Steel | The Blast Furnace | 400 crowns, 40 iron bars, 80 nails, 60 planks, 60 bricks | Smithing 18, Construction 10 |
-| Titanium | The River Bridge | 2,000 crowns, 40 steel bars, 60 hinges, 80 hardwood planks, 200 stone | Smithing 28, Construction 15, the crossing found |
-| Cobalt | The Island Ferry | 3,000 crowns, 40 titanium bars, 60 gears, 100 hardwood planks, 40 firebricks | Smithing 38, Construction 20, the island found, the Saltreach outpost |
+| Titanium | The River Bridge | 2,000 crowns, 40 steel bars, 60 hinges, 80 hardwood planks, 600 stone (in one go) | Smithing 28, Construction 15, the crossing found |
+| Cobalt | The Island Ferry | 3,000 crowns, 25 titanium bars, 60 gears, 100 hardwood planks, 40 firebricks, 150 titanium ore, 500 hardwood logs (in one go; bars were 40 with no ore until 2026-12-06) | Smithing 38, Construction 20, the island found, the Saltreach outpost |
 | Mithril | Stabilise the High Pass | 8,000 crowns, 40 cobalt bars, 60 bearings, 120 hardwood planks, 60 firebricks | Smithing 45, Construction 30, the Bluewater outpost |
 | Adamantine | The Ash Road | 15,000 crowns, 60 mithril bars, 90 mithril springs, 120 yew planks, 80 firebricks | Smithing 55, Construction 45, the Mistmere outpost |
 | (a step of the Adamantine age) | The Gorge Bridge, to Hollowcrown | 18,000 crowns, 30 adamantine bars, 60 adamantine plates, 160 yew planks, 100 firebricks | Smithing 65, Construction 55, the Ashen Steps outpost, the Mithril age |
@@ -323,15 +323,36 @@ The most a ring can reach is about 4.75× its base, so the Hauler's Ring tops ou
 
 ## Workshop (built)
 
-The Workshop (a town project since 2026-12-02, was a Camp building: 40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds the three hireling tracks, shown on the Crew tab, 40 levels each. **Reworked 2026-12-01:** each level now gives twice as much, and each track is paid in its own materials, on a curve that starts cheaper and climbs faster.
+The Workshop (a town project since 2026-12-02, was a Camp building: 40 hardwood planks, 20 hinges, 40 bricks, Construction 15) holds the three hireling tracks, shown on the Crew tab, 20 levels each. **Reworked 2026-12-01:** each track is paid in its own materials. **Reworked again 2026-12-06:** 20 levels of +1% at the house price ratio (1.15), not 40 of +0.5% at 1.2. The old top levels were thousands of hours away, and a +0.5% step wasn't worth a click: by 166 hours the most active player had bought 5 Tool Racks and nothing else. Old saves keep half their levels, rounded up.
 
-| Track | Each level | At level 40 | Paid in |
+| Track | Each level | At level 20 | Paid in |
 |---|---|---|---|
-| Tool Racks | +0.5% hireling speed | +20% | Half planks (softwood, hardwood from level 10), half parts (rivets, nails, hinges, gears; a new one every 4 levels) |
-| Harnesses | +0.5% hireling carry | +20% | Flax cord, then hemp rope from level 10 |
-| Mentors | +0.5 points of hireling rate | +20 points | Nine tenths bricks (firebricks from level 10), one tenth jewelry (silver, gold from level 10) |
+| Tool Racks | +1% hireling speed | +20% | Half planks (softwood, hardwood from level 10), half parts (rivets, nails, hinges, gears; a new one every 4 levels) |
+| Harnesses | +1% hireling carry | +20% | Flax cord, then hemp rope from level 10 |
+| Mentors | +1 point of hireling rate | +20 points | Nine tenths bricks (firebricks from level 10), one tenth jewelry (silver, gold from level 10) |
 
-Level n costs `120 × 1.2^n` item-equivalents (it was `400 × 1.15^n`, half planks and half parts, for every track). Within a track, older materials keep a share, weighted 0.75^(T−t). Level 1 costs 120, level 10 about 620, level 20 about 3,800, level 30 about 23,700, and level 40 about 147,000.
+Level n costs `120 × 1.15^n` item-equivalents (it was `120 × 1.2^n` over 40 levels, and before that `400 × 1.15^n`), plus a raw item growing at the same rate (2026-12-06): 20 × 1.15^n hardwood logs for Tool Racks, flax for Harnesses and clay for Mentors. That raw item has to fit in the Storehouse, so the tracks go to 40 levels again (+40%), walled by storage rather than a cap. Within a track, older materials keep a share, weighted 0.75^(T−t). Level 1 costs 120, level 10 about 420 and level 20 about 1,700. At base work speed a whole track is about 120 to 210 hours (it was 9,000 to 16,000).
+
+## Upgrade costs (added 2026-12-06)
+
+An upgrade you can buy again and again costs more each time. The house price ratio is **1.15** a level (`PRICE_RATIO` in data.ts), the rate most Kittens Game buildings use. Effects stay flat: each level gives the same as the last. A track should have either a reachable cap (RuneScape) or a cost curve that walls it off (Kittens), not both, so no cap sits far behind a curve nobody will climb.
+
+Review of 2026-12-06, in hours of base work (the game's own item values, a crown counted as 10 seconds):
+
+| Track | Each level | Growth | Whole track | Notes |
+|---|---|---|---|---|
+| Workshop (×3) | +1% | 1.15 | about 120 to 210 h | Changed, see Workshop |
+| Building levels | +1.5% at one building | 1.10 a grade, ×1.09 past level 13 | level 30 about 74 h, level 40 about 600 h | A soft wall on purpose. Sigils left the ladder (they were about 1,400 of the old 1,756 h) |
+| Storehouse | +9% space | about 1.12 | level 30 about 30 h | Sigils left the ladder (they made level 35 cost 6× level 34) |
+| Tools +n | about 2.8% power | 1.2 | +20 about 15 h, +40 about 450 to 850 h | Carried to the next tier's tool |
+| Rings +n | 15% of the ring's base | 1.25 | +20 about 24 to 42 h | |
+| Roads | −1% every trip | about 1.09 | about 138 h | The best value; opens late, a crown sink |
+| Inn | slots, away time | 1.3 (crowns) | level 20 about 470 h | |
+| Strongroom | storage kept through retirement | 1.4 | | Changed: costs grow as fast as its space, so every slot costs the same (it was 2× crowns, which put level 10 at 5 million) |
+
+Two things help with every track:
+- **A full store says so.** When a raw store is full and you can pay for its next Storehouse level, the Work screen says so, on every run (nudges.ts storehouseNudge). Players had lost thousands of items to full stores with cheap levels unbought.
+- **Family know-how** (a Legacy heirloom, 6, 15 and 30 points): each level of a repeat upgrade costs 0.5% less per heirloom level than it would have, compounding. At heirloom level 1 a track's 20th level costs about 10% less and its 40th about 18% less; at level 3, about 26% and 45% less. It covers Workshop, building, Storehouse, tool, Tackle, ring, Road, Inn and Strongroom levels. This is the Kittens reset hook: resets lower the price ratio.
 
 ## Areas and exploration (built 2026-11-28)
 
@@ -435,7 +456,7 @@ The fifth tier, unlocked by the Titanium trial at level 40, on Bluewater Isle (a
 - **Tuna:** the Tuna banks at Fishing 40 need a **Cobalt Drift Net** (2 cobalt bars and 20 rope). Rope is twisted from **hemp** (Farming 35) at the Bench, 5 hemp to 4 rope (Crafting 25). Tuna Croquettes, Tuna Flatbread and Tomato-Seared Tuna are Cooking 40.
 - **Rubies:** 1 in 400 actions at tier-5 mining nodes from Mining 47, guaranteed by the 800th. They're cut at Crafting 50 and set into the **Warrior's Ring** (Crafting 52: 3 gold bars and a cut ruby, +4% melee damage). Combat area 5 drops rubies instead of sapphires.
 - **Combat area 5:** the Reef lurker (level 45, 70 HP, hits up to 7). Its boss is The Pale Lurker. Its signature drop, the **lurker scale**, can be set into an enchant to make it 50% stronger. The Magic tab shows that switch once you've found a scale.
-- **Roads:** a levelled town build from the Titanium trial and Construction 25. Each level cuts every trip leg by 1% for you and your hirelings, up to 25 levels (−25%). Level n + 1 costs 300 × 1.1^n crowns, 5 + n bearings and 50 stone, about 29,500 crowns for all 25. This is the late crown sink.
+- **Roads:** a levelled town build from the Titanium trial and Construction 25. Each level cuts every trip leg by 1% of what's left for you and your hirelings (since 2026-12-06; it was a flat 1% a level up to 25): 25 levels is −22%, 50 is −39%, 100 is −63%. There's no cap: the crowns, ×1.1 a level, and the purse are the wall. Level n + 1 costs 300 × 1.1^n crowns, 5 + n bearings and 50 stone, about 29,500 crowns for all 25. This is the late crown sink.
 - **Bunkhouse extension:** a town project after the Bunkhouse and the Titanium trial. It costs 6,000 crowns, 30 teak planks, 30 bearings, 40 firebricks and 60 hardwood planks, at Construction 25, and opens hireling slot 4. Slot 4 used to need Journeyman (five skills at 50) and "Bunkhouse level 2", which never existed, so it could never open. It now needs the Cobalt trial, Leadership 50, the extension and the 12,000-crown fee. In the sim, Leadership 50 lands around hours 105–115 but teak (Woodcutting 45) only at hours 199–208, so slot 4 comes just after hour 200.
 - **The Ox cart (built 2026-11-29):** Construction 40, 6 bearings, 12 hinges and 20 teak planks. It carries 250 and makes trips 25% shorter, and is used instead of a Handcart. Like the Handcart it goes to you first, then your hirelings in order.
 
@@ -567,7 +588,7 @@ Trips are short in the valley (×1.3 an area) and jump when you leave it: the Sa
 - **Outpost buildings (added 2026-11-29):** each outpost has a building of its own, up to level 5, that pays toward its crew's wage, never more than 80% of it, so transit gets cheaper but is never free, and never pays for your hirelings. **The Harbour** (Saltreach): boats pay to tie up, 4 crowns a game day per level; from level 3, coastal traders post one more commission on the board. **The Dive Crew** (Bluewater Isle): 8 crowns a game day per level; divers bring up a sapphire about 1 day in 2 at level 1 (to about 1 a day at level 5), and from level 3 a ruby 1 day in 10 (1 in 5 at level 5). Level n costs 300 (Harbour) or 600 (Dive Crew) crowns × 1.5^(n − 1), plus hardwood planks and hinges or teak planks and bearings × n.
 - **Sim check (200 hours, with the new trips, expeditions and berry foraging):** the Titanium trial lands at hours 68 to 99, the Ferry at 94 to 138 and the Cobalt trial at 149 to 206, about where they were (150 to 208). The quicker valley pays for the longer trips outside it. The scripted player doesn't build Outposts yet.
 - Ox carts, wagons and caravans (4,000) are for hirelings and streaming income, where 94%+ efficiency is the goal.
-- Roads cut round-trip time by 1% per level, capped at −25% per area. Waystations are rare, expensive local stashes that shorten trips.
+- Roads cut round-trip time by 1% of what's left per level, with no cap (2026-12-06). Waystations are rare, expensive local stashes that shorten trips.
 - Offline, trips are simulated as whole fill-plus-trip cycles.
 
 ## Attributes: Strength, Agility and Leadership
@@ -642,18 +663,33 @@ In the game, these live on the **Camp** tab.
 
 **Tool handles (2026-12-02).** A new tool takes 4 planks for the handle besides its 4 bars, and each +level takes a plank for every five parts (at least one). The planks are from the era before the metal's, so there's always wood you can already make: softwood for Bronze, Iron and Steel, hardwood for Titanium and Cobalt, teak for Mithril and Adamantine, yew for Orichalcum.
 
-**Building level costs (2026-12-02).** Levels stop at 40, so a maxed building does its own work 60% faster. Each level costs one masonry item, one timber and one metal part. At set levels each swaps up a grade and its count drops back down; between swaps it grows 10% a level. Every grade fits in the 40 levels, so the materials follow the ages. Levels 1 to 13 (up to about +20%) stay quick; past level 13 every level costs another 9% on top, so the later metals' bands are real work: level 1 is 15 stone, 15 softwood planks and 5 rivets, level 13 is 48 stone, 18 hardwood planks and 6 hinges, level 25 is 73 cut stone, 34 yew planks and 19 bearings, and level 40 is 319 firebricks, 240 ironwood planks and 45 sigils. Counts below are the ladder's starting counts, before the 1.5x and the ramp:
+**Builds take raw items all at once (2026-12-06).** Every build is paid all at once (see Paying for builds), so a raw item (ore, logs, fish, crops) has to fit in the Storehouse. That makes the Storehouse a wall at the age gates, the Kittens way: the river bridge takes 600 stone (was 200), which needs an ore Storehouse of about 12 with the Ore yard's first 4 levels, and the island ferry takes 500 hardwood logs (new), about timber Storehouse 10 with the Log shed. A project whose raw items won't fit says "Needs a bigger Storehouse: it holds 408 stone, this needs 600". Ore crates take leather from Storehouse level 13 (was 8), so the bridge needs Storehouse levels, not fights. In the hireling sim (9 runs, with the Storehouse recipes of 2026-12-06) the Iron age ends at 32 to 33 hours (was 28), the Steel age at 49 to 52 (was 44 to 47) and the Titanium age at 97 to 113 (was 97 to 132).
 
-| Levels | Masonry | Timber | Metal part |
-|---|---|---|---|
-| 1–5 | stone (from 10) | softwood planks (from 10) | bronze rivets (from 3) |
-| 6–8 | stone | softwood planks | iron nails |
-| 9–13 | stone | hardwood planks (from 8) | iron nails, then steel hinges at 11 |
-| 14–16 | cut stone (from 6) | hardwood planks | steel hinges, then titanium gears at 16 |
-| 17–25 | cut stone | teak planks | titanium gears, then cobalt bearings at 21 |
-| 26 | cut stone | yew planks | mithril springs |
-| 27–32 | firebricks (from 6) | yew planks | mithril springs, then adamantine plates at 31 |
-| 33–40 | firebricks | ironwood planks | adamantine plates, then orichalcum sigils at 36 |
+**Building level costs (reworked 2026-12-06; plan: docs/PLAN_BUILDINGS.md).** Levels stop at 40, so a maxed building does its own work 60% faster. Each building has its own recipe, the same things at every level: one raw item from its own age (which the Storehouse limits) and one or two made goods of its age, every count growing ×1.15 a level (`LEVEL_RECIPES` in data.ts). There are no grade swaps or age bands any more. Construction gates putting a building up, not its levels: the Storehouse is the wall. A level asking for more of a raw item than the store holds says "Needs a bigger Storehouse: it holds 1,120 stone, this needs 1,300". Level 30 of a building needs about Storehouse 20, level 40 about 37.
+
+| Building | Each level (level 1, then ×1.15) |
+|---|---|
+| Furnace | 20 stone, 15 clay, 4 bronze bars |
+| Sawpit | 25 softwood logs, 4 bronze rivets |
+| Anvil | 20 stone, 5 bronze bars |
+| Mason's yard | 30 stone, 10 softwood planks |
+| Farm | 30 potatoes, 6 iron nails, 10 planks |
+| Dock | 25 softwood logs, 10 flax cord, 6 nails |
+| Bench | 20 hardwood logs, 2 iron bars |
+| Still | 25 flax, 3 iron pipes |
+| Kitchen and Firepit (one level) | 20 clay, 10 bricks, 2 steel hinges |
+| Sanctum | 20 titanium ore, 4 cut stone, 1 titanium gear |
+
+(Until 2026-12-06 every building shared one ladder of masonry, timber and a metal part that swapped grade at set levels; it left 1 level for the Titanium age and 2 for the Adamantine age.)
+
+**Fittings (2026-12-06).** Each building takes one fitting for each age after its own: a one-time build of that age's bars (6), its part (3 bars' worth) and its planks (12). Each makes the building's own work 3% faster, so a Bronze-age building can reach +21%. A fitting appears once its age is open. They're how each age's goods go into older buildings, the way Kittens' Iron Hoes make every Catnip Field stronger.
+
+**Storage buildings (2026-12-06).** Storage comes in layers on top of Storehouse levels, and the layers come in slowly from the Steel age, when the age projects start asking for raw items in one go. The Ore yard (Steel age), the Log shed and Smokehouse (Titanium age) and the Granary (Cobalt age) each add 3% to their own store a level, up to 10. The Warehouse adds 2% to every store a level, up to 10 (Cobalt age). The Cart shed (Titanium age) adds 50 to every store for each Handcart and 150 for each Ox cart. Levels open 4 at a time: 4 in the age a building opens, 4 more each age after. Each needs Construction to put up (Ore yard 12, Log shed and Smokehouse 18, Cart shed 20, Granary 25, Warehouse 30), not to level; levels cost ×1.15 more each and include a raw item, so the Storehouse limits them too. Cap: `(200 × 1.09^level + yard heirloom + Cart shed) × (1 + storage buildings + Shelving + Deep cellars + …)`.
+
+**Works (2026-12-06).** Automation for resources two ages behind you, on Camp's Works tab. When an age's project two after a resource's own is built (the river bridge for Bronze-age things, so in the Titanium age), two Works open for that age: a **crew** that gathers any spot you've found in its area (Kettle Hollow crew: stone, clay, copper and tin, softwood, shrimp), and a **works** that runs any smelting, forging, sawing or stone-cutting recipe of its age (Bronze works: bronze bars, rivets, softwood planks, charcoal). Rules:
+- Half a level-1 hireling's rate from Leadership alone (decided 2026-12-06: it's fully automatic, with no wage, food or slot): `0.5 × (20% + 0.1 × Leadership)`, soft-capped like a hireling's, at base speed with no tools or building levels. The crew's own upgrades (Mentors, Foreman's Notes, the diary bonus) don't apply. Each level past the first adds 5% of that (about 72% of a new hireling at level 10). There's no cap (2026-12-06: a Works only makes older things, so it may pass a hireling), but from level 11 each level costs twice as much again on top of the usual ×1.15. The Foreman's office adds 10%.
+- Built from the goods of the age you're in when it opens, worth about 2.5 hours of work (the Kettle Hollow crew: 7 titanium bars, 25 gears, 88 hardwood planks). Each level costs 40% of that, ×1.15 a level. Construction 12 + 8 × the Works's age to build; none to level.
+- From the Storehouse into the Storehouse. A crew stops when its store is full; a works waits for its inputs. Smelting in a works needs no charcoal or coal from you: it keeps its own fuel as part of the work (decided 2026-12-06: with fuel, keeping several Works going took a hireling or two mining coal, which defeats automation). Each has an on/off switch and a choice of what it makes. No XP (decided 2026-12-06).
 
 Old saves keep their workbench levels as building levels, up to 40.
 
@@ -664,7 +700,7 @@ Costs rise exponentially while bonuses are flat and additive, so each part slows
 | Camp part | Effect per level | Notes |
 |---|---|---|
 | Building level | +1.5% speed for the work done at that building, up to level 40 | One masonry item, one timber and one metal part (below). Its level can't exceed your Construction level. |
-| Storehouse | Raises the raw pool cap (gathering camps only) | Cap `200 × 1.09^n`. Cost (2026-12-02): a material ladder like building levels (stone to cut stone at 14 and firebricks at 26; softwood to hardwood at 11, teak 19, yew 27, ironwood 35; rivets from 5, then a metal about every 4 to 5 levels to sigils at 35). Ore stores lean on masonry, the others on timber. Each store also takes a little of something of its own, growing only 6% a level: leather for the ore crates (from level 8), cord then rope from level 22 for the lumber racks (from 4), charcoal for the fish barrels' pitch (from 3) and bricks for the crop bins (from 4); about 20 to 26 of it at level 40. Easy to level 10, then 5% more a level on top: level 10 is 48 stone, 8 hardwood planks and 3 nails; level 30 is 36 firebricks, 32 yew planks and 7 plates. |
+| Storehouse | Raises the raw pool cap (gathering camps only) | Cap `200 × 1.09^n`. Cost (reworked 2026-12-06, like building levels): each store has its own recipe at every level, ×1.15 a level: ore crates 20 stone and 8 softwood planks, lumber racks 25 softwood logs and 10 stone, fish barrels 20 shrimp and 10 planks, crop bins 20 potatoes and 10 planks. No grade swaps, so no level waits for a later age's goods; the raw part has to fit in the store (it stops fitting near level 43). Each store also takes a little of something of its own, growing only 6% a level: leather for the ore crates (from level 13; was 8 until 2026-12-06), cord then rope from level 22 for the lumber racks (from 4), charcoal for the fish barrels' pitch (from 3) and bricks for the crop bins (from 4). |
 | Specialty | +0.5% input saving or luck | Smithing, Cooking, Herblore and Crafting use it for saving inputs |
 
 Construction levels from sawing planks at the Sawpit (its repeatable action, 12 s × 1.2^(rung − 1); hardwood from Construction 15) and from one-off builds: each building gives 20 actions of XP, Storehouse, Workbench and Workshop levels 5 + n, Inn levels 5 + n at the Inn's tier, town projects 50 actions at the project's level, and vehicles 30. Each level gives −0.2% camp cost, and the Inn (+6 minutes offline per level) and Roads (−1% trip time per level, −25% cap) belong to it.
@@ -679,7 +715,7 @@ At n = 40 a tool is about ×2.4 its base power, so the exponential part only sho
 
 **Hirelings.** You start alone and can have up to 5 hirelings, each working one job at a reduced rate. See Hirelings, Leadership and achievements for how they unlock, what they cost and what they can do.
 
-**Workshop (global hireling upgrades).** Three tracks stack and apply to every hireling: Tool Racks (speed), Harnesses (carry) and Mentors (rate), +0.5% (or points) a level, 40 levels per track (+20% each). Costs and materials: see Workshop.
+**Workshop (global hireling upgrades).** Three tracks stack and apply to every hireling: Tool Racks (speed), Harnesses (carry) and Mentors (rate), +1% (or a point) a level, 20 levels per track (+20% each; was +0.5% over 40 until 2026-12-06). Costs and materials: see Workshop.
 
 ## Town: calendar, commissions and crowns
 
@@ -710,7 +746,22 @@ At n = 40 a tool is about ×2.4 its base power, so the exponential part only sho
   - **Why:** the stall sold goods at 60% of plain value, so tapping Deliver yourself always paid better and nobody used it. Now it covers the two gaps: orders that come and go while you're away, and gathering lost to full stores.
 - Simulated (`tests/hireling-sim.test.ts`, 200 hours, hireling 2 on Trader duty from Regular Supplier, no time away): selling from full stores earns 6,500 to 7,500 crowns over the run (about 50 an hour, the old stall made 8,100 to 8,600). The sim doesn't go away, so orders filled while away aren't in it; the first trader design, which filled orders all the time, swung income by +8% to +90%, which is why it only fills them while you're away, and only from categories you tick.
 
-**Paying in installments (added 2026-12-01).** Every town project (the smithy, the blast furnace, the river bridge and the rest) and every outpost has a **Put in** button, which turns into **Build** once everything is in (the row gets a gold trim when it can be built, and building it plays a short gold burst). Put in hands over the crowns and materials you have toward what's still needed, never more than the build asks for, and works before the build is unlocked, so you can build up toward the next age. What's put in is committed: it leaves the Storehouse, so commissions and other builds can't take it, and while a build is being paid into, new commissions don't ask for anything it still needs. The current age project is covered too, paid into or not (2026-12-04): commissions skip anything it still needs while filling an order would leave you short of it, and ask again once you hold its amount plus an order's worth. The cost line shows progress ("40/60 planks"). Retiring clears it, like everything else.
+**Converting older saves (2026-12-06).** The changes of 2026-12-06 move several walls, so each older save is converted once when it loads (state.ts `convertSave`, plus the Workshop and craft-efficiency steps in `deserialize`). The rule: nothing you had is taken away, nothing you'd earned gets weaker, and the new walls start from your next age, not the one you're in. One log line lists what changed for your save.
+
+| Change | What an older save gets | Why it's fair |
+|---|---|---|
+| Builds paid all at once | Anything put in toward a project or outpost comes back to the Storehouse and the purse | You keep every item and crown |
+| The purse (3,000 crowns) | The Treasury starts at the lowest level that holds your crowns half as much again, free | No crowns lost, and the board isn't locked by a full purse |
+| Roads cut 1% of what's left | Extra levels so trips are at least as short as before (25 becomes 29) | The effect never drops |
+| Workshop: 20 levels of +1% | Half your levels, rounded up | The same bonus or a little more |
+| Craft efficiency books | Every book your levels already reach | You keep crafting at the ratios you had |
+| River bridge: 600 stone in one go | If you're in the Steel age, 400 of it counts as paid: you still need only 200 | The wall arrives with your next age, not mid-quest |
+| Island ferry: 500 hardwood logs | If you're in the Titanium age, the logs count as paid | The same |
+| Building and Storehouse level recipes | Your levels stay; only the next level's price changes | Levels are never taken away |
+
+**The purse and the Treasury (2026-12-06).** Crowns have a cap, like Kittens' gold. The purse holds 3,000 crowns to start, and each Treasury level lets it hold 25% more (`3,000 × 1.25^level`). Crowns past it are lost (counted in the stats), and a commission can't be handed in while the purse is full; crowns you already held above it when this came in are kept. The Treasury opens in the Iron age (Construction 10 to build, none to level) on Town's Upgrades tab, and each level costs 40 stone, 5 iron bars and 20 softwood planks, ×1.15 a level. The age projects set the pace: the ferry's 3,000 fits a new purse, the high pass's 8,000 needs about level 5, the ash road's 15,000 level 8, and the Masterwork's 100,000 level 16. The header shows crowns and what the purse holds ("1,250 / 3,000"), red when it's full.
+
+**Paying for builds (2026-12-06).** Every town project and outpost is paid all at once with its Build button: crowns, made goods and raw items together, so you have to hold it all and raw items have to fit in the Storehouse. (From 2026-12-01 to 2026-12-06 you could Put in crowns and materials bit by bit; old saves got what they had put in back.) The board still leaves alone whatever the current age project needs while filling an order would leave you short of it, which was the other reason to put things in early.
 
 **Town projects.** The main crown sink between the Steel and Titanium ages: large, one-time builds paid in crowns and materials, each adding something permanent to the town. They never add a percentage bonus, except the area builds below (decided 2026-12-01).
 
@@ -759,7 +810,7 @@ Hirelings are the game's parallel income: you still do one job at a time, and ea
 |---|---|---|---|---|---|
 | 1 | First Deal (deliver a commission) | 2 | 400 crowns | Inn level 1 | Late Bronze age (about hour 8 to 12) |
 | 2 | Steel age (the Blast Furnace) | 12 | 1,000 crowns | Inn level 3 | Steel age (about hour 29 to 36) |
-| 3 | Titanium age (the river bridge; was the island ferry until 2026-12-02) | 30 | 3,000 crowns | Bunkhouse | Titanium age (about hour 71 to 113 in the sim; the ferry then lands about 12 hours later, 109 to 144, because the fee and wage come first) |
+| 3 | Titanium age (the river bridge; was the island ferry until 2026-12-02) | 30 | 2,000 crowns (3,000 until 2026-12-06: with the Bunkhouse and the ferry the age asked for 9,000 crowns against a 3,000 purse) | Bunkhouse | Titanium age (about hour 71 to 113 in the sim; the ferry then lands about 12 hours later, 109 to 144, because the fee and wage come first) |
 | 4 | Mithril age (Stabilise the high pass) | 50 | 12,000 crowns | Bunkhouse extension | just after hour 200 in the sim |
 | 5 | The Adamantine age (the Mithril quest) | 70 | 25,000 crowns | The Bunkhouse yew wing (12,000 crowns, 60 yew planks, 30 springs, 60 firebricks, 40 teak planks; Construction 45; added 2026-11-29, since a third Bunkhouse level never existed) | Adamantine |
 
@@ -784,7 +835,7 @@ Hirelings are the game's parallel income: you still do one job at a time, and ea
 **What hirelings do**
 
 - Any gathering or refining job you've unlocked: mining, woodcutting, fishing, harvesting, smelting, sawing, forging parts and gear, cooking, brewing. They can't enchant, build or deliver commissions; those stay yours.
-- **Rate:** `20% + 0.1 × Leadership + 0.25 × Mentors level` of your speed (at most 39.8%, with 40% as a safety cap). They use your tools at your current tier, and Workshop Tool Racks add speed.
+- **Rate:** `20% + 0.1 × Leadership + 1 × Mentors level` of your speed (Mentors: a point a level since 2026-12-06) (at most 39.8%, with 40% as a safety cap). They use your tools at your current tier, and Workshop Tool Racks add speed.
 - **Hauling:** gatherers carry 20 (a hired satchel) plus Workshop Harnesses, and walk the same trips as you, so roads and waystations help them too. Carts are what make several hirelings efficient late.
 - **No levels:** they never get the yield bonus from skill levels, and they train none of your skills. Their work trains Leadership instead.
 - **Offline:** they work while you're away, up to the same offline limit as you.
@@ -1062,7 +1113,7 @@ At about 15 signature drops an hour, an hour of fighting goblins keeps Fury runn
 
 **Discovering drops.** A drop's uses stay hidden until you find it the first time: Grind bonemeal and the bonemeal switch, Tan leather and the straps, the fortified brews, and the Fury buff. The first find logs an in-world hint ("Herbalists use these in brews.").
 
-**Bosses.** Each area has a named boss, the same beast made big: Old Gnawtooth (quarry rat), Ironbristle (hill boar), Greymaw (pit wolf) and Chief Skabble (goblin). On each trip out there's a 4% chance the boss is waiting when you arrive, so you meet one every 25 trips or so (about every 4 to 8 hours of fighting). A boss has 5x the HP, 1.5x the max hit and accuracy, and +10 defence. If you run out of food it gets away. Beating one gives 3 of the area's signature drop, 10x the area in crowns, and a sapphire from area 3, and the Combat screen remembers who you've beaten.
+**Bosses.** Each area has a named boss, the same beast made big: Old Gnawtooth (quarry rat), Ironbristle (hill boar), Greymaw (pit wolf) and Chief Skabble (goblin). On each trip out there's a 4% chance for every 10 places in your pack that the boss is waiting when you arrive (2026-12-06; was 4% a trip, which made bosses rarer as packs grew, since a trip ends when the pack is full of spoils). After 300 kills in an area without its boss (30 trips with Pockets), it's waiting on the next trip, and a boss you leave unbeaten is back within 100 kills. The Steel age quest asks you to beat Ironbristle (2026-12-06): a player who has never fought wins at about Attack 10 with 10 to 20 meals, so Cooking matters there too. A boss has 5x the HP, 1.5x the max hit and accuracy, and +10 defence. If you run out of food it gets away. Beating one gives 3 of the area's signature drop, 10x the area in crowns, and a sapphire from area 3, and the Combat screen remembers who you've beaten.
 
 **Early combat (2026-11-28).** Combat opens with your first weapon, so the Bronze gear you forge early has a use. Attack and Defence appear, and the quarry and the hills (areas 1 and 2) are open.
 - **Resting:** between trips you rest at home at 1 HP every 6 seconds until you're whole, so fighting without food is slow but possible. HP also heals at that rate on any other job, so switching jobs doesn't skip the rest. Food is what lets you stay out longer.
@@ -1095,7 +1146,7 @@ A Journal tab replaces the Achievements tab. Its tabs: the quest you're on, area
 |---|---|---|---|
 | First Forge | Explore Kettle Hollow for copper and tin; build a Furnace and an Anvil; forge a Bronze pickaxe; forge a Bronze weapon; build the smithy | 30 | Iron |
 | Down the Vein | Mine 40 iron ore; forge 30 nails; build the blast furnace | 80 | Steel |
-| Coal and Fire | Mine 100 coal; smelt 10 steel bars; build the river bridge | 200 | Titanium |
+| Coal and Fire | Mine 100 coal; smelt 25 steel bars; beat Ironbristle in the hills; build the river bridge (bars were 10 and there was no boss until 2026-12-06) | 200 | Titanium |
 | Out to Sea | Mine 100 titanium ore; forge a Titanium pickaxe; build the Saltreach outpost; build the island ferry | 500 | Cobalt |
 | Into the Deep | Forge 40 bearings; forge a Cobalt pickaxe; build the Bluewater outpost; stabilise the high pass | 1,200 | Mithril |
 | Over the Pass | Explore Mistmere for mithril; mine 300 mithril ore; forge a Mithril pickaxe; build the Mistmere outpost; build the ash road | 3,000 | Adamantine |
@@ -1133,6 +1184,16 @@ Since 2026-12-02 research gives no speed (buildings and tools do); the six speed
 | Foreman's Notes | Leadership 25 | Hirelings +2 points of rate |
 | Storehouse Shelving | Construction 25 | Raw items hold 5% more |
 | Deep-Mine Charts | Mining 35 | Gems 20% more often |
+
+**Craft efficiency (added 2026-12-06).** Early crafting wastes raw materials, the Kittens way, and research fixes it. Every recipe that turns raw items into goods (bars, bricks and fire clay at the Furnace; planks at the Sawpit; cut stone at the Mason's yard; cord and rope at the Bench) takes twice its raw input to start. Fuel (charcoal, coal) and charcoal itself are left out, and so is forging, since bars aren't raw. Three books in each family bring it to 1.5, 1.25 and then the old ratios (journal.ts craftMult; hirelings and Works use the same ratio):
+
+| Family | Book 1 | Book 2 | Book 3 |
+|---|---|---|---|
+| Smelting and firing | Furnace Notes: Smithing 15, 800 crowns, 20 iron bars, 150 clay | Assay Tables: Smithing 30, 3,000 crowns, 20 titanium bars, 20 gears, 400 iron ore | The Founder's Book: Smithing 45, 8,000 crowns, 20 cobalt bars, 20 bearings, 700 titanium ore |
+| Sawing and stone | Saw Sets: Construction 10, 600 crowns, 20 nails, 150 softwood logs | Kerf and Grain: Construction 25, 2,500 crowns, 30 hinges, 400 hardwood logs | Mill Plans: Construction 40, 7,000 crowns, 20 bearings, 500 teak logs |
+| Spinning | A Spinning Wheel: Crafting 10, 600 crowns, 10 iron bars, 100 flax | Rope Walk Notes: Crafting 25, 2,000 crowns, 20 hinges, 300 flax | The Chandler's Ledger: Crafting 40, 6,000 crowns, 20 gears, 300 hemp |
+
+Each is priced in its age's goods and a raw item that has to fit in the Storehouse, all at once. Saves from before 2026-12-06 get the books their levels already reach. On a By Hand and Habit run (no research) every family stays at 1.5. Starting at twice was chosen over 1.5 (2026-12-06: a later end to the Titanium age is fine). In the hireling sim (9 runs, buying each book once its gate is met) the ages end at about 9 to 11 h (Bronze, was 8.7), 28 to 30 h (Iron), 46 to 49 h (Steel) and 106 to 150 h (Titanium, was 97 to 132). With a start of 1.5 they ended at 7, 26, 45 and 112 to 146 h.
 
 **Trophy research (added 2026-11-29).** Each hunting ground's signature drop works into one small permanent upgrade, gated on having found the drop once. Like other research, it's one-time, and the book can be kept through retirement.
 
@@ -1238,6 +1299,7 @@ It applies after every other bonus. Held points also add 10 minutes of offline t
 - **Deep cellars** (5, 12, 25, 50): every store holds 10% more a level.
 - **A bigger yard** (4, 10, 20): every store's base size is 25, 50, then 100 bigger.
 - **Masons' marks** (8, 20, 40): Strongroom upgrades take 20% fewer materials a level.
+- **Family know-how** (6, 15, 30; added 2026-12-06): every repeat upgrade level costs 0.5% less per heirloom level, compounding. See Upgrade costs.
 - **The family map** (4, 12): start with the valley explored (Kettle Hollow, Greyback Hills, Valley Head) and the Agility XP that exploring would have given; level 2 adds the coast (the Saltreach and Bluewater Isle).
 - **An inheritance** (3, 8, 20): start with 500, 2,000, then 6,000 crowns.
 - **A name over the door** (10): your forge takes a family name ("Ashgrove's Forge"), shown in the header and the log.
@@ -1247,7 +1309,7 @@ It applies after every other bonus. Held points also add 10 minutes of offline t
 **Carrying stock forward: the Strongroom.** With the deed, you can build a Strongroom in each new run. Anything you put in it before you retire is waiting in the next run. This is meant to be real work:
 - **It stands through retirement:** you build it once and enlarge it over several runs. Only what's inside changes hands.
 - **Building it** costs Cobalt-age materials (bearings, teak planks, firebricks) and 5,000 crowns.
-- **It starts small: 50 items in all.** Each level holds 1.4× more (about 1,000 at level 10), and the upgrades are expensive: each one doubles the crowns (10,000 for the first) and costs 1.8× the bearings and teak planks.
+- **It starts small: 50 items in all.** Each level holds 1.4× more (about 1,000 at level 10), and the upgrades are expensive: 10,000 crowns for the first, and each one costs 1.4× the last in crowns, bearings, teak planks and firebricks (since 2026-12-06; it was 2× the crowns and 1.8× the parts), so every slot costs the same.
 - **Anything you store** is gone from the current run.
 - **What's allowed:** raw items, bars and parts only. No gear, tools or crowns, so you carry forward a head start, not a finished kit.
 

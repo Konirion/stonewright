@@ -12,7 +12,7 @@ const TOPICS: [string, string, string[]][] = [
   ['gathering', 'Gathering, trips and the Storehouse', [
     'Gathering fills your pack. When it\'s full you walk home and empty it into the Storehouse, then walk back out.',
     'Spots further out take longer to reach. A bigger pack, a cart, Strength and roads all mean fewer trips.',
-    'Raw things (ore, logs, fish, crops) have a limit in the Storehouse. Raise it on Camp\'s Storage tab. Things you make have no limit.',
+    'Raw things (ore, logs, fish, crops) have a limit in the Storehouse. Raise it on Camp\'s Storehouse tab. Things you make have no limit.',
     'Drop as you go skips the walk home: more XP, but you keep nothing.',
   ]],
   ['making', 'Making things', [

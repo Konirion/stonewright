@@ -18,8 +18,10 @@ const rich = (): GameState => {
   s.bank = { planks: 999, stone: 999, nails: 999, bricks: 999, hardPlanks: 999, hinges: 999, firebricks: 999, steelBar: 999 };
   // In the Steel age with Coal and Fire's other steps done, so the River Bridge (its age project) can be built.
   s.trials = ['bronze', 'iron'];
-  s.tally.coal = 100; s.tally.steelBar = 10;
+  s.tally.coal = 100; s.tally.steelBar = 25; s.bosses[2] = 1; // Coal and Fire: 25 bars and Ironbristle since 2026-12-06
   s.xp.smithing = 1e7;
+  s.storehouse.ore = 15; // room for the river bridge's 600 stone in one go (2026-12-06)
+  s.stores = { treasury: 20 }; // and a purse that holds 50,000 crowns and more
   return s;
 };
 

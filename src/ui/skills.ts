@@ -112,7 +112,7 @@ export function renderSkillSheet(): string {
   const trained = attr ? rateFor(sk) : currentTraining()?.skill === sk ? rateFor(sk) : null;
   const rate = trained;
   const now = attr ? (rate ? (sk === 'leadership' ? 'Your crew is training this now' : 'Your current job is training this') : 'Nothing is training this right now') : rate ? `Training now: ${jobTitle().title}` : 'Not training this right now';
-  const tiles = rate ? `<div class="sk-tiles"><div><small>Next level</small><b>${lv >= MAX_LEVEL ? 'Maxed' : hrs(((hi - xp) / rate) * 3600)}</b></div><div><small>XP an hour</small><b>${fmt(rate)}</b></div></div>` : '';
+  const tiles = rate ? `<div class="sk-tiles"><div><small>Next level</small><b>${lv >= MAX_LEVEL ? 'Top level' : hrs(((hi - xp) / rate) * 3600)}</b></div><div><small>XP an hour</small><b>${fmt(rate)}</b></div></div>` : '';
   const unlocks = unlockLevels(sk, lv).map((l) => {
     const away = rate ? ` · about ${hrs(((xpForLevel(l) - xp) / rate) * 3600)} at this rate` : '';
     return `<div class="sk-row">${gi('unknown')}<span><b>Something new at ${name} ${l}</b><small>${l - lv} level${l - lv === 1 ? '' : 's'} away${away}</small></span></div>`;

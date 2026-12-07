@@ -19,9 +19,10 @@ export function xpForLevel(level: number): number {
 const XP_TABLE: number[] = Array.from({ length: MAX_LEVEL + 1 }, (_, l) => (l < 1 ? 0 : xpForLevel(l)));
 
 export function levelFromXp(xp: number): number {
-  let lv = 1;
-  while (lv < MAX_LEVEL && xp >= XP_TABLE[lv + 1]) lv++;
-  return lv;
+  // A binary search over the table (2026-12-06, for speed; it walked up from level 1 every time).
+  let lo = 1, hi = MAX_LEVEL;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (xp >= XP_TABLE[mid]) lo = mid; else hi = mid - 1; }
+  return lo;
 }
 
 /** Progress (0..1) through the current level. */

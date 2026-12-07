@@ -27,7 +27,7 @@ describe('Tackle', () => {
     }
     expect(s.tackle).toBe(METALS.length * TACKLE_PER_METAL);
     expect(parts).toEqual(['rivets', 'rivets', 'nails', 'nails', 'hinges', 'hinges', 'gears', 'gears', 'bearings', 'bearings', 'springs', 'springs', 'plates', 'plates', 'sigils', 'sigils']);
-    expect(tackleInfo(s).lock).toBe('Maxed');
+    expect(tackleInfo(s).lock).toBe('Top level');
   });
 
   it('uses cord up to Titanium and rope after', () => {

@@ -1,13 +1,14 @@
 // The Camp tab: buildings, tools and packs, vehicles and the Workshop.
 import { gi } from './icons';
-import { FERTILE_MAX, FERTILE_STEP, fertileCost, HANDCART, NODES, RECIPES, WORKSHOP_TRACKS, workshopCost, BUILDINGS, BUILDING_WORK, buildingLevelCost, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, TOOL_NAMES, TOOL_TIERS, ToolSlot, storehouseCost, OXCART } from '../core/data';
-import { level, fertileLock, cartLock, buildingLevel, buildingLevelLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, oxcartLock, nextOxHolder, toolRung, carriedPlus } from '../core/engine';
+import { FERTILE_MAX, FERTILE_STEP, fertileCost, HANDCART, NODES, RECIPES, WORKSHOP_TRACKS, BUILDINGS, BUILDING_WORK, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, TOOL_NAMES, TOOL_TIERS, ToolSlot, OXCART, itemName } from '../core/data';
+import { itemCap, level, fertileLock, cartLock, buildingLevel, buildingLevelLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, oxcartLock, nextOxHolder, toolRung, carriedPlus } from '../core/engine';
 import { storageCap, tackleMult, toolPower, workbenchSpeed, TACKLE_PER_METAL } from '../core/formulas';
-import { AREAS, areaPlace } from '../core/explore';
-import { ageRow, btn, costHtml, fmt, learnLast, learnLastHtml, lockTeaser, moreToLearn, nextLockedOnly, section, tabGrid, teaser as learnTeaser } from './helpers';
+import { AREAS, areaName, areaPlace } from '../core/explore';
+import { ageRow, btn, costHtml, fmt, optToggle, pctBonus, learnLast, learnLastHtml, lockTeaser, moreToLearn, nextLockedOnly, section, tabGrid, teaser as learnTeaser } from './helpers';
 import { campBuildings, campCart, campPools, hasNew, heldAll, nc, nt } from './reveals';
 import { state, ui } from './store';
-import { WORKSHOP_STEP } from '../core/engine';
+import { WORKSHOP_STEP, buildingLevelCost_, storehouseCost_, workshopCost_ } from '../core/engine';
+import { CART_SHED, FITTING_STEP, STORE_BUILDINGS, WORKS_MAX, WORKS_STEP, cartShedRoom, fittingBonus, fittingCost, fittingMetals, fittingsBuilt, nextFitting, storeCost, storeLevel, storeLock, storeShown, worksCost, worksLock, worksOptions, worksPerHour, worksShown, worksStalled } from '../core/works';
 export function renderTools(): string {
   const slots: ToolSlot[] = ['pickaxe', 'axe'];
   const forge: [number, string][] = []; // [tier, row]: forged next, sorted by tier under the tools you have
@@ -16,10 +17,10 @@ export function renderTools(): string {
     const name = `${TOOL_TIERS[t.tier]} ${TOOL_NAMES[slot].toLowerCase()}${t.plus ? ` +${t.plus}` : ''}`;
     const up = toolUpgradeInfo(state, slot);
     const h = `<div class="row"><div><div class="name">${gi(slot === 'pickaxe' ? 'pickaxe' : 'axe')} ${name}</div>
-      <div class="meta">Power ×${toolPower(toolRung(t.tier), t.plus).toFixed(3)}${up.lock ? '' : `, next ×${toolPower(toolRung(t.tier), t.plus + 1).toFixed(3)}`}</div>
+      <div class="meta">Power ${pctBonus(toolPower(toolRung(t.tier), t.plus))}${up.lock ? '' : ` → ${pctBonus(toolPower(toolRung(t.tier), t.plus + 1))}`}</div>
       ${up.lock ? '' : `<div class="meta"><span class="cost">${costHtml(up.cost)}</span></div>`}
       ${up.lock && t.tier > 0 ? `<div class="lock">${up.lock}</div>` : ''}</div>
-      ${t.tier > 0 ? btn(`upg:${slot}`, `Upgrade to +${t.plus + 1}`, { disabled: !!up.lock || !canAfford(state, up.cost) }) : ''}</div>`;
+      ${t.tier > 0 ? btn(`upg:${slot}`, 'Upgrade', { disabled: !!up.lock || !canAfford(state, up.cost) }) : ''}</div>`;
     const next = t.tier + 1;
     const toolGate = next <= METALS.length && state.buildings.anvil ? moreToLearn([['smithing', METALS[next - 1].level]]) : null;
     if (toolGate) forge.push([next, toolGate]);
@@ -30,7 +31,7 @@ export function renderTools(): string {
       const cost = toolCraftCost(next);
       const carry = carriedPlus(state, slot, next); // starts as fast as the one it replaces
       forge.push([next, `<div class="row"><div><div class="name">Forge a ${TOOL_TIERS[next]} ${TOOL_NAMES[slot].toLowerCase()}${carry ? ` +${carry}` : ''}</div>
-        <div class="meta">Power ×${toolPower(toolRung(next), carry).toFixed(3)}${carry ? ` · as fast as your +${t.plus}` : ''}${slot === 'pickaxe' && toolRung(next) <= AREAS.length ? ` · full speed ${areaPlace(toolRung(next))}` : ''}</div>
+        <div class="meta">Power ${pctBonus(toolPower(toolRung(next), carry))}${carry ? ` · as fast as your +${t.plus}` : ''}${slot === 'pickaxe' && toolRung(next) <= AREAS.length ? ` · full speed ${areaPlace(toolRung(next))}` : ''}</div>
         <div class="meta"><span class="cost">${costHtml(cost)}</span></div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
         ${btn(`tool:${slot}:${next}`, 'Forge', { disabled: !!lock || !canAfford(state, cost), primary: !lock && canAfford(state, cost) })}</div>`]);
     }
@@ -56,11 +57,11 @@ export function renderTools(): string {
     const shown = Math.max(state.tackle, Math.max(1, metals) * TACKLE_PER_METAL);
     const dots = Array.from({ length: shown }, (_, i) => `<i class="${i < state.tackle ? 'on' : ''}${i % TACKLE_PER_METAL === 0 && i ? ' gap' : ''}"></i>`).join('');
     tackle = `<div class="row"><div><div class="name">${gi('rod')} Tackle${state.tackle ? ` +${state.tackle}` : ''}</div>
-      <div class="meta">Fishing speed ×${tackleMult(state.tackle).toFixed(2)}${tk.metal ? `, next ×${tackleMult(state.tackle + 1).toFixed(2)}` : ''} · ${belt.map((t) => t.name).join(', ')}</div>
+      <div class="meta">Fishing ${pctBonus(tackleMult(state.tackle))} faster${tk.metal ? ` → ${pctBonus(tackleMult(state.tackle + 1))}` : ''} · ${belt.map((t) => t.name).join(', ')}</div>
       <div class="tackle-dots" aria-hidden="true">${dots}</div>
       ${tk.metal && !tk.lock ? `<div class="meta"><span class="cost">${costHtml(tk.cost)}</span></div>` : ''}
-      ${tk.lock && tk.lock !== 'Maxed' ? `<div class="lock">${tk.metal ? `${tk.metal.name} tackle: ` : ''}${tk.lock}</div>` : ''}</div>
-      ${tk.metal ? btn('tackle', `Upgrade to +${state.tackle + 1}`, { disabled: !!tk.lock || !canAfford(state, tk.cost) }) : ''}</div>`;
+      ${tk.lock && tk.lock !== 'Top level' ? `<div class="lock">${tk.metal ? `${tk.metal.name} tackle: ` : ''}${tk.lock}</div>` : ''}</div>
+      ${tk.metal ? btn('tackle', 'Upgrade', { disabled: !!tk.lock || !canAfford(state, tk.cost) }) : ''}</div>`;
   }
   const fishTools = tackle + FISH_TOOLS.map((t) => {
     const lock = fishToolLock(state, t.id);
@@ -93,22 +94,36 @@ export function renderConstruction(): string {
   const levelled = BUILDINGS.filter((x) => state.buildings[x.id] && BUILDING_WORK[x.id] && !(x.id === 'firepit' && state.buildings.kitchen));
   const levelRow = (x: (typeof BUILDINGS)[number]): string => {
     const n = buildingLevel(state, x.id);
-    const cost = buildingLevelCost(n);
+    const cost = buildingLevelCost_(state, x.id);
     const lock = buildingLevelLock(state, x.id);
-    if (lock === 'Maxed') return `<div class="row slim"><div><div class="name">${x.name} <span class="meta">· level ${n}, the top</span></div>
+    if (lock === 'Top level') return `<div class="row slim"><div><div class="name">${x.name} <span class="meta">· level ${n} · top level</span></div>
       <div class="meta">${BUILDING_WORK[x.id]} ${pct(n)} faster</div></div></div>`;
     return `<div class="row slim"><div><div class="name">${x.name} <span class="meta">· level ${n}</span></div>
       <div class="meta">${n ? `${BUILDING_WORK[x.id]} ${pct(n)} faster → ${pct(n + 1)}` : `${BUILDING_WORK[x.id]} ${pct(1)} faster at level 1`}</div>
       <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${btn(`blvl:${x.id}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
   };
+  // Fittings (2026-12-06, docs/PLAN_BUILDINGS.md): one per age after the building's own, +3% each to its work.
+  const fitRow = (x: (typeof BUILDINGS)[number]): string => {
+    const m = nextFitting(state, x.id);
+    const have_ = fittingsBuilt(state, x.id), all = fittingMetals(x.id).length;
+    if (!m) return have_ ? `<div class="row slim"><div><div class="meta">${x.name} fittings: ${have_} of ${all}, ${BUILDING_WORK[x.id]!.toLowerCase()} ${Math.round(fittingBonus(state, x.id) * 100)}% faster</div></div></div>` : '';
+    const cost = fittingCost(m);
+    return `<div class="row slim"><div><div class="name">${m.name} fittings for the ${x.name} <span class="meta">· ${have_} of ${all}</span></div>
+      <div class="meta">${BUILDING_WORK[x.id]} ${Math.round(FITTING_STEP * 100)}% faster, for good</div><div class="cost">${costHtml(cost)}</div></div>
+      ${btn(`fit:${x.id}`, 'Build', { disabled: !canAfford(state, cost) })}</div>`;
+  };
   // The Farm's Fertilised beds (2026-12-03) sit under its level.
-  const buildingRows = levelled.map((x) => levelRow(x) + (x.id === 'plot' ? fertileRow() : '')).join('');
+  const buildingRows = levelled.map((x) => levelRow(x) + fitRow(x) + (x.id === 'plot' ? fertileRow() : '')).join('');
   const storehouse = campPools().map(([p, name]) => {
     const n = state.storehouse[p];
-    const cost = storehouseCost(p, n);
-    // One short row each (2026-12-01): name, level and what the next level holds, then the cost.
-    return `<div class="row slim${nc(`store:${p}`)}"><div><div class="name">${name} <span class="meta">· level ${n} · ${fmt(storageCap(n))} → ${fmt(storageCap(n + 1))} each</span>${nt(`store:${p}`)}</div>
+    const cost = storehouseCost_(state, p);
+    // One short row each (2026-12-01): name, level and what the next level holds, then the cost. What it holds is the
+    // real cap, with storage buildings and bonuses in (2026-12-06), worked out for the next level too.
+    const item = (Object.keys(ITEMS) as ItemId[]).find((k) => ITEMS[k].pool === p)!;
+    const now = itemCap(state, item) ?? storageCap(n);
+    state.storehouse[p] = n + 1; const next = itemCap(state, item) ?? storageCap(n + 1); state.storehouse[p] = n;
+    return `<div class="row slim${nc(`store:${p}`)}"><div><div class="name">${name} <span class="meta">· level ${n} · ${fmt(now)} → ${fmt(next)} each</span>${nt(`store:${p}`)}</div>
       <div class="cost">${costHtml(cost)}</div></div>
       ${btn(`store:${p}`, 'Upgrade', { disabled: !canAfford(state, cost) })}</div>`;
   }).join('');
@@ -130,7 +145,8 @@ export function renderConstruction(): string {
     .map((x) => `<div class="built-item" title="${x.desc}"><span class="good" aria-hidden="true">✓</span>${x.name}</div>`).join('')}</div>` : ''}` : '';
   const pages: [string, string, string][] = [
     ['build', 'Buildings', `${b ? `<div class="section-label">To build</div>${b}` : teaser || '<p class="hint">Nothing new to build yet.</p>'}${builtList}`],
-    ['storage', 'Storage', storehouse ? `<div class="section-label">Storehouse capacity</div>${storehouse}` : ''],
+    ['storage', 'Storehouse', storehouse ? `<div class="section-label">Storehouse capacity</div>${storehouse}${renderStoreBuildings()}` : ''],
+    ['works', 'Works', renderWorks()],
     ['tools', 'Tools', `${renderTools()}${vehicles}`],
   ];
   const shown = pages.filter(([, , html]) => html.trim());
@@ -176,14 +192,14 @@ function oxcartRow(): string {
 function fertileRow(): string {
   const n = state.fertile ?? 0;
   const pctG = (k: number) => `${Math.round(FERTILE_STEP * k * 100)}%`;
-  if (n >= FERTILE_MAX) return `<div class="row slim"><div><div class="name">Fertilised beds <span class="meta">· level ${n}, the top</span></div>
+  if (n >= FERTILE_MAX) return `<div class="row slim"><div><div class="name">Fertilised beds <span class="meta">· level ${n} · top level</span></div>
     <div class="meta">Crops grow ${pctG(n)} faster</div></div></div>`;
   const cost = fertileCost(n);
   const lock = fertileLock(state);
   return `<div class="row slim"><div><div class="name">Fertilised beds <span class="meta">· level ${n}</span></div>
     <div class="meta">${n ? `Crops grow ${pctG(n)} faster → ${pctG(n + 1)}` : `Crops grow ${pctG(1)} faster at level 1`}</div>
     <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
-    ${btn('fertile', 'Dig in', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
+    ${btn('fertile', 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
 }
 
 export function renderWorkshop(): string {
@@ -191,12 +207,61 @@ export function renderWorkshop(): string {
   const rows = WORKSHOP_TRACKS.map((t) => {
     const n = state.workshop[t.id];
     const lock = workshopLock(state, t.id);
-    const cost = workshopCost(t.id, n);
+    const cost = workshopCost_(state, t.id);
     const step = WORKSHOP_STEP * 100;
     const now = t.id === 'mentors' ? `+${(n * step).toFixed(1)} points` : `+${(n * step).toFixed(1)}%`;
     return `<div class="row"><div><div class="name">${t.name} · level ${n}</div>
-      <div class="meta">${t.effect}: ${now}, +${step} per level</div>${lock === 'Maxed' ? '' : `<div class="cost">${costHtml(cost)}</div>`}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+      <div class="meta">${t.effect}: ${now}, +${step} per level</div>${lock === 'Top level' ? '' : `<div class="cost">${costHtml(cost)}</div>`}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${btn(`workshop:${t.id}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
   }).join('');
   return `<div class="section-label">Workshop</div>${rows}`;
+}
+
+// ---------- Storage buildings and Works (2026-12-06, docs/PLAN_BUILDINGS.md) ----------
+
+/** Storage buildings: a % on top of Storehouse levels for one store (or all), and the Cart shed. */
+function renderStoreBuildings(): string {
+  const rows = [...STORE_BUILDINGS, CART_SHED].filter((b) => storeShown(state, b.trial)).map((b) => {
+    const n = storeLevel(state, b.id);
+    const max = 'max' in b ? b.max : 1;
+    const lock = storeLock(state, b.id);
+    const what = 'step' in b
+      ? `${b.pool === 'all' ? 'Every store' : `The ${POOL_WORD[b.pool]} store`} holds ${Math.round(b.step * n * 100)}% more${n < max ? ` → ${Math.round(b.step * (n + 1) * 100)}%` : ''}`
+      : n ? `Every store holds ${fmt(cartShedRoom(state))} more (50 a Handcart, 150 an Ox cart)` : b.desc;
+    const name = `${gi('storage')} ${b.name}${nt(`storeb:${b.id}`)}${n && max > 1 ? ` <span class="meta">· level ${n}${n >= max ? ' · top level' : ''}</span>` : ''}`;
+    if (lock === 'Top level') return `<div class="row slim"><div><div class="name">${name}</div><div class="meta">${what}</div></div><span class="good">${max > 1 ? 'Top level' : 'Built'}</span></div>`;
+    const cost = storeCost(state, b.id);
+    return `<div class="row slim"><div><div class="name">${name}</div><div class="meta">${what}</div><div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+      ${btn(`storeb:${b.id}`, n ? 'Upgrade' : 'Build', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
+  }).join('');
+  return rows ? `<div class="section-label">Storage buildings</div>${rows}` : '';
+}
+const POOL_WORD: Record<string, string> = { ore: 'ore', timber: 'timber', fish: 'fish', farm: 'crop' };
+
+/** Works: one gathering crew and one conversion works per old age, each running on its own. */
+function renderWorks(): string {
+  const shown = worksShown(state);
+  if (!shown.length) return '';
+  const rows = shown.map((w) => {
+    const b = state.works?.[w.id];
+    const lock = worksLock(state, w.id);
+    const cost = worksCost(state, w.id);
+    if (!b) {
+      return `<div class="row${nc(`works:${w.id}`)}"><div><div class="name">${gi('camp')} ${w.name}${nt(`works:${w.id}`)}</div>
+        <div class="meta">${w.kind === 'gather' ? `Gathers in ${areaName(w.rung)} by itself` : `Smelts, forges and saws ${METALS[w.rung - 1].name.toLowerCase()}-age goods by itself, with its own fuel`}, about half as fast as a new hireling. No wage, no food.</div>
+        <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+        ${btn(`works:${w.id}`, 'Build', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
+    }
+    const out = worksPerHour(state, w.id);
+    const why = worksStalled(state, w.id);
+    const opts = worksOptions(state, w).map((o) => `<button class="seg${o.id === b.pick ? ' on' : ''}" data-act="${o.id === b.pick ? 'noop' : `workspick:${w.id}:${o.id}`}">${o.label}</button>`).join('');
+    const status = why ? `<span class="warn">${why}</span>` : out ? `About ${fmt(out.n, out.n < 10 ? 1 : 0)} ${itemName(out.item, Math.round(out.n)).toLowerCase()} an hour` : '';
+    return `<div class="row"><div><div class="name">${gi('camp')} ${w.name} <span class="meta">· level ${b.level}${b.level >= WORKS_MAX ? ' · top level' : ''}</span></div>
+      <div class="meta">${status}</div>
+      <div class="works-picks">${opts}</div>
+      ${opts && optToggle(`workson:${w.id}`, b.on, 'Running', 'Switch it off when you need the raw items yourself.')}
+      ${b.level < WORKS_MAX ? `<div class="meta">Next level: ${Math.round(WORKS_STEP * 100)}% more of its base rate</div><div class="cost">${costHtml(cost)}</div>` : ''}${lock && lock !== 'Top level' ? `<div class="lock">${lock}</div>` : ''}</div>
+      ${b.level < WORKS_MAX ? btn(`works:${w.id}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) }) : '<span class="good">Top level</span>'}</div>`;
+  }).join('');
+  return `<p class="hint">Works make the things of ages two behind you, on their own, from the Storehouse into the Storehouse.</p>${rows}`;
 }

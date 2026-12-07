@@ -120,7 +120,7 @@ describe('Outpost levels', () => {
     expect(tripFor(s, 4)).toBeCloseTo(walk0 * 0.9, 9);
     expect(upkeepFor(s, o)).toBe(Math.round(15 * 1.5));
     for (let i = 1; i < OUTPOST_MAX; i++) expect(upgradeOutpost(s, 4)).toBeNull();
-    expect(upgradeOutpost(s, 4)).toBe('As big as it gets');
+    expect(upgradeOutpost(s, 4)).toBe('Top level');
     expect(haulRate(s, o)).toBe(300 * 3.5);
   });
 });

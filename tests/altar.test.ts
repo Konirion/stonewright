@@ -52,7 +52,7 @@ it('attuning the altar needs Magic 10 per level and lifts overflow from 50% to 7
   s.bank.cutSapphire = 100;
   s.bank.titaniumBar = 1000;
   for (let i = 0; i < 5; i++) expect(upgradeAltar(s)).toBeNull();
-  expect(upgradeAltar(s)).toBe('Maxed');
+  expect(upgradeAltar(s)).toBe('Top level');
   expect(s.bank.cutSapphire).toBe(100 - 15);
   expect(s.bank.titaniumBar).toBe(1000 - 150);
   setJob(s, { kind: 'gather', node: 'stone', phase: 'out', t: 0 });

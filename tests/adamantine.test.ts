@@ -70,7 +70,7 @@ describe('Adamantine', () => {
     expect(r.inputs.coal! * slices).toBe(256);
     expect((actionTime(r.base, r.rung) * slices) / 60).toBeCloseTo(38.2, 1);
     const t = upTheAshRoad();
-    expect(recipeLock(t, r)).toBe('Not discovered yet'); // no ore found yet: hidden (2026-12-04)
+    expect(recipeLock(t, r)).toBe('Not found yet'); // no ore found yet: hidden (2026-12-04)
     t.discovered.push('adamantineOre');
     expect(recipeLock(t, r)).toBeNull();
   });

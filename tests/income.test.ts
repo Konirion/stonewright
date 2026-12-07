@@ -27,6 +27,7 @@ describe('Trader duty', () => {
     s.board.unlocked = true;
     s.made = ['planks'];
     s.crowns = 1000; // wages
+    s.stores = { treasury: 20 }; // a purse big enough not to matter here (2026-12-06)
     s.hirelings.push({ id: 1, name: 'Ada Fenwick', story: '', job: null, pack: {}, unpaid: false });
     return s;
   }

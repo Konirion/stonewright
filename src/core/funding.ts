@@ -1,5 +1,5 @@
-// Paying in installments (2026-12-01): put crowns and materials toward a town project or an outpost as you get them,
-// instead of saving everything up at once. What's put in is committed: it leaves the Storehouse, so commissions and
+// Paying in installments (2026-12-01 to 2026-12-06): crowns and materials put toward a town project or an outpost.
+// Since 2026-12-06 every build is paid all at once; this keeps the old saves' records readable and refunds them. What's put in is committed: it leaves the Storehouse, so commissions and
 // other builds can't use it. Building pays only what's left. No DOM.
 import { PROJECTS, type Cost, type ItemId } from './data';
 import { OUTPOSTS } from './outposts';
@@ -25,30 +25,20 @@ export function stillNeeded(s: GameState, key: string, crowns: number, items: Co
   return { crowns: Math.max(0, crowns - f.crowns), items: left };
 }
 
-/** How much of each thing you could put in right now (what you have, up to what's still needed). */
-export function canPutIn(s: GameState, key: string, crowns: number, items: Cost): { crowns: number; items: Cost } {
-  const need = stillNeeded(s, key, crowns, items);
-  const put: Cost = {};
-  for (const [k, v] of Object.entries(need.items) as [ItemId, number][]) {
-    const n = Math.min(v, have(s, k));
-    if (n > 1e-9) put[k] = n;
+/**
+ * Paying bit by bit is gone (2026-12-06): every build is paid all at once, so the Storehouse limits big builds the
+ * Kittens way. The board already leaves alone what the current age project needs (town.ts refreshBoard), which was
+ * the other reason to put things in early. Old saves get what they'd put in back (refundFunding).
+ */
+export function refundFunding(s: GameState): boolean {
+  const all = Object.values(s.funding ?? {});
+  if (!all.length) return false;
+  for (const f of all) {
+    s.crowns += f.crowns;
+    for (const [k, v] of Object.entries(f.items) as [ItemId, number][]) s.bank[k] = have(s, k) + v;
   }
-  return { crowns: Math.min(need.crowns, Math.max(0, Math.floor(s.crowns))), items: put };
-}
-
-/** Put in everything you can toward a build. Returns an error to show, or null. */
-export function putIn(s: GameState, key: string, crowns: number, items: Cost): string | null {
-  const put = canPutIn(s, key, crowns, items);
-  if (put.crowns <= 0 && !Object.keys(put.items).length) return 'Nothing to put in yet';
-  const f = fundOf(s, key);
-  const next: Fund = { crowns: f.crowns + put.crowns, items: { ...f.items } };
-  s.crowns -= put.crowns;
-  for (const [k, v] of Object.entries(put.items) as [ItemId, number][]) {
-    s.bank[k] = have(s, k) - v;
-    next.items[k] = (next.items[k] ?? 0) + v;
-  }
-  s.funding = { ...(s.funding ?? {}), [key]: next };
-  return null;
+  s.funding = {};
+  return true;
 }
 
 /** The build is done: forget what was put in. */

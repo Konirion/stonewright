@@ -84,6 +84,9 @@ export const HEIRLOOMS: HeirloomDef[] = [
     levels: ['Every store starts 25 bigger.', '50 bigger.', '100 bigger.'] },
   { id: 'masons', name: "Masons' marks", costs: [8, 20, 40],
     levels: ['Strongroom upgrades take 20% fewer materials.', '40% fewer.', '60% fewer.'] },
+  // Added 2026-12-06, the Kittens reset hook: every upgrade you buy again and again rises a little less in price.
+  { id: 'knowhow', name: 'Family know-how', costs: [6, 15, 30],
+    levels: ['Each upgrade level costs 0.5% less than the one before would have (level 20: about 10% less).', '1% less a level (level 20: about 18% less).', '1.5% less a level (level 20: about 26% less).'] },
   { id: 'familyMap', name: 'The family map', costs: [4, 12],
     levels: ['Start every run with the valley explored (Kettle Hollow, Greyback Hills, Valley Head), and the Agility that took.', 'The coast too (the Saltreach and Bluewater Isle).'] },
   { id: 'inheritance', name: 'An inheritance', costs: [3, 8, 20],
@@ -97,6 +100,17 @@ export const HEIRLOOMS: HeirloomDef[] = [
 export const cellarsBonus = (s: GameState): number => 0.1 * heirloomLevel(s, 'cellars');
 /** A bigger yard: every store's base size is 25, 50 or 100 bigger. */
 export const yardBase = (s: GameState): number => [0, 25, 50, 100][heirloomLevel(s, 'yard')] ?? 100;
+/** Family know-how: each level of a repeat upgrade costs KNOWHOW_STEP less a heirloom level, compounding over the track's levels. */
+export const KNOWHOW_STEP = 0.005;
+export const priceCut = (s: GameState, n: number): number => (1 - KNOWHOW_STEP * heirloomLevel(s, 'knowhow')) ** n;
+/** A cost with Family know-how taken off, for level n + 1 of a repeat upgrade. */
+export function cutCost<T extends Partial<Record<ItemId, number>>>(s: GameState, cost: T, n: number): T {
+  const m = priceCut(s, n);
+  if (m >= 1) return cost;
+  return Object.fromEntries(Object.entries(cost).map(([k, v]) => [k, Math.max(1, Math.ceil((v as number) * m))])) as T;
+}
+/** Crowns with Family know-how taken off. */
+export const cutCrowns = (s: GameState, crowns: number, n: number): number => Math.round(crowns * priceCut(s, n));
 /** Masons' marks: Strongroom upgrades take 20% fewer materials a level. */
 export const masonsCut = (s: GameState): number => 0.2 * heirloomLevel(s, 'masons');
 /** The forge's family name, once bought ("Ashgrove's Forge"), or null. */
@@ -116,6 +130,7 @@ export const goodSoil = (s: GameState): number => (heirloomLevel(s, 'extraBed') 
 export const RESEARCH_TIER: Record<string, number> = {
   almanac: 1, whetstones: 1, bellows: 1, ledgers: 2, tideTables: 2, kitchenNotes: 2, herbal: 2,
   surveying: 3, drills: 3, foreman: 3, shelving: 4, deepCharts: 4,
+  smelt1: 2, smelt2: 3, smelt3: 4, saw1: 2, saw2: 3, saw3: 4, spin1: 2, spin2: 3, spin3: 4, // craft efficiency (2026-12-06)
   boneBeds: 2, aprons: 2, fangTinctures: 2, warPaint: 3, scaleNets: 3, peltPacks: 4, crystalFurnace: 4, seasonedRange: 4, guardianCogs: 4,
 };
 /** The Legacy of the Old Smiths (finishing the Orichalcum quest): smelting 5% faster and Smithing XP 5% higher, in every run. */
@@ -126,7 +141,7 @@ export function buyHeirloom(s: GameState, id: string): string | null {
   const h = HEIRLOOMS.find((x) => x.id === id)!;
   const lv = ownedHeirloomLevel(s, id);
   const cost = h.costs[lv];
-  if (cost === undefined) return 'As good as it gets';
+  if (cost === undefined) return 'Top level';
   if (s.legacy.held < cost) return `Needs ${cost} Legacy`;
   s.legacy.held -= cost;
   s.legacy.heirloomLevels = { ...(s.legacy.heirloomLevels ?? {}), [id]: lv + 1 };
@@ -153,17 +168,18 @@ export const STRONGROOM_MAX = 10;
 /** It starts small (50 items) and grows 1.4x a level, to about 1,000 at level 10. */
 export const strongroomCap = (level: number): number => (level <= 0 ? 0 : Math.floor(50 * 1.4 ** (level - 1)));
 export const strongroomCost = (n: number, s?: GameState): { crowns: number; items: Partial<Record<ItemId, number>> } => {
-  // Expensive on purpose: each level doubles the crowns and costs 1.8x the parts and planks. Masons' marks cut the materials.
-  const m = 1 - (s ? masonsCut(s) : 0);
+  // Each level costs 1.4x the last, as its space grows 1.4x, so every slot costs the same (2026-12-06; the crowns used
+  // to double and the parts grow 1.8x, which put level 10 at 5 million crowns). Masons' marks cut the materials.
+  const m = (1 - (s ? masonsCut(s) : 0)) * (s ? priceCut(s, n) : 1);
   return {
-    crowns: Math.round(10000 * 2 ** n),
-    items: { bearings: Math.ceil(40 * 1.8 ** n * m), exoticPlanks: Math.ceil(40 * 1.8 ** n * m), firebricks: Math.ceil(60 * 1.5 ** n * m) },
+    crowns: Math.round(10000 * 1.4 ** n * (s ? priceCut(s, n) : 1)),
+    items: { bearings: Math.ceil(40 * 1.4 ** n * m), exoticPlanks: Math.ceil(40 * 1.4 ** n * m), firebricks: Math.ceil(60 * 1.4 ** n * m) },
   };
 };
 export function strongroomLock(s: GameState): string | null {
   if (!hasHeirloom(s, 'strongroom')) return 'Needs the Strongroom deed (Legacy)';
   if (!s.trials.includes('titanium')) return 'Needs the island ferry';
-  if (s.strongroom >= STRONGROOM_MAX) return 'As big as it gets';
+  if (s.strongroom >= STRONGROOM_MAX) return 'Top level';
   return null;
 }
 export function buildStrongroom(s: GameState): string | null {

@@ -72,9 +72,13 @@ describe('Mithril', () => {
     expect(r.inputs.coal! * slices).toBe(96);
     expect((actionTime(r.base, r.rung) * slices) / 60).toBeCloseTo(15.9, 1);
     const t = overThePass();
-    expect(recipeLock(t, r)).toBe('Not discovered yet'); // no ore found yet: hidden (2026-12-04)
+    expect(recipeLock(t, r)).toBe('Not found yet'); // no ore found yet: hidden (2026-12-04)
+    // Springs and gear are made from the bar, so they stay hidden too (2026-12-07).
+    expect(recipeLock(t, recipeById('forge-springs'))).toBe('Not found yet');
+    expect(recipeLock(t, recipeById('gear-mithril-weapon'))).toBe('Not found yet');
     t.discovered.push('mithrilOre');
     expect(recipeLock(t, r)).toBeNull();
+    expect(recipeLock(t, recipeById('forge-springs'))).toBeNull();
     const s = newGame(0);
     s.buildings.furnace = true;
     s.xp.smithing = xpForLevel(50);
@@ -87,7 +91,7 @@ describe('Mithril', () => {
     const rough = RECIPES.find((r) => r.id === 'gear-mithril-weapon-rough')!;
     expect(cut.inputs).toEqual({ mithrilBar: 10, cobaltBar: 2.5, cutRuby: 1 });
     expect(rough.inputs).toEqual({ mithrilBar: 15, cobaltBar: 2.5, ruby: 3 });
-    expect(rough.name).toBe('Forge Mithril sword (rough rubies)');
+    expect(rough.name).toBe('Forge mithril sword (rough rubies)');
     // Cobalt keeps its sapphires.
     expect(RECIPES.find((r) => r.id === 'gear-cobalt-weapon')!.inputs.cutSapphire).toBe(1);
   });
@@ -165,6 +169,8 @@ describe('Over the Pass', () => {
     s.xp.smithing = xpForLevel(40); s.xp.construction = xpForLevel(30);
     expect(projectLock(s, 'ferry')).toBe('Needs the Saltreach outpost');
     s.outposts[4] = { stock: {} };
+    expect(projectLock(s, 'ferry')).toMatch(/Needs a bigger Storehouse: it holds 200 hardwood logs, this needs 500/); // in one go (2026-12-06)
+    s.storehouse.timber = 12;
     expect(projectLock(s, 'ferry')).toBeNull();
     s.trials.push('titanium'); s.projects.push('ferry');
     expect(projectLock(s, 'highPass')).toMatch(/Finish Into the Deep first|Bluewater outpost/);

@@ -1,68 +1,84 @@
-// Paying in installments (funding.ts): put crowns and materials toward a project or outpost as you go.
+// Builds are paid all at once (2026-12-06; they could be paid bit by bit from 2026-12-01).
 import { describe, expect, it } from 'vitest';
-import { canPutIn, fundOf, outpostKey, projectKey, putIn, stillNeeded } from '../src/core/funding';
 import { have } from '../src/core/engine';
-import { buildOutpost, outpostDef } from '../src/core/outposts';
-import { newGame } from '../src/core/state';
-import { buildProject, deliver } from '../src/core/town';
+import { stillNeeded } from '../src/core/funding';
+import { deserialize, newGame, serialize } from '../src/core/state';
+import { buildProject, projectLock } from '../src/core/town';
 import { PROJECTS } from '../src/core/data';
-import { ALL_DISCOVERIES } from '../src/core/explore';
 import { xpForLevel } from '../src/core/formulas';
 
-describe('Paying in installments', () => {
-  it('puts in what you have toward the blast furnace, and building pays only the rest', () => {
+describe('Paying for builds', () => {
+  it('takes everything at once, and a raw item has to fit in the Storehouse', () => {
     const s = newGame(0);
-    const p = PROJECTS.find((x) => x.id === 'blastFurnace')!;
-    const key = projectKey('blastFurnace');
-    s.crowns = 100;
-    s.bank = { ironBar: 10, planks: 60 };
-    expect(putIn(s, key, p.crowns, p.items)).toBeNull();
-    expect(s.crowns).toBe(0);
-    expect(have(s, 'ironBar')).toBe(0); // committed: gone from the Storehouse
-    expect(fundOf(s, key)).toEqual({ crowns: 100, items: { ironBar: 10, planks: 60 } });
-    expect(stillNeeded(s, key, p.crowns, p.items).items).toEqual({ ironBar: p.items.ironBar! - 10, nails: p.items.nails, bricks: p.items.bricks });
-    expect(putIn(s, key, p.crowns, p.items)).toBe('Nothing to put in yet');
-    // Never more than the build needs.
-    s.bank = { planks: 500 };
-    expect(canPutIn(s, key, p.crowns, p.items).items).toEqual({});
-    // Build with the rest.
-    s.trials.push('bronze'); s.projects.push('smithy');
+    const p = PROJECTS.find((x) => x.id === 'bridge')!;
+    s.trials.push('bronze', 'iron'); s.projects.push('smithy', 'blastFurnace');
+    s.discovered.push('crossing');
+    s.tally.coal = 100; s.tally.steelBar = 25; s.bosses[2] = 1; // Coal and Fire: 25 bars and Ironbristle since 2026-12-06
     s.xp.construction = xpForLevel(30); s.xp.smithing = xpForLevel(30);
-    s.crowns = p.crowns; s.bank = { ironBar: 100, nails: 100, bricks: 100 };
-    s.tally.ironOre = 1000; s.tally.nails = 1000;
-    expect(buildProject(s, 'blastFurnace')).toBeNull();
-    expect(s.crowns).toBe(100 + 80); // paid only what was left (plus the Iron quest's 80 crowns for finishing)
-    expect(have(s, 'ironBar')).toBe(100 - (p.items.ironBar! - 10));
-    expect(s.funding?.[key]).toBeUndefined();
+    expect(projectLock(s, 'bridge')).toMatch(/Needs a bigger Storehouse: it holds 200 stone, this needs 600/);
+    s.storehouse.ore = 13;
+    expect(projectLock(s, 'bridge')).toBeNull();
+    s.crowns = p.crowns;
+    s.bank = { ...(p.items as object) } as never;
+    s.bank.stone = 599;
+    expect(buildProject(s, 'bridge')).toMatch(/Not enough/);
+    s.bank.stone = 600;
+    expect(buildProject(s, 'bridge')).toBeNull();
+    expect(have(s, 'stone')).toBe(0);
   });
 
-  it('works for outposts too, and what is put in is safe from commissions', () => {
+  it('old saves get back what they had put in toward a build', () => {
     const s = newGame(0);
-    s.discovered = [...ALL_DISCOVERIES];
-    s.projects.push('bridge'); s.trials.push('bronze', 'iron', 'steel');
-    s.xp.construction = xpForLevel(30);
-    const o = outpostDef(4)!;
-    const key = outpostKey(4);
-    s.bank = { hinges: 60 };
-    s.board.unlocked = true;
-    s.board.list = [{ id: 1, item: 'hinges', qty: 60, reward: 100, until: 99 }];
-    expect(putIn(s, key, o.crowns, o.items)).toBeNull();
-    expect(deliver(s, 1)).not.toBeNull(); // the hinges are committed to the outpost
-    for (const [k, v] of Object.entries(o.items)) s.bank[k as keyof typeof s.bank] = (s.bank[k as keyof typeof s.bank] ?? 0) + v;
-    s.crowns = o.crowns;
-    expect(buildOutpost(s, 4)).toBeNull();
-    expect(have(s, 'hinges')).toBe(60); // the build took only the hinges still needed: none
+    s.crowns = 5;
+    s.bank = { stone: 10 };
+    s.funding = { 'proj:bridge': { crowns: 100, items: { stone: 199, hinges: 42 } } };
+    const raw = JSON.parse(serialize(s));
+    delete raw.convV; // a save from before 2026-12-06
+    const back = deserialize(JSON.stringify(raw))!;
+    expect(back.funding).toEqual({});
+    expect(back.crowns).toBe(105);
+    expect(back.bank.stone).toBe(209);
+    expect(back.bank.hinges).toBe(42);
+    expect(back.log[0].msg).toMatch(/paid all at once/);
   });
 });
 
-it("the board doesn't post commissions for what a build you're paying into still needs", async () => {
-  const { refreshBoard } = await import('../src/core/town');
-  const s = newGame(0);
-  s.board.unlocked = true;
-  s.made = ['rivets', 'nails', 'bronzeWeapon'];
-  s.inn = 5;
-  const p = PROJECTS.find((x) => x.id === 'smithy')!; // needs bronze rivets
-  s.crowns = 0; s.bank = { planks: 10 };
-  putIn(s, projectKey('smithy'), p.crowns, p.items);
-  for (let idx = 0; idx < 40; idx++) { refreshBoard(s, idx); expect(s.board.list.some((c) => c.item === 'rivets')).toBe(false); }
+describe('Converting older saves (2026-12-06)', () => {
+  const old = (edit: (s: ReturnType<typeof newGame>) => void) => {
+    const s = newGame(0);
+    edit(s);
+    const raw = JSON.parse(serialize(s));
+    delete raw.convV;
+    return deserialize(JSON.stringify(raw))!;
+  };
+
+  it('starts the Treasury where the purse holds your crowns with room to spare', async () => {
+    const { purseCap } = await import('../src/core/engine');
+    const s = old((x) => { x.crowns = 40_000; });
+    expect(purseCap(s)).toBeGreaterThanOrEqual(60_000);
+    expect(purseCap(s) / 1.25).toBeLessThan(60_000); // the lowest level that does
+    expect(s.crowns).toBe(40_000);
+    expect(old((x) => { x.crowns = 500; }).stores?.treasury ?? 0).toBe(0); // a new purse already holds it
+  });
+
+  it('keeps roads at least as good as before', async () => {
+    const { roadMult } = await import('../src/core/engine');
+    const s = old((x) => { x.roads = 25; });
+    expect(s.roads).toBe(29);
+    expect(roadMult(s)).toBeLessThanOrEqual(0.75);
+  });
+
+  it('waives the new raw part of the age project you were already working on', () => {
+    const s = old((x) => { x.trials = ['bronze', 'iron']; x.projects = ['smithy', 'blastFurnace']; });
+    expect(stillNeeded(s, 'proj:bridge', 2000, PROJECTS.find((p) => p.id === 'bridge')!.items).items.stone).toBe(200);
+    const later = old((x) => { x.trials = ['bronze']; });
+    expect(stillNeeded(later, 'proj:bridge', 2000, PROJECTS.find((p) => p.id === 'bridge')!.items).items.stone).toBe(600); // not there yet: the new cost
+    const ferry = old((x) => { x.trials = ['bronze', 'iron', 'steel']; x.projects = ['smithy', 'blastFurnace', 'bridge']; });
+    expect(stillNeeded(ferry, 'proj:ferry', 3000, PROJECTS.find((p) => p.id === 'ferry')!.items).items.hardwood).toBeUndefined();
+  });
+
+  it('runs once', () => {
+    const s = old((x) => { x.roads = 25; });
+    expect(deserialize(serialize(s))!.roads).toBe(29);
+  });
 });

@@ -20,6 +20,7 @@ function smith(): GameState {
 describe('Cobalt age', () => {
   it('a Cobalt bar is 16 heats: 30 ore and 48 coal, once the Island Ferry opens the Cobalt age', () => {
     const s = smith();
+    s.research.push('smelt1', 'smelt2', 'smelt3', 'saw1', 'saw2', 'saw3', 'spin1', 'spin2', 'spin3'); // the old ratios: every craft-efficiency book read (2026-12-06)
     s.bank = { cobaltOre: 100, coal: 100 };
     s.trials = ['bronze', 'iron', 'steel'];
     expect(recipeLock(s, recipeById('smelt-cobalt'))).toMatch(/island ferry/);
@@ -95,16 +96,17 @@ describe('Cobalt age', () => {
     expect(recipeById('twist-rope').outputs.rope! / recipeById('twist-rope').inputs.hemp!).toBeCloseTo(0.8, 9);
   });
 
-  it('roads cost crowns and bearings, and cut every trip leg by 1% a level', () => {
+  it('roads cost crowns and bearings, and cut every trip leg by 1% of what is left, with no cap (2026-12-06)', () => {
     const s = smith();
+    s.stores = { treasury: 30 }; // a purse that holds a million crowns
     s.crowns = 1e6;
     s.bank = { bearings: 1000, stone: 10000 };
     const job = { kind: 'gather' as const, node: 'stone', phase: 'out' as const, t: 0 };
     const before = stepDuration(s, job);
     expect(before).toBeCloseTo(tripTime(1) / 2, 6);
     for (let i = 0; i < 25; i++) expect(buildRoad(s)).toBeNull();
-    expect(roadLock(s)).toBe('Every road is paved');
-    expect(stepDuration(s, job)).toBeCloseTo(before * 0.75, 6);
+    expect(roadLock(s)).toBeNull(); // no top level any more
+    expect(stepDuration(s, job)).toBeCloseTo(before * 0.99 ** 25, 6); // about 22% shorter
     const total = Array.from({ length: 25 }, (_, n) => roadCost(n).crowns).reduce((a, b) => a + b, 0);
     expect(1e6 - s.crowns).toBe(total);
     expect(total).toBeGreaterThan(25_000);

@@ -76,7 +76,9 @@ export const SLOTS: SlotDef[] = [
   { achievement: 'trial-iron', achievementName: 'Build the blast furnace', leadership: 12, fee: 1000, inn: 3 },
   // Slot 3 moved from the island ferry to the river bridge (2026-12-02): test players were 150+ hours between their
   // second and third hireling. The Bunkhouse (firebricks) still keeps it in the Titanium age.
-  { achievement: 'trial-steel', achievementName: 'Build the river bridge', leadership: 30, fee: 3000, bunkhouse: 1 },
+  // Fee 3,000 → 2,000 (2026-12-06): the Titanium age asked for 9,000 crowns (this fee, the Bunkhouse and the ferry)
+  // against a 3,000 purse, and the third hireling came anywhere from hour 68 to 172 in the sims.
+  { achievement: 'trial-steel', achievementName: 'Build the river bridge', leadership: 30, fee: 2000, bunkhouse: 1 },
   // Slot 4 (balance review 2026-11-28): the Cobalt trial and the bunkhouse extension, instead of Journeyman and a Bunkhouse level that didn't exist.
   { achievement: 'trial-cobalt', achievementName: 'Stabilise the high pass', leadership: 50, fee: 12000, bunkhouse: 2 },
   { achievement: 'trial-mithril', achievementName: 'Build the ash road', leadership: 70, fee: 25000, bunkhouse: 3 },

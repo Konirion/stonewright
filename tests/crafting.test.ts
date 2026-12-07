@@ -72,26 +72,26 @@ describe('Crafting', () => {
 });
 
 describe('Workshop', () => {
-  it('Mentors add rate, Harnesses carry; each track has its own materials, growing 1.2x a level', () => {
+  it('Mentors add rate, Harnesses carry; each track has its own materials, growing 1.15x a level (2026-12-06)', () => {
     const s = crafter();
     expect(upgradeWorkshop(s, 'mentors')).toMatch(/Workshop/);
     expect(buildProject(s, 'workshop')).toBeNull(); // a town project since 2026-12-02
-    s.bank.bricks = 1000; s.bank.silverJewelry = 100; // Mentors are paid in bricks and jewelry
+    s.bank.bricks = 1000; s.bank.silverJewelry = 100; s.bank.clay = 150; // Mentors are paid in bricks and jewelry, and clay since 2026-12-06
     const r0 = hirelingRate(s);
     for (let i = 0; i < 4; i++) expect(upgradeWorkshop(s, 'mentors')).toBeNull();
-    expect(hirelingRate(s) - r0).toBeCloseTo(4 * 0.005, 9); // +0.5 points a level (2026-12-01)
-    s.workshop.harness = 40;
-    expect(hirelingCarry(s)).toBe(24); // +20% at the top
+    expect(hirelingRate(s) - r0).toBeCloseTo(4 * 0.01, 9); // +1 point a level (2026-12-06)
+    s.workshop.harness = 20;
+    expect(hirelingCarry(s)).toBe(24); // +20% at level 20 (the top is 40 since 2026-12-06)
     // Each track in its own materials (2026-12-01).
-    expect(Object.keys(workshopCost('racks', 0))).toEqual(['planks', 'rivets']);
-    expect(Object.keys(workshopCost('racks', 12))).toEqual(['planks', 'hardPlanks', 'rivets', 'nails', 'hinges', 'gears']);
-    expect(Object.keys(workshopCost('harness', 0))).toEqual(['cord']);
-    expect(Object.keys(workshopCost('mentors', 0))).toEqual(['bricks', 'silverJewelry']);
-    expect(Object.keys(workshopCost('mentors', 10))).toEqual(['bricks', 'firebricks', 'silverJewelry', 'goldJewelry']);
-    const total = (n: number) => Object.values(workshopCost('harness', n)).reduce((a, b) => a + (b ?? 0), 0);
+    expect(Object.keys(workshopCost('racks', 0))).toEqual(['planks', 'rivets', 'hardwood']); // and a raw item since 2026-12-06
+    expect(Object.keys(workshopCost('racks', 12))).toEqual(['planks', 'hardPlanks', 'rivets', 'nails', 'hinges', 'gears', 'hardwood']);
+    expect(Object.keys(workshopCost('harness', 0))).toEqual(['cord', 'flax']);
+    expect(Object.keys(workshopCost('mentors', 0))).toEqual(['bricks', 'silverJewelry', 'clay']);
+    expect(Object.keys(workshopCost('mentors', 10))).toEqual(['bricks', 'firebricks', 'silverJewelry', 'goldJewelry', 'clay']);
+    const total = (n: number) => Object.entries(workshopCost('harness', n)).filter(([k]) => k !== 'flax').reduce((a, [, b]) => a + (b ?? 0), 0);
     expect(total(0)).toBe(120);
-    expect(total(10)).toBeGreaterThan(740);
-    expect(total(10)).toBeLessThan(750);
+    expect(total(10)).toBeGreaterThan(480); // 120 × 1.15^10 ≈ 485
+    expect(total(10)).toBeLessThan(495);
   });
 });
 
@@ -217,4 +217,53 @@ it('marshmint: grown from Farming 20, brewed from Herblore 15, fortified with wo
   // Herblore now steps up at 1, 10, 15, 20 and 30.
   const steps = [...new Set(RECIPES.filter((r) => r.skill === 'herblore' && r.level < 30).map((r) => r.level))].sort((a, b) => a - b);
   expect(steps).toEqual(expect.arrayContaining([1, 10, 15, 20]));
+});
+
+describe('Upgrade costs (2026-12-06)', () => {
+  it('old saves keep half their Workshop levels, rounded up', async () => {
+    const { deserialize, newGame, serialize } = await import('../src/core/state');
+    const s = newGame(0);
+    s.workshop = { racks: 5, harness: 40, mentors: 0 };
+    const raw = JSON.parse(serialize(s));
+    delete raw.workshopV;
+    const back = deserialize(JSON.stringify(raw))!;
+    expect(back.workshop).toEqual({ racks: 3, harness: 20, mentors: 0 });
+    expect(deserialize(serialize(back))!.workshop).toEqual({ racks: 3, harness: 20, mentors: 0 }); // only once
+  });
+
+  it('the Strongroom costs 1.4x a level, as its space grows', async () => {
+    const { strongroomCost, strongroomCap } = await import('../src/core/legacy');
+    expect(strongroomCost(0).crowns).toBe(10000);
+    expect(strongroomCost(9).crowns).toBe(Math.round(10000 * 1.4 ** 9)); // about 207,000 (was 5 million)
+    expect(strongroomCap(10) / strongroomCap(9)).toBeCloseTo(1.4, 1);
+  });
+
+  it('Family know-how makes repeat upgrades cheaper, more so at higher levels', async () => {
+    const { newGame } = await import('../src/core/state');
+    const { workshopCost_ } = await import('../src/core/engine');
+    const { buyHeirloom } = await import('../src/core/legacy');
+    const s = newGame(0);
+    s.workshop.harness = 15;
+    const before = workshopCost_(s, 'harness');
+    s.legacy.held = 100;
+    expect(buyHeirloom(s, 'knowhow')).toBeNull();
+    const after = workshopCost_(s, 'harness');
+    const sum = (c: object) => Object.values(c).reduce((a: number, b) => a + (b as number), 0);
+    expect(sum(after) / sum(before)).toBeCloseTo(0.995 ** 15, 2);
+    s.workshop.harness = 0;
+    expect(workshopCost_(s, 'harness')).toEqual({ cord: 120, flax: 20 }); // level 1 is the same
+  });
+
+  it('a full store whose next level you can pay for says so', async () => {
+    const { newGame } = await import('../src/core/state');
+    const { storehouseNudge } = await import('../src/core/nudges');
+    const { itemCap } = await import('../src/core/engine');
+    const s = newGame(0);
+    expect(storehouseNudge(s)).toBeNull();
+    s.bank.stone = itemCap(s, 'stone')!;
+    s.bank.planks = 100;
+    expect(storehouseNudge(s)).toMatch(/stone store is full .* next Storehouse level/);
+    s.bank.planks = 0;
+    expect(storehouseNudge(s)).toBeNull(); // can't pay for it: say nothing
+  });
 });

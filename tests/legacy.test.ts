@@ -151,7 +151,7 @@ describe('Heirloom levels', () => {
     const s = newGame(0);
     s.legacy.held = 1000;
     for (let i = 0; i < 4; i++) expect(buyHeirloom(s, 'satchel')).toBeNull();
-    expect(buyHeirloom(s, 'satchel')).toBe('As good as it gets');
+    expect(buyHeirloom(s, 'satchel')).toBe('Top level');
     expect(s.legacy.held).toBe(1000 - (2 + 5 + 10 + 20));
     for (let i = 0; i < 4; i++) buyHeirloom(s, 'extraBed');
     expect(goodSoil(s)).toBe(2); // 2 more at harvest

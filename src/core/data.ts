@@ -650,6 +650,12 @@ export const RECIPES: RecipeDef[] = [
   { id: 'grind-bonemeal', name: 'Grind bonemeal', skill: 'farming', station: 'plot', level: 1, rung: 1, base: 12, inputs: { bones: 1 }, outputs: { bonemeal: 1 }, needsFound: 'bones' },
   ...gearRecipes(),
 ];
+// Recipe names read as a sentence (2026-12-06): "Smelt steel bar", "Forge cobalt sword (rough sapphires)", with only
+// the verb capitalised (buildings keep theirs: "at the Bench"), as item names are lowercase in sentences elsewhere.
+for (const r of RECIPES) {
+  const i = r.name.indexOf(' ');
+  if (i > 0) r.name = r.name.slice(0, i) + r.name.slice(i).toLowerCase().replace(/the bench/, 'the Bench');
+}
 
 /**
  * Hireling chains: a hireling keeps a whole production chain going by doing whichever step is short, instead of
@@ -699,9 +705,9 @@ export const PROJECTS: ProjectDef[] = [
   // Age projects: each age opens with a big build from the current metal's bars and part (design doc: Tiers, Age projects).
   { id: 'smithy', name: 'The smithy', desc: 'A proper forge with a chimney, hot enough for the rust-red ore in the hills.', crowns: 0, items: { bronzeBar: 30, rivets: 40, planks: 60, bricks: 40, stone: 100 }, construction: 1, smithing: 8, gate: 'bronze' },
   { id: 'blastFurnace', name: 'The blast furnace', desc: 'A tall furnace that burns coal, hot enough to work iron into something harder.', crowns: 400, items: { ironBar: 40, nails: 80, planks: 60, bricks: 60 }, construction: 10, smithing: 18, gate: 'iron' },
-  { id: 'bridge', name: 'River bridge', desc: 'Crosses the river and leaves the valley for the Saltreach, where the black sand under the sea cliffs is heavy with ore.', crowns: 2000, items: { steelBar: 40, hinges: 60, hardPlanks: 80, stone: 200 }, construction: 15, smithing: 28, discovery: 'crossing', gate: 'steel' },
+  { id: 'bridge', name: 'River bridge', desc: 'Crosses the river and leaves the valley for the Saltreach, where the black sand under the sea cliffs is heavy with ore.', crowns: 2000, items: { steelBar: 40, hinges: 60, hardPlanks: 80, stone: 600 }, construction: 15, smithing: 28, discovery: 'crossing', gate: 'steel' }, // 600 stone in one go (2026-12-06; was 200): about Storehouse 13, or 11 with the Ore yard
   // Bluewater Isle: built from what the mainland has (no cobalt or teak, which are on the island).
-  { id: 'ferry', name: 'The island ferry', desc: 'A boat and a jetty on the Saltreach, out to Bluewater Isle, where the rocks are streaked with blue.', crowns: 3000, items: { titaniumBar: 40, gears: 60, hardPlanks: 100, firebricks: 40 }, construction: 20, smithing: 38, discovery: 'island', gate: 'titanium', outpost: 4 },
+  { id: 'ferry', name: 'The island ferry', desc: 'A boat and a jetty on the Saltreach, out to Bluewater Isle, where the rocks are streaked with blue.', crowns: 3000, items: { titaniumBar: 25, gears: 60, hardPlanks: 100, firebricks: 40, titaniumOre: 150, hardwood: 500 }, construction: 20, smithing: 38, discovery: 'island', gate: 'titanium', outpost: 4 }, // 500 hardwood logs in one go (2026-12-06): about timber Storehouse 11, less with the Log shed. Titanium bars 40 → 25 with 150 titanium ore instead (2026-12-06): less smelting, more raw ore that has to fit
   { id: 'bunkhouse', name: 'Bunkhouse', desc: 'Lodges additional hirelings. Opens hireling slot 3.', crowns: 3000, items: { hardPlanks: 40, hinges: 24, firebricks: 30, stone: 100 }, construction: 20 },
   // Cobalt age: the bunkhouse extension (teak planks and bearings) opens hireling slot 4.
   // Cobalt age: the way over the mountains to Mistmere, which opens the Mithril age.
@@ -814,18 +820,16 @@ export const levelKey = (id: BuildingId): BuildingId => (id === 'firepit' ? 'kit
  */
 /** The most a building's level goes (2026-12-02): +60% for its own work at 1.5% a level. */
 export const BUILDING_MAX_LEVEL = 40;
-// Every grade fits in the 40 levels: masonry about every 13, timber every 8, a metal every 5.
-const LEVEL_MASONRY: Rung[] = [[1, 'stone', 10], [14, 'cutStone', 6], [27, 'firebricks', 6]];
-const LEVEL_TIMBER: Rung[] = [[1, 'planks', 10], [9, 'hardPlanks', 8], [17, 'exoticPlanks', 8], [25, 'yewPlanks', 8], [33, 'ironwoodPlanks', 8]];
-const LEVEL_PART: Rung[] = [[1, 'rivets', 3], [6, 'nails', 3], [11, 'hinges', 3], [16, 'gears', 3], [21, 'bearings', 3], [26, 'springs', 3], [31, 'plates', 3], [36, 'sigils', 2]];
-/** Levels up to here (about +20%) stay quick; past it every level costs 9% more on top, so the later metals' bands
- *  are real work. Everything is 1.5x the ladder's base counts. */
-export const BUILDING_EASY_UNTIL = 13;
 /**
  * A material ladder (2026-12-02): for level L, each ladder's current grade (the last rung at or below L), its count
  * growing 10% a level since that grade started, times `mult`. Building levels, Storehouse levels and the Inn use it.
  */
 export type Rung = [from: number, item: ItemId, base: number];
+/**
+ * The house price ratio (2026-12-06): an upgrade you can buy again and again costs this much more each time, as most
+ * Kittens Game buildings do. Tracks that differ do so on purpose (design doc: Upgrade costs).
+ */
+export const PRICE_RATIO = 1.15;
 // Grades change at fixed levels on purpose (2026-12-03): a level that asks for teak planks waits until you can make
 // them, so levels follow your progress.
 export function gradeCost(L: number, ladders: Rung[][], mult = 1): Cost {
@@ -836,9 +840,27 @@ export function gradeCost(L: number, ladders: Rung[][], mult = 1): Cost {
   }
   return c;
 }
-export function buildingLevelCost(n: number): Cost {
-  const L = n + 1;
-  return gradeCost(L, [LEVEL_MASONRY, LEVEL_TIMBER, LEVEL_PART], 1.5 * 1.09 ** Math.max(0, L - BUILDING_EASY_UNTIL));
+/**
+ * Building levels (2026-12-06, docs/PLAN_BUILDINGS.md): each building has its own recipe, the same things at every
+ * level: one raw item of its own age (which has a Storehouse limit) and one or two made goods of its age, each growing
+ * PRICE_RATIO (1.15) a level. No grade swaps and no age bands: the Storehouse decides the biggest level you can pay
+ * for, as in Kittens Game. Level 30 needs about Storehouse 20; level 40 about 37. The Firepit shares the Kitchen's.
+ */
+export const LEVEL_RECIPES: Record<BuildingId, Cost> = {
+  furnace: { stone: 20, clay: 15, bronzeBar: 4 },
+  sawpit: { softwood: 25, rivets: 4 },
+  anvil: { stone: 20, bronzeBar: 5 },
+  masons: { stone: 30, planks: 10 },
+  plot: { potato: 30, nails: 6, planks: 10 },
+  dock: { softwood: 25, cord: 10, nails: 6 },
+  bench: { hardwood: 20, ironBar: 2 },
+  still: { flax: 25, pipes: 3 },
+  kitchen: { clay: 20, bricks: 10, hinges: 2 },
+  firepit: { clay: 20, bricks: 10, hinges: 2 },
+  sanctum: { titaniumOre: 20, cutStone: 4, gears: 1 },
+};
+export function buildingLevelCost(id: BuildingId, n: number): Cost {
+  return Object.fromEntries(Object.entries(LEVEL_RECIPES[levelKey(id)]).map(([k, v]) => [k, Math.ceil((v as number) * PRICE_RATIO ** n)]));
 }
 export function workbenchCost(n: number): Cost {
   const g = (b: number) => Math.ceil(b * 1.15 ** n);
@@ -941,13 +963,14 @@ export function ringPlusCost(r: RingDef, n: number): Cost {
   return c;
 }
 
-/** Workshop (reworked 2026-12-01): three tracks of 40 levels, +0.5% each (+20% at the top), each paid in its own materials. */
+/** Workshop (reworked 2026-12-06): three tracks of 20 levels, +1% each (+20% at the top), each paid in its own materials. */
 export type WorkshopTrack = 'racks' | 'harness' | 'mentors';
 export const WORKSHOP_TRACKS: { id: WorkshopTrack; name: string; effect: string }[] = [
   { id: 'racks', name: 'Tool Racks', effect: 'hireling speed' },
   { id: 'harness', name: 'Harnesses', effect: 'hireling carry' },
   { id: 'mentors', name: 'Mentors', effect: 'hireling rate (points)' },
 ];
+/** 40 since 2026-12-06 (was 20): each level now takes a raw item too, so the Storehouse limits it like everything else. */
 export const WORKSHOP_MAX = 40;
 /**
  * A share of `total` spread over a ladder of materials: the newest tier opens every `step` levels, and older tiers
@@ -962,18 +985,21 @@ function ladder(total: number, n: number, items: ItemId[], step: number): Cost {
   return c;
 }
 /**
- * workshopCost(track, n) = 120 × 1.2^n item-equivalents (2026-12-01; was 400 × 1.15^n for every track), each track in
- * its own materials:
+ * workshopCost(track, n) = 120 × 1.15^n item-equivalents (2026-12-06; was 120 × 1.2^n over 40 levels of +0.5%, which
+ * put the top levels thousands of hours away), each track in its own materials:
  * - Tool Racks: half planks (softwood, then hardwood from level 10), half parts (rivets, nails, hinges, gears; a new
  *   one every 4 levels).
  * - Harnesses: flax cord, then hemp rope from level 10.
  * - Mentors: nine tenths bricks (firebricks from level 10), one tenth jewelry (silver, then gold from level 10), to pay them.
  */
 export function workshopCost(track: WorkshopTrack, n: number): Cost {
-  const total = 120 * 1.2 ** n;
-  if (track === 'racks') return { ...ladder(total / 2, n, ['planks', 'hardPlanks'], 10), ...ladder(total / 2, n, ['rivets', 'nails', 'hinges', 'gears'], 4) };
-  if (track === 'harness') return ladder(total, n, ['cord', 'rope'], 10);
-  return { ...ladder(total * 0.9, n, ['bricks', 'firebricks'], 10), ...ladder(total * 0.1, n, ['silverJewelry', 'goldJewelry'], 10) };
+  const total = 120 * PRICE_RATIO ** n;
+  // A raw item for each track (2026-12-06), growing at the same 1.15: hardwood logs for the racks, flax for the
+  // harnesses, clay for the mentors' bricks. It has to fit in the Storehouse.
+  const raw = Math.ceil(20 * PRICE_RATIO ** n);
+  if (track === 'racks') return { ...ladder(total / 2, n, ['planks', 'hardPlanks'], 10), ...ladder(total / 2, n, ['rivets', 'nails', 'hinges', 'gears'], 4), hardwood: raw };
+  if (track === 'harness') return { ...ladder(total, n, ['cord', 'rope'], 10), flax: raw };
+  return { ...ladder(total * 0.9, n, ['bricks', 'firebricks'], 10), ...ladder(total * 0.1, n, ['silverJewelry', 'goldJewelry'], 10), clay: raw };
 }
 
 /** Herblore buffs: a toggle uses potion doses while it's on; at 0 doses every buff switches off. */
@@ -1010,24 +1036,28 @@ export const buffTier = (t: number) => BUFF_TIERS[Math.min(t, BUFF_TIERS.length 
 /** The Herblore level a buff's tier (0 to 3) opens at. */
 export const buffTierLevel = (id: BuffId, tier: number): number => BUFFS.find((b) => b.id === id)!.tiers[Math.min(tier, 3)];
 
-/** Storehouse levels per pool. Review #3: materials only, no crowns. */
 /**
- * A Storehouse level's cost (2026-12-02): a material ladder like building levels, plus a little of something each
- * store needs. Ore stores lean on masonry, the others on timber. Easy to level 10, then 5% more a level on top. The space each level adds (9%) is unchanged.
+ * A Storehouse level's cost (reworked 2026-12-06, like building levels): each store has its own recipe at every level,
+ * one raw item it holds and softwood planks, ×1.15 a level (PRICE_RATIO), plus a little of something of its own. No
+ * grade swaps, so no level waits for a later age's goods; the raw part has to fit in the store, which walls it near
+ * level 43. The space each level adds (9%) is unchanged.
  */
+export const STORE_RECIPES: Record<PoolId, Cost> = {
+  ore: { stone: 20, planks: 8 },
+  timber: { softwood: 25, stone: 10 },
+  fish: { shrimp: 20, planks: 10 },
+  farm: { potato: 20, planks: 10 },
+};
 export function storehouseCost(pool: PoolId, n: number): Cost {
   const L = n + 1;
-  const m = pool === 'ore' ? 20 : 10, t = pool === 'ore' ? 8 : 15;
-  const masonry: Rung[] = [[1, 'stone', m], [14, 'cutStone', m * 0.4], [26, 'firebricks', m * 0.4]];
-  const timber: Rung[] = [[1, 'planks', t], [11, 'hardPlanks', t * 0.8], [19, 'exoticPlanks', t * 0.8], [27, 'yewPlanks', t * 0.8], [35, 'ironwoodPlanks', t * 0.8]];
-  const part: Rung[] = [[5, 'rivets', 2], [9, 'nails', 2], [14, 'hinges', 2], [19, 'gears', 2], [23, 'bearings', 2], [27, 'springs', 2], [31, 'plates', 2], [35, 'sigils', 2]];
-  // Something of its own for each store (2026-12-02), in small amounts: leather straps for the ore crates, cord (then
-  // rope) to lash the lumber racks, charcoal for the pitch that seals the fish barrels, bricks for the crop bins' floors.
+  const c: Cost = Object.fromEntries(Object.entries(STORE_RECIPES[pool]).map(([k, v]) => [k, Math.ceil((v as number) * PRICE_RATIO ** n)]));
+  // Something of its own for each store (2026-12-02), in small amounts: leather straps for the ore crates (from level
+  // 13 since 2026-12-06, was 8, so the river bridge's 600 stone in one go needs Storehouse levels, not fights), cord
+  // (then rope) to lash the lumber racks, charcoal for the pitch that seals the fish barrels, bricks for the crop bins.
   const extra: Record<PoolId, Rung[]> = {
-    ore: [[8, 'leather', 3]], timber: [[4, 'cord', 3], [22, 'rope', 3]], fish: [[3, 'charcoal', 3]], farm: [[4, 'bricks', 3]],
+    ore: [[13, 'leather', 3]], timber: [[4, 'cord', 3], [22, 'rope', 3]], fish: [[3, 'charcoal', 3]], farm: [[4, 'bricks', 3]],
   };
-  const c = gradeCost(L, [masonry, timber, part], 1.05 ** Math.max(0, L - 10));
-  // The extra stays small: it grows 6% a level, without the later ramp.
+  // The extra stays small: it grows 6% a level.
   const step = [...extra[pool]].reverse().find(([from]) => L >= from);
   if (step) c[step[1]] = Math.ceil(step[2] * 1.06 ** (L - step[0]));
   return c;
@@ -1061,8 +1091,12 @@ export const SIGNATURE_DROP = { chance: 1 / 8, pity: 16 };
  * Bosses (Combat: bosses): each trip out has a 4% chance that the area's boss turns up first. A boss has 5x the HP,
  * 1.5x the max hit and accuracy, and +10 defence. Beating one gives 3 of the area's signature drop, 10x the area in
  * crowns, and a sapphire from area 3.
+ * 2026-12-06: the 4% is for every 10 places in your pack (a trip ends when the pack is full of spoils, so a bigger pack
+ * means longer trips and the chance per hour stays the same). Pity: after 300 kills in an area without its boss (30
+ * trips with Pockets), it's waiting on the next trip. A boss you leave unbeaten is back within 100 kills (10 Pockets
+ * trips), so you can train on the ordinary ones in between.
  */
-export const BOSS = { chance: 0.04, hp: 5, hit: 1.5, accuracy: 1.5, defence: 10, drops: 3, crowns: 10 };
+export const BOSS = { chance: 0.04, perPack: 10, pityKills: 300, backAfter: 100, hp: 5, hit: 1.5, accuracy: 1.5, defence: 10, drops: 3, crowns: 10 };
 /** Leather straps (Crafting): +2% carry each, up to 5. Strap n + 1 costs 5(n + 1) leather and needs Crafting 15 + 5n. */
 /**
  * Leather straps on your pack: +2% carry each. Up to 10 (2026-12-03; was 5): straps 6 to 10 need Crafting 40 to 60,
@@ -1089,7 +1123,8 @@ export const FURY_EAR_SECONDS = 300;
  * Roads (Construction, Cobalt age): each level cuts every trip leg by 1% for you and your hirelings, up to 25 levels.
  * Level n + 1 costs 300 × 1.1^n crowns, 5 + n bearings and 50 stone (about 29,500 crowns for all 25): the late crown sink.
  */
-export const ROADS_MAX = 25;
+/** No cap since 2026-12-06: each level cuts 1% of what's left (0.99^n), so trips never reach nothing; the crowns (×1.1 a level) and the purse are the wall. */
+export const ROADS_MAX = Infinity;
 export const ROAD_STEP = 0.01;
 export const roadCost = (n: number): { crowns: number; items: Cost } => ({ crowns: Math.round(300 * 1.1 ** n), items: { bearings: 5 + n, stone: 50 } });
 export const ROADS_CONSTRUCTION = 25;

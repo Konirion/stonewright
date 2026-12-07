@@ -35,3 +35,18 @@ Applies to everything a player reads: log lines, hints, quest text, descriptions
 
 hums, glints, whispers, beckons, stubborn (for metal), simply, truly, a fine thing, worth keeping, part of you, journey, adventure awaits, for now (as a tease), a story for another day.
 12. **No tab directions in hints, locks or the log** (added 2026-11-30). Say what to build or do, not where to tap: "Build the river bridge to leave the valley", not "Build the river bridge (Town tab)" or "Explore Kettle Hollow (tap Agility)". A tip that needs a way there gets a button instead.
+
+## UI conventions (2026-12-06)
+
+One way to show each kind of thing, everywhere:
+
+- **Screens:** Work, Camp, Skills, Town, Crew, Storage (what you hold) and Journal, on every screen size. Camp's Storehouse tab is where you make the Storehouse bigger. Town's Upgrades tab holds every built town thing you level (Inn, Training yard, Roads, Strongroom).
+- **Prices:** the crown icon and amount first, then items, lowercase, by name (never ???): "👑 195, 8 iron nails, 28 stone".
+- **Item and recipe names in text:** lowercase except the first word of a line ("Smelt steel bar", "6 bronze swords"). Building names keep their capital ("at the Bench").
+- **Bonuses:** as percentages ("Power +52% → +56%", "Smelting 1.5% faster"), never multipliers.
+- **Levels:** "· level 10" after the name, in the meta style; "Level 14" for a level needed. "+n" only for gear (tools, rings).
+- **A track at its top:** the lock text and the badge are both "Top level".
+- **Locks:** "Needs the …", "Not found yet", "Not enough crowns or materials".
+- **Buttons:** "Upgrade" for every level track, "Build" for a first build, "Make"/"Forge" for items, "Put in" for funding a project, "Study" for research.
+- **No hover-only facts:** phones can't hover. XP, yield and hit chances sit on the row.
+- **Placeholders:** a dash (–) for something you haven't had yet.

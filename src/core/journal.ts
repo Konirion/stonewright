@@ -2,7 +2,7 @@
 // Every bonus here is small and additive, and most stay hidden until you've earned the knowledge to see them.
 import { AREA_BUILD_TRIP, type BuildingId, ItemId, METALS, MetalDef, NodeDef, ProjectId, SkillId, areaBuild } from './data';
 import { GameState } from './state';
-import { addXp, canAfford, hint, leadershipLevel, level, log, pay } from './engine';
+import { addXp, canAfford, hint, leadershipLevel, level, log, pay, addCrowns } from './engine';
 import { xpPerAction } from './formulas';
 import { noteMilestone } from './runlog';
 import { CHALLENGE_REWARD, challengeDone, challengeOn } from './challenges';
@@ -59,9 +59,13 @@ export const QUESTS: QuestDef[] = [
     outro: 'The blast furnace is lit. A miner from Valley Head comes to sell you coal for steel.',
     steps: [made('Mine 40 iron ore', ['ironOre'], 40), made('Forge 30 iron nails', ['nails'], 30), gate('blastFurnace', 'the blast furnace')] },
   { metal: 'steel', name: 'Coal and Fire', crowns: 200,
-    intro: 'Steel is iron smelted with coal. The miner says the Cinder Pits at Valley Head have plenty.',
+    intro: 'Steel is iron smelted with coal. The miner says the Cinder Pits at Valley Head have plenty, but the coal carts come down the hill road, and a boar the size of a cart, Ironbristle, keeps running them off it.',
     outro: 'The bridge is open. Past it, the river runs out of the valley to the Saltreach, where titanium shows in the sea cliffs.',
-    steps: [made('Mine 100 coal', ['coal'], 100), made('Smelt 10 steel bars', ['steelBar'], 10), gate('bridge', 'the river bridge')] },
+    // Ironbristle and 25 steel bars (2026-12-06; was 10 bars, no boss): the Steel age was the shortest, and no quest needed a
+    // fight. Ironbristle, not Greymaw: a player who has never fought wins at about Attack 10 with 10 to 20 meals.
+    steps: [made('Mine 100 coal', ['coal'], 100), made('Smelt 25 steel bars', ['steelBar'], 25),
+      { label: 'Beat Ironbristle in the hills', progress: (s) => [Math.min(1, s.bosses[2] ?? 0), 1], need: { kind: 'boss', area: 2 } },
+      gate('bridge', 'the river bridge')] },
   { metal: 'titanium', name: 'Out to Sea', crowns: 500,
     intro: 'Titanium is in the sea cliffs on the Saltreach. Sailors there talk about an island past the reef with blue rock in its cliffs.',
     outro: 'The ferry makes its first crossing to Bluewater Isle. The blue rock in the cliffs is cobalt.',
@@ -130,7 +134,7 @@ export function checkQuests(s: GameState): void {
   if (!q || !q.steps.every((st) => stepDone(s, st))) return;
   s.trials.push(q.metal);
   noteMilestone(s, `Finished ${q.name}`);
-  s.crowns += q.crowns;
+  addCrowns(s, q.crowns);
   if (q.metal === 'orichalcum' && !s.legacy.oldSmiths) {
     s.legacy.oldSmiths = true;
     log(s, 'Legacy of the Old Smiths: smelting is 5% faster and Smithing XP 5% higher, in this run and every one after.');
@@ -190,7 +194,9 @@ export type ResearchEffect =
   | { kind: 'growth'; amount: number } | { kind: 'carry'; amount: number }
   // 2026-12-02: research no longer gives speed (buildings and tools do); these replaced the speed books.
   | { kind: 'yield'; skills: SkillId[]; amount: number } | { kind: 'fuel'; amount: number } | { kind: 'frenzy'; amount: number }
-  | { kind: 'extra'; skills: SkillId[]; amount: number } | { kind: 'bars'; amount: number };
+  | { kind: 'extra'; skills: SkillId[]; amount: number } | { kind: 'bars'; amount: number }
+  // 2026-12-06: craft efficiency, three books per family (CRAFT_FAMILY).
+  | { kind: 'efficiency'; family: CraftFamily };
 export interface ResearchDef { id: string; name: string; desc: string; crowns: number; items: Partial<Record<ItemId, number>>; gate: Step; effect: ResearchEffect }
 const lv = (skill: SkillId, n: number, name: string): Step => ({ label: `${name} ${n}`, progress: (s) => [level(s, skill), n] });
 /** A trophy research's gate: you've had the drop at least once. */
@@ -208,6 +214,18 @@ export const RESEARCH: ResearchDef[] = [
   { id: 'foreman', name: "Foreman's Notes", desc: 'A foreman\'s handbook. Hirelings gain 2 points of work rate.', crowns: 2500, items: { hinges: 20, planks: 60 }, gate: { label: 'Leadership 25', progress: (s) => [leadershipLevel(s), 25] }, effect: { kind: 'hireRate', amount: 0.02 } },
   { id: 'shelving', name: 'Storehouse Shelving', desc: 'Plans for better shelving. The Storehouse holds 5% more of each raw item.', crowns: 3000, items: { planks: 80, nails: 60 }, gate: lv('construction', 25, 'Construction'), effect: { kind: 'storage', amount: 0.05 } },
   { id: 'deepCharts', name: 'Deep-Mine Charts', desc: 'An old miner\'s charts of the gem seams. Gems turn up 20% more often.', crowns: 4000, items: { gears: 20 }, gate: lv('mining', 35, 'Mining'), effect: { kind: 'gems', amount: 0.2 } },
+  // Craft efficiency (2026-12-06): early crafting takes twice the raw items, the Kittens way; three books in each
+  // family bring it down to the old ratios, about an age apart. Each is priced in its age's goods and a raw item that
+  // has to fit in the Storehouse.
+  { id: 'smelt1', name: 'Furnace Notes', desc: 'Notes on running a hotter, steadier furnace. Bars, bricks and fire clay take less ore and clay: half as much again as the least they could, not twice.', crowns: 800, items: { ironBar: 20, clay: 150 }, gate: lv('smithing', 15, 'Smithing'), effect: { kind: 'efficiency', family: 'smelt' } },
+  { id: 'smelt2', name: 'Assay Tables', desc: 'Tables for judging ore before it goes in the fire. Smelting and firing take a quarter more than the least they could, not half as much again.', crowns: 3000, items: { titaniumBar: 20, gears: 20, ironOre: 400 }, gate: lv('smithing', 30, 'Smithing'), effect: { kind: 'efficiency', family: 'smelt' } },
+  { id: 'smelt3', name: "The Founder's Book", desc: 'A master founder\'s book. Smelting and firing waste nothing: the least ore and clay each needs.', crowns: 8000, items: { cobaltBar: 20, bearings: 20, titaniumOre: 700 }, gate: lv('smithing', 45, 'Smithing'), effect: { kind: 'efficiency', family: 'smelt' } },
+  { id: 'saw1', name: 'Saw Sets', desc: 'How to set and sharpen a saw. Planks and cut stone take less wood and stone: half as much again as the least they could, not twice.', crowns: 600, items: { nails: 20, softwood: 150 }, gate: lv('construction', 10, 'Construction'), effect: { kind: 'efficiency', family: 'saw' } },
+  { id: 'saw2', name: 'Kerf and Grain', desc: 'A sawyer\'s notes on reading the grain. Sawing and cutting stone take a quarter more than the least they could, not half as much again.', crowns: 2500, items: { hinges: 30, hardwood: 400 }, gate: lv('construction', 25, 'Construction'), effect: { kind: 'efficiency', family: 'saw' } },
+  { id: 'saw3', name: 'Mill Plans', desc: 'Plans for a water-driven saw. Sawing and cutting stone waste nothing.', crowns: 7000, items: { bearings: 20, exotic: 500 }, gate: lv('construction', 40, 'Construction'), effect: { kind: 'efficiency', family: 'saw' } },
+  { id: 'spin1', name: 'A Spinning Wheel', desc: 'Plans for a proper spinning wheel. Cord and rope take less flax and hemp: half as much again as the least they could, not twice.', crowns: 600, items: { ironBar: 10, flax: 100 }, gate: lv('crafting', 10, 'Crafting'), effect: { kind: 'efficiency', family: 'spin' } },
+  { id: 'spin2', name: 'Rope Walk Notes', desc: 'A ropemaker\'s notes. Spinning and twisting take a quarter more than the least they could, not half as much again.', crowns: 2000, items: { hinges: 20, flax: 300 }, gate: lv('crafting', 25, 'Crafting'), effect: { kind: 'efficiency', family: 'spin' } },
+  { id: 'spin3', name: "The Chandler's Ledger", desc: 'A ship chandler\'s ledger of cord and rope. Spinning and twisting waste nothing.', crowns: 6000, items: { gears: 20, hemp: 300 }, gate: lv('crafting', 40, 'Crafting'), effect: { kind: 'efficiency', family: 'spin' } },
   // Trophy research (2026-11-29): each hunting ground's drop, worked into a small permanent upgrade. One each, like any research.
   { id: 'boneBeds', name: 'Bonemeal Beds', desc: 'You dig bonemeal deep into every plot. Crops grow 5% faster.', crowns: 800, items: { bonemeal: 40 }, gate: found('bones', 'Find bones'), effect: { kind: 'growth', amount: 0.05 } },
   { id: 'aprons', name: 'Leather Aprons', desc: 'Heavy leather aprons for the bench. Crafting sometimes makes a second one: 1 time in 20.', crowns: 1000, items: { leather: 30 }, gate: found('boarHide', 'Find a boar hide'), effect: { kind: 'extra', skills: ['crafting'], amount: 0.05 } },
@@ -221,6 +239,26 @@ export const RESEARCH: ResearchDef[] = [
 ];
 
 export const researched = (s: GameState, id: string): boolean => s.research.includes(id);
+const RESEARCH_BY_ID = new Map(RESEARCH.map((r) => [r.id, r]));
+
+/**
+ * Craft efficiency (2026-12-06): which family a recipe is in, by where it's made. Charcoal is left out (fuel, used
+ * early), and so are fuel inputs (charcoal and coal): only the raw items a recipe turns into goods are multiplied.
+ */
+export type CraftFamily = 'smelt' | 'saw' | 'spin';
+export const CRAFT_FAMILY: Partial<Record<string, CraftFamily>> = { furnace: 'smelt', sawpit: 'saw', masons: 'saw', bench: 'spin' };
+/** Raw items per output, as a share of the best ratio: twice to start, then 1.5, 1.25 and 1 with each book (decided 2026-12-06: a later end to the Titanium age is fine). */
+export const CRAFT_MULTS = [2, 1.5, 1.25, 1] as const;
+/** On a By Hand and Habit run (no research) a family stays at 1.5, so the challenge isn't stuck at twice. */
+export const NO_RESEARCH_MULT = 1.5;
+export function craftMult(s: GameState, station: string): number {
+  const fam = CRAFT_FAMILY[station];
+  if (!fam) return 1;
+  if (challengeOn(s, 'oldWays')) return NO_RESEARCH_MULT;
+  let n = 0;
+  for (const id of s.research) { const e = RESEARCH_BY_ID.get(id)?.effect; if (e?.kind === 'efficiency' && e.family === fam) n++; }
+  return CRAFT_MULTS[Math.min(n, CRAFT_MULTS.length - 1)];
+}
 export function researchLock(s: GameState, r: ResearchDef): string | null {
   if (researched(s, r.id)) return 'Done';
   if (challengeOn(s, 'oldWays')) return 'No research on a By Hand and Habit run';
@@ -245,8 +283,10 @@ export const researchCrowns = (s: GameState, r: ResearchDef): number => Math.rou
 export function researchAmount(s: GameState, kind: ResearchEffect['kind'], skill?: SkillId): number {
   if (challengeOn(s, 'oldWays')) return 0;
   let a = 0;
-  for (const r of RESEARCH) {
-    if (!researched(s, r.id) || r.effect.kind !== kind) continue;
+  // Only the books you've read (2026-12-06, for speed: it used to check every book in the game, every step).
+  for (const id of s.research) {
+    const r = RESEARCH_BY_ID.get(id);
+    if (!r || r.effect.kind !== kind) continue;
     const e = r.effect as { amount?: number; skills?: SkillId[] };
     if (e.skills && skill && !e.skills.includes(skill)) continue;
     a += e.amount ?? 0;

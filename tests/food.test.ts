@@ -84,6 +84,7 @@ describe('Farming', () => {
 
   it('flax spins into cord at the Bench, and the Dock needs Farming 5 and 20 cord', () => {
     const s = withPlot();
+    s.research.push('smelt1', 'smelt2', 'smelt3', 'saw1', 'saw2', 'saw3', 'spin1', 'spin2', 'spin3'); // the old ratios: every craft-efficiency book read (2026-12-06)
     s.buildings.bench = true;
     s.bank.flax = 30;
     setJob(s, { kind: 'craft', recipe: 'bench-cord', t: 0 });
@@ -279,7 +280,7 @@ describe('The Firepit', () => {
     const d = dishById('grilledShrimp');
     expect(cookLock(s, d)).toMatch(/Firepit/);
     s.buildings = { ...s.buildings, plot: true, dock: true, firepit: true };
-    expect(cookLock(s, d)).toBe('Not discovered yet'); // no shrimp found or caught yet (2026-12-04)
+    expect(cookLock(s, d)).toBe('Not found yet'); // no shrimp found or caught yet (2026-12-04)
     s.discovered.push('shrimp');
     expect(cookLock(s, d)).toBeNull();
     expect(cookLock(s, dishById('shrimpHash'))).toMatch(/Kitchen/);
@@ -343,7 +344,7 @@ it("a far area's crop needs that area found, not only the Farming level (2026-12
   s.beds = [{ crop: 'potato', plantedAt: null, left: 0 }];
   expect(cropFound(s, 'potato')).toBe(true);
   expect(cropFound(s, 'cloudberries')).toBe(false);
-  expect(setBedCrop(s, 0, 'cloudberries')).toBe('Not discovered yet');
+  expect(setBedCrop(s, 0, 'cloudberries')).toBe('Not found yet');
   s.discovered.push('mithrilOre'); // something found at Mistmere
   expect(cropFound(s, 'cloudberries')).toBe(true);
   expect(setBedCrop(s, 0, 'cloudberries')).toBeNull();

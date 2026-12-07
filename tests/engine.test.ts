@@ -39,15 +39,15 @@ describe('Bronze age bootstrap', () => {
     expect(recipeById('gear-iron-weapon').inputs).toEqual({ ironBar: 10, bronzeBar: 2.5 });
   });
 
-  it('building levels speed the work done there and are capped by Construction level (2026-12-02)', () => {
+  it('building levels speed the work done there; Construction only gates building it (2026-12-06)', () => {
     const s = newGame(0);
-    s.bank = { planks: 500, stone: 500, rivets: 50 };
+    s.bank = { softwood: 150, rivets: 50 };
     s.buildings.sawpit = true;
     const saw = recipeById('saw-softwood');
     const before = recipeTime(s, saw);
-    expect(upgradeBuildingLevel(s, 'sawpit')).toBeNull(); // Construction 1 allows level 1
+    expect(upgradeBuildingLevel(s, 'sawpit')).toBeNull();
     expect(recipeTime(s, saw)).toBeCloseTo(before / 1.015, 6);
-    expect(upgradeBuildingLevel(s, 'sawpit')).toMatch(/Construction 2/);
+    expect(upgradeBuildingLevel(s, 'sawpit')).toBeNull(); // level 2 at Construction 1 (it needed Construction 2 before)
     expect(upgradeBuildingLevel(s, 'anvil')).toMatch(/Not built/);
   });
 
@@ -181,35 +181,37 @@ describe('The 2-second action floor', () => {
   });
 });
 
-describe('Building level costs (2026-12-02)', () => {
-  it('swap materials up a grade at set levels, with the count dropping back down, and stop at 40', async () => {
+describe('Building level costs (2026-12-06)', () => {
+  it('each building has its own recipe, growing 1.15x a level, walled by the Storehouse, not by Construction', async () => {
     const { buildingLevelCost, BUILDING_MAX_LEVEL } = await import('../src/core/data');
+    const { buildingLevelLock } = await import('../src/core/engine');
     expect(BUILDING_MAX_LEVEL).toBe(40);
-    expect(buildingLevelCost(0)).toEqual({ stone: 15, planks: 15, rivets: 5 }); // 1.5x the ladder's base
-    const l5 = buildingLevelCost(4), l6 = buildingLevelCost(5);
-    expect(l6.nails).toBe(5); // level 6: rivets give way to nails, back down to the base
-    expect(buildingLevelCost(39).firebricks!).toBeGreaterThan(5 * buildingLevelCost(26).firebricks!); // the ramp past level 13
-    expect(l6.rivets).toBeUndefined();
-    expect(l5.rivets!).toBeGreaterThan(3);
-    expect(Object.keys(buildingLevelCost(39))).toEqual(['firebricks', 'ironwoodPlanks', 'sigils']); // level 40
+    expect(buildingLevelCost('furnace', 0)).toEqual({ stone: 20, clay: 15, bronzeBar: 4 });
+    expect(buildingLevelCost('firepit', 3)).toEqual(buildingLevelCost('kitchen', 3)); // one level for both
+    expect(buildingLevelCost('furnace', 10).stone).toBe(Math.ceil(20 * 1.15 ** 10));
     const s = newGame(0);
+    s.buildings.furnace = true;
+    expect(buildingLevelLock(s, 'furnace')).toBeNull(); // Construction 1 is enough: it only gates building it
+    s.buildingLevels = { furnace: 25 }; // level 26 asks for about 660 stone; a new Storehouse holds 200
+    expect(buildingLevelLock(s, 'furnace')).toMatch(/Needs a bigger Storehouse: it holds 200 stone, this needs \d/);
     s.buildings.sawpit = true;
     s.buildingLevels = { sawpit: 40 };
-    s.xp.construction = 1e9;
-    expect(upgradeBuildingLevel(s, 'sawpit')).toMatch(/Maxed/);
+    expect(upgradeBuildingLevel(s, 'sawpit')).toMatch(/Top level/);
   });
 });
 
-describe('Storehouse level costs (2026-12-02)', () => {
+describe('Storehouse level costs (2026-12-06)', () => {
   it('follow a material ladder, with a small extra of each store\'s own', async () => {
     const { storehouseCost } = await import('../src/core/data');
     expect(storehouseCost('ore', 0)).toEqual({ stone: 20, planks: 8 });
-    expect(storehouseCost('ore', 7).leather).toBe(3); // ore crates: leather straps from level 8
+    expect(storehouseCost('ore', 11).leather).toBeUndefined(); // ore crates: leather straps from level 13 (2026-12-06; was 8)
+    expect(storehouseCost('ore', 12).leather).toBe(3);
     expect(storehouseCost('timber', 3).cord).toBe(3); // lumber racks: cord from level 4...
     expect(storehouseCost('timber', 21).rope).toBe(3); // ...then rope from 22
     expect(storehouseCost('fish', 2).charcoal).toBe(3); // fish barrels: charcoal for pitch
     expect(storehouseCost('farm', 3).bricks).toBe(3); // crop bins: bricks
-    expect(Object.keys(storehouseCost('ore', 29))).toEqual(['firebricks', 'yewPlanks', 'springs', 'leather']);
+    expect(Object.keys(storehouseCost('ore', 29))).toEqual(['stone', 'planks', 'leather']); // its own recipe at every level (2026-12-06)
+    expect(storehouseCost('ore', 10).stone).toBe(Math.ceil(20 * 1.15 ** 10));
     expect(storehouseCost('ore', 39).leather!).toBeLessThanOrEqual(25); // the extra stays small
   });
 });

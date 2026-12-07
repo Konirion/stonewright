@@ -26,12 +26,15 @@ export function crewStatus(h: GameState['hirelings'][number]): { text: string; t
   if (h.job.kind === 'gather' && h.job.resting) {
     const what = ITEMS[nodeById(h.job.node).item].name.toLowerCase();
     // The early nudge (nudges.ts): after 15 minutes, say what to do about it.
-    if (nudgesOn(state) && (h.restS ?? 0) >= CREW_REST_NUDGE_S) return { text: `Resting: no room for more ${what}. Raise the limit on Camp's Storage tab, or give them a job that makes something: made goods have no limit`, tone: 'lock' };
+    if (nudgesOn(state) && (h.restS ?? 0) >= CREW_REST_NUDGE_S) return { text: `Resting: no room for more ${what}. Raise the limit on Camp's Storehouse tab, or give them a job that makes something: made goods have no limit`, tone: 'lock' };
     return { text: `Resting: no room for more ${what}`, tone: 'meta' };
   }
   if (h.job.kind === 'chain') {
     const cj = h.job;
     const name = cj.chain === 'make' && cj.item ? `Making ${ITEMS[cj.item].name.toLowerCase()}` : CHAINS.find((c) => c.id === cj.chain)!.name;
+    // The last step makes the item itself: just "Making steel bar", not "Making steel bar: smelt steel bar" (2026-12-06).
+    const last = h.step?.kind === 'craft' && cj.item && (recipeById(h.step.recipe).outputs as Record<string, number>)[cj.item];
+    if (h.step && last) return { text: name, tone: 'good' };
     return h.step ? { text: `${name}: ${stepLabel(h.step)}`, tone: 'good' } : { text: `${name}: waiting (stockpile full or inputs short)`, tone: 'meta' };
   }
   return { text: `Working: ${stepLabel(h.job)}`, tone: 'good' };
@@ -124,7 +127,7 @@ export function renderHirelings(): string {
     const pay = h.unpaid ? btn(`paynow:${h.id}`, `Pay ${dailyWage(state, !!mealFor(state), wageTier(h))}`, { disabled: state.crowns < dailyWage(state, !!mealFor(state), wageTier(h)), primary: state.crowns >= dailyWage(state, !!mealFor(state), wageTier(h)) }) : '';
     return `<div class="cr-card">
       <div class="cr-head"><span class="cr-ic">${gi('hireling')}</span><div class="cr-who"><div class="name" title="${h.name.split(' ')[0]} ${h.story}.">${h.name}</div>
-        <div class="meta">${hirelingTitle(h, g)}</div></div><span class="cr-lv">Lv ${lv}</span></div>
+        <div class="meta">${hirelingTitle(h, g)}</div></div><span class="cr-lv">Level ${lv}</span></div>
       <div class="bar cr-bar" title="Progress to level ${lv + 1}"><i style="width:${Math.round(hirelingLevelProgress(h, g) * 100)}%"></i></div>
       <div class="crew-status">${status}${pay}</div>${out ? `<div class="cr-out">${out}</div>` : ''}
       ${tiles}${fed ? `<div class="meta">Fed: ${fed}.</div>` : ''}

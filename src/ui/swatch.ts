@@ -18,7 +18,7 @@ const UI_GROUPS: [string, [UiIcon, string][]][] = [
   ['Tools and travel', [['pickaxe', 'Pickaxe'], ['axe', 'Axe'], ['rod', 'Fishing tool'], ['pack', 'Pack / hauling'], ['drop', 'Dropping'], ['cart', 'Handcart'], ['straps', 'Pack straps'], ['compass', 'Explore area'], ['unknown', 'Something unknown']]],
   ['People and places', [['hireling', 'Hireling'], ['camp', 'Camp'], ['town', 'Town'], ['project', 'Town project'], ['built', 'Built project'], ['road', 'Roads'], ['strongroom', 'Strongroom'], ['storage', 'Storage'], ['combat', 'Combat']]],
   ['Progress', [['crown', 'Crowns'], ['quest', 'Quest'], ['map', 'Discovery'], ['book', 'Research'], ['books', 'Keep book'], ['trophy', 'Trophy'], ['sparkle', 'Enchant / secret'], ['candle', 'Altar / legacy'], ['heirloom', 'Heirloom'], ['ring', 'Ring'], ['potion', 'Buffs'], ['bonemeal', 'Bonemeal']]],
-  ['Clock and tabs', [['morning', 'Morning'], ['day', 'Day'], ['evening', 'Evening'], ['night', 'Night'], ['tabWork', 'Work tab'], ['tabCamp', 'Camp tab'], ['skills', 'Skills tab'], ['tabTown', 'Town tab'], ['tabCrew', 'Crew tab'], ['tabStore', 'Storage tab'], ['tabMore', 'More tab']]],
+  ['Clock and tabs', [['morning', 'Morning'], ['day', 'Day'], ['evening', 'Evening'], ['night', 'Night'], ['tabWork', 'Work tab'], ['tabCamp', 'Camp tab'], ['skills', 'Skills tab'], ['tabTown', 'Town tab'], ['tabCrew', 'Crew tab'], ['tabStore', 'Storage tab'], ['tabMore', 'Journal tab']]],
 ];
 const uiCell = ([k, label]: [UiIcon, string]) => `<div class="sw"><span class="new">${gi(k)}</span><span class="nm">${label}</span></div>`;
 const cell = (id: ItemId) =>

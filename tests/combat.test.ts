@@ -179,7 +179,7 @@ describe('Signature drops', () => {
     expect(addStrap(s)).toBe('Not enough materials'); // rope from the 6th
     s.bank.rope = 100; s.bank.bearPelt = 100;
     for (let i = 0; i < 5; i++) expect(addStrap(s)).toBeNull();
-    expect(addStrap(s)).toBe('Maxed');
+    expect(addStrap(s)).toBe('Top level');
     expect(have(s, 'leather')).toBe(1000 - 275);
     expect(have(s, 'bearPelt')).toBe(100 - 12);
     expect(packCapacity(s)).toBe(Math.floor(80 * 1.2));
@@ -192,13 +192,13 @@ describe('Signature drops', () => {
     s.projects = [...s.projects, 'yard'] as typeof s.projects; // town projects since 2026-12-02
     s.xp.herblore = xpForLevel(10);
     s.bank = { glimmerleaf: 10, wolfFang: 1 };
-    expect(recipeLock(s, recipeById('brew-glimmerleaf-fang'))).toBe('Not discovered yet');
+    expect(recipeLock(s, recipeById('brew-glimmerleaf-fang'))).toBe('Not found yet');
     s.found = ['wolfFang'];
     setJob(s, { kind: 'craft', recipe: 'brew-glimmerleaf-fang', t: 0 });
     tick(s, 3600);
     expect(have(s, 'wolfFang')).toBeCloseTo(0, 9);
     expect(have(s, 'doses')).toBeCloseTo(5 * (0.5 + 0.01 * 10) * 1.2 * 1.25, 6);
-    expect(setBuff(s, 'fury', 0)).toBe('Not discovered yet');
+    expect(setBuff(s, 'fury', 0)).toBe('Not found yet');
     s.found.push('goblinEar');
     expect(setBuff(s, 'fury', 0)).toBe('Needs Herblore 30'); // Fury opens at Herblore 30 (2026-12-02)
     s.xp.herblore = xpForLevel(30);
@@ -234,15 +234,27 @@ describe('Bosses', () => {
     expect(s.log.some((l) => l.msg.startsWith('You beat Old Gnawtooth!'))).toBe(true);
   });
 
-  it('turns up on about 4% of trips', () => {
+  it('turns up on 4% of trips for every 10 places in the pack, so a bigger pack keeps the rate the same (2026-12-06)', async () => {
+    const { packCapacity } = await import('../src/core/engine');
     const s = fighter(10);
     setJob(s, fightJob(1));
     tick(s, 40 * 3600);
     const trips = s.stats.trips;
     const met = s.stats.bossesMet ?? 0;
+    const perTrip = 1 - 0.96 ** (packCapacity(s) / 10);
     expect(trips).toBeGreaterThan(100);
-    expect(met / trips).toBeGreaterThan(0.01);
-    expect(met / trips).toBeLessThan(0.1);
+    expect(met / trips).toBeGreaterThan(perTrip * 0.6);
+    expect(met / trips).toBeLessThan(perTrip * 1.6);
+  });
+
+  it('is waiting for sure after 300 kills in its area (2026-12-06)', async () => {
+    const { BOSS } = await import('../src/core/data');
+    const s = fighter(10);
+    s.bossPity[1] = BOSS.pityKills;
+    setJob(s, fightJob(1));
+    tick(s, 600);
+    expect(s.stats.bossesMet).toBe(1);
+    expect(s.bossPity[1]).toBeLessThan(BOSS.pityKills);
   });
 });
 
@@ -331,6 +343,6 @@ it('Training yard levels: 4% more drops and 5% faster rest a level, to 10, Const
   s.xp.construction = 1e8;
   s.bank = { leather: 1e4, hardPlanks: 1e4, exoticPlanks: 1e4, yewPlanks: 1e4, hinges: 1e4, gears: 1e4, bearings: 1e4, springs: 1e4 };
   for (let i = 0; i < 10; i++) expect(upgradeYard(s)).toBeNull();
-  expect(yardLevelLock(s)).toBe('As good as it gets');
+  expect(yardLevelLock(s)).toBe('Top level');
   expect(restRate(s) / r0).toBeCloseTo(1.5, 9);
 });

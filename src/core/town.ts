@@ -1,11 +1,12 @@
 // Calendar, item values, the commission board and the Inn. No DOM.
 // Design doc: "Town: calendar, commissions and crowns".
-import { YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost, ITEMS, PARTS } from './data';
-import { addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, hint, hirelingCarry, itemCap, leadershipLevel, level, log, pay, rand01, tick } from './engine';
+import { type Cost, PRICE_RATIO, YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost, ITEMS, PARTS } from './data';
+import { addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, hint, hirelingCarry, itemCap, leadershipLevel, level, log, pay, rand01, roomLock, tick, addCrowns, purseCap } from './engine';
 import { harbourSlots, haulOutposts, payOutposts, OUTPOSTS } from './outposts';
 import { checkAchievements, checkApplicant, payWages, remindApplicant } from './hirelings';
 import { QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmount, rollMorning, season, stepDone } from './journal';
-import { legacyOffline } from './legacy';
+import { cutCost, cutCrowns, legacyOffline } from './legacy';
+import { runWorks } from './works';
 import { BASE_ACTION, OFFLINE_LIMIT_S, actionTime, foodPerFish, rungForLevel, xpPerAction } from './formulas';
 import { Commission, GameState } from './state';
 import { areaLoot, enemyByArea, fightLock, hitChance, maxHit, RESPAWN, SWING } from './combat';
@@ -65,6 +66,9 @@ export function itemValueSeconds(item: ItemId): number {
   const dish = DISHES.find((d) => d.id === item);
   if (node) {
     v = actionTime(BASE_ACTION.gather, node.rung) / PRICE_EFFICIENCY;
+  } else if (item === 'berries') {
+    // Foraged in Kettle Hollow: priced like any rung-1 gathering (2026-12-06; a full store of them sold by a Trader threw).
+    v = actionTime(BASE_ACTION.gather, 1) / PRICE_EFFICIENCY;
   } else if (crop) {
     // Harvest time plus a share of the 30 s planting (growth itself is free).
     v = actionTime(BASE_ACTION.gather, crop.rung) + PLANT_SECONDS / BED_YIELD;
@@ -287,6 +291,7 @@ export function commissionUntil(s: GameState, c: Commission): string {
 export const LEADERSHIP_PER_CROWN = 0.75;
 
 export function deliverLock(s: GameState, c: Commission): string | null {
+  if (s.crowns >= purseCap(s)) return 'Your purse is full: build up the Treasury'; // 2026-12-06
   if (c.bounty) {
     const [done, need] = bountyProgress(s, c);
     return done >= need ? null : c.bounty.boss ? `Beat ${enemyByArea(c.bounty.area).boss} first` : `${need - done} more to go`;
@@ -303,7 +308,7 @@ function settle(s: GameState, c: Commission, share: number): number {
   // Journal: Ledgers research and fair days pay a little more.
   const paid = Math.round(c.reward * share * purseMult(s) * (1 + researchAmount(s, 'commissions') + (eventOn(s, 'fair') ? 0.15 : 0) + purseBonus(s)));
   pay(s, { [c.item]: c.qty });
-  s.crowns += paid;
+  addCrowns(s, paid);
   s.stats.commissions += 1;
   s.stats.crownsEarned += paid;
   s.board.list = s.board.list.filter((x) => x.id !== c.id);
@@ -318,7 +323,7 @@ export function deliver(s: GameState, id: number): string | null {
   if (lock) return lock;
   if (c.bounty) { // Hand in a bounty: crowns, and the materials it promised
     const paid = Math.round(c.reward * purseMult(s) * (1 + researchAmount(s, 'commissions') + purseBonus(s)));
-    s.crowns += paid;
+    addCrowns(s, paid);
     s.stats.commissions += 1;
     s.stats.crownsEarned += paid;
     s.board.list = s.board.list.filter((x) => x.id !== c.id);
@@ -400,7 +405,7 @@ export function runTraders(s: GameState, away: boolean): void {
     if (n < 1) break;
     pay(s, { [k]: n });
     const crowns = n * itemValueCrowns(k) * traderShare(s);
-    s.crowns += crowns;
+    addCrowns(s, crowns);
     today.overflow += crowns;
     today.sold[k] = (today.sold[k] ?? 0) + n;
     s.stats.traderCrowns = (s.stats.traderCrowns ?? 0) + crowns;
@@ -449,7 +454,8 @@ export function projectLock(s: GameState, id: ProjectId): string | null {
   if (p.smithing && level(s, 'smithing') < p.smithing) return `Needs Smithing ${p.smithing}`;
   if (p.leadership && leadershipLevel(s) < p.leadership) return `Needs Leadership ${p.leadership}`;
   if (level(s, 'construction') < p.construction) return `Needs Construction ${p.construction}`;
-  return null;
+  // Raw items go in all at once (2026-12-06): say so if the Storehouse can't hold what's still needed.
+  return roomLock(s, stillNeeded(s, projectKey(id), 0, p.items).items);
 }
 
 /** The project that opens the age after `metal`. */
@@ -478,7 +484,7 @@ export function buildProject(s: GameState, id: ProjectId): string | null {
 
 /** Roads: a levelled town build (Cobalt age), -1% trip time per level for you and your hirelings. */
 export function roadLock(s: GameState): string | null {
-  if (s.roads >= ROADS_MAX) return 'Every road is paved';
+  if (s.roads >= ROADS_MAX) return 'Top level';
   if (!s.trials.includes('titanium')) return 'Needs the island ferry (roads need cobalt bearings)';
   if (level(s, 'construction') < ROADS_CONSTRUCTION) return `Needs Construction ${ROADS_CONSTRUCTION}`;
   return null;
@@ -487,7 +493,7 @@ export function roadLock(s: GameState): string | null {
 export function buildRoad(s: GameState): string | null {
   const lock = roadLock(s);
   if (lock) return lock;
-  const c = roadCost(s.roads);
+  const c = roadCost_(s);
   if (s.crowns < c.crowns || !canAfford(s, c.items)) return 'Not enough crowns or materials';
   s.crowns -= c.crowns;
   pay(s, c.items);
@@ -533,7 +539,7 @@ export const offlineLimit = (s: GameState): number => (challengeOn(s, 'hardcore'
 /** Training yard levels (2026-12-03). */
 export function yardLevelLock(s: GameState): string | null {
   if (!s.projects.includes('yard')) return 'Needs the training yard';
-  if ((s.yardLevel ?? 0) >= YARD_MAX_LEVEL) return 'As good as it gets';
+  if ((s.yardLevel ?? 0) >= YARD_MAX_LEVEL) return 'Top level';
   const c = yardCost(s.yardLevel ?? 0);
   if (level(s, 'construction') < c.construction) return `Needs Construction ${c.construction}`;
   return null;
@@ -550,9 +556,42 @@ export function upgradeYard(s: GameState): string | null {
   return null;
 }
 
+/** Road and Inn costs for this save, with Family know-how taken off (legacy.ts). */
+export const roadCost_ = (s: GameState): ReturnType<typeof roadCost> => { const c = roadCost(s.roads); return { crowns: cutCrowns(s, c.crowns, s.roads), items: cutCost(s, c.items, s.roads) }; };
+export const innCost_ = (s: GameState): ReturnType<typeof innCost> => { const c = innCost(s.inn); return { ...c, crowns: cutCrowns(s, c.crowns, s.inn), items: cutCost(s, c.items, s.inn) }; };
+
+/**
+ * The Treasury (2026-12-06): each level lets the purse hold 25% more crowns (engine.ts purseCap). It opens in the Iron
+ * age; Construction 10 to build, none to level. Each level is the same recipe, ×1.15 a level, with stone that has to fit.
+ * The Masterwork's 100,000 crowns need about level 16.
+ */
+export const TREASURY = { name: 'Treasury', trial: 'bronze', construction: 10, cost: { stone: 40, ironBar: 5, planks: 20 } as Cost };
+export const treasuryLevel = (s: GameState): number => s.stores?.treasury ?? 0;
+export const treasuryCost = (s: GameState): Cost => {
+  const n = treasuryLevel(s);
+  return cutCost(s, Object.fromEntries(Object.entries(TREASURY.cost).map(([k, v]) => [k, Math.ceil((v as number) * PRICE_RATIO ** n)])), n);
+};
+export function treasuryLock(s: GameState): string | null {
+  if (!s.trials.includes(TREASURY.trial)) return 'Not open yet';
+  if (treasuryLevel(s) === 0 && level(s, 'construction') < TREASURY.construction) return `Needs Construction ${TREASURY.construction}`;
+  return roomLock(s, treasuryCost(s));
+}
+export function upgradeTreasury(s: GameState): string | null {
+  const lock = treasuryLock(s);
+  if (lock) return lock;
+  const cost = treasuryCost(s);
+  if (!canAfford(s, cost)) return 'Not enough materials';
+  pay(s, cost);
+  const n = treasuryLevel(s) + 1;
+  s.stores = { ...(s.stores ?? {}), treasury: n };
+  addXp(s, 'construction', (5 + n) * xpPerAction(rungForLevel(TREASURY.construction)));
+  log(s, n === 1 ? `Built the Treasury. Your purse holds ${purseCap(s).toLocaleString('en-GB')} crowns.` : `Treasury level ${n}. Your purse holds ${purseCap(s).toLocaleString('en-GB')} crowns.`);
+  return null;
+}
+
 export function innLock(s: GameState): string | null {
-  if (s.inn >= INN_MAX_LEVEL) return 'As big as it gets';
-  const c = innCost(s.inn);
+  if (s.inn >= INN_MAX_LEVEL) return 'Top level';
+  const c = innCost_(s);
   if (level(s, 'construction') < c.construction) return `Needs Construction ${c.construction}`;
   return null;
 }
@@ -560,8 +599,8 @@ export function innLock(s: GameState): string | null {
 export function upgradeInn(s: GameState): string | null {
   const lock = innLock(s);
   if (lock) return lock;
-  const c = innCost(s.inn);
-  if (!canAfford(s, c.items) || s.crowns < c.crowns) return 'Not enough materials or crowns';
+  const c = innCost_(s);
+  if (!canAfford(s, c.items) || s.crowns < c.crowns) return 'Not enough crowns or materials';
   pay(s, c.items);
   s.crowns -= c.crowns;
   s.inn += 1;
@@ -592,6 +631,7 @@ export function advance(s: GameState, dt: number): void {
     if (catchingUp) { const ja = (s.stats.jobAwayS ??= {}); ja[jb] = (ja[jb] ?? 0) + step; } // ...and how much of it was time away
     tick(s, step);
     haulOutposts(s, step);
+    runWorks(s, step); // Works (2026-12-06): automation of resources two ages behind
     s.time += step;
     s.farmTime += step * growthRate(s); // Bonemeal Beds and Fertilised beds: the farm's clock runs a little faster
     dt -= step;
@@ -605,7 +645,7 @@ export function advance(s: GameState, dt: number): void {
         let c = s.crowns;
         const step = () => { const d0 = s.crowns - c; c = s.crowns; return d0; };
         const trade = closeTradingDay(s);
-        s.crowns += taproomIncome(s) * (eventOn(s, 'caravan') ? 2 : 1) * (season(s) === 'Winter' ? 1.5 : 1);
+        addCrowns(s, taproomIncome(s) * (eventOn(s, 'caravan') ? 2 : 1) * (season(s) === 'Winter' ? 1.5 : 1));
         const taproom = step();
         rollMorning(s, rng(s.seed ^ Math.imul(d + 1, 40503)));
         const other = step();

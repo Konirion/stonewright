@@ -4,7 +4,7 @@
 // (Until the blast furnace before 2026-12-03; a player past it still had their hireling resting beside full stores 42%
 // of the time.) Text follows docs/WRITING_STYLE.md.
 import { BUILDINGS, ITEMS, NODES, PROJECTS, RECIPES, SKILLS, itemName, projectRef, type ItemId, type ProjectDef, type SkillId } from './data';
-import { have, itemCap, level, nodeLock, recipeLock } from './engine';
+import { canAfford, have, itemCap, level, nodeLock, recipeLock, storehouseCost_ } from './engine';
 import { projectKey, stillNeeded } from './funding';
 import { currentQuest } from './journal';
 import type { GameState } from './state';
@@ -67,6 +67,23 @@ export function storeNudge(s: GameState): string | null {
     if (!r) continue;
     const out = short.find((o) => (r.outputs as Record<string, number>)[o])!;
     return `Your ${itemName(k, 2).toLowerCase()} store is full (${Math.floor(have(s, k))}). ${r.name} at the ${BUILDINGS.find((b) => b.id === r.station)!.name} makes room, and ${projectRef(p)} needs ${itemName(out, 2).toLowerCase()}.`;
+  }
+  return null;
+}
+
+/**
+ * A full raw store whose next Storehouse level you can pay for now (2026-12-06). On every run, not just the first: the
+ * stats showed thousands of items lost to full stores while the next levels cost a few minutes' work. Kittens Game
+ * makes a full store the signal to build storage; this says so once it's affordable. Not while overflow feeds the altar.
+ */
+export function storehouseNudge(s: GameState): string | null {
+  if (s.altar) return null;
+  for (const k of Object.keys(ITEMS) as ItemId[]) {
+    const pool = ITEMS[k].pool;
+    const cap = pool ? itemCap(s, k) : null;
+    if (!pool || !cap || have(s, k) < cap - 1) continue;
+    if (!canAfford(s, storehouseCost_(s, pool))) continue;
+    return `Your ${itemName(k, 2).toLowerCase()} store is full (${Math.floor(have(s, k))}), so anything more is lost. You have what the next Storehouse level takes, and each level holds 9% more.`;
   }
   return null;
 }
@@ -146,5 +163,5 @@ export function questNudge(s: GameState, idleS = 0): string | null {
 
 /** The nudges for the Work screen, most useful first. `idleS` is how long you've had no job while playing. */
 export function workNudges(s: GameState, idleS = 0): string[] {
-  return [questNudge(s, idleS), projectNudge(s), storeNudge(s), skillNudge(s)].filter((x): x is string => !!x);
+  return [questNudge(s, idleS), projectNudge(s), storeNudge(s), storehouseNudge(s), skillNudge(s)].filter((x): x is string => !!x);
 }

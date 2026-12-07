@@ -3,7 +3,7 @@
 import { BOSS, ENEMIES, EnemyDef, SIGNATURE_DROP, YARD_DROP_STEP, YARD_REST_STEP, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem, projectRef, PROJECTS } from './data';
 import { healFor, healGrilled, levelFromXp } from './formulas';
 import { GameState, Job } from './state';
-import { addXp, buffEffect, deposit, tripFor, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility, vehicleTripMult } from './engine';
+import { addXp, buffEffect, deposit, tripFor, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility, vehicleTripMult, addCrowns, roadMult } from './engine';
 import { AGILITY_ACTIONS_PER_TRIP } from './data';
 import { areaTripMult, eventOn, researchAmount, secretChance, secretFound, tally } from './journal';
 import { areaTo } from './explore';
@@ -240,7 +240,7 @@ type FightJob = Extract<Job, { kind: 'fight' }>;
 /** One way to an area on foot, for fights and exploring: the same trips as gathering, with the Handcart, the Wayfarer's Ring and roads. */
 export function walkLeg(s: GameState, area: number): number {
   const cart = vehicleTripMult(s, 'you');
-  return (tripFor(s, area) / 2) * cart * (1 - ringEffect(s, 'trip time')) * (1 - 0.01 * s.roads) * areaTripMult(s, area);
+  return (tripFor(s, area) / 2) * cart * (1 - ringEffect(s, 'trip time')) * roadMult(s) * areaTripMult(s, area);
 }
 const legTime = (s: GameState, j: FightJob): number => walkLeg(s, j.area);
 
@@ -274,7 +274,8 @@ function eat(s: GameState): boolean {
   return false;
 }
 
-function goHome(j: FightJob): void {
+function goHome(j: FightJob, s?: GameState): void {
+  if (j.boss && s) s.bossPity[j.area] = BOSS.pityKills - BOSS.backAfter; // left it unbeaten: it's back within 100 kills
   j.boss = undefined;
   j.phase = 'back';
   j.t = 0;
@@ -292,7 +293,7 @@ function killBoss(s: GameState, j: FightJob, e: EnemyDef): void {
     s.found.push(base.drop);
     hint(s, FIRST_FIND[base.drop] ?? `${e.name} dropped something new.`);
   }
-  s.crowns += BOSS.crowns * j.area;
+  addCrowns(s, BOSS.crowns * j.area);
   if (j.area >= COMBAT_GEM.minArea) { const g = combatGem(j.area); s.bank[g] = have(s, g) + 1; }
   log(s, s.bosses[j.area] === 1 ? `You beat ${e.name}!` : `You beat ${e.name} again.`);
   j.boss = undefined;
@@ -303,6 +304,7 @@ function killBoss(s: GameState, j: FightJob, e: EnemyDef): void {
 function kill(s: GameState, j: FightJob, e: EnemyDef): void {
   if (j.boss) { killBoss(s, j, e); return; }
   s.stats.kills = (s.stats.kills ?? 0) + 1;
+  s.bossPity[j.area] = (s.bossPity[j.area] ?? 0) + 1;
   tally(s, `kill:${j.area}`);
   if (eventOn(s, 'storm')) tally(s, `storm:${j.area}`); // diaries: a fight won in a storm
   // A secret: one dune goblin in 3,000 is carrying goblin mail (1 in 300 once you know to check their pockets).
@@ -311,7 +313,7 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
     const first = !s.secrets.includes('goblinMail');
     secretFound(s, 'goblinMail');
     const found = Math.max(25, Math.round(GOBLIN_MAIL_SHARE * s.stats.crownsEarned));
-    s.crowns += found;
+    addCrowns(s, found);
     const i = first ? 0 : 1 + Math.floor(rand01(s) * GOBLIN_LETTERS.length); // 0 is Grumlik's first letter
     tally(s, `goblinLetter:${i}`);
     hint(s, first
@@ -323,7 +325,7 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
   s.pack[item] = (s.pack[item] ?? 0) + 1;
   tally(s, `loot:${j.area}:${item}`); // the bestiary lists what each enemy has dropped
   // A few crowns, about a quarter of what commissions pay for the same time (1 in 4 kills drops the area's number).
-  if (rand01(s) < CROWN_CHANCE) s.crowns += j.area;
+  if (rand01(s) < CROWN_CHANCE) addCrowns(s, j.area);
   if (j.area >= COMBAT_GEM.minArea) {
     s.combatGemPity += 1;
     if (s.combatGemPity >= COMBAT_GEM.pity || rand01(s) < COMBAT_GEM.chance) {
@@ -376,8 +378,11 @@ export function runFight(s: GameState, dt: number): number {
     j.t = 0;
     if (j.phase === 'out') {
       j.phase = 'fight';
-      // Bosses: now and then the area's boss is waiting when you arrive.
-      if (rand01(s) < BOSS.chance) {
+      // Bosses: now and then the area's boss is waiting when you arrive: 4% for every 10 places in your pack, so the
+      // chance per hour doesn't fall as trips get longer, and for sure after 300 kills there (or if you left it unbeaten).
+      const chance = 1 - (1 - BOSS.chance) ** (packCapacity(s) / BOSS.perPack);
+      if ((s.bossPity[j.area] ?? 0) >= BOSS.pityKills || rand01(s) < chance) {
+        s.bossPity[j.area] = 0;
         j.boss = true;
         s.stats.bossesMet = (s.stats.bossesMet ?? 0) + 1;
         const base = enemyByArea(j.area);
@@ -413,7 +418,7 @@ export function runFight(s: GameState, dt: number): number {
       giveXp(s, dmg, j.area);
       if (j.foe <= 0) {
         kill(s, j, e);
-        if (packCount(s) >= packCapacity(s)) { hint(s, 'Your pack is full of spoils. You head home.'); goHome(j); }
+        if (packCount(s) >= packCapacity(s)) { hint(s, 'Your pack is full of spoils. You head home.'); goHome(j, s); }
         continue;
       }
     }
@@ -427,13 +432,13 @@ export function runFight(s: GameState, dt: number): number {
         noteMilestone(s, 'Knocked out: Hardcore Ironman over');
         s.challenge = undefined;
       }
-      goHome(j);
+      goHome(j, s);
       j.ko = true;
       continue;
     }
     if (s.hp < maxHp(s) / 2) {
       if (eat(s)) j.eating = true;
-      else { hint(s, "You've run out of food and head home."); goHome(j); }
+      else { hint(s, "You've run out of food and head home."); goHome(j, s); }
     }
   }
   return dt;
@@ -449,6 +454,7 @@ export function leaveFight(s: GameState, next: Job | null): void {
   j.t = Math.max(0, legTime(s, j) - walked);
   j.foe = undefined;
   j.wait = undefined;
+  if (j.boss) s.bossPity[j.area] = BOSS.pityKills - BOSS.backAfter; // back within 100 kills
   j.boss = undefined;
   j.then = next;
 }

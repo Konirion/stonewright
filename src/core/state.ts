@@ -1,3 +1,4 @@
+import { refundFunding } from './funding';
 import { STARTING_DISCOVERIES, migrateDiscoveries } from './explore';
 import { TOOL_MAX_PLUS, levelFromXp } from './formulas';
 import { BuffId, BuildingId, EnchantTarget, MetalDef, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId, RECIPES, SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
@@ -71,7 +72,7 @@ export interface Hireling {
 export interface Applicant { name: string; story: string; slot: number; /** You've been told you can afford to hire them. */ told?: boolean }
 
 export interface Stats {
-  commissions: number; crownsEarned: number; planks: number; trips: number; traderCrowns?: number; traderOrders?: number;
+  commissions: number; crownsEarned: number; planks: number; trips: number; traderCrowns?: number; traderOrders?: number; /** Crowns past the purse (2026-12-06). */ crownsLost?: number;
   crops: number; fish: number; dishes: number;
   /** Dishes eaten by hirelings, and the crowns that saved on wages. */
   meals?: number; mealSavings?: number;
@@ -125,6 +126,18 @@ export interface GameState {
   rings: Partial<Record<RingId, { plus: number }>>;
   ringOn: RingId | null;
   workshop: Record<WorkshopTrack, number>;
+  /** 2 since 2026-12-06, when the Workshop went from 40 levels of +0.5% to 20 of +1%. */
+  workshopV?: number;
+  /** 1 since 2026-12-06 (craft efficiency): older saves are given the efficiency books their levels already reach. */
+  effV?: number;
+  /** 1 since 2026-12-06: the one-time conversion of older saves to that day's changes (convertSave in state.ts). */
+  convV?: number;
+  /** Fittings built (docs/PLAN_BUILDINGS.md, 2026-12-06): "furnace:iron" and so on, +3% each to that building's work. */
+  fittings?: string[];
+  /** Storage buildings (2026-12-06): Ore yard, Log shed, Smokehouse, Granary, Warehouse (levels) and the Cart shed (1 when built). */
+  stores?: Partial<Record<string, number>>;
+  /** Works (2026-12-06): automation for resources two ages behind. Built ones only: level (0 to 10), on/off, what it makes, progress. */
+  works?: Partial<Record<string, { level: number; on: boolean; pick: string; t: number }>>;
   /** Herblore buffs switched on, by tier index (0 = tier I). */
   buffs: Partial<Record<BuffId, number>>;
   /** Agility XP (the attribute, from trips you walk). */
@@ -222,6 +235,8 @@ export interface GameState {
   found: ItemId[];
   /** Areas whose boss you've beaten, with how many times. */
   bosses: Record<number, number>;
+  /** Kills in each area since its boss last turned up (2026-12-06; at BOSS.pityKills it's waiting next trip). */
+  bossPity: Record<number, number>;
   /** Mining actions at tier-5 nodes since the last ruby. */
   rubyPity: number;
   /** Mining actions since the last emerald (2026-12-03). */
@@ -318,6 +333,9 @@ export function newGame(now = Date.now()): GameState {
     rings: {},
     ringOn: null,
     workshop: { racks: 0, harness: 0, mentors: 0 },
+    workshopV: 2,
+    effV: 1,
+    convV: 1,
     buffs: {},
     sapphirePity: 0,
     enchant: {},
@@ -365,6 +383,7 @@ export function newGame(now = Date.now()): GameState {
     useBonemeal: true,
     found: [],
     bosses: {},
+    bossPity: {},
     rubyPity: 0,
     diamondPity: 0,
     crystalHeat: 0,
@@ -474,6 +493,20 @@ export function deserialize(raw: string): GameState | null {
       out.rings = { ...out.rings, hauler: { plus } };
       out.log = [{ at: out.lastTick, msg: `The Sanctum no longer keeps your Hauler's Ring. It's back${plus ? ` at +${plus}` : ''}.` }, ...out.log];
     }
+    // Saves from before 2026-12-06: Workshop levels were +0.5% each and are +1% now, so halve them (rounding up).
+    if (data.workshopV === undefined) {
+      out.workshop = Object.fromEntries(Object.entries(out.workshop).map(([k, n]) => [k, Math.ceil((n as number) / 2)])) as GameState['workshop'];
+      out.workshopV = 2;
+    }
+    // Craft efficiency (2026-12-06): a save from before it already worked at the old ratios, so it gets the books its
+    // levels reach (they'd have been bought along the way) and keeps working as it did.
+    if (data.effV === undefined) {
+      const gates: [string, SkillId, number][] = [['smelt1', 'smithing', 15], ['smelt2', 'smithing', 30], ['smelt3', 'smithing', 45],
+        ['saw1', 'construction', 10], ['saw2', 'construction', 25], ['saw3', 'construction', 40], ['spin1', 'crafting', 10], ['spin2', 'crafting', 25], ['spin3', 'crafting', 40]];
+      for (const [id, sk, lv] of gates) if (levelFromXp(out.xp[sk] ?? 0) >= lv && !out.research.includes(id)) out.research = [...out.research, id];
+      out.effV = 1;
+    }
+    if (data.convV === undefined) convertSave(out);
     // Saves from before the run log (2026-12-01): a later run's clock starts now (the first run's started at 0).
     if (data.runStart === undefined && out.legacy.retirements > 0) out.runStart = out.time;
     return out;
@@ -482,3 +515,40 @@ export function deserialize(raw: string): GameState | null {
   }
 }
 
+
+/**
+ * The 2026-12-06 conversion, once per save (docs/ADVENTURESCAPE_DESIGN.md: Converting older saves). Nothing a player
+ * had is taken away, nothing they'd already earned gets weaker, and the new walls only apply from the next age on:
+ * - Builds are paid all at once: what was put in toward one comes back to the Storehouse and the purse.
+ * - The purse: the Treasury starts at the level that holds the crowns you have half as much again, free.
+ * - Roads now cut 1% of what's left: you get the levels that keep your trips at least as short as before.
+ * - The river bridge (600 stone in one go) and the island ferry (500 hardwood logs): if you were already in that age,
+ *   the new raw part is waived, as if paid. It counts as put in, so the build asks only for what it asked before.
+ * (Workshop levels halve and craft-efficiency books are given by level in deserialize, each with its own flag.)
+ */
+function convertSave(out: GameState): void {
+  const notes: string[] = [];
+  if (refundFunding(out)) notes.push('builds are paid all at once now, so what you had put in toward one is back');
+  // The purse: hold what you have, with room to spare. 3,000 × 1.25^level (engine.ts purseCap).
+  let t = 0;
+  while (3000 * 1.25 ** t < out.crowns * 1.5 && t < 60) t++;
+  if (t > (out.stores?.treasury ?? 0)) { out.stores = { ...(out.stores ?? {}), treasury: t }; notes.push(`your Treasury starts at level ${t}, so your purse holds your crowns`); }
+  // Roads: the levels that keep trips at least as short (25 levels used to be −25%; now 29 levels are).
+  if (out.roads > 0) {
+    const was = Math.min(0.99, 0.01 * out.roads);
+    const n = Math.ceil(Math.log(1 - was) / Math.log(0.99) - 1e-9);
+    if (n > out.roads) { notes.push(`your roads go from level ${out.roads} to ${n}, so trips stay as short`); out.roads = n; }
+  }
+  // The age you're in keeps its old raw cost: the new part counts as already put in.
+  const waive = (proj: string, trial: string, item: ItemId, n: number) => {
+    if (!out.projects.includes(proj as ProjectId) && out.trials.includes(trial) ) {
+      out.funding = { ...(out.funding ?? {}), [`proj:${proj}`]: { crowns: 0, items: { [item]: n } } };
+      return true;
+    }
+    return false;
+  };
+  if (!out.trials.includes('steel') && waive('bridge', 'iron', 'stone', 400)) notes.push('the river bridge still takes 200 stone for you');
+  if (!out.trials.includes('titanium') && waive('ferry', 'steel', 'hardwood', 500)) notes.push('the island ferry still takes no logs for you');
+  if (notes.length) out.log = [{ at: out.lastTick, msg: `This version changes a few things. For your save: ${notes.join('; ')}.` }, ...out.log];
+  out.convV = 1;
+}

@@ -5,7 +5,7 @@ import type { GameState } from '../core/state';
 import { jobRunway, runwayKey, type Runway } from '../core/forecast';
 import { outpostAt } from '../core/outposts';
 import { ENCHANT_TARGETS, BUILDINGS, Cost, ITEMS, itemName, ItemId, SKILLS } from '../core/data';
-import { gatherTime, gatherYield, have, itemCap, tripFor, level, nodeById, packCapacity, packCount, recipeById } from '../core/engine';
+import { gatherTime, gatherYield, have, itemCap, tripFor, level, nodeById, packCapacity, packCount, recipeById, purseCap } from '../core/engine';
 import { calendar, catchUp, itemValueSeconds, offlineLimit } from '../core/town';
 import { SEASON_TEXT, researched, season } from '../core/journal';
 import { areaPlace, areaTo, discovered, exploreParts, exploredCount, foraging } from '../core/explore';
@@ -145,7 +145,9 @@ export function awaySummary(before: { crowns: number; altar: number; bank: Parti
  * chip opens the Active effects sheet; on phones they fold into one chip so the header stays one row.
  */
 export function renderTop(): string {
-  const crowns = state.board.unlocked ? `<span class="chip crowns" title="${fmt(state.crowns)} crowns">${gi('crown')} ${fmt(state.crowns)}</span>` : '';
+  // The purse (2026-12-06): crowns and what the purse holds, red when it's full.
+  const full = state.crowns >= purseCap(state);
+  const crowns = state.board.unlocked ? `<span class="chip crowns${full ? ' full' : ''}" title="${fmt(state.crowns)} of ${fmt(purseCap(state))} crowns${full ? ': the purse is full' : ''}">${gi('crown')} ${fmt(state.crowns)}<small> / ${fmt(purseCap(state))}</small></span>` : '';
   const fx = activeEffects();
   const parts = [
     fx.buffs.length ? `${gi('potion')} ${fx.buffs.join(', ')}` : '',
@@ -303,7 +305,7 @@ export function renderNudges(): string {
 /** Phones only (CSS hides it elsewhere): a small second header row with the date and your crowns. */
 export function renderTopSub(): string {
   const c = calendar(state.time);
-  const crowns = state.board.unlocked ? `<span class="crowns">${gi('crown')} ${fmt(state.crowns)}</span>` : '';
+  const crowns = state.board.unlocked ? `<span class="crowns${state.crowns >= purseCap(state) ? ' full' : ''}">${gi('crown')} ${fmt(state.crowns)}<small> / ${fmt(purseCap(state))}</small></span>` : '';
   const name = forgeName(state);
   return `<span>${name ? `${name} · ` : ''}Day ${c.day} · Year ${c.year}</span>${crowns}`;
 }

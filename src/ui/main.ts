@@ -1,3 +1,4 @@
+import { buildFitting, buildStore, buildWorks, pickWorks, toggleWorks } from '../core/works';
 import './style.css';
 import { openHelp, renderHelp } from './help';
 import { openEffects, renderEffects } from './effects';
@@ -11,7 +12,7 @@ import { type AttrId } from '../core/skillinfo';
 import { PROJECTS, RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SkillId, ToolSlot } from '../core/data';
 import { assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
-import { buildRoad, DAY_S, advance, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn, upgradeYard, toggleTradeCat, type TradeCat } from '../core/town';
+import { buildRoad, DAY_S, advance, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn, upgradeTreasury, upgradeYard, toggleTradeCat, type TradeCat } from '../core/town';
 import { assign, hire, payAll, payNow, turnAway } from '../core/hirelings';
 import { GameState, deserialize, newGame, serialize } from '../core/state';
 import { askToKeepStorage, damagedSave, deleteSave, keepUndo, loadKept, onSaveProblem, saveGame, setReadOnly, timeAgo } from './save';
@@ -27,7 +28,6 @@ import { banner, setBanner, setState, setUpdateReady, state, ui, updateReady, bo
 import { builtFx, toggleFx, trackFx } from './fx';
 import { closePicker, openPicker, renderPicker } from './tab-crew';
 import { renderActions, renderBank, renderLog, renderMobileNav } from './tab-store';
-import { putIn } from '../core/funding';
 import { forgeName } from '../core/legacy';
 import { applyTheme, nextTheme } from './theme';
 import { runLogText } from '../core/runlog';
@@ -69,7 +69,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (ui.pick
 // ---------- Render loop ----------
 
 const $ = (id: string) => document.getElementById(id)!;
-$('bank').innerHTML = '<h2>Storehouse</h2><input class="search" type="search" placeholder="Search items" aria-label="Search items" id="bank-search"><div id="bank-body"></div>';
+$('bank').innerHTML = '<h2>Storage</h2><input class="search" type="search" placeholder="Search items" aria-label="Search items" id="bank-search"><div id="bank-body"></div>';
 ($('bank-search') as HTMLInputElement).addEventListener('input', (e) => { ui.search = (e.target as HTMLInputElement).value; render(); });
 
 const cache: Record<string, string> = {};
@@ -264,14 +264,6 @@ function act(a: string): void {
     case 'inn': err = upgradeInn(state); break;
     case 'hire': err = hire(state); break;
     case 'project': err = buildProject(state, x as ProjectId); if (!err) builtFx(PROJECTS.find((p) => p.id === x)!.name); break;
-    case 'fund': { // put crowns and materials toward a project or outpost (funding.ts)
-      const key = a.slice('fund:'.length); // 'proj:smithy' or 'outpost:4': the key has a colon of its own
-      const proj = key.startsWith('proj:') ? PROJECTS.find((p) => `proj:${p.id}` === key) : undefined;
-      const op = key.startsWith('outpost:') ? OUTPOSTS.find((o) => `outpost:${o.area}` === key) : undefined;
-      const def = proj ?? op;
-      err = def ? putIn(state, key, def.crowns, def.items) : 'Nothing to put in yet';
-      break;
-    }
     case 'outpost': err = buildOutpost(state, Number(x)); if (!err) builtFx(OUTPOSTS.find((o) => o.area === Number(x))!.name); break;
     case 'outpostup': err = upgradeOutpost(state, Number(x)); break;
     case 'obuild': err = upgradeBuilding(state, Number(x)); break;
@@ -281,8 +273,15 @@ function act(a: string): void {
     case 'paynow': err = payNow(state, Number(x)); break;
     case 'payall': err = payAll(state); break;
     case 'blvl': err = upgradeBuildingLevel(state, x as BuildingId); break; // a building level (2026-12-02)
+    // Fittings, storage buildings and Works (2026-12-06, docs/PLAN_BUILDINGS.md).
+    case 'fit': err = buildFitting(state, x as BuildingId); break;
+    case 'storeb': err = buildStore(state, x); break;
+    case 'works': err = buildWorks(state, x); break;
+    case 'workson': toggleWorks(state, x); break;
+    case 'workspick': pickWorks(state, x, y); break;
     case 'fertile': err = upgradeFertile(state); break; // Fertilised beds (2026-12-03)
-    case 'yardup': err = upgradeYard(state); break; // Training yard levels (2026-12-03)
+    case 'yardup': err = upgradeYard(state); break;
+    case 'treasury': err = upgradeTreasury(state); break; // the Treasury (2026-12-06) // Training yard levels (2026-12-03)
     case 'stop': setJob(state, null); break;
     case 'pickstop': closePicker(); setJob(state, null); break;
     case 'home': headHome(state); break;

@@ -19,12 +19,14 @@ import {
 import { GameState, newGame } from '../src/core/state';
 import { QUESTS, currentQuest, stepDone, type Step } from '../src/core/journal';
 import { discovered, discoveryArea, exploreLock, expedition, foraging } from '../src/core/explore';
-import { advance, buildProject, deliver, displayTrophy, projectLock, trophyLock, upgradeInn } from '../src/core/town';
+import { advance, buildProject, deliver, displayTrophy, projectLock, treasuryCost, treasuryLock, trophyLock, upgradeInn, upgradeTreasury } from '../src/core/town';
+import { purseCap } from '../src/core/engine';
 import { OUTPOSTS, buildOutpost, outpostLock } from '../src/core/outposts';
 import { SLOTS, assign, hire } from '../src/core/hirelings';
 import { autoEquip, combatLevel, fightJob, fightLock, foods, strengthLevel } from '../src/core/combat';
 import { blockers } from '../src/core/stats';
-import { outpostKey, projectKey, putIn, stillNeeded } from '../src/core/funding';
+import { outpostKey, projectKey, stillNeeded } from '../src/core/funding';
+import { CART_SHED, STORE_BUILDINGS, buildFitting, buildStore, fittingCost, nextFitting, storeCost, storeLock } from '../src/core/works';
 
 describe('Quest steps', () => {
   it('each say what they need, so code can act on them', () => {
@@ -35,7 +37,7 @@ describe('Quest steps', () => {
 const RUN = !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.FULLGAME;
 const STEP = 30;
 const MAX_H = 1500;
-const STALL_H = 40;
+const STALL_H = +((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.STALL_H ?? 120);
 
 class Stuck extends Error {}
 
@@ -47,6 +49,12 @@ class Bot {
   lastSig = '';
   notes: string[] = [];
   upgrades: boolean;
+  /** Capacity tracking (2026-12-06, CAPACITY=1): where storage limits get in the way, by quest. */
+  cap: Record<string, { samples: number; walled: number; levels: number; lostStart: number; lostEnd: number; store: string; short: string[] }> = {};
+  firstWall: Record<string, string> = {};
+  /** Materials set aside for the build in hand: commissions leave them alone (2026-12-06). */
+  keep: Partial<Record<ItemId, number>> = {};
+  spare(item: ItemId, n: number) { return have(this.s, item) - (this.keep[item] ?? 0) >= n; }
   constructor(seed: number, upgrades = true) { this.s = newGame(0); this.s.seed = seed; this.upgrades = upgrades; }
 
   get h() { return this.s.time / 3600; }
@@ -83,6 +91,7 @@ class Bot {
 
   housekeeping() {
     const s = this.s;
+    this.trackCapacity();
     autoEquip(s);
     // Hire when a slot is open and the fee leaves a cushion.
     if (s.applicant && s.crowns >= SLOTS[s.applicant.slot].fee + 300) hire(s);
@@ -95,7 +104,26 @@ class Bot {
       }
     });
     // Deliver what's already in hand.
-    for (const c of [...s.board.list]) if (!c.bounty && have(s, c.item) >= c.qty) deliver(s, c.id);
+    for (const c of [...s.board.list]) if (!c.bounty && this.spare(c.item, c.qty)) deliver(s, c.id);
+  }
+
+  /** Every few minutes: which building levels are walled by the Storehouse, how much was lost to full stores. */
+  trackCapacity() {
+    const s = this.s;
+    const q = currentQuest(s)?.name ?? 'end';
+    const c = (this.cap[q] ??= { samples: 0, walled: 0, levels: 0, lostStart: s.lostToCap, lostEnd: s.lostToCap, store: '', short: [] });
+    c.samples++;
+    c.lostEnd = s.lostToCap;
+    c.store = `ore ${s.storehouse.ore}, timber ${s.storehouse.timber} (holds ${itemCap(s, 'stone')})`;
+    const built = BUILDINGS.filter((b) => s.buildings[b.id] && b.id !== 'firepit' && buildingLevelLock(s, b.id) !== 'No levels');
+    c.levels = Math.max(c.levels, ...built.map((b) => buildingLevel(s, b.id)), 0);
+    for (const b of built) {
+      const lock = buildingLevelLock(s, b.id);
+      if (lock?.startsWith('Needs a bigger Storehouse')) {
+        c.walled++;
+        this.firstWall[b.id] ??= `${this.h.toFixed(0)} h, ${q}, at level ${buildingLevel(s, b.id)}: ${lock}`;
+      }
+    }
   }
 
   crewWant(): string[] {
@@ -197,10 +225,14 @@ class Bot {
     if (!pool) return n;
     for (let i = 0; i < 6 && (itemCap(s, item) ?? Infinity) < n + 20; i++) {
       const cost = storehouseCost(pool, s.storehouse[pool]);
-      if (!canAfford(s, cost) && !(this.depth < 6 && Object.entries(cost).every(([k, v]) => k === item || this.get(k as ItemId, v!)))) break;
-      if (upgradeStorehouse(s, pool) !== null) break;
+      // Fetch the level's own materials too, the item itself included (stone for stone room): it fits in the store as it is.
+      if (!canAfford(s, cost) && !(this.depth < 6 && Object.entries(cost).every(([k, v]) => this.get(k as ItemId, v!)))) break;
+      const why = upgradeStorehouse(s, pool);
+      if (why !== null) { this.note(`storehouse ${pool}: ${why}`); break; }
     }
-    return Math.min(n, (itemCap(s, item) ?? Infinity) - 2);
+    const cap = itemCap(s, item) ?? Infinity;
+    if (cap < n + 20) { const q = currentQuest(s)?.name ?? 'end'; const c = this.cap[q]; const m = `${item} ${Math.round(n)} > ${cap}`; if (c && !c.short.includes(m) && c.short.length < 6) c.short.push(m); }
+    return Math.min(n, cap - 2);
   }
 
   gather(n: NodeDef, target: number): boolean {
@@ -213,7 +245,7 @@ class Bot {
       if (next <= neededToolTier(n) && next <= METALS.length && !toolCraftLock(s, slot, next) && have(s, METALS[next - 1].bar as ItemId) >= 12) craftTool(s, slot, next);
     }
     const goal = this.roomFor(n.item, target);
-    if (have(s, n.item) >= goal - 1) { this.note(`${n.item} full at ${have(s, n.item)}`); return false; }
+    if (have(s, n.item) >= Math.max(goal - 1, Math.min(goal, 1))) { this.note(`${n.item} full at ${Math.round(have(s, n.item))}`); return false; } // a goal of 1 still needs one
     s.dropMode = false;
     setJob(s, { kind: 'gather', node: n.id, phase: 'out', t: 0 });
     this.run(() => have(s, n.item) >= goal, 4 * 3600); // far spots take long round trips
@@ -227,6 +259,8 @@ class Bot {
     if (lock) {
       if (lock.startsWith('Needs the ')) { if (!this.building(r.station)) return false; }
       else if (lock.startsWith(`Needs `) && level(s, r.skill) < r.level) { if (!this.train(r.skill, r.level)) return false; }
+      // An input not found yet (hardwood for hard planks): go and get one, which finds it.
+      else if (lock.startsWith('Not found yet') && this.depth < 8) { for (const k of Object.keys(r.inputs) as ItemId[]) if (!have(s, k) && !this.get(k, 1)) { this.note(`recipe ${r.id}: ${lock}`); return false; } }
       else { this.note(`recipe ${r.id}: ${lock}`); return false; }
       if (recipeLock(s, r)) return false;
     }
@@ -317,7 +351,7 @@ class Bot {
   bench(skill: SkillId) {
     const s = this.s;
     const at: Partial<Record<SkillId, BuildingId[]>> = { smithing: ['furnace', 'anvil'], construction: ['sawpit'], cooking: ['kitchen', 'firepit'], crafting: ['bench'], herblore: ['still'], farming: ['plot'], fishing: ['dock'] };
-    for (const b of at[skill] ?? []) if (!buildingLevelLock(s, b) && canAfford(s, buildingLevelCost(buildingLevel(s, b)))) upgradeBuildingLevel(s, b);
+    for (const b of at[skill] ?? []) if (!buildingLevelLock(s, b) && canAfford(s, buildingLevelCost(b, buildingLevel(s, b)))) upgradeBuildingLevel(s, b);
   }
 
   // ---------- Exploring ----------
@@ -502,26 +536,39 @@ class Bot {
 
   crowns(n: number): boolean {
     const s = this.s;
+    // A purse too small for the price: Treasury levels first (2026-12-06).
+    for (let i = 0; i < 10 && purseCap(s) < n && this.depth < 6; i++) {
+      const lock = treasuryLock(s);
+      if (lock && lock !== 'Not enough materials') { if (lock.startsWith('Needs Construction')) { if (!this.train('construction', +lock.replace(/\D/g, ''))) break; continue; } break; }
+      if (!Object.entries(treasuryCost(s)).every(([k, v]) => this.get(k as ItemId, v!))) break;
+      if (upgradeTreasury(s) !== null) break;
+    }
     for (let i = 0; i < 80 && s.crowns < n; i++) {
       if (!s.board.unlocked) { this.trainLowest(1200); continue; }
       const c0 = s.crowns;
       for (const c of [...s.board.list]) {
-        if (c.bounty) continue;
+        if (c.bounty || this.keep[c.item]) continue;
         // Make it if you can; an item you couldn't make waits 6 hours before another try.
-        const ok = have(s, c.item) >= c.qty || (this.depth < 8 && (this.tried[`c:${c.item}`] ?? -1e9) < this.h - 6 && (this.get(c.item, c.qty) || (this.tried[`c:${c.item}`] = this.h, false)));
+        const ok = this.spare(c.item, c.qty) || (this.depth < 8 && (this.tried[`c:${c.item}`] ?? -1e9) < this.h - 6 && (this.get(c.item, c.qty) || (this.tried[`c:${c.item}`] = this.h, false)));
         if (ok) deliver(s, c.id);
       }
       if (this.upgrades && !s.board.list.length && innCost(s.inn).crowns < s.crowns / 3) upgradeInn(s); // more board slots
       if (s.crowns <= c0) this.idle(900); // wait for the next posting, doing something useful
     }
+    if (s.crowns < n) this.note(`crowns short: ${Math.round(s.crowns)} of ${Math.round(n)}, purse ${purseCap(s)}, board ${s.board.list.length}`);
     return s.crowns >= n;
   }
 
   // ---------- Projects and outposts ----------
 
   project(id: ProjectId): boolean {
-    const s = this.s;
     const p = PROJECTS.find((x) => x.id === id)!;
+    const kept = this.keep;
+    this.keep = { ...kept, ...p.items };
+    try { return this.projectSteps(id, p); } finally { this.keep = kept; }
+  }
+  projectSteps(id: ProjectId, p: (typeof PROJECTS)[number]): boolean {
+    const s = this.s;
     for (let i = 0; i < 12 && !s.projects.includes(id); i++) {
       const lock = projectLock(s, id);
       if (lock === 'Built') return true;
@@ -532,14 +579,15 @@ class Bot {
       if (p.leadership && leadershipLevel(s) < p.leadership) { this.note(`waiting on Leadership ${p.leadership}`); this.idle(3600); continue; }
       if (level(s, 'construction') < p.construction) { if (!this.train('construction', p.construction)) return false; continue; }
       if (lock && !lock.startsWith('Needs') ) { this.note(`project ${id}: ${lock}`); return false; }
-      // Put each material in as soon as it's made, so later crafting (springs from bars) can't use it up.
-      for (const [k] of Object.entries(p.items) as [ItemId, number][]) {
+      // Builds are paid all at once (2026-12-06): crowns first (commissions can use up logs), then each material,
+      // raw items last so they fit and aren't used up.
+      if (!this.crowns(stillNeeded(s, projectKey(id), p.crowns, p.items).crowns + 200)) return false;
+      for (const [k] of (Object.entries(p.items) as [ItemId, number][]).sort(([a], [b]) => Number(!!ITEMS[a].pool) - Number(!!ITEMS[b].pool))) {
         const left = stillNeeded(s, projectKey(id), p.crowns, p.items).items[k] ?? 0;
+        if (ITEMS[k].pool) this.roomFor(k, left);
         if (left > 1e-9 && !this.get(k, left)) return false;
-        putIn(s, projectKey(id), 0, p.items);
       }
-      if (!this.crowns(stillNeeded(s, projectKey(id), p.crowns, p.items).crowns)) return false;
-      if (buildProject(s, id) !== null && !s.projects.includes(id)) { this.note(`buildProject ${id}: ${projectLock(s, id)}`); return false; }
+      { const why = buildProject(s, id); if (why !== null && !s.projects.includes(id)) this.note(`buildProject ${id}: ${why}`); } // short again (one material made from another, a hiring fee): go round once more
     }
     return s.projects.includes(id);
   }
@@ -551,14 +599,20 @@ class Bot {
       const lock = outpostLock(s, area);
       if (lock === 'Built') return true;
       if (lock?.startsWith('Needs Construction')) { if (!this.train('construction', o.construction)) return false; continue; }
-      if (lock) { this.note(`outpost ${area}: ${lock}`); return false; }
-      for (const [k] of Object.entries(o.items) as [ItemId, number][]) {
-        const left = stillNeeded(s, outpostKey(area), o.crowns, o.items).items[k] ?? 0;
-        if (left > 1e-9 && !this.get(k, left)) return false;
-        putIn(s, outpostKey(area), 0, o.items);
-      }
-      if (!this.crowns(stillNeeded(s, outpostKey(area), o.crowns, o.items).crowns)) return false;
-      buildOutpost(s, area);
+      if (lock && !/crowns|materials|Storehouse/.test(lock)) { this.note(`outpost ${area}: ${lock}`); return false; }
+      // As for projects: crowns first, materials kept back from commissions, then build.
+      const kept = this.keep;
+      this.keep = { ...kept, ...o.items };
+      try {
+        if (!this.crowns(stillNeeded(s, outpostKey(area), o.crowns, o.items).crowns + 200)) return false;
+        for (const [k] of Object.entries(o.items) as [ItemId, number][]) {
+          const left = stillNeeded(s, outpostKey(area), o.crowns, o.items).items[k] ?? 0;
+          if (ITEMS[k].pool) this.roomFor(k, left);
+          if (left > 1e-9 && !this.get(k, left)) return false;
+        }
+        const why = buildOutpost(s, area);
+        if (why !== null && !s.outposts?.[area]) this.note(`outpost ${area}: ${why}`);
+      } finally { this.keep = kept; }
     }
     return !!s.outposts?.[area];
   }
@@ -619,6 +673,9 @@ class Bot {
       if (!Object.entries(p.cost).every(([k, v]) => this.get(k as ItemId, v!))) break;
       craftPack(s, p.id);
     }
+    // New Camp buildings (2026-12-06): storage buildings and fittings when the materials are already in stock.
+    for (const b of [...STORE_BUILDINGS, CART_SHED]) if (!storeLock(s, b.id) && canAfford(s, storeCost(s, b.id))) buildStore(s, b.id);
+    for (const b of BUILDINGS) { const m = nextFitting(s, b.id); if (m && canAfford(s, fittingCost(m))) buildFitting(s, b.id); }
     const spare = (c: number) => s.crowns > c * 2 + 1500;
     if (s.trials.includes('steel') && !s.projects.includes('bunkhouse') && spare(3000) && this.depth === 0) this.project('bunkhouse');
     if (s.trials.includes('cobalt') && s.projects.includes('bunkhouse') && !s.projects.includes('bunkhouse2') && spare(6000) && this.depth === 0) this.project('bunkhouse2');
@@ -678,3 +735,21 @@ it.skipIf(!DEBUG)('debug: gathering at the stuck quest', () => {
     console.log(`+${(i + 1) * 15} min: job ${s.job?.kind}/${j?.phase} t=${j?.t?.toFixed(0)} dropping=${j?.dropping} pack ${JSON.stringify(s.pack)} have ${have(s, n.item).toFixed(0)} | ${s.log[0]?.msg}`);
   }
 }, 30 * 60 * 1000);
+
+// Capacity (2026-12-06): plays to the Mithril quest and reports where Storehouse limits get in the way.
+//   CAPACITY=1 SEED=11 npx vitest run tests/fullgame-bot.test.ts -t capacity
+const CAP = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.CAPACITY;
+it.skipIf(!CAP)('capacity: where storage limits bite, by quest', () => {
+  const bot = new Bot(Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.SEED ?? 11));
+  let err: unknown = null;
+  try { bot.play('Over the Pass'); } catch (e) { err = e; }
+  const s = bot.s;
+  const rows = Object.entries(bot.cap).map(([q, c]) => `${q.padEnd(16)} start ${String(bot.times[`start ${q}`] ?? '-').padStart(6)} h · walled ${Math.round((100 * c.walled) / Math.max(1, c.samples))} per 100 checks · top building level ${c.levels} · lost to full stores ${Math.round(c.lostEnd - c.lostStart)} · Storehouse ${c.store}${c.short.length ? ` · short of room: ${c.short.join('; ')}` : ''}`);
+  const out = [
+    '', `Capacity, seed ${s.seed}, ${bot.h.toFixed(1)} h`, `Quests: ${JSON.stringify(bot.times)}`, ...rows, 'First wall per building:',
+    ...Object.entries(bot.firstWall).map(([b, m]) => `  ${b}: ${m}`),
+    `Storage buildings: ${JSON.stringify(s.stores ?? {})} · fittings ${(s.fittings ?? []).length} · building levels ${JSON.stringify(s.buildingLevels)}`,
+    err ? `STOPPED: ${(err as Error).message.slice(0, 2500)}` : 'Reached the Mithril quest.',
+  ];
+  console.log(out.join(String.fromCharCode(10)));
+}, 60 * 60 * 1000);

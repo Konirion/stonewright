@@ -257,6 +257,7 @@ describe('Coal instead of charcoal', () => {
     const { inputsOf, recipeById, tick, setJob } = await import('../src/core/engine');
 
     const s = base();
+    s.research.push('smelt1', 'smelt2', 'smelt3', 'saw1', 'saw2', 'saw3', 'spin1', 'spin2', 'spin3'); // the old ratios: every craft-efficiency book read (2026-12-06)
     s.xp.mining = xpForLevel(25);
     s.tools.pickaxe = { tier: 3, plus: 0 };
     const r = recipeById('smelt-bronze');
@@ -342,7 +343,7 @@ it('steel stays hidden until you find coal or have some, for you and the crew (2
   s.xp.smithing = xpForLevel(25);
   s.discovered = s.discovered.filter((d) => d !== 'coal' && d !== 'cinderSeam');
   const steel = recipeById('smelt-steel');
-  expect(recipeLock(s, steel)).toBe('Not discovered yet');
+  expect(recipeLock(s, steel)).toBe('Not found yet');
   expect(hirelingJobs(s).map((o) => o.id)).not.toContain('chain:make:steelBar');
   s.discovered.push('coal');
   expect(recipeLock(s, steel)).toBeNull();
