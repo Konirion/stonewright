@@ -55,7 +55,7 @@ export interface StoreBuildingDef { id: string; name: string; desc: string; pool
 export const STORE_BUILDINGS: StoreBuildingDef[] = [
   // They come in slowly from the Steel age (2026-12-06), when the river bridge's 600 stone and the ferry's 500 logs make
   // the Storehouse a wall: the Ore yard first, then the Log shed and Smokehouse, the Granary in the Cobalt age.
-  { id: 'oreYard', name: 'Ore yard', desc: 'A walled yard for ore and stone. The ore store holds 3% more a level.', pool: 'ore', step: 0.03, max: 10, trial: 'iron', construction: 12, cost: { ironBar: 10, stone: 20 } },
+  { id: 'oreYard', name: 'Ore yard', desc: 'A walled yard for ore and stone. The ore store holds 3% more a level.', pool: 'ore', step: 0.03, max: 10, trial: 'steel', construction: 12, cost: { ironBar: 10, stone: 20 } },
   { id: 'logShed', name: 'Log shed', desc: 'A roofed shed for logs. The timber store holds 3% more a level.', pool: 'timber', step: 0.03, max: 10, trial: 'steel', construction: 18, cost: { hardPlanks: 20, hardwood: 20 } },
   { id: 'smokehouse', name: 'Smokehouse', desc: 'Fish keep longer smoked. The fish store holds 3% more a level.', pool: 'fish', step: 0.03, max: 10, trial: 'steel', construction: 18, cost: { charcoal: 20, salmon: 30 } },
   { id: 'granary', name: 'Granary', desc: 'A dry floor off the ground for crops and herbs. The crop store holds 3% more a level.', pool: 'farm', step: 0.03, max: 10, trial: 'titanium', construction: 25, cost: { bricks: 20, hinges: 4, wheat: 30 } },

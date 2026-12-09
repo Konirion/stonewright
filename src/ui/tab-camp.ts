@@ -5,10 +5,10 @@ import { itemCap, level, fertileLock, cartLock, buildingLevel, buildingLevelLock
 import { storageCap, tackleMult, toolPower, workbenchSpeed, TACKLE_PER_METAL } from '../core/formulas';
 import { AREAS, areaName, areaPlace } from '../core/explore';
 import { ageRow, btn, costHtml, fmt, optToggle, pctBonus, learnLast, learnLastHtml, lockTeaser, moreToLearn, nextLockedOnly, section, tabGrid, teaser as learnTeaser } from './helpers';
-import { campBuildings, campCart, campPools, hasNew, heldAll, nc, nt } from './reveals';
+import { campBuildings, campCart, campFittings, campPools, hasNew, heldAll, nc, nt } from './reveals';
 import { state, ui } from './store';
 import { WORKSHOP_STEP, buildingLevelCost_, storehouseCost_, workshopCost_ } from '../core/engine';
-import { CART_SHED, FITTING_STEP, STORE_BUILDINGS, WORKS_MAX, WORKS_STEP, cartShedRoom, fittingBonus, fittingCost, fittingMetals, fittingsBuilt, nextFitting, storeCost, storeLevel, storeLock, storeShown, worksCost, worksLock, worksOptions, worksPerHour, worksShown, worksStalled } from '../core/works';
+import { CART_SHED, FITTING_STEP, STORE_BUILDINGS, WORKS_MAX, WORKS_STEP, cartShedRoom, fittingBonus, fittingCost, fittingMetals, fittingsBuilt, storeCost, storeLevel, storeLock, storeShown, worksCost, worksLock, worksOptions, worksPerHour, worksShown, worksStalled } from '../core/works';
 export function renderTools(): string {
   const slots: ToolSlot[] = ['pickaxe', 'axe'];
   const forge: [number, string][] = []; // [tier, row]: forged next, sorted by tier under the tools you have
@@ -103,18 +103,8 @@ export function renderConstruction(): string {
       <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${btn(`blvl:${x.id}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
   };
-  // Fittings (2026-12-06, docs/PLAN_BUILDINGS.md): one per age after the building's own, +3% each to its work.
-  const fitRow = (x: (typeof BUILDINGS)[number]): string => {
-    const m = nextFitting(state, x.id);
-    const have_ = fittingsBuilt(state, x.id), all = fittingMetals(x.id).length;
-    if (!m) return have_ ? `<div class="row slim"><div><div class="meta">${x.name} fittings: ${have_} of ${all}, ${BUILDING_WORK[x.id]!.toLowerCase()} ${Math.round(fittingBonus(state, x.id) * 100)}% faster</div></div></div>` : '';
-    const cost = fittingCost(m);
-    return `<div class="row slim"><div><div class="name">${m.name} fittings for the ${x.name} <span class="meta">· ${have_} of ${all}</span></div>
-      <div class="meta">${BUILDING_WORK[x.id]} ${Math.round(FITTING_STEP * 100)}% faster, for good</div><div class="cost">${costHtml(cost)}</div></div>
-      ${btn(`fit:${x.id}`, 'Build', { disabled: !canAfford(state, cost) })}</div>`;
-  };
   // The Farm's Fertilised beds (2026-12-03) sit under its level.
-  const buildingRows = levelled.map((x) => levelRow(x) + fitRow(x) + (x.id === 'plot' ? fertileRow() : '')).join('');
+  const buildingRows = levelled.map((x) => levelRow(x) + (x.id === 'plot' ? fertileRow() : '')).join('');
   const storehouse = campPools().map(([p, name]) => {
     const n = state.storehouse[p];
     const cost = storehouseCost_(state, p);
@@ -146,6 +136,7 @@ export function renderConstruction(): string {
   const pages: [string, string, string][] = [
     ['build', 'Buildings', `${b ? `<div class="section-label">To build</div>${b}` : teaser || '<p class="hint">Nothing new to build yet.</p>'}${builtList}`],
     ['storage', 'Storehouse', storehouse ? `<div class="section-label">Storehouse capacity</div>${storehouse}${renderStoreBuildings()}` : ''],
+    ['fittings', 'Fittings', renderFittings()],
     ['works', 'Works', renderWorks()],
     ['tools', 'Tools', `${renderTools()}${vehicles}`],
   ];
@@ -153,6 +144,20 @@ export function renderConstruction(): string {
   const cur = shown.some(([id]) => id === ui.campTab) ? ui.campTab : 'build';
   const tabs = tabGrid(shown.map(([id, label]) => ({ id, label, act: `ctab:${id}`, on: id === cur, dot: id !== cur && hasNew((v) => v === `build:${id}`) })));
   return `${tabs}<div class="rows">${shown.find(([id]) => id === cur)?.[2] ?? ''}</div>`;
+}
+/** Fittings (2026-12-06, docs/PLAN_BUILDINGS.md; own tab 2026-12-08): one per age after a building's own, +3% each to
+ *  its work. A building's next fitting shows once you've held some of everything it costs; then the ones you've built. */
+function renderFittings(): string {
+  const next = campFittings().map(({ x, m }) => {
+    const cost = fittingCost(m), key = `fit:${x.id}:${m.id}`;
+    const ok = canAfford(state, cost);
+    return `<div class="row slim${nc(key)}"><div><div class="name">${m.name} fittings for the ${x.name}${nt(key)} <span class="meta">· ${fittingsBuilt(state, x.id)} of ${fittingMetals(x.id).length}</span></div>
+      <div class="meta">${BUILDING_WORK[x.id]} ${Math.round(FITTING_STEP * 100)}% faster, for good</div><div class="cost">${costHtml(cost)}</div></div>
+      ${btn(`fit:${x.id}`, 'Build', { disabled: !ok, primary: ok })}</div>`;
+  }).join('');
+  const done = BUILDINGS.filter((x) => state.buildings[x.id] && BUILDING_WORK[x.id] && fittingsBuilt(state, x.id) > 0).map((x) =>
+    `<div class="row slim"><div><div class="meta">${x.name}: ${fittingsBuilt(state, x.id)} of ${fittingMetals(x.id).length} fittings, ${BUILDING_WORK[x.id]!.toLowerCase()} ${Math.round(fittingBonus(state, x.id) * 100)}% faster</div></div></div>`).join('');
+  return `${next ? `<div class="section-label">To fit</div>${next}` : ''}${done ? `<div class="section-label">Fitted</div>${done}` : ''}`;
 }
 /** The Camp page (Work's neighbour on the bottom bar). */
 export const renderCampPage = (): string => renderConstruction();

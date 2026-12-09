@@ -6,7 +6,7 @@ import { jobRunway, runwayKey, type Runway } from '../core/forecast';
 import { outpostAt } from '../core/outposts';
 import { ENCHANT_TARGETS, BUILDINGS, Cost, ITEMS, itemName, ItemId, SKILLS } from '../core/data';
 import { gatherTime, gatherYield, have, itemCap, tripFor, level, nodeById, packCapacity, packCount, recipeById, purseCap } from '../core/engine';
-import { calendar, catchUp, itemValueSeconds, offlineLimit } from '../core/town';
+import { DAY_S, calendar, catchUp, itemValueSeconds, offlineLimit } from '../core/town';
 import { SEASON_TEXT, researched, season } from '../core/journal';
 import { areaPlace, areaTo, discovered, exploreParts, exploredCount, foraging } from '../core/explore';
 import { canFight, foeOf, enemyByArea, foodIn, maxHp } from '../core/combat';
@@ -19,6 +19,7 @@ import { crewStatus } from './tab-crew';
 import { nudgesOn, workNudges } from '../core/nudges';
 import { INN_OFFLINE_S } from '../core/data';
 import { forgeName } from '../core/legacy';
+import { runSeconds } from '../core/runlog';
 /** A short pointer at what to do next; vague on purpose. */
 export function nextGoal(): string | null {
   const b = state.buildings;
@@ -313,7 +314,7 @@ export function renderTopSub(): string {
 export function renderClock(): string {
   const c = calendar(state.time);
   return `<span class="clock-icon" aria-hidden="true">${PHASE_ICON[c.phase]}</span>
-    <span class="clock-text" title="Day ${c.day}, year ${c.year}${researched(state, 'almanac') ? ` · ${season(state)}: ${SEASON_TEXT[season(state)]}` : ''}"><strong>${c.phase}${researched(state, 'almanac') ? ` · ${season(state)}` : ''}</strong><small>Day ${c.day} · Year ${c.year}</small></span>
+    <span class="clock-text" title="Day ${c.day}, year ${c.year} · day ${Math.floor(runSeconds(state) / DAY_S) + 1} of this run${researched(state, 'almanac') ? ` · ${season(state)}: ${SEASON_TEXT[season(state)]}` : ''}"><strong>${c.phase}${researched(state, 'almanac') ? ` · ${season(state)}` : ''}</strong><small>Day ${c.day} · Year ${c.year}</small></span>
     <span class="clock-dial" aria-hidden="true"><i data-dayhand></i></span>`;
 }
 

@@ -1,6 +1,6 @@
 // Reveals and New marks: what to show yet, and what you have not looked at.
-import { CART_SHED, STORE_BUILDINGS, storeShown, worksShown } from '../core/works';
-import { HANDCART, BUILDINGS, Cost, PROJECTS, ItemId, NODES, RECIPES, SKILLS, SkillId, WORKBENCH_SKILLS, workbenchCost } from '../core/data';
+import { CART_SHED, STORE_BUILDINGS, fittingCost, nextFitting, storeShown, worksShown } from '../core/works';
+import { HANDCART, BUILDINGS, BUILDING_WORK, Cost, PROJECTS, ItemId, NODES, RECIPES, SKILLS, SkillId, WORKBENCH_SKILLS, workbenchCost } from '../core/data';
 import { buildingLock, have, level, nodeLock, recipeLock } from '../core/engine';
 import { ACHIEVEMENTS } from '../core/hirelings';
 import { newGame } from '../core/state';
@@ -25,6 +25,10 @@ export const campBenches = () => WORKBENCH_SKILLS.filter((k) => skillOpen(k) && 
 // Every store's row shows once the store exists (2026-12-07): ore crates waited for planks you'd never held, so a fresh
 // run saw only Lumber racks while its ore filled. What's missing shows in red.
 export const campPools = () => POOL_ROWS.filter(([p]) => p === 'ore' || p === 'timber' || (p === 'fish' && state.buildings.dock) || (p === 'farm' && state.buildings.plot));
+/** Fittings (2026-12-08): each built building's next fitting, once you've held some of everything it costs. */
+export const campFittings = () => BUILDINGS.filter((x) => state.buildings[x.id] && BUILDING_WORK[x.id] && !(x.id === 'firepit' && state.buildings.kitchen))
+  .map((x) => ({ x, m: nextFitting(state, x.id) }))
+  .filter((f): f is { x: (typeof BUILDINGS)[number]; m: NonNullable<typeof f.m> } => !!f.m && revealedBy(`fit:${f.x.id}:${f.m.id}`, fittingCost(f.m)));
 export const campCart = () => state.carts > 0 || (level(state, 'construction') >= 20 && revealedBy('cart', HANDCART.cost));
 export const townProjects = () => PROJECTS.filter((p) => (!p.requires || state.projects.includes(p.requires)) && (!p.discovery || discovered(state, p.discovery))
   && (state.projects.includes(p.id) || (p.gate ? currentQuest(state)?.metal === p.gate && (!p.outpost || !!state.outposts?.[p.outpost]) : revealedBy(`proj:${p.id}`, p.items))));
@@ -46,6 +50,7 @@ export function liveKeys(): [string, string][] {
   for (const r of RECIPES) if (skillOpen(r.skill) && !recipeLock(state, r)) out.push([`recipe:${r.id}`, skillView(r.skill)]);
   for (const b of campBuildings()) out.push([`bld:${b.id}`, 'build:build']);
   for (const [p] of campPools()) out.push([`store:${p}`, 'build:storage']);
+  for (const { x, m } of campFittings()) out.push([`fit:${x.id}:${m.id}`, 'build:fittings']);
   // New in Camp (2026-12-06): storage buildings and Works as they open.
   for (const b of [...STORE_BUILDINGS, CART_SHED]) if (storeShown(state, b.trial)) out.push([`storeb:${b.id}`, 'build:storage']);
   for (const w of worksShown(state)) out.push([`works:${w.id}`, 'build:works']);

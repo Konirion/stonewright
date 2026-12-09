@@ -271,6 +271,19 @@ function stockUp(s: GameState, item: ItemId, n: number) {
       craft(s, 'fire-firebricks', () => have(s, 'firebricks') >= n || have(s, 'fireClay') < 2, 1800);
     },
     stone: () => gatherTo(s, 'stone', n),
+    // Leather (2026-12-09): ore crates past level 12 (the river bridge's 600 stone) take a little. Boars on the hills drop
+    // hides; tan them at the Bench.
+    leather: () => {
+      if (have(s, 'boarHide') + have(s, 'leather') < n && !fightLock(s, 2)) {
+        for (const slot of ['Weapon', 'Body', 'Shield', 'Helm'] as const) for (const m of ['cobalt', 'titanium', 'steel', 'iron', 'bronze'] as const) if (equip(s, slot, m) === null) break;
+        prepFood(s, 10);
+        setJob(s, fightJob(2));
+        FIGHT_S += drive(s, () => !s.job || have(s, 'boarHide') + have(s, 'leather') >= n, 3600);
+        settle(s);
+      }
+      if (!s.buildings.bench) build(s, 'bench');
+      craft(s, 'tan-leather', () => have(s, 'leather') >= n || have(s, 'boarHide') < 1, 900);
+    },
     cutStone: () => { if (!s.buildings.masons && level(s, 'construction') >= 12) { gatherTo(s, 'stone', 80); stockUp(s, 'planks', 30); build(s, 'masons'); } if (s.buildings.masons) { gatherTo(s, 'stone', 4 * (n - have(s, 'cutStone')) + 20); craft(s, 'cut-stone', () => have(s, 'cutStone') >= n || have(s, 'stone') < 4, 2400); } },
     cord: () => { if (have(s, 'flax') >= 2) craft(s, 'bench-cord', () => have(s, 'cord') >= n || have(s, 'flax') < 2, 1800); },
     flax: () => { if (s.buildings.plot) { setBedCrop(s, 0, 'flax'); tendFarm(s, 1800); } }, // for A Spinning Wheel (2026-12-06)
@@ -487,7 +500,12 @@ function prepFood(s: GameState, n: number) {
     stockUp(s, 'nails', 80); stockUp(s, 'planks', 40);
     build(s, 'dock');
   }
-  if (s.buildings.dock && !s.fishTools.includes('net')) craftFishTool(s, 'net');
+  if (s.buildings.dock && !s.fishTools.includes('net')) {
+    // Late players may have no bronze bars or cord left (2026-12-09): make the net's 2 bars and 8 cord first.
+    if (have(s, 'bronzeBar') < 2) { gatherTo(s, 'bronzeOre', 4); if (have(s, 'charcoal') < 4) { gatherTo(s, 'softwood', 30); craft(s, 'charcoal', () => have(s, 'charcoal') >= 4 || have(s, 'softwood') < 5, 600); } craft(s, 'smelt-bronze', () => have(s, 'bronzeBar') >= 2 || have(s, 'bronzeOre') < 1, 600); }
+    if (have(s, 'cord') < 8) { if (have(s, 'flax') < 8) { setBedCrop(s, 0, 'flax'); tendFarm(s, 1800); } if (!s.buildings.bench) build(s, 'bench'); craft(s, 'bench-cord', () => have(s, 'cord') >= 8 || have(s, 'flax') < 1, 900); }
+    craftFishTool(s, 'net');
+  }
   if (s.buildings.dock && !s.buildings.firepit && !s.buildings.kitchen) { gatherTo(s, 'stone', 40); gatherTo(s, 'clay', 20); gatherTo(s, 'softwood', 30); build(s, 'firepit'); }
   if (!s.fishTools.includes('net') || !(s.buildings.firepit || s.buildings.kitchen)) return;
   if (have(s, 'shrimp') < n - dishCount(s)) gatherTo(s, 'shrimp', n + 10, 1800);
@@ -749,6 +767,8 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
         craft(s, 'fire-firebricks', () => have(s, 'firebricks') >= 30, 1800);
       }
       craft(s, 'smelt-titanium', () => false, 3600);
+      // The Ore yard opens after the bridge (2026-12-09): build its open levels, as a player losing ore to a full store would.
+      for (let i = 0; i < 4 && !storeLock(s, 'oreYard'); i++) { for (const [k, v] of Object.entries(storeCost(s, 'oreYard')) as [ItemId, number][]) stockUp(s, k, v); if (buildStore(s, 'oreYard') !== null) break; }
       if (s.tools.pickaxe.tier < 4) forgeTool(s, 'pickaxe', 4);
       // Skabble (2026-12-07): the Yard as soon as there are bars for it, then a couple of hours a round training and
       // hunting, alongside the mining, rather than all of it at the end of the age.

@@ -47,3 +47,17 @@ Run sims with `python3 -I`.
 - Keep formulas in one place and reference the doc's section names in comments.
 - Do not add resource types beyond the doc's list.
 - Prefer small, verified steps. Report numbers that differ from the doc.
+
+## Clean up tests and servers (added 2026-12-08)
+
+Leftover test runs piled up to 140 processes and 7 GB of RAM over 10 days. Every session must clean up after itself:
+
+- Always run tests to completion with `npm test` or `npx vitest run ...`. Never start plain `vitest` (watch mode never exits).
+- Prefer running tests in the foreground. If a long run (`late-sim`, `hireling-sim`) must go in the background, stop it as soon as you have the result or stop waiting for it. Never leave one running when your turn ends.
+- Before ending any turn that ran tests, check nothing is left over. This finds this project's Vitest processes and stops them (PowerShell):
+
+  ```powershell
+  Get-CimInstance Win32_Process | Where-Object { $_.Name -in 'node.exe','bash.exe','cmd.exe' -and $_.CommandLine -match 'vitest|tinypool' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  ```
+
+- Dev servers (`vite`, `vite preview`): reuse one that is already running on the port instead of starting another. Stop any server you started once you're done with it, unless the user asks you to keep it running.

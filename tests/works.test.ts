@@ -47,13 +47,15 @@ describe('Storage buildings (2026-12-06)', () => {
 
   it('Construction gates the first build only', () => {
     const s = newGame(0);
-    s.trials = ['bronze', 'iron']; // the Ore yard opens in the Steel age
+    s.trials = ['bronze', 'iron'];
+    expect(storeLock(s, 'oreYard')).toBe('Not open yet'); // the Ore yard opens after the river bridge (2026-12-09)
+    s.trials.push('steel');
     expect(storeLock(s, 'oreYard')).toMatch(/Construction 12/);
     s.stores = { oreYard: 1 };
     expect(storeLock(s, 'oreYard')).toBeNull();
     s.stores = { oreYard: 4 };
-    expect(storeLock(s, 'oreYard')).toMatch(/Level 5 needs the river bridge/); // 4 levels an age
-    s.trials.push('steel');
+    expect(storeLock(s, 'oreYard')).toMatch(/Level 5 needs/); // 4 levels an age
+    s.trials.push('titanium');
     expect(storeLock(s, 'oreYard')).toBeNull();
   });
 });

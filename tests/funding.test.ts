@@ -16,7 +16,7 @@ describe('Paying for builds', () => {
     s.tally.coal = 100; s.tally.steelBar = 25; s.bosses[2] = 1; // Coal and Fire: 25 bars and Ironbristle since 2026-12-06
     s.xp.construction = xpForLevel(30); s.xp.smithing = xpForLevel(30);
     expect(projectLock(s, 'bridge')).toMatch(/Needs a bigger Storehouse: it holds 200 stone, this needs 600/);
-    s.storehouse.ore = 13;
+    s.storehouse.ore = 13; // 612
     expect(projectLock(s, 'bridge')).toBeNull();
     s.crowns = p.crowns;
     s.bank = { ...(p.items as object) } as never;
