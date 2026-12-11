@@ -1210,7 +1210,7 @@ Each is priced in its age's goods and a raw item that has to fit in the Storehou
 | Research | Costs | Effect |
 |---|---|---|
 | Bonemeal Beds | 800 crowns, 40 bonemeal | Crops grow 5% faster (the farm's clock runs 5% faster) |
-| Leather Aprons | 1,000 crowns, 30 leather | Crafting sometimes makes a second one, 1 time in 20 (was 3% faster) |
+| Leather Aprons | 1,000 crowns, 30 leather | Crafting yields 5% more: 1 craft in 20 makes twice as much (was 3% faster) |
 | Fang Tinctures | 1,500 crowns, 30 wolf fangs | Each brew makes 5% more doses |
 | Goblin War Paint | 2,500 crowns, 40 goblin ears | You hit 5% more often |
 | Scale-Lined Nets | 4,000 crowns, 30 lurker scales | Fishing gives 5% more (was 3% faster) |
