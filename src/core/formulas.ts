@@ -84,8 +84,17 @@ export const OFFLINE_LIMIT_S = 4 * 3600;
 /** Camps, tools: toolPower(t, n). Tier 0 is the Worn starter tool (review item 1). */
 export function toolPower(t: number, n: number): number {
   if (t === 0) return 0.8;
-  return 1.15 ** (t - 1) * (1 + 0.02 * n) * 1.0075 ** n;
+  return 1.15 ** (t - 1) * (1 + TOOL_STEP * n);
 }
+
+/**
+ * Tool levels (Tools, 2026-12-10; was an open +n to +40 at about 2.75% each, partly lost on each new metal). Like
+ * Tackle: four levels per metal, 32 in all, each 3% faster. Level L is paid in the parts of metal floor(L / 4) at
+ * toolUpgradeCost(rung, L), so its price never changes, and a new tool keeps its levels. A tool only takes the levels
+ * of its own metal and those below.
+ */
+export const TOOL_PER_METAL = 4;
+export const TOOL_STEP = 0.03;
 
 /** upgradeCost(n) = ceil(40 × 1.2^n ÷ 2^(t−1) × perBar ÷ 10) signature parts of tier t (review #11). The perBar factor
  *  (added 2026-11-30, when parts per bar began to fall by tier) keeps each upgrade's bar and ore cost where it was. */
@@ -93,7 +102,7 @@ export const toolUpgradeCost = (t: number, n: number, perBar = 10): number => Ma
 
 /** Camps: Workbench gives +1.5% action speed per level. Returns the speed multiplier. */
 export const workbenchSpeed = (n: number): number => 1 + 0.015 * n;
-export const TOOL_MAX_PLUS = 40;
+export const TOOL_MAX_PLUS = 8 * TOOL_PER_METAL; // eight metals
 
 /**
  * Tackle (Tools, added 2026-11-30): one upgrade track for every fishing tool. Two levels per metal, each paid in

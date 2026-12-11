@@ -1,6 +1,6 @@
 import { refundFunding } from './funding';
 import { STARTING_DISCOVERIES, migrateDiscoveries } from './explore';
-import { TOOL_MAX_PLUS, levelFromXp } from './formulas';
+import { TOOL_MAX_PLUS, TOOL_PER_METAL, TOOL_STEP, levelFromXp } from './formulas';
 import { BuffId, BuildingId, EnchantTarget, MetalDef, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId, RECIPES, SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
 import type { ChallengeId } from './challenges';
 
@@ -128,6 +128,8 @@ export interface GameState {
   workshop: Record<WorkshopTrack, number>;
   /** 2 since 2026-12-06, when the Workshop went from 40 levels of +0.5% to 20 of +1%. */
   workshopV?: number;
+  /** Tool levels (2026-12-10): set once old +n tools have been turned into levels. */
+  toolsV?: number;
   /** 1 since 2026-12-06 (craft efficiency): older saves are given the efficiency books their levels already reach. */
   effV?: number;
   /** 1 since 2026-12-06: the one-time conversion of older saves to that day's changes (convertSave in state.ts). */
@@ -336,6 +338,7 @@ export function newGame(now = Date.now()): GameState {
     ringOn: null,
     workshop: { racks: 0, harness: 0, mentors: 0 },
     workshopV: 2,
+    toolsV: 1,
     effV: 1,
     convV: 1,
     buffs: {},
@@ -487,7 +490,7 @@ export function deserialize(raw: string): GameState | null {
       ] as [string, number][]).filter(([, n]) => n > 0).map(([k, n]) => [k, Math.min(40, n)]));
       for (const [slot, k] of [['pickaxe', 'mining'], ['axe', 'woodcutting']] as const) {
         const extra = Math.round(0.55 * w(k));
-        if (extra && out.tools[slot].tier > 0) out.tools[slot] = { ...out.tools[slot], plus: Math.min(TOOL_MAX_PLUS, out.tools[slot].plus + extra) };
+        if (extra && out.tools[slot].tier > 0) out.tools[slot] = { ...out.tools[slot], plus: Math.min(40, out.tools[slot].plus + extra) };
       }
     }
     // The Sanctum used to take your Hauler's Ring (until 2026-12-05). Give it back, at the + the log last showed.
@@ -495,6 +498,17 @@ export function deserialize(raw: string): GameState | null {
       const plus = Math.max(0, ...out.log.map((e) => Number(/Hauler's Ring is now \+(\d+)/.exec(e.msg)?.[1] ?? 0)));
       out.rings = { ...out.rings, hauler: { plus } };
       out.log = [{ at: out.lastTick, msg: `The Sanctum no longer keeps your Hauler's Ring. It's back${plus ? ` at +${plus}` : ''}.` }, ...out.log];
+    }
+    // Saves from before tool levels (2026-12-10): the old +n (about 2.75% each, up to +40) becomes the level that is at
+    // least as fast, up to what the tool's metal takes (four levels a metal).
+    if (data.toolsV === undefined) {
+      for (const slot of ['pickaxe', 'axe'] as const) {
+        const t = out.tools[slot];
+        if (t.tier === 0 || !t.plus) continue;
+        const mult = (1 + 0.02 * t.plus) * 1.0075 ** t.plus;
+        out.tools[slot] = { ...t, plus: Math.min(t.tier * TOOL_PER_METAL, TOOL_MAX_PLUS, Math.ceil((mult - 1) / TOOL_STEP - 1e-9)) };
+      }
+      out.toolsV = 1;
     }
     // Saves from before 2026-12-06: Workshop levels were +0.5% each and are +1% now, so halve them (rounding up).
     if (data.workshopV === undefined) {

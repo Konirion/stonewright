@@ -64,7 +64,7 @@ describe('Hauling and storage', () => {
     expect(storageCap(27)).toBe(2049);
   });
   it('tool power is about 2.4x at +40', () => {
-    expect(r1(toolPower(1, 40))).toBe(2.4);
+    expect(r1(toolPower(1, 32))).toBe(2); // tool levels: 32 at 3% (2026-12-10)
   });
 });
 

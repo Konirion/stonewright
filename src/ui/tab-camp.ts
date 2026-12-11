@@ -1,7 +1,7 @@
 // The Camp tab: buildings, tools and packs, vehicles and the Workshop.
 import { gi } from './icons';
 import { FERTILE_MAX, FERTILE_STEP, fertileCost, HANDCART, NODES, RECIPES, WORKSHOP_TRACKS, BUILDINGS, BUILDING_WORK, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, TOOL_NAMES, TOOL_TIERS, ToolSlot, OXCART, itemName } from '../core/data';
-import { itemCap, level, fertileLock, cartLock, buildingLevel, buildingLevelLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, oxcartLock, nextOxHolder, toolRung, carriedPlus } from '../core/engine';
+import { itemCap, level, fertileLock, cartLock, buildingLevel, buildingLevelLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, oxcartLock, nextOxHolder, toolRung } from '../core/engine';
 import { storageCap, tackleMult, toolPower, workbenchSpeed, TACKLE_PER_METAL } from '../core/formulas';
 import { AREAS, areaName, areaPlace } from '../core/explore';
 import { ageRow, btn, costHtml, fmt, optToggle, pctBonus, learnLast, learnLastHtml, lockTeaser, moreToLearn, nextLockedOnly, section, tabGrid, teaser as learnTeaser } from './helpers';
@@ -29,9 +29,9 @@ export function renderTools(): string {
       // Behind the last age's project: a hint, never the next metal's name (2026-12-05).
       if (lock && next >= 2 && !state.trials.includes(METALS[next - 2].id)) { forge.push([next, ageRow(METALS[next - 2].id)]); return h; }
       const cost = toolCraftCost(next);
-      const carry = carriedPlus(state, slot, next); // starts as fast as the one it replaces
-      forge.push([next, `<div class="row"><div><div class="name">Forge a ${TOOL_TIERS[next]} ${TOOL_NAMES[slot].toLowerCase()}${carry ? ` +${carry}` : ''}</div>
-        <div class="meta">Power ${pctBonus(toolPower(toolRung(next), carry))}${carry ? ` · as fast as your +${t.plus}` : ''}${slot === 'pickaxe' && toolRung(next) <= AREAS.length ? ` · full speed ${areaPlace(toolRung(next))}` : ''}</div>
+      const carry = t.tier > 0 ? t.plus : 0; // a new tool keeps its levels (2026-12-10)
+      forge.push([next, `<div class="row"><div><div class="name">Forge ${/^[AEIOU]/.test(TOOL_TIERS[next]) ? 'an' : 'a'} ${TOOL_TIERS[next]} ${TOOL_NAMES[slot].toLowerCase()}${carry ? ` +${carry}` : ''}</div>
+        <div class="meta">Power ${pctBonus(toolPower(toolRung(next), carry))}${carry ? ` · keeps your +${carry}` : ''}${slot === 'pickaxe' && toolRung(next) <= AREAS.length ? ` · full speed ${areaPlace(toolRung(next))}` : ''}</div>
         <div class="meta"><span class="cost">${costHtml(cost)}</span></div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
         ${btn(`tool:${slot}:${next}`, 'Forge', { disabled: !!lock || !canAfford(state, cost), primary: !lock && canAfford(state, cost) })}</div>`]);
     }

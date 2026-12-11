@@ -56,10 +56,10 @@ describe('Bronze age bootstrap', () => {
     const old = newGame(0) as unknown as Record<string, unknown>;
     old.workbench = { ...(old.workbench as object), smithing: 6, cooking: 2, mining: 10 };
     (old.tools as Record<string, { tier: number; plus: number }>).pickaxe = { tier: 2, plus: 3 };
-    delete old.buildingLevels;
+    delete old.buildingLevels; delete old.toolsV;
     const s = deserialize(serialize(old as never))!;
     expect(s.buildingLevels).toMatchObject({ furnace: 6, anvil: 6, kitchen: 2 });
-    expect(s.tools.pickaxe.plus).toBe(3 + Math.round(0.55 * 10));
+    expect(s.tools.pickaxe.plus).toBe(8); // old +9, then tool levels: an Iron pickaxe takes 8
   });
 
   it('the kiln burns 5 logs into 5 charcoal per action and stops when logs run out', () => {

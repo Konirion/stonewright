@@ -126,7 +126,7 @@ Kitchen, Still and Bench use bricks. Training Yard and Bunkhouse use firebricks.
 
 ## Gathering ladders and tools
 
-Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder (Bronze, Iron, Steel, Titanium, Cobalt, Mithril, Adamantine, Orichalcum) and then with +n upgrades paid in that metal's bars. Fishing is the only skill with several tool types, kept on a small tool belt. Tool recipes only exist from the tool's minimum metal up, so there is no Bronze Harpoon. Fishing tools have no +n of their own; **Tackle** (below) upgrades them all at once.
+Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder (Bronze, Iron, Steel, Titanium, Cobalt, Mithril, Adamantine, Orichalcum) and then with tool levels (+1 to +32, four per metal, paid in each metal's parts). Fishing is the only skill with several tool types, kept on a small tool belt. Tool recipes only exist from the tool's minimum metal up, so there is no Bronze Harpoon. Fishing tools have no levels of their own; **Tackle** (below) upgrades them all at once.
 
 **Tool rule (every gathering skill).** A node's tool tier is its own rung (rungs 8 and 10 use the last metal below). A tool one tier below still works at ×4 action time, which is how you mine the ore for your next pickaxe: 8 Iron ore with a Bronze pickaxe takes about 4 minutes. Two or more tiers below can't gather. Worn tools count as tier 1.
 
@@ -240,11 +240,11 @@ Building costs in parts: Plot 50 nails (7 iron bars), Dock 80 nails (10 bars), S
 | Wagon | 60 | 10 chain, 4 plates, 24 mythical planks | 1,500 | 0.84 |
 | Caravan | 80 | 6 sigils, 6 plates, 4 chain, 40 mythical planks | 4,000 | 7.0 |
 
-**Tools.** A new pickaxe or axe costs 4 bars at every tier, and a fishing tool costs 2. What grows is the ore in each bar. +n upgrades are paid in the metal's signature part, `ceil(40 × 1.2^n ÷ 2^(rung − 1) × perBar ÷ 10)` parts, where perBar is the metal's batch size, so their ore cost stays about the same at every tier (growing 1.25× per tier) without long flat stretches at 1 bar.
+**Tools.** A new pickaxe or axe costs 4 bars at every tier, and a fishing tool costs 2. What grows is the ore in each bar. Tool levels are paid in a metal's signature part, `ceil(40 × 1.2^n ÷ 2^(rung − 1) × perBar ÷ 10)` parts for level n + 1, where perBar is the metal's batch size, so their ore cost stays about the same at every tier (growing 1.25× per tier) without long flat stretches at 1 bar.
 
-**Carry-over (added 2026-11-30).** A newly forged pickaxe or axe starts at the lowest + that is at least as fast as the one it replaces, so forging the next metal never slows you down on the spots you already work. Before this, a new tool started at +0 and was slower than an old one at +6 or more (each metal is 1.15×, each + about 2.75%). It usually keeps 5 or 6 fewer: an old +10 becomes a new +5, an old +20 a new +14. The Forge row shows the + it will start at.
+**Tool levels (changed 2026-12-10).** The pickaxe and the axe each have a level track like Tackle's: four levels per metal, 32 in all, each 3% faster (+96% at +32). Levels 1 to 4 are paid in rivets, 5 to 8 in nails, then hinges, gears, bearings, springs, plates and sigils, with a plank of the metal's wood for every five parts. A level's price never changes. A tool takes the levels of its own metal and those below, so a Bronze pickaxe stops at +4. A newly forged tool keeps its levels. Before this, +n ran to +40 at about 2.75% each on a 1.2× curve, and a new tool started about 5 or 6 lower (carry-over). Old saves get the level at least as fast as their old +, up to what the tool's metal takes.
 
-**Tackle (added 2026-11-30).** One upgrade track for every fishing tool, shown as a single row on the tool belt. Two levels per metal, 16 in all: levels 1 and 2 are paid in rivets, 3 and 4 in nails, then hinges, gears, bearings, springs, plates and sigils. Level L costs what a +L pickaxe upgrade in that metal would (`ceil(40 × 1.2^(L−1) ÷ 2^(rung − 1))` parts), plus 6 cord (Bronze to Titanium) or 6 rope (Cobalt on). A level's price never changes, so a new age never makes old levels cost a new metal. You can't buy past the levels of the best metal you can smith (Smithing at that metal's level). Each level makes every fishing tool 3% faster (+48% at 16), a bit below the pickaxe's +n because it speeds up every spot at once. A tool made later starts with the tackle you already have.
+**Tackle (added 2026-11-30).** One upgrade track for every fishing tool, shown as a single row on the tool belt. Two levels per metal, 16 in all: levels 1 and 2 are paid in rivets, 3 and 4 in nails, then hinges, gears, bearings, springs, plates and sigils. Level L costs what a +L pickaxe upgrade in that metal would (`ceil(40 × 1.2^(L−1) ÷ 2^(rung − 1))` parts), plus 6 cord (Bronze to Titanium) or 6 rope (Cobalt on). A level's price never changes, so a new age never makes old levels cost a new metal. You can't buy past the levels of the best metal you can smith (Smithing at that metal's level). Each level makes every fishing tool 3% faster (+48% at 16), with two levels a metal to the pickaxe's four, since fishing only makes food. A tool made later starts with the tackle you already have.
 
 | Metal | Pickaxe or axe, bars | Ore needed | Ore hours | Fishing tool, bars |
 |---|---|---|---|---|
@@ -344,7 +344,7 @@ Review of 2026-12-06, in hours of base work (the game's own item values, a crown
 | Workshop (×3) | +1% | 1.15 | about 120 to 210 h | Changed, see Workshop |
 | Building levels | +1.5% at one building | 1.10 a grade, ×1.09 past level 13 | level 30 about 74 h, level 40 about 600 h | A soft wall on purpose. Sigils left the ladder (they were about 1,400 of the old 1,756 h) |
 | Storehouse | +9% space | about 1.12 | level 30 about 30 h | Sigils left the ladder (they made level 35 cost 6× level 34) |
-| Tools +n | about 2.8% power | 1.2 | +20 about 15 h, +40 about 450 to 850 h | Carried to the next tier's tool |
+| Tool levels | 3% power | 1.2 (four a metal, 32 in all) | capped by the tool's metal | Kept by the next tier's tool |
 | Rings +n | 15% of the ring's base | 1.25 | +20 about 24 to 42 h | |
 | Roads | −1% every trip | about 1.09 | about 138 h | The best value; opens late, a crown sink |
 | Inn | slots, away time | 1.3 (crowns) | level 20 about 470 h | |
@@ -450,7 +450,7 @@ The early game opens out as you make things, in the Kittens Game way:
 The fifth tier, unlocked by the Titanium trial at level 40, on Bluewater Isle (area 5), reached by the Ferry. Numbers follow the Tiers, Smithing and Gathering tables above.
 
 - **Cobalt:** the black-rock cobalt seam at Mining 40. A bar is 16 heats, 30 ore and 48 coal in all (Smithing 40). Bearings are forged 3 from a bar.
-- **Tools:** a Cobalt pickaxe and axe cost 4 bars each, and +n upgrades are paid in bearings.
+- **Tools:** a Cobalt pickaxe and axe cost 4 bars each, and its tool levels 17 to 20 are paid in bearings.
 - **Gear:** a Cobalt set (24 bars plus 25% of the Titanium bars per piece) needs **one cut sapphire per piece**, or three rough sapphires and 1.5× the Cobalt bars if you haven't trained Crafting (soft gates). (A full set no longer opens an age: the age project does; see Tiers.)
 - **Teak:** the Teak grove at Woodcutting 45 needs a Cobalt axe. Teak saws into teak planks at 0.512 a log (Construction 35).
 - **Tuna:** the Tuna banks at Fishing 40 need a **Cobalt Drift Net** (2 cobalt bars and 20 rope). Rope is twisted from **hemp** (Farming 35) at the Bench, 5 hemp to 4 rope (Crafting 25). Tuna Croquettes, Tuna Flatbread and Tomato-Seared Tuna are Cooking 40.
@@ -511,7 +511,7 @@ The Sanctum (30 firebricks, 20 titanium gears, a cut sapphire, Crafting 30, Cons
 
 ## Bonuses (regrouped 2026-12-01)
 
-About 45 sources in all: action speed 14, trip length 10, carry 8, XP 7, storage 6, yield 4. Most are a few percent. The two big speed levers, the Workbench (+1.5% a level) and a tool's +n, are held in check by their costs (1.15× and 1.2× a level), so in play they stop around +15 to +25.
+About 45 sources in all: action speed 14, trip length 10, carry 8, XP 7, storage 6, yield 4. Most are a few percent. The two big speed levers, the Workbench (+1.5% a level) and a tool's levels, are held in check: the Workbench by its cost (1.15× a level), tool levels by their cap of four a metal.
 
 **Action speed is worked out the same way everywhere, in three groups:**
 

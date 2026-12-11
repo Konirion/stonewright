@@ -9,7 +9,7 @@ import {
   itemName,
 } from './data';
 import {
-  BASE_ACTION, earlyXpBoost, TOOL_MAX_PLUS, TACKLE_PER_METAL, tackleMult, actionTime, burnLeft, cookXp, foodPerFish, growthHours, levelFromXp, rungForLevel, storageCap, toolPower, toolUpgradeCost,
+  BASE_ACTION, earlyXpBoost, TOOL_MAX_PLUS, TOOL_PER_METAL, TACKLE_PER_METAL, tackleMult, actionTime, burnLeft, cookXp, foodPerFish, growthHours, levelFromXp, rungForLevel, storageCap, toolPower, toolUpgradeCost,
   tripTime, VALLEY_AREAS, FIREPIT_BURN, FIREPIT_BURN_CAP, workbenchSpeed, xpPerAction, yieldBonus,
 } from './formulas';
 import { GameState, Job } from './state';
@@ -1844,30 +1844,20 @@ export function craftTool(s: GameState, slot: ToolSlot, tier: number): string | 
   const cost = toolCraftCost(tier);
   if (!canAfford(s, cost)) return fail('Not enough bars or planks');
   pay(s, cost);
-  const plus = carriedPlus(s, slot, tier);
+  const plus = s.tools[slot].tier > 0 ? s.tools[slot].plus : 0; // a new tool keeps its levels (2026-12-10)
   s.tools[slot] = { tier, plus };
   addXp(s, 'smithing', TOOL_BARS * xpPerAction(METALS[tier - 1].rung));
-  log(s, `Forged a ${TOOL_TIERS[tier]} ${TOOL_NAMES[slot].toLowerCase()}${plus ? ` +${plus}, as fast as your old one` : ''}.`);
+  log(s, `Forged ${/^[AEIOU]/.test(TOOL_TIERS[tier]) ? 'an' : 'a'} ${TOOL_TIERS[tier]} ${TOOL_NAMES[slot].toLowerCase()}${plus ? `. It keeps your +${plus}` : ''}.`);
   return null;
-}
-
-/**
- * Carry-over (Tools, added 2026-11-30): a newly forged tool starts at the lowest + that is at least as fast as the
- * one it replaces, so forging the next metal never slows you down. Usually about 5 or 6 below the old +.
- */
-export function carriedPlus(s: GameState, slot: ToolSlot, tier: number): number {
-  const old = s.tools[slot];
-  if (old.tier === 0 || old.plus === 0) return 0;
-  const was = toolPower(toolRung(old.tier), old.plus);
-  for (let p = 0; p < TOOL_MAX_PLUS; p++) if (toolPower(toolRung(tier), p) >= was - 1e-9) return p;
-  return TOOL_MAX_PLUS;
 }
 
 export function toolUpgradeInfo(s: GameState, slot: ToolSlot): { cost: Cost; lock: string | null } {
   const t = s.tools[slot];
   if (t.tier === 0) return { cost: {}, lock: 'Worn tools cannot be upgraded' };
   if (t.plus >= TOOL_MAX_PLUS) return { cost: {}, lock: 'Top level' };
-  const m = METALS[t.tier - 1];
+  // Tool levels: four per metal, paid in that metal's parts; a tool takes the levels of its own metal and below.
+  if (t.plus >= t.tier * TOOL_PER_METAL) return { cost: {}, lock: `${TOOL_TIERS[t.tier]} tools stop at +${t.tier * TOOL_PER_METAL}` };
+  const m = METALS[Math.floor(t.plus / TOOL_PER_METAL)];
   const part = PARTS.find((p) => p.metal === m.id)!;
   const parts = Math.ceil(toolUpgradeCost(m.rung, t.plus, part.perBar) * priceCut(s, t.plus));
   const cost = { [part.id]: parts, [TOOL_WOOD[m.id]]: Math.max(1, Math.ceil(parts / 5)) }; // a plank for every five parts
@@ -1882,7 +1872,8 @@ export function upgradeTool(s: GameState, slot: ToolSlot): string | null {
   const t = s.tools[slot];
   t.plus++;
   const parts = Object.values(cost)[0] ?? 0;
-  addXp(s, 'smithing', (parts / PARTS.find((p) => p.metal === METALS[t.tier - 1].id)!.perBar) * xpPerAction(METALS[t.tier - 1].rung));
+  const m = METALS[Math.floor((t.plus - 1) / TOOL_PER_METAL)];
+  addXp(s, 'smithing', (parts / PARTS.find((p) => p.metal === m.id)!.perBar) * xpPerAction(m.rung));
   log(s, `${TOOL_TIERS[t.tier]} ${TOOL_NAMES[slot].toLowerCase()} is now +${t.plus}.`);
   return null;
 }
