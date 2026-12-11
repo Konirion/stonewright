@@ -382,7 +382,8 @@ export function rollMorning(s: GameState, r: () => number): void {
   const e = pool.find((x) => (pick -= x.weight) < 0) ?? pool[0];
   s.event = { id: e.id, until: s.time + DAY_S };
   hint(s, e.msg);
-  if (e.id === 'warmRain') for (const b of s.beds) if (b.plantedAt !== null) b.left += 1;
+  // Warm rain: one more crop from each sown plot, spread over the picks left (2026-12-10; it was one more pick).
+  if (e.id === 'warmRain') for (const b of s.beds) if (b.plantedAt !== null && b.left > 0) b.per = (b.per ?? 1) + 1 / b.left;
 }
 
 /** Event and secret speed bonuses for a skill (the tinker, the storm, the ghost light). */

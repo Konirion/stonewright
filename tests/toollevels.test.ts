@@ -65,6 +65,6 @@ describe('Tool levels', () => {
     const s = deserialize(serialize(old as never))!;
     expect(s.tools.pickaxe.plus).toBe(10); // old +10 was 29.3% faster: 10 levels is 30%
     expect(s.tools.axe.plus).toBe(TOOL_PER_METAL); // Bronze takes 4
-    expect(s.toolsV).toBe(1);
+    expect(s.toolsV).toBe(2);
   });
 });

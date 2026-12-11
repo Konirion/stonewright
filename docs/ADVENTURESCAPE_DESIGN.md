@@ -244,7 +244,7 @@ Building costs in parts: Plot 50 nails (7 iron bars), Dock 80 nails (10 bars), S
 
 **Tool levels (changed 2026-12-10).** The pickaxe and the axe each have a level track like Tackle's: four levels per metal, 32 in all, each 3% faster (+96% at +32). Levels 1 to 4 are paid in rivets, 5 to 8 in nails, then hinges, gears, bearings, springs, plates and sigils, with a plank of the metal's wood for every five parts. A level's price never changes. A tool takes the levels of its own metal and those below, so a Bronze pickaxe stops at +4. A newly forged tool keeps its levels. Before this, +n ran to +40 at about 2.75% each on a 1.2× curve, and a new tool started about 5 or 6 lower (carry-over). Old saves get the level at least as fast as their old +, up to what the tool's metal takes.
 
-**Tackle (added 2026-11-30).** One upgrade track for every fishing tool, shown as a single row on the tool belt. Two levels per metal, 16 in all: levels 1 and 2 are paid in rivets, 3 and 4 in nails, then hinges, gears, bearings, springs, plates and sigils. Level L costs what a +L pickaxe upgrade in that metal would (`ceil(40 × 1.2^(L−1) ÷ 2^(rung − 1))` parts), plus 6 cord (Bronze to Titanium) or 6 rope (Cobalt on). A level's price never changes, so a new age never makes old levels cost a new metal. You can't buy past the levels of the best metal you can smith (Smithing at that metal's level). Each level makes every fishing tool 3% faster (+48% at 16), with two levels a metal to the pickaxe's four, since fishing only makes food. A tool made later starts with the tackle you already have.
+**Tackle (added 2026-11-30).** One upgrade track for every fishing tool, shown as a single row on the tool belt. Four levels per metal, 32 in all (two per metal, 16 in all, until 2026-12-10): levels 1 to 4 are paid in rivets, 5 to 8 in nails, then hinges, gears, bearings, springs, plates and sigils. Level L costs what a +L pickaxe upgrade in that metal would (`ceil(40 × 1.2^(L−1) ÷ 2^(rung − 1))` parts), plus 6 cord (Bronze to Titanium) or 6 rope (Cobalt on). A level's price never changes, so a new age never makes old levels cost a new metal. You can't buy past the levels of the best metal you can smith (Smithing at that metal's level). Each level makes every fishing tool 3% faster (+96% at 32), the same as a pickaxe or axe level, so the three gathering skills top out alike. A save keeps its tackle level, so its speed is unchanged; each level is now paid in an earlier metal. A tool made later starts with the tackle you already have.
 
 | Metal | Pickaxe or axe, bars | Ore needed | Ore hours | Fishing tool, bars |
 |---|---|---|---|---|
@@ -657,7 +657,7 @@ In the game, these live on the **Camp** tab.
 | Firepit, then Kitchen | Cooking (one shared level, shown on the Kitchen once it's built) |
 | Bench | Crafting |
 | Still | Brewing |
-| Farm plots | Planting and harvesting |
+| Farm plots | More crops per pick (since 2026-12-10; the hoe is the farm's speed) |
 | Dock | Fishing |
 | Sanctum | Enchanting |
 
@@ -910,7 +910,11 @@ Each level adds +0.1 points to every hireling's rate (+9.8 at 99), and Leadershi
 
 **Farming.** Planting takes about 20 seconds per bed (30 until 2026-12-03, with the same XP) and costs seeds. Growth is real time and needs no attention, then harvest takes time per item like gathering. Crops keep growing on the clock past the offline limit and wait mature, never spoiling, until harvested. The Plot building comes with 3 beds; one more bed can be bought every 8 Farming levels (12 at level 72), paid in planks, stone and nails.
 
-**Fertilised beds (2026-12-03).** An upgrade track on the Farm, under its building level (which speeds planting and harvesting, 1.5% a level, like every building). Each level makes crops grow 3% faster, up to level 10 (30%), adding to Bonemeal Beds (5%) and spring (10%). A level opens every 6 Farming levels. Each costs bonemeal and crops dug back into the beds, 30% more a level: 10 bonemeal and 30 potatoes for level 1, wheat for levels 4 to 6 and tomatoes for 7 to 10 (about 425 bonemeal in all). It gives bonemeal a steady use, and fighting a reason to matter to farmers.
+**The hoe (2026-12-10).** Farming's tool, on the pickaxe's model. The Farm comes with a Worn hoe (power 0.8, counts as Bronze). You forge a hoe up the metals for 4 bars and 4 planks, like a pickaxe, and a crop's rung needs a hoe of its metal: one tier low still works with harvesting ×4 as long, two or more low can't sow it ("Needs at least an Iron hoe"). Crops sit on rungs 1, 2, 3, 4, 6 and 9, so the hoe matters at Bronze, Iron, Steel, Titanium, Mithril and Orichalcum. The hoe's power and its tool levels (four a metal, 3% each, as for the pickaxe) speed planting and harvesting. Growing time isn't affected. Saves from before it that had a Farm get a hoe of their pickaxe's metal.
+
+**Crops per pick (2026-12-10).** A plot always takes 12 picks. Everything that used to add picks (spring 1, bonemeal 1, a fairy ring 1, good soil 2, warm rain 1) now adds crops per pick instead, so a plot gives the same crops for less harvesting: bonemeal makes a plot 13 crops over 12 picks. The Farm's building levels (1.5% a level) and fittings (3% each) also give more crops per pick, not speed. More beds meant more planting and harvesting time, and these keep that from growing.
+
+**Fertilised beds (2026-12-03).** An upgrade track on the Farm, under its building level (which gives 1.5% more crops per pick a level since 2026-12-10; it was speed). Each level makes crops grow 3% faster, up to level 10 (30%), adding to Bonemeal Beds (5%) and spring (10%). A level opens every 6 Farming levels. Each costs bonemeal and crops dug back into the beds, 30% more a level: 10 bonemeal and 30 potatoes for level 1, wheat for levels 4 to 6 and tomatoes for 7 to 10 (about 425 bonemeal in all). It gives bonemeal a steady use, and fighting a reason to matter to farmers.
 
 **Farming XP.** Growth caps how many actions you can take, so Farming XP is per bed: planting gives 12 × xpPerAction(tier) and harvesting gives 5 × xpPerAction(tier) per item, so a 12-item bed is worth 72 action-equivalents. Strength gets 10% of the unmultiplied harvest XP. Simulated (`sim/sim7_farming.py`, 16-hour days): Farming 5 in about 4 real hours, 10 in 10 hours, 50 in 80 hours and 100 in about 9 days when you harvest as crops ripen, or about 12.5 days checking every 4 hours, with about 16 hours of active time in total.
 
@@ -1228,7 +1232,7 @@ Each is priced in its age's goods and a raw item that has to fit in the Storehou
 - **Fair day:** commissions pay 15% more.
 - **A tinker:** mining and woodcutting 10% faster.
 - **A storm:** fishing 15% slower.
-- **Warm rain:** every growing bed gets one more crop.
+- **Warm rain:** every growing bed gets one more crop, spread over the picks it has left.
 
 **Secrets.** Rare the first time and moderately common after that, once you know what to look for. Repeats give a smaller reward. They're listed in the Journal (with a count) only once found.
 

@@ -19,7 +19,7 @@ afterAll(async () => {
 });
 import {
   agilityLevel, build, buyBed, canAfford, chainLock, craftPack, craftRing, wearRing, cookLock, cookShort, craftFishTool, craftTool, dishById, have, itemCap, leadershipLevel, level,
-  nodeById, nodeLock, recipeById, recipeLock, recipeShort, setBedCrop, setJob, upgradeStorehouse,
+  nodeById, nodeLock, recipeById, recipeLock, recipeShort, setBedCrop as setBedCrop_, setJob, upgradeStorehouse, cropToolTier, toolCraftLock,
   enchantBonus, enchantLock, magicTier, rawOfTier, ringLock, setAltar, setBuff, upgradeAltar, upgradeRing,
 } from '../src/core/engine';
 import { RINGS, type RingId, altarCost } from '../src/core/data';
@@ -285,7 +285,7 @@ function stockUp(s: GameState, item: ItemId, n: number) {
       craft(s, 'tan-leather', () => have(s, 'leather') >= n || have(s, 'boarHide') < 1, 900);
     },
     cutStone: () => { if (!s.buildings.masons && level(s, 'construction') >= 12) { gatherTo(s, 'stone', 80); stockUp(s, 'planks', 30); build(s, 'masons'); } if (s.buildings.masons) { gatherTo(s, 'stone', 4 * (n - have(s, 'cutStone')) + 20); craft(s, 'cut-stone', () => have(s, 'cutStone') >= n || have(s, 'stone') < 4, 2400); } },
-    cord: () => { if (have(s, 'flax') >= 2) craft(s, 'bench-cord', () => have(s, 'cord') >= n || have(s, 'flax') < 2, 1800); },
+    cord: () => { if (have(s, 'flax') < 2) stockUp(s, 'flax', n); if (have(s, 'flax') >= 2) craft(s, 'bench-cord', () => have(s, 'cord') >= n || have(s, 'flax') < 2, 1800); },
     flax: () => { if (s.buildings.plot) { setBedCrop(s, 0, 'flax'); tendFarm(s, 1800); } }, // for A Spinning Wheel (2026-12-06)
     hardwood: () => gatherTo(s, 'hardwood', n),
     softwood: () => gatherTo(s, 'softwood', n),
@@ -405,8 +405,17 @@ function makeRoom(s: GameState, item: ItemId, n: number) {
   if ((itemCap(s, item) ?? Infinity) < n && (st.capWalls?.length ?? 0) < 20) st.capWalls = [...(st.capWalls ?? []), `${item} ${n} > ${itemCap(s, item)} at ${(s.time / 3600).toFixed(0)} h`]; // at most 20 (day runs check often)
 }
 
+/** The hoe (2026-12-10): before sowing a crop, forge the hoe its metal needs if the bars are on hand. */
+function setBedCrop(s: GameState, i: number, crop: ItemId) {
+  // Straight to the best metal the pickaxe has reached (a player skips the ones between), else one below it.
+  for (let t = Math.min(cropToolTier(crop), s.tools.pickaxe.tier); t > s.tools.hoe.tier; t--) {
+    if (!toolCraftLock(s, 'hoe', t) && have(s, METALS[t - 1].bar) >= 4) { forgeTool(s, 'hoe', t); break; }
+  }
+  return setBedCrop_(s, i, crop);
+}
+
 /** Forge a tool: stock its handle's planks first (tools take planks since 2026-12-02), then the bars are on hand. */
-function forgeTool(s: GameState, slot: 'pickaxe' | 'axe', tier: number) {
+function forgeTool(s: GameState, slot: 'pickaxe' | 'axe' | 'hoe', tier: number) {
   const wood = TOOL_WOOD[METALS[tier - 1].id];
   if (have(s, wood) < TOOL_HANDLE_PLANKS) stockUp(s, wood, TOOL_HANDLE_PLANKS);
   return craftTool(s, slot, tier);
@@ -671,6 +680,8 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
     craft(s, 'saw-softwood', () => have(s, 'planks') >= 80 && level(s, 'construction') >= needC, 2400);
     for (const p of ['ore', 'timber'] as const) if (canAfford(s, storehouseCost(p, s.storehouse[p])) && s.storehouse[p] < 8) upgradeStorehouse(s, p);
     study(s);
+    // The hoe (2026-12-10): keep it up with the pickaxe once there's a farm, as a player would (4 bars and 4 planks).
+    for (let t = s.tools.pickaxe.tier; s.buildings.plot && t > s.tools.hoe.tier; t--) if (!toolCraftLock(s, 'hoe', t) && have(s, METALS[t - 1].bar) >= 4) { forgeTool(s, 'hoe', t); break; }
     if (AREA || ARCANE) areaBuilds(s); // opt-in (AREA=1): in the base runs they took the Bunkhouse's crowns and made the Titanium age ~10 h longer
     if (ARCANE) arcane(s);
     // The purse (2026-12-06): raise the Treasury when it's most of the way full.
@@ -697,6 +708,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
     if (!s.buildings.anvil) build(s, 'anvil');
     if (s.buildings.anvil) {
       if (s.tools.pickaxe.tier < 1) forgeTool(s, 'pickaxe', 1);
+      if (s.buildings.plot && s.tools.hoe.tier < 1 && have(s, METALS[0].bar) >= 4) forgeTool(s, 'hoe', 1); // the hoe with the pickaxe (2026-12-10)
       if (s.tools.axe.tier < 1) forgeTool(s, 'axe', 1);
       if (have(s, 'bronzeWeapon') < 1 && !s.trials.includes('bronze')) craft(s, 'gear-bronze-weapon', () => have(s, 'bronzeWeapon') >= 1, 600); // the quest's sword
       if (level(s, 'smithing') >= 8) buildAge(s, 'bronze');
@@ -711,6 +723,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       if (have(s, 'charcoal') < 100) { gatherTo(s, 'softwood', 1e9, 1800); craft(s, 'charcoal', () => have(s, 'softwood') < 5, 1800); }
       craft(s, 'smelt-iron', () => false, 2400);
       if (s.tools.pickaxe.tier < 2) forgeTool(s, 'pickaxe', 2);
+      if (s.buildings.plot && s.tools.hoe.tier < 2 && have(s, METALS[1].bar) >= 4) forgeTool(s, 'hoe', 2); // the hoe with the pickaxe (2026-12-10)
       if (have(s, 'nails') < 30) craft(s, 'forge-nails', () => have(s, 'nails') >= 30, 600);
       if (level(s, 'smithing') >= 18) buildAge(s, 'iron');
       if (s.trials.includes('iron')) forgeSet(s, 'iron');
@@ -725,6 +738,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       gatherTo(s, 'coal', 1e9, 2400);
       craft(s, 'smelt-steel', () => false, 3600);
       if (s.tools.pickaxe.tier < 3) forgeTool(s, 'pickaxe', 3);
+      if (s.buildings.plot && s.tools.hoe.tier < 3 && have(s, METALS[2].bar) >= 4) forgeTool(s, 'hoe', 3); // the hoe with the pickaxe (2026-12-10)
       // Ironbristle (2026-12-06): the Steel quest's boss. Once the bars are in, forge iron gear, cook, train and hunt it.
       if (!s.bosses[2] && have(s, 'steelBar') >= 25) { forgeSet(s, 'iron'); prepFood(s, 20); huntBoss(s, 2, 6 * 3600); } // Ironbristle, the Steel quest's boss: the last step, so up to six hours a round on it (steel gear waits for the Steel trial)
       if (level(s, 'smithing') >= 28 && level(s, 'construction') >= 15) buildAge(s, 'steel');
@@ -770,6 +784,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       // The Ore yard opens after the bridge (2026-12-09): build its open levels, as a player losing ore to a full store would.
       for (let i = 0; i < 4 && !storeLock(s, 'oreYard'); i++) { for (const [k, v] of Object.entries(storeCost(s, 'oreYard')) as [ItemId, number][]) stockUp(s, k, v); if (buildStore(s, 'oreYard') !== null) break; }
       if (s.tools.pickaxe.tier < 4) forgeTool(s, 'pickaxe', 4);
+      if (s.buildings.plot && s.tools.hoe.tier < 4 && have(s, METALS[3].bar) >= 4) forgeTool(s, 'hoe', 4); // the hoe with the pickaxe (2026-12-10)
       // Skabble (2026-12-07): the Yard as soon as there are bars for it, then a couple of hours a round training and
       // hunting, alongside the mining, rather than all of it at the end of the age.
       if (!s.bosses[4] && (s.projects.includes('yard') || have(s, 'titaniumBar') >= 6)) {
@@ -999,7 +1014,9 @@ it('hireling slots unlock at a sensible pace, with crowns binding first', () => 
     // ±17 h with the average unchanged (132 h before, 134 h after); seed 33, which doesn't farm, now lands at 154.
     // 185 (2026-12-07; was 160): the Titanium quest now asks for the Training Yard and Chief Skabble, about 40 h of
     // cooking and training Attack and Defence from 10 to 30 for a player who hasn't fought since Ironbristle.
-    expect(r.times['Titanium trial']).toBeLessThan(185);
+    // 190 (2026-12-10): the hoe and crops per pick. Over 12 seeds the trial moved about 3 h (175.5 to 178.4 h plain,
+    // 176.6 to 180.3 h with food, fewer misses); seed 11 went from 183.8 to 187.3.
+    expect(r.times['Titanium trial']).toBeLessThan(190);
     expect(r.times['Hired #3']).toBeDefined();
     expect(r.times['Hired #3']).toBeGreaterThanOrEqual(r.times['River Bridge']); // slot 3 opens after the river bridge (2026-12-02)
   }

@@ -1,4 +1,4 @@
-// Tackle (Tools, added 2026-11-30): one upgrade for every fishing tool, two levels per metal, each level always
+// Tackle (Tools, added 2026-11-30): one upgrade for every fishing tool, four levels per metal (two until 2026-12-10), each level always
 // paid in the same metal's part, and locked until you can smith that metal.
 import { describe, expect, it } from 'vitest';
 import { ItemId, METALS, NODES } from '../src/core/data';
@@ -16,7 +16,7 @@ function fisher(smithing: number) {
 const stock = (s: ReturnType<typeof newGame>) => { for (const k of ['rivets', 'nails', 'hinges', 'gears', 'bearings', 'springs', 'plates', 'sigils', 'cord', 'rope'] as ItemId[]) s.bank[k] = 10_000; };
 
 describe('Tackle', () => {
-  it('has two levels per metal, each always in the same part', () => {
+  it('has four levels per metal, each always in the same part', () => {
     const s = fisher(99);
     stock(s);
     const parts: string[] = [];
@@ -26,15 +26,15 @@ describe('Tackle', () => {
       expect(upgradeTackle(s)).toBeNull();
     }
     expect(s.tackle).toBe(METALS.length * TACKLE_PER_METAL);
-    expect(parts).toEqual(['rivets', 'rivets', 'nails', 'nails', 'hinges', 'hinges', 'gears', 'gears', 'bearings', 'bearings', 'springs', 'springs', 'plates', 'plates', 'sigils', 'sigils']);
+    expect(parts).toEqual(['rivets', 'nails', 'hinges', 'gears', 'bearings', 'springs', 'plates', 'sigils'].flatMap((p) => [p, p, p, p]));
     expect(tackleInfo(s).lock).toBe('Top level');
   });
 
   it('uses cord up to Titanium and rope after', () => {
     const s = fisher(99);
-    s.tackle = 7;
+    s.tackle = 15;
     expect(tackleInfo(s).cost.cord).toBe(6);
-    s.tackle = 8;
+    s.tackle = 16;
     expect(tackleInfo(s).cost.rope).toBe(6);
   });
 
@@ -42,7 +42,7 @@ describe('Tackle', () => {
     const s = fisher(15); // iron (Smithing 10) but not steel (20)
     stock(s);
     while (!tackleInfo(s).lock) upgradeTackle(s);
-    expect(s.tackle).toBe(4);
+    expect(s.tackle).toBe(8);
     expect(tackleInfo(s).lock).toBe('Needs Smithing 20');
   });
 

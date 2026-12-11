@@ -1,22 +1,22 @@
 // The Camp tab: buildings, tools and packs, vehicles and the Workshop.
 import { gi } from './icons';
-import { FERTILE_MAX, FERTILE_STEP, fertileCost, HANDCART, NODES, RECIPES, WORKSHOP_TRACKS, BUILDINGS, BUILDING_WORK, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, TOOL_NAMES, TOOL_TIERS, ToolSlot, OXCART, itemName } from '../core/data';
+import { FERTILE_MAX, FERTILE_STEP, fertileCost, HANDCART, NODES, RECIPES, WORKSHOP_TRACKS, BUILDINGS, BUILDING_WORK, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, TOOL_NAMES, TOOL_TIERS, ToolSlot, OXCART, itemName, workLine } from '../core/data';
 import { itemCap, level, fertileLock, cartLock, buildingLevel, buildingLevelLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, oxcartLock, nextOxHolder, toolRung } from '../core/engine';
 import { storageCap, tackleMult, toolPower, workbenchSpeed, TACKLE_PER_METAL } from '../core/formulas';
 import { AREAS, areaName, areaPlace } from '../core/explore';
-import { ageRow, btn, costHtml, fmt, optToggle, pctBonus, learnLast, learnLastHtml, lockTeaser, moreToLearn, nextLockedOnly, section, tabGrid, teaser as learnTeaser } from './helpers';
+import { ageRow, btn, lcFirst, costHtml, fmt, optToggle, pctBonus, learnLast, learnLastHtml, lockTeaser, moreToLearn, nextLockedOnly, section, tabGrid, teaser as learnTeaser } from './helpers';
 import { campBuildings, campCart, campFittings, campPools, hasNew, heldAll, nc, nt } from './reveals';
 import { state, ui } from './store';
 import { WORKSHOP_STEP, buildingLevelCost_, storehouseCost_, workshopCost_ } from '../core/engine';
 import { CART_SHED, FITTING_STEP, STORE_BUILDINGS, WORKS_MAX, WORKS_STEP, cartShedRoom, fittingBonus, fittingCost, fittingMetals, fittingsBuilt, storeCost, storeLevel, storeLock, storeShown, worksCost, worksLock, worksOptions, worksPerHour, worksShown, worksStalled } from '../core/works';
 export function renderTools(): string {
-  const slots: ToolSlot[] = ['pickaxe', 'axe'];
+  const slots: ToolSlot[] = state.buildings.plot ? ['pickaxe', 'axe', 'hoe'] : ['pickaxe', 'axe']; // the hoe once you farm
   const forge: [number, string][] = []; // [tier, row]: forged next, sorted by tier under the tools you have
   const owned = slots.map((slot) => {
     const t = state.tools[slot];
     const name = `${TOOL_TIERS[t.tier]} ${TOOL_NAMES[slot].toLowerCase()}${t.plus ? ` +${t.plus}` : ''}`;
     const up = toolUpgradeInfo(state, slot);
-    const h = `<div class="row"><div><div class="name">${gi(slot === 'pickaxe' ? 'pickaxe' : 'axe')} ${name}</div>
+    const h = `<div class="row"><div><div class="name">${gi(slot === 'hoe' ? 'skFarming' : slot === 'pickaxe' ? 'pickaxe' : 'axe')} ${name}</div>
       <div class="meta">Power ${pctBonus(toolPower(toolRung(t.tier), t.plus))}${up.lock ? '' : ` → ${pctBonus(toolPower(toolRung(t.tier), t.plus + 1))}`}</div>
       ${up.lock ? '' : `<div class="meta"><span class="cost">${costHtml(up.cost)}</span></div>`}
       ${up.lock && t.tier > 0 ? `<div class="lock">${up.lock}</div>` : ''}</div>
@@ -97,9 +97,9 @@ export function renderConstruction(): string {
     const cost = buildingLevelCost_(state, x.id);
     const lock = buildingLevelLock(state, x.id);
     if (lock === 'Top level') return `<div class="row slim"><div><div class="name">${x.name} <span class="meta">· level ${n} · top level</span></div>
-      <div class="meta">${BUILDING_WORK[x.id]} ${pct(n)} faster</div></div></div>`;
+      <div class="meta">${workLine(x.id, pct(n))}</div></div></div>`;
     return `<div class="row slim"><div><div class="name">${x.name} <span class="meta">· level ${n}</span></div>
-      <div class="meta">${n ? `${BUILDING_WORK[x.id]} ${pct(n)} faster → ${pct(n + 1)}` : `${BUILDING_WORK[x.id]} ${pct(1)} faster at level 1`}</div>
+      <div class="meta">${n ? `${workLine(x.id, pct(n))} → ${pct(n + 1)}` : `${workLine(x.id, pct(1))} at level 1`}</div>
       <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${btn(`blvl:${x.id}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
   };
@@ -152,11 +152,11 @@ function renderFittings(): string {
     const cost = fittingCost(m), key = `fit:${x.id}:${m.id}`;
     const ok = canAfford(state, cost);
     return `<div class="row slim${nc(key)}"><div><div class="name">${m.name} fittings for the ${x.name}${nt(key)} <span class="meta">· ${fittingsBuilt(state, x.id)} of ${fittingMetals(x.id).length}</span></div>
-      <div class="meta">${BUILDING_WORK[x.id]} ${Math.round(FITTING_STEP * 100)}% faster, for good</div><div class="cost">${costHtml(cost)}</div></div>
+      <div class="meta">${workLine(x.id, `${Math.round(FITTING_STEP * 100)}%`)}, for good</div><div class="cost">${costHtml(cost)}</div></div>
       ${btn(`fit:${x.id}`, 'Build', { disabled: !ok, primary: ok })}</div>`;
   }).join('');
   const done = BUILDINGS.filter((x) => state.buildings[x.id] && BUILDING_WORK[x.id] && fittingsBuilt(state, x.id) > 0).map((x) =>
-    `<div class="row slim"><div><div class="meta">${x.name}: ${fittingsBuilt(state, x.id)} of ${fittingMetals(x.id).length} fittings, ${BUILDING_WORK[x.id]!.toLowerCase()} ${Math.round(fittingBonus(state, x.id) * 100)}% faster</div></div></div>`).join('');
+    `<div class="row slim"><div><div class="meta">${x.name}: ${fittingsBuilt(state, x.id)} of ${fittingMetals(x.id).length} fittings, ${lcFirst(workLine(x.id, `${Math.round(fittingBonus(state, x.id) * 100)}%`))}</div></div></div>`).join('');
   return `${next ? `<div class="section-label">To fit</div>${next}` : ''}${done ? `<div class="section-label">Fitted</div>${done}` : ''}`;
 }
 /** The Camp page (Work's neighbour on the bottom bar). */

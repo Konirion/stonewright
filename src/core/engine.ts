@@ -241,7 +241,7 @@ export interface SpeedPart { label: string; value: number }
  */
 function speedTerms(s: GameState, skill: SkillId, area: number | undefined, building: BuildingId | undefined, add: (label: () => string, value: number) => void): void {
   // The building the work happens at (2026-12-02; replaced the per-skill workbenches).
-  if (building && BUILDING_WORK[building]) {
+  if (building && BUILDING_WORK[building] && building !== 'plot') { // the Farm's give crops per pick (farmPerPick)
     const name = () => BUILDINGS.find((b) => b.id === levelKey(building))!.name;
     add(() => `${name()} level ${buildingLevel(s, building)}`, workbenchSpeed(buildingLevel(s, building)) - 1);
     add(() => `${name()} fittings`, fittingBonus(s, building)); // 2026-12-06
@@ -593,8 +593,13 @@ function baseStepDuration(s: GameState, job: Job): number {
     case 'chain':
       return DAY_SECONDS;
     case 'farm': {
-      if (job.task === 'harvest' && job.bed !== undefined) return actionTime(BASE_ACTION.gather, cropById(s.beds[job.bed].crop).rung) / speedFor(s, 'farming', undefined, 'plot');
-      return PLANT_SECONDS / speedFor(s, 'farming', undefined, 'plot');
+      // The hoe (2026-12-10) speeds planting and harvesting like a pickaxe; one tier low, harvesting is ×4.
+      const hoe = toolPower(toolRung(s.tools.hoe.tier), s.tools.hoe.plus) * speedFor(s, 'farming', undefined, 'plot');
+      if (job.task === 'harvest' && job.bed !== undefined) {
+        const crop = s.beds[job.bed].crop;
+        return (actionTime(BASE_ACTION.gather, cropById(crop).rung) * (hoeShort(s, crop) === 1 ? UNDER_TIER_PENALTY : 1)) / hoe;
+      }
+      return PLANT_SECONDS / hoe;
     }
     case 'cook':
       return cookTime(s, dishById(job.dish));
@@ -689,8 +694,12 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       const bed = s.beds[j.bed];
       let crop = cropById(bed.crop);
       if (j.task === 'harvest') {
-        addToStorehouse(s, crop.id, crop.use === 'Food' ? FOOD_CROP_PER_PICK : 1);
-        tally(s, crop.id, crop.use === 'Food' ? FOOD_CROP_PER_PICK : 1); // your crew's work counts too
+        // Whole crops only: a plot keeps the fraction of a crop it owes and pays it with a later pick, and the last
+        // pick rounds what's left, so the Storehouse never holds 0.99 of a flax that shows as 1.
+        bed.frac = (bed.frac ?? 0) + (crop.use === 'Food' ? FOOD_CROP_PER_PICK : 1) * (bed.per ?? 1) * farmPerPick(s);
+        const got = bed.left <= 1 ? Math.round(bed.frac) : Math.floor(bed.frac + 1e-9);
+        bed.frac = bed.left <= 1 ? 0 : bed.frac - got;
+        if (got > 0) { addToStorehouse(s, crop.id, got); tally(s, crop.id, got); } // your crew's work counts too
         s.stats.crops += 1;
         bed.left -= 1;
         // Farming XP is per bed: 5 actions per harvested item and 12 for planting (review #4).
@@ -699,16 +708,20 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         if (rules.player && dayPhase(s) === 'Night' && season(s) === 'Autumn' && rollUnder(s, secretChance(s, 'fairyRing', 1 / 150, 1 / 30))) {
           ringAPlot(s, j.bed);
         }
-        if (bed.left <= 0) { bed.plantedAt = null; bed.left = 0; if (bed.next) { bed.crop = bed.next; delete bed.next; } }
+        if (bed.left <= 0) { bed.plantedAt = null; bed.left = 0; delete bed.per; delete bed.frac; if (bed.next) { bed.crop = bed.next; delete bed.next; } }
       } else {
         // A hireling's plot grows what their job needs.
         const want = bed.owner !== undefined ? plotCrop(s, bed.owner) : bed.next ?? null;
         delete bed.next;
-        if (want && want !== bed.crop && level(s, 'farming') >= cropById(want).level) { bed.crop = want; crop = cropById(want); }
+        if (want && want !== bed.crop && level(s, 'farming') >= cropById(want).level && hoeShort(s, want) < 2) { bed.crop = want; crop = cropById(want); }
         bed.plantedAt = s.farmTime;
-        bed.left = BED_YIELD + (season(s) === 'Spring' ? 1 : 0) + goodSoil(s) + (fairyBed(s, j.bed) ? 1 : 0); // Seasons: spring gives one more; good soil (an heirloom) two
+        // Seasons: spring gives one more; good soil (an heirloom) two; a fairy ring one; bonemeal one. Since 2026-12-10
+        // these come as more crops per pick, not more picks: the same crops for the same 12 harvest actions.
+        let extra = (season(s) === 'Spring' ? 1 : 0) + goodSoil(s) + (fairyBed(s, j.bed) ? 1 : 0);
         if (season(s) === 'Spring') bed.plantedAt! -= 0.1 * growthSeconds(crop.id); // ...and grow 10% faster
-        if (s.useBonemeal && have(s, 'bonemeal') >= 1) { s.bank.bonemeal = have(s, 'bonemeal') - 1; bed.left += BONEMEAL_EXTRA; }
+        if (s.useBonemeal && have(s, 'bonemeal') >= 1) { s.bank.bonemeal = have(s, 'bonemeal') - 1; extra += BONEMEAL_EXTRA; }
+        bed.left = BED_YIELD;
+        if (extra) bed.per = (BED_YIELD + extra) / BED_YIELD; else delete bed.per;
         if (rules.player) addXp(s, 'farming', 12 * xpPerAction(crop.rung));
       }
       j.task = undefined;
@@ -1166,6 +1179,16 @@ function farmNow(s: GameState, owner?: number): boolean {
 }
 
 export const cropById = (id: ItemId) => CROPS.find((c) => c.id === id)!;
+/** The Farm's levels (1.5% each) and fittings (3% each) give more crops per pick (2026-12-10; they were speed). */
+export const farmPerPick = (s: GameState): number => workbenchSpeed(buildingLevel(s, 'plot')) + fittingBonus(s, 'plot');
+/**
+ * The hoe (Tools, 2026-12-10): a crop needs a hoe of its rung's metal, like a pickaxe at a rock. One tier low still
+ * works, with harvesting ×4 as long; two or more low can't plant it. Worn counts as Bronze.
+ */
+export const cropToolTier = (crop: ItemId): number => METALS.filter((m) => m.rung <= cropById(crop).rung).length;
+export const hoeShort = (s: GameState, crop: ItemId): number => Math.max(0, cropToolTier(crop) - accessTier(s.tools.hoe.tier));
+export const hoeLock = (s: GameState, crop: ItemId): string | null =>
+  hoeShort(s, crop) >= 2 ? `Needs at least ${withArticle(TOOL_TIERS[cropToolTier(crop) - 1])} hoe` : null;
 /** Crops that grow wild in a far area, and that area (Farming). */
 const WILD_CROP_AREA: Partial<Record<ItemId, number>> = { cloudberries: 6, starfennel: 7, dragonroot: 9 };
 /**
@@ -1192,7 +1215,7 @@ function farmTaskValid(s: GameState, i: number, task: 'plant' | 'harvest'): bool
   const b = s.beds[i];
   if (!b) return false;
   if (task === 'harvest') return b.plantedAt !== null && b.left > 0 && s.farmTime >= bedReadyAt(b)!;
-  return b.plantedAt === null && level(s, 'farming') >= cropById(b.crop).level;
+  return b.plantedAt === null && level(s, 'farming') >= cropById(b.crop).level && hoeShort(s, b.crop) < 2;
 }
 
 /** Harvest the first ready bed, else plant the first empty one. */
@@ -1254,6 +1277,8 @@ export function setBedCrop(s: GameState, i: number, crop: ItemId): string | null
   if (!c) return 'Unknown crop';
   if (level(s, 'farming') < c.level) return `Needs Farming ${c.level}`;
   if (!cropFound(s, crop)) return 'Not found yet';
+  const hl = hoeLock(s, crop);
+  if (hl) return hl;
   // A sown plot keeps growing what's in it; the pick is sown after the harvest.
   if (b.plantedAt === null) { b.crop = crop; delete b.next; } else if (crop === b.crop) delete b.next; else b.next = crop;
   return null;
@@ -1822,7 +1847,7 @@ export function build(s: GameState, id: BuildingId): string | null {
   s.buildings[id] = true;
   if (id === 'plot') s.beds = Array.from({ length: 3 + Math.min(3, heirloomLevel(s, 'extraBed')) }, () => ({ crop: 'potato' as ItemId, plantedAt: null, left: 0 }));
   addXp(s, 'construction', 20 * xpPerAction(1));
-  log(s, `Built the ${b.name}.`);
+  log(s, `Built the ${b.name}.${id === 'plot' ? ' It comes with a worn hoe.' : ''}`);
   return null;
 }
 
@@ -1830,6 +1855,7 @@ export const toolCraftCost = (tier: number): Cost => ({ [METALS[tier - 1].bar]: 
 
 export function toolCraftLock(s: GameState, slot: ToolSlot, tier: number): string | null {
   if (!s.buildings.anvil) return 'Needs the Anvil';
+  if (slot === 'hoe' && !s.buildings.plot) return 'Needs the Farm';
   if (s.tools[slot].tier >= tier) return 'Owned';
   const m = METALS[tier - 1];
   if (level(s, 'smithing') < m.level) return `Needs Smithing ${m.level}`;

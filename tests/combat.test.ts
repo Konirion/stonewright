@@ -160,7 +160,8 @@ describe('Signature drops', () => {
     s.bank.bonemeal = 1;
     setJob(s, { kind: 'farm', t: 0 });
     tick(s, 60);
-    expect(s.beds[0].left).toBe(BED_YIELD + 1);
+    expect(s.beds[0].left).toBe(BED_YIELD); // one more crop, as more per pick (2026-12-10)
+    expect(s.beds[0].per).toBeCloseTo((BED_YIELD + 1) / BED_YIELD, 10);
     expect(have(s, 'bonemeal')).toBe(0);
   });
 

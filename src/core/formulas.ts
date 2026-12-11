@@ -105,11 +105,11 @@ export const workbenchSpeed = (n: number): number => 1 + 0.015 * n;
 export const TOOL_MAX_PLUS = 8 * TOOL_PER_METAL; // eight metals
 
 /**
- * Tackle (Tools, added 2026-11-30): one upgrade track for every fishing tool. Two levels per metal, each paid in
- * that metal's part on the pickaxe's +n cost curve (level L costs as a +L upgrade would), so level 3 is always iron.
- * Each level makes every fishing tool 3% faster, kept below the pickaxe's +n since it speeds up every spot at once.
+ * Tackle (Tools, added 2026-11-30): one upgrade track for every fishing tool. Four levels per metal (two until 2026-12-10), each paid in
+ * that metal's part on the pickaxe's level cost curve (level L costs as a +L upgrade would), so level 5 is always iron.
+ * Each level makes every fishing tool 3% faster, the same as a pickaxe or axe level.
  */
-export const TACKLE_PER_METAL = 2;
+export const TACKLE_PER_METAL = 4;
 export const TACKLE_STEP = 0.03;
 export const tackleMult = (level: number): number => 1 + TACKLE_STEP * level;
 

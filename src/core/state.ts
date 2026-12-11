@@ -27,7 +27,7 @@ export type Job =
       packed?: boolean; ko?: boolean; then?: Job | null; /** The area's boss is the one in front of you. */ boss?: boolean };
 
 /** A farm bed: its chosen crop, when it was planted (game seconds) and how many items are left to harvest. */
-export interface Bed { crop: ItemId; plantedAt: number | null; left: number; /** The crop to sow next, picked while this one grows. */ next?: ItemId; /** A hireling's plot: only they tend it, and they pick its crop. */ owner?: number }
+export interface Bed { crop: ItemId; plantedAt: number | null; left: number; /** Crops per pick from what went into this plot (spring, bonemeal, good soil, a fairy ring, warm rain), 1 if none. */ per?: number; /** The part of a crop this plot still owes (harvests give whole crops). */ frac?: number; /** The crop to sow next, picked while this one grows. */ next?: ItemId; /** A hireling's plot: only they tend it, and they pick its crop. */ owner?: number }
 
 /** A run log entry (runlog.ts): seconds into the run, of which offline, total level, and what happened. */
 export interface RunEntry { label: string; t: number; off: number; lv: number }
@@ -328,7 +328,7 @@ export function newGame(now = Date.now()): GameState {
     bank: {},
     pack: {},
     packId: 'pockets',
-    tools: { pickaxe: { tier: 0, plus: 0 }, axe: { tier: 0, plus: 0 } },
+    tools: { pickaxe: { tier: 0, plus: 0 }, axe: { tier: 0, plus: 0 }, hoe: { tier: 0, plus: 0 } },
     buildings: {},
     beds: [],
     fishTools: [],
@@ -338,7 +338,7 @@ export function newGame(now = Date.now()): GameState {
     ringOn: null,
     workshop: { racks: 0, harness: 0, mentors: 0 },
     workshopV: 2,
-    toolsV: 1,
+    toolsV: 2,
     effV: 1,
     convV: 1,
     buffs: {},
@@ -509,6 +509,12 @@ export function deserialize(raw: string): GameState | null {
         out.tools[slot] = { ...t, plus: Math.min(t.tier * TOOL_PER_METAL, TOOL_MAX_PLUS, Math.ceil((mult - 1) / TOOL_STEP - 1e-9)) };
       }
       out.toolsV = 1;
+    }
+    // Saves from before the hoe (2026-12-10): a save with a farm gets a hoe of its pickaxe's metal, so crops it
+    // already grows don't slow down or stop.
+    if ((data.toolsV ?? 0) < 2) {
+      if (out.buildings.plot && out.tools.pickaxe.tier > out.tools.hoe.tier) out.tools.hoe = { tier: out.tools.pickaxe.tier, plus: 0 };
+      out.toolsV = 2;
     }
     // Saves from before 2026-12-06: Workshop levels were +0.5% each and are +1% now, so halve them (rounding up).
     if (data.workshopV === undefined) {

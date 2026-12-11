@@ -251,7 +251,7 @@ export function itemName(id: ItemId, n: number): string {
   return COUNTABLE.test(name) ? plural(name) : name;
 }
 
-export type ToolSlot = 'pickaxe' | 'axe';
+export type ToolSlot = 'pickaxe' | 'axe' | 'hoe'; // the hoe: Farming's tool (2026-12-10)
 /** Fishing tools live on a small tool belt, one per fish type (Gathering ladders: Fishing). */
 export type FishToolId = 'net' | 'rod' | 'driftNet' | 'harpoon' | 'cageTrap' | 'sharkHarpoon';
 
@@ -453,7 +453,7 @@ export const PARTS: PartDef[] = [
 ];
 const perBar = (id: ItemId): number => PARTS.find((p) => p.id === id)!.perBar;
 
-export const TOOL_NAMES: Record<ToolSlot, string> = { pickaxe: 'Pickaxe', axe: 'Axe' };
+export const TOOL_NAMES: Record<ToolSlot, string> = { pickaxe: 'Pickaxe', axe: 'Axe', hoe: 'Hoe' };
 /** Tool tier → metal. 0 is the Worn starter tool (review #1). */
 export const TOOL_TIERS = ['Worn', 'Bronze', 'Iron', 'Steel', 'Titanium', 'Cobalt', 'Mithril', 'Adamantine', 'Orichalcum'] as const;
 export const TOOL_BARS = 4; // a new pickaxe or axe costs 4 bars at every tier
@@ -810,6 +810,11 @@ export const BUILDING_WORK: Partial<Record<BuildingId, string>> = {
   furnace: 'Smelting', anvil: 'Forging', sawpit: 'Sawing', masons: 'Cutting stone', firepit: 'Cooking', kitchen: 'Cooking',
   bench: 'Crafting', still: 'Brewing', plot: 'Planting and harvesting', dock: 'Fishing', sanctum: 'Enchanting',
 };
+/**
+ * What a building's levels and fittings give, as a line: "Smelting 3% faster". The Farm's give more crops per pick
+ * instead (2026-12-10): the hoe is the farm's speed, and more crops per pick means less harvesting, not more.
+ */
+export const workLine = (id: BuildingId, pct: string): string => (id === 'plot' ? `${pct} more crops per pick` : `${BUILDING_WORK[id]} ${pct} faster`);
 /** Where a building's level is kept: the Firepit's is the Kitchen's. */
 export const levelKey = (id: BuildingId): BuildingId => (id === 'firepit' ? 'kitchen' : id);
 /**

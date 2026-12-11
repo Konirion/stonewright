@@ -2,7 +2,7 @@
 import { choice } from './choice';
 import { ic, gi } from './icons';
 import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RING_PLUS_STEP, RingId, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , buffTierLevel, type DishDef } from '../core/data';
-import { UNDER_TIER_PENALTY, cropFound, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
+import { UNDER_TIER_PENALTY, cropFound, cropToolTier, hoeLock, hoeShort, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
 import { cookXp, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
@@ -78,10 +78,13 @@ export function renderFarming(): string {
     const cropGroup = (c: (typeof CROPS)[number]) => (c.use === 'Food' ? 0 : c.use === 'Potions' ? 1 : 2);
     const opts = CROPS.filter((c) => (fl >= c.level && cropFound(state, c.id)) || c.id === b.crop || c.id === b.next)
       .sort((x, y) => cropGroup(x) - cropGroup(y) || x.level - y.level)
-      .map((c) => ({ value: c.id, label: c.name, icon: ic(c.id), note: c.use, group: ['Food', 'Herbs', 'Crafting'][cropGroup(c)] }));
+      .map((c) => ({ value: c.id, label: c.name, icon: ic(c.id), note: hoeLock(state, c.id) ?? c.use, group: ['Food', 'Herbs', 'Crafting'][cropGroup(c)] }));
+    // The hoe (2026-12-10): one tier low, harvesting is ×4; too low, the plot won't be sown.
+    const hoeWarn = hoeLock(state, b.crop) ? `<div class="warn">${hoeLock(state, b.crop)} to sow ${lcFirst(itemName(b.crop, 2))}.</div>`
+      : hoeShort(state, b.crop) === 1 ? `<div class="warn">×${UNDER_TIER_PENALTY} slower to harvest: your hoe is one tier low. ${withArticle(TOOL_TIERS[cropToolTier(b.crop)])[0].toUpperCase()}${withArticle(TOOL_TIERS[cropToolTier(b.crop)]).slice(1)} one harvests at full speed.</div>` : '';
     const ready = bedReadyAt(b);
     const status = b.plantedAt === null ? '<span class="meta">Empty</span>'
-      : state.farmTime >= ready! ? `<span class="good">Ready: ${b.left} to harvest</span>`
+      : state.farmTime >= ready! ? `<span class="good">Ready: ${b.left} picks</span>`
         : `<span class="meta">Growing · <span data-bed-left="${i}"></span></span>`;
     const owner = b.owner !== undefined ? state.hirelings.find((h) => h.id === b.owner) : undefined;
     if (owner) { // a hireling's plot: they pick the crop for their job
@@ -92,7 +95,7 @@ export function renderFarming(): string {
         <div class="meta io">${status} · ${want ? `for ${job.toLowerCase()}` : 'nothing to grow'}</div></div></div>`;
     }
     const next = b.next && b.plantedAt !== null ? `<div class="meta">Then ${lcFirst(itemName(b.next, 2))}</div>` : '';
-    return `<div class="row"><div><div class="name">${ic(crop.id)} Plot ${i + 1} <span class="meta">· ${crop.name}</span></div><div>${status}</div>${next}</div>
+    return `<div class="row"><div><div class="name">${ic(crop.id)} Plot ${i + 1} <span class="meta">· ${crop.name}</span></div><div>${status}</div>${next}${hoeWarn}</div>
       <div class="assign side">${choice(`crop:${i}`, `Crop for plot ${i + 1}`, b.next ?? b.crop, opts, (v) => { const err = setBedCrop(state, i, v as ItemId); if (err) log(state, err, Date.now()); })}</div></div>`;
   }).join('');
   const bl = bedLock(state);

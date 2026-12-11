@@ -21,6 +21,7 @@ function withPlot(): GameState {
   s.xp.woodcutting = 1e4;
   s.bank = { nails: 500, planks: 500, stone: 500 };
   expect(build(s, 'plot')).toBeNull();
+  s.tools.hoe = { tier: 1, plus: 0 }; // a Bronze hoe: power 1, so the times below are the listed ones (2026-12-10)
   return s;
 }
 
@@ -347,5 +348,7 @@ it("a far area's crop needs that area found, not only the Farming level (2026-12
   expect(setBedCrop(s, 0, 'cloudberries')).toBe('Not found yet');
   s.discovered.push('mithrilOre'); // something found at Mistmere
   expect(cropFound(s, 'cloudberries')).toBe(true);
+  expect(setBedCrop(s, 0, 'cloudberries')).toBe('Needs at least a Cobalt hoe'); // the hoe (2026-12-10)
+  s.tools.hoe = { tier: 5, plus: 0 };
   expect(setBedCrop(s, 0, 'cloudberries')).toBeNull();
 });

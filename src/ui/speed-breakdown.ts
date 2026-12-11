@@ -21,18 +21,18 @@ const SKILL_OF_WORK: Partial<Record<BuildingId, SkillId>> = {
 export function speedBreakdown(sk: SkillId): string {
   // Gear (gathering only): the tool's tier and +n, and enchanting; fishing has tackle.
   const gear: string[] = [];
-  const tool = sk === 'mining' ? 'pickaxe' : sk === 'woodcutting' ? 'axe' : null;
+  const tool = sk === 'mining' ? 'pickaxe' : sk === 'woodcutting' ? 'axe' : sk === 'farming' ? 'hoe' : null;
   if (tool) {
     const t = state.tools[tool];
     gear.push(row(`${TOOL_TIERS[t.tier]} ${tool}${t.plus ? ` +${t.plus}` : ''}`, times(toolPower(toolRung(t.tier), t.plus))));
-    const e = enchantBonus(state, `tool:${tool}` as 'tool:pickaxe');
+    const e = tool === 'hoe' ? 0 : enchantBonus(state, `tool:${tool}` as 'tool:pickaxe');
     if (e > 0) gear.push(row('Enchanting', pct(e)));
   }
   if (sk === 'fishing' && state.tackle > 0) gear.push(row(`Tackle level ${state.tackle}`, times(tackleMult(state.tackle))));
   const parts = speedParts(state, sk);
   const town = parts.map((p) => row(p.label, pct(p.value)));
   // Buildings (2026-12-02): each one speeds only the work done there, on top of the rest.
-  const homes = BUILDINGS.filter((b) => BUILDING_WORK[b.id] && state.buildings[b.id] && b.id !== 'firepit' && SKILL_OF_WORK[b.id] === sk);
+  const homes = BUILDINGS.filter((b) => BUILDING_WORK[b.id] && state.buildings[b.id] && b.id !== 'firepit' && b.id !== 'plot' && SKILL_OF_WORK[b.id] === sk); // the Farm's give yield
   const bld = homes.map((b) => row(`${b.name} level ${buildingLevel(state, b.id)} (${BUILDING_WORK[b.id]!.toLowerCase()})`, pct(workbenchSpeed(buildingLevel(state, b.id)) - 1)));
   const sum = parts.reduce((a, p) => a + p.value, 0);
   const legacy = legacyBonus(state);
