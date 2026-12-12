@@ -26,7 +26,7 @@ import { RINGS, type RingId, altarCost } from '../src/core/data';
 import { BUILDINGS, DISHES, ITEMS, ItemId, NODES, type NodeDef, METALS, TOOL_HANDLE_PLANKS, TOOL_WOOD, PROJECTS, ProjectId, RECIPES, bedCost, innCost, maxBeds, roadCost, storehouseCost } from '../src/core/data';
 import { SLOTS, assign, hire, slotGates } from '../src/core/hirelings';
 import { GameState, newGame } from '../src/core/state';
-import { combatLevel, equip, fightJob, fightLock, strengthLevel } from '../src/core/combat';
+import { bossReadyLevel, combatLevel, equip, fightJob, fightLock, strengthLevel } from '../src/core/combat';
 import { ENEMIES } from '../src/core/data';
 import { STORE_BUILDINGS, buildStore, storeCost, storeLock } from '../src/core/works';
 import { RESEARCH, doResearch, researchLock } from '../src/core/journal';
@@ -525,7 +525,7 @@ function prepFood(s: GameState, n: number) {
 /** A quest boss (2026-12-06): wear the best gear, train the lowest combat stat, and fight in its area until it's beaten. */
 let BOSS_S = 0;
 /** Attack and Defence to reach before going after a quest boss: 5 under its monsters' level (Ironbristle: 10, with 10 to 20 meals). */
-const bossReady = (area: number) => ENEMIES.find((e) => e.area === area)!.level - 5;
+const bossReady = bossReadyLevel;
 function huntBoss(s: GameState, area: number, maxS = 3600) {
   if (s.bosses[area]) return;
   ensureFound(s, `enemy:${area}`);

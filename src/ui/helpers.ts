@@ -81,6 +81,9 @@ export const opts = (...items: string[]): string => { const x = items.filter(Boo
 export const btn = (act: string, label: string, opts: { disabled?: boolean; primary?: boolean } = {}) =>
   `<button data-act="${act}"${opts.disabled ? ' disabled' : ''}${opts.primary ? ' class="primary"' : ''}>${label}</button>`;
 
+/** A tap that goes to a screen and scrolls to a row there (main.ts 'go'). */
+export const goAct = (go: { view: string; act?: string }): string => `go:${go.view}|${go.act ?? ''}`;
+
 export const hrs = (sec: number): string => (sec < 3600 ? `${Math.max(1, Math.round(sec / 60))} min` : `${(sec / 3600).toFixed(1)} h`);
 export function isActive(kind: string, id: string): boolean {
   const j = state.job;

@@ -1,16 +1,16 @@
 // Early-game nudges (2026-12-03): plain pointers for the stretch where players get stuck, found from the anonymous
-// stats (a crew resting beside full stores, an age project waiting on planks and bricks nobody is making). They stop
-// once the Steel age is finished (the river bridge), and only on a first run: by then you know how the game works.
-// (Until the blast furnace before 2026-12-03; a player past it still had their hireling resting beside full stores 42%
-// of the time.) Text follows docs/WRITING_STYLE.md.
+// stats (a crew resting beside full stores, an age project waiting on planks and bricks nobody is making). They show for
+// the whole first run. (Until the river bridge before 2026-12-12: a player past it spent 60 hours without the training
+// yard, with nothing telling them it needs Cooking 5.) Text follows docs/WRITING_STYLE.md.
 import { BUILDINGS, ITEMS, NODES, PROJECTS, RECIPES, SKILLS, itemName, projectRef, type ItemId, type ProjectDef, type SkillId } from './data';
 import { canAfford, have, itemCap, level, nodeLock, recipeLock, storehouseCost_ } from './engine';
 import { projectKey, stillNeeded } from './funding';
 import { currentQuest } from './journal';
+import { itemGo, stepHint, type Go } from './stepneeds';
 import type { GameState } from './state';
 
-/** Nudges show on a first run until the Steel age is finished. */
-export const nudgesOn = (s: GameState): boolean => s.legacy.retirements === 0 && !s.trials.includes('steel');
+/** Nudges show for the whole first run. */
+export const nudgesOn = (s: GameState): boolean => s.legacy.retirements === 0;
 
 /** How long a hireling rests beside a full store before the nudge (15 minutes). */
 export const CREW_REST_NUDGE_S = 15 * 60;
@@ -161,7 +161,26 @@ export function questNudge(s: GameState, idleS = 0): string | null {
   return null;
 }
 
-/** The nudges for the Work screen, most useful first. `idleS` is how long you've had no job while playing. */
-export function workNudges(s: GameState, idleS = 0): string[] {
-  return [questNudge(s, idleS), projectNudge(s), storeNudge(s), storehouseNudge(s), skillNudge(s)].filter((x): x is string => !!x);
+/** A nudge, and where tapping it goes. */
+export interface Nudge { text: string; go: Go | null }
+
+/**
+ * The nudges for the Work screen, most useful first. `idleS` is how long you've had no job while playing. While another
+ * quest step waits (the training yard, a boss, an outpost), it comes before the age project's materials, which come last.
+ */
+export function workNudges(s: GameState, idleS = 0): Nudge[] {
+  const out: Nudge[] = [];
+  const add = (text: string | null, go: () => Go | null) => { if (text) out.push({ text, go: go() }); };
+  const p = currentProject(s);
+  add(questNudge(s, idleS), () => {
+    const st = currentQuest(s)?.steps.find((x) => { const [d, n] = x.progress(s); return d < n && x.need?.kind === 'tally' && whereNow(s, x.need.keys[0] as ItemId); });
+    return st?.need?.kind === 'tally' ? itemGo(s, st.need.keys[0] as ItemId) : null;
+  });
+  const step = nudgesOn(s) ? stepHint(s) : null;
+  if (step) out.push(step);
+  else add(projectNudge(s), () => (p ? itemGo(s, projectShort(s, p)[0][0]) : null));
+  add(storeNudge(s), () => ({ view: 'build:storage' }));
+  add(storehouseNudge(s), () => ({ view: 'build:storage' }));
+  add(skillNudge(s), () => (p ? { view: `work:${level(s, 'smithing') < (p.smithing ?? 0) ? 'smithing' : 'construction'}` } : null));
+  return out;
 }

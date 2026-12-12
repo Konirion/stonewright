@@ -291,6 +291,20 @@ function act(a: string): void {
     case 'pack': err = craftPack(state, x); break;
     case 'store': err = upgradeStorehouse(state, x as PoolId); break;
     case 'atab': ui.actionsTab = x; ui.mobileStore = false; break;
+    case 'go': { // go:<view>|<button to scroll to> (a hint or a quest step's need; views as in reveals.ts viewOf)
+      const [view, target] = a.slice('go:'.length).split('|');
+      const [screen, sub] = view.split(':');
+      ui.mobileStore = false;
+      if (screen === 'explore') { ui.explorePage = true; ui.actionsTab = 'work'; }
+      else {
+        ui.actionsTab = screen;
+        if (screen === 'work') { ui.explorePage = false; ui.skill = sub as SkillId; }
+        if (screen === 'build') ui.campTab = sub;
+        if (screen === 'town') ui.townTab = sub;
+      }
+      scrollToAct = target;
+      break;
+    }
     case 'explorepage': ui.explorePage = true; ui.actionsTab = 'work'; ui.mobileStore = false; break;
     case 'explore': setJob(state, { kind: 'explore', area: Number(x), t: 0 }); break;
     case 'skill': ui.explorePage = false; ui.skill = x as SkillId; ui.actionsTab = 'work'; ui.mobileStore = false; break;
@@ -346,7 +360,14 @@ function act(a: string): void {
   if (viewOf() !== viewBefore) markSeen(viewBefore);
   saveGame(state);
   render();
+  if (scrollToAct !== null) { // after the new screen is drawn: its row, or the top
+    const row = scrollToAct ? document.querySelector(`main [data-act="${scrollToAct}"]`)?.closest('.row') : null;
+    if (row) row.scrollIntoView({ block: 'center' }); else window.scrollTo({ top: 0 });
+    scrollToAct = null;
+  }
 }
+/** Where a 'go' tap scrolls once its screen is drawn: a button's data-act, or '' for the top. */
+let scrollToAct: string | null = null;
 
 function exportSave(): void {
   const code = btoa(unescape(encodeURIComponent(serialize(state))));

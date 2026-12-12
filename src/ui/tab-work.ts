@@ -6,7 +6,7 @@ import { UNDER_TIER_PENALTY, cropFound, cropToolTier, hoeLock, hoeShort, biting,
 import { cookXp, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
-import { STYLES, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, Style } from '../core/combat';
+import { STYLES, bossReadyLevel, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, Style } from '../core/combat';
 import { SKILL_BUILDING, VAGUE, btn, costHtml, fmt, pctBonus, isActive, lcFirst, learnLast, learnLastHtml, lockTeaser, moreToLearn, teaser, exploreTeaser, ageRow, findHint, iconAmounts, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
 import { nc, nt, skillOpen } from './reveals';
 import { skillHead } from './skills';
@@ -290,7 +290,7 @@ export function renderCombat(): string {
     const tip = `You hit ${Math.round(hitChance(state, e) * 100)}% of the time; they hit you ${Math.round(theirHitChance(state, e) * 100)}% of the time`;
     // Slim like the other rows: the boss is a short tag, its name in the tooltip.
     const boss = state.bosses[e.area] ? ` · <span class="good" title="Beat ${e.boss}${state.bosses[e.area] > 1 ? ` ×${state.bosses[e.area]}` : ''}">boss beaten</span>` : '';
-    return `<div class="row slim${active ? ' active' : ''}" title="${tip}"><div><div class="name">${gi('combat')} ${e.name}</div><div class="meta io">Level ${e.level} · ${areaName(e.area)} · hits up to ${e.maxHit}${boss}</div><div class="meta">You hit ${Math.round(hitChance(state, e) * 100)}% of the time, they hit ${Math.round(theirHitChance(state, e) * 100)}%</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    return `<div class="row slim${active ? ' active' : ''}" title="${tip}"><div><div class="name">${gi('combat')} ${e.name}</div><div class="meta io">Level ${e.level} · ${areaName(e.area)} · hits up to ${e.maxHit}${boss}</div><div class="meta">You hit ${Math.round(hitChance(state, e) * 100)}% of the time, they hit ${Math.round(theirHitChance(state, e) * 100)}%</div>${!state.bosses[e.area] && Math.min(level(state, 'attack'), level(state, 'defence')) < bossReadyLevel(e.area) ? `<div class="meta">Its boss is a hard fight below Attack and Defence ${bossReadyLevel(e.area)}.</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? btn('stop', 'Stop') : btn(`fight:${e.area}`, 'Fight', { disabled: !!lock || !armed, primary: !lock && armed })}</div>`;
   }).join('');
   // Compact: one line each for style, gear and food (2026-12-01).

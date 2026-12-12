@@ -12,7 +12,7 @@ import { areaPlace, areaTo, discovered, exploreParts, exploredCount, foraging } 
 import { canFight, foeOf, enemyByArea, foodIn, maxHp } from '../core/combat';
 import { activeEffects } from './effects';
 import { currentTraining, trainingFor } from './skills';
-import { PHASE_ICON, POOL_ROWS, btn, dur, fmt, hrs, ordered } from './helpers';
+import { PHASE_ICON, POOL_ROWS, btn, goAct, dur, fmt, hrs, ordered } from './helpers';
 
 import { POOL_NAMES, setBanner, state, ui } from './store';
 import { crewStatus } from './tab-crew';
@@ -87,7 +87,7 @@ export function offlineCatchUp(now = Date.now()): void {
 /** Time away with no job before the away summary says so: 10 minutes. */
 const NO_JOB_AWAY_S = 10 * 60;
 
-/** Nudges for the away summary (nudges.ts; first run, until the Steel age is finished): what the time away cost. */
+/** Nudges for the away summary (nudges.ts; first run): what the time away cost. */
 function awayNudges(before: { crewRest?: number; idle?: number; hadJob?: boolean }, awayS: number, sim: number): [string, string][] {
   if (!nudgesOn(state)) return [];
   const out: [string, string][] = [];
@@ -300,7 +300,9 @@ export function idleSeconds(): number {
 
 /** Up to two nudges (nudges.ts), most useful first. */
 export function renderNudges(): string {
-  return workNudges(state, idleSeconds()).slice(0, 2).map((n) => `<div class="nudge" role="note">${gi('book')}<p>${n}</p></div>`).join('');
+  return workNudges(state, idleSeconds()).slice(0, 2).map((n) => (n.go
+    ? `<button class="nudge" data-act="${goAct(n.go)}">${gi('book')}<p>${n.text}</p><span class="caret" aria-hidden="true">›</span></button>`
+    : `<div class="nudge" role="note">${gi('book')}<p>${n.text}</p></div>`)).join('');
 }
 
 /** Phones only (CSS hides it elsewhere): a small second header row with the date and your crowns. */

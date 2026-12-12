@@ -36,18 +36,18 @@ describe('Early nudges (2026-12-03)', () => {
     expect(skillNudge(s)).toBe('The blast furnace needs Smithing 18. You\'re at Smithing 1.');
   });
 
-  it('nothing once the Steel age is finished, or on a later run', async () => {
+  it('the whole first run, and nothing on a later run (2026-12-12; was until the Steel age)', async () => {
     const { nudgesOn } = await import('../src/core/nudges');
     const s = ironAge();
     s.bank.clay = itemCap(s, 'clay')!;
     s.xp.smithing = 0;
     expect(nudgesOn(s)).toBe(true);
     s.trials = ['bronze', 'iron', 'steel'];
-    expect(nudgesOn(s)).toBe(false);
-    expect(workNudges(s, 1e6)).toEqual([]);
+    expect(nudgesOn(s)).toBe(true);
     const t = ironAge();
     t.legacy.retirements = 1;
     expect(nudgesOn(t)).toBe(false);
+    expect(workNudges(t, 1e6)).toEqual([]);
   });
 
   it('a hireling resting beside a full store for 15 minutes gets one log line', () => {
@@ -116,7 +116,7 @@ it('the fairy ring circles a new plot each time it comes back (2026-12-03)', asy
   expect(s.log[0].msg).toBe('The fairy rings are back round your plots.');
 });
 
-it('the crew resting nudge stays on after the blast furnace, until Steel is finished (2026-12-03)', () => {
+it('the crew resting nudge stays on after the blast furnace (2026-12-03)', () => {
   const s = newGame(0);
   s.discovered = [...ALL_DISCOVERIES];
   s.projects = ['smithy', 'blastFurnace'];

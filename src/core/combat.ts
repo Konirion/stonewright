@@ -71,6 +71,11 @@ export const canFight = (s: GameState): boolean =>
   s.projects.includes('yard') || !!s.equip.Weapon || METALS.some((m) => s.made.includes(`${m.id}Weapon` as ItemId) || (s.bank[`${m.id}Weapon` as ItemId] ?? 0) >= 1);
 
 export const enemyByArea = (area: number): EnemyDef => ENEMIES.find((e) => e.area === area)!;
+/**
+ * Attack and Defence to reach before an area's boss (2026-12-12): 5 under its monsters' level, what the sim trains to
+ * before each quest boss, with that age's own gear and plenty of food. Advice only: nothing stops you trying sooner.
+ */
+export const bossReadyLevel = (area: number): number => Math.max(1, enemyByArea(area).level - 5);
 /** The area's boss: the same beast, much bigger. */
 export const bossOf = (area: number): EnemyDef => {
   const e = enemyByArea(area);

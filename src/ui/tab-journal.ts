@@ -5,7 +5,7 @@ import { canAfford, nodeLock } from '../core/engine';
 import { ACHIEVEMENTS } from '../core/hirelings';
 import { DIARIES, HUNTS, huntDone, QUESTS, RESEARCH, SECRETS, researchCrowns, nextSecretLead, Step, currentQuest, diaryDone, questDone, researchLock, researched, stepDone } from '../core/journal';
 import { HEIRLOOMS, LEGACY_PER_ROOT, ownedHeirloomLevel, heirloomNextCost, keepBookCost, legacyBonus, legacyStorage, legacyXp, retireLock, retirePoints } from '../core/legacy';
-import { VAGUE, btn, fmt, priceHtml, section, tabGrid, teaser } from './helpers';
+import { VAGUE, btn, fmt, goAct, priceHtml, section, tabGrid, teaser } from './helpers';
 import { achievementShown, isNew, nc, newKeys, nt } from './reveals';
 import { renderLog } from './tab-store';
 
@@ -19,6 +19,7 @@ import { choice } from './choice';
 import { retire } from '../core/legacy';
 import { saveGame } from './save';
 import { setBanner, setState } from './store';
+import { stepNeeds } from '../core/stepneeds';
 import type { ChallengeId } from '../core/challenges';
 import { renderTrophyHall } from './tab-town';
 import { renderGuide } from './guide';
@@ -28,11 +29,21 @@ export const stepRow = (st: Step): string => {
   return `<div class="step${done ? ' done' : ''}">${done ? '✓' : '·'} ${st.label}${done || goal <= 1 ? '' : ` <span class="meta">${fmt(Math.min(cur, goal))} / ${fmt(goal)}</span>`}</div>`;
 };
 
+/** A quest step with what it still needs under it (2026-12-12); tap one to go where you get it. */
+const questStepRow = (st: Step): string => {
+  const needs = stepNeeds(state, st);
+  if (!needs.length) return stepRow(st);
+  return `${stepRow(st)}<div class="step-needs">${needs.map((n) => {
+    const text = `${n.text[0].toUpperCase()}${n.text.slice(1)}${n.at === undefined ? '' : ` <span class="meta">you're at ${n.at}</span>`}`;
+    return n.go ? `<button class="need" data-act="${goAct(n.go)}"><span>${text}</span><span class="caret" aria-hidden="true">›</span></button>` : `<span class="need">${text}</span>`;
+  }).join('')}</div>`;
+};
+
 /** The Journal: the quest you're on, area diaries, research, secrets and achievements. */
 export function renderJournal(): string {
   const q = currentQuest(state);
   const quest = q
-    ? `<div class="row active"><div><div class="name">${gi('quest')} ${q.name}</div><div class="meta">${q.intro}</div>${q.steps.map(stepRow).join('')}
+    ? `<div class="row active"><div><div class="name">${gi('quest')} ${q.name}</div><div class="meta">${q.intro}</div>${q.steps.map(questStepRow).join('')}
         <div class="meta">${q.metal === 'lastSeam' ? 'The last quest. Finishing it is the end of the story.' : q.metal === 'orichalcum' ? 'Finishing it opens the Last Seam.' : `Finishing it unlocks ${METALS[METALS.findIndex((m) => m.id === q.metal) + 1].name}.`}</div></div></div>`
     : '<p class="hint">Every quest in this version is done.</p>';
   const finished = QUESTS.filter((x) => questDone(state, x));

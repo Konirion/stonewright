@@ -809,6 +809,11 @@ button.row.secret-row .caret { color: var(--muted); font-size: 20px; }
 .nudge { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 8px; padding: 6px 10px; margin: 8px 0 0; border-left: 3px solid var(--accent); border-radius: 4px; background: var(--panel-2); }
 .nudge .gi { width: 18px; height: 18px; margin-top: 1px; }
 .nudge p { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink); }
+button.nudge { width: 100%; white-space: normal; grid-template-columns: 20px minmax(0, 1fr) auto; text-align: left; font: inherit; border-width: 0 0 0 3px; cursor: pointer; }
+/* What a quest step still needs: each one taps through to where you get it. */
+.step-needs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px 12px; }
+.need { display: inline-flex; white-space: normal; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); color: var(--ink); font: inherit; font-size: 13px; line-height: 1.35; text-align: left; }
+button.need { cursor: pointer; }
 .nudge-line { color: var(--ink); }
 .nudges-m { display: none; margin-bottom: 8px; }
 @media (max-width: 640px) { .nudges-m { display: block; } }
