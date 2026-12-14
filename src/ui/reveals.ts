@@ -4,7 +4,7 @@ import { HANDCART, BUILDINGS, BUILDING_WORK, Cost, PROJECTS, ItemId, NODES, RECI
 import { buildingLock, have, level, nodeLock, recipeLock } from '../core/engine';
 import { ACHIEVEMENTS } from '../core/hirelings';
 import { newGame } from '../core/state';
-import { RESEARCH, currentQuest, researched, stepDone } from '../core/journal';
+import { currentQuest, openResearch } from '../core/journal';
 import { discovered, knownAreas } from '../core/explore';
 import { canFight } from '../core/combat';
 import { POOL_ROWS, SKILL_BUILDING, nextLockedOnly } from './helpers';
@@ -38,9 +38,10 @@ export const townProjects = () => PROJECTS.filter((p) => (!p.requires || state.p
 export const ACH_START = new Map(ACHIEVEMENTS.map((a) => [a.id, a.progress(newGame(0))[0]]));
 export const achievementShown = (a: (typeof ACHIEVEMENTS)[number]) => state.achievements.includes(a.id) || a.progress(state)[0] > (ACH_START.get(a.id) ?? 0);
 
-/** Which screen you're on, for New marks: 'work:mining', 'explore', 'build', 'town', 'crew', 'journal', 'store'. */
+/** Which screen you're on, for New marks: 'work:mining', 'explore', 'build', 'town', 'crew', 'crew:works', 'journal', 'store'. */
 export const viewOf = (): string => ui.mobileStore ? 'store' : ui.actionsTab === 'work' ? (ui.explorePage ? 'explore' : `work:${ui.skill}`)
-  : ui.actionsTab === 'build' ? `build:${ui.campTab}` : ui.actionsTab === 'town' ? `town:${ui.townTab}` : ui.actionsTab;
+  : ui.actionsTab === 'build' ? `build:${ui.campTab}` : ui.actionsTab === 'town' ? `town:${ui.townTab}`
+    : ui.actionsTab === 'crew' && ui.crewTab === 'works' ? 'crew:works' : ui.actionsTab;
 /** Does a screen (or one of its tabs) have something new? `build` matches `build:storage` too. */
 export const viewIs = (v: string, screen: string): boolean => v === screen || v.startsWith(`${screen}:`);
 export const skillView = (k: SkillId) => `work:${k}`;
@@ -53,14 +54,14 @@ export function liveKeys(): [string, string][] {
   for (const b of campBuildings()) out.push([`bld:${b.id}`, 'build:build']);
   for (const [p] of campPools()) out.push([`store:${p}`, 'build:storage']);
   for (const { x, m } of campFittings()) out.push([`fit:${x.id}:${m.id}`, 'build:fittings']);
-  // New in Camp (2026-12-06): storage buildings and Works as they open.
+  // New (2026-12-06): storage buildings in Camp and Works on the Crew tab, as they open.
   for (const b of [...STORE_BUILDINGS, CART_SHED]) if (storeShown(state, b.trial)) out.push([`storeb:${b.id}`, 'build:storage']);
-  for (const w of worksShown(state)) out.push([`works:${w.id}`, 'build:works']);
+  for (const w of worksShown(state)) out.push([`works:${w.id}`, 'crew:works']);
   if (state.trials.includes('bronze')) out.push(['treasury', 'town:inn']); // the Treasury (2026-12-06)
   if (campCart()) out.push(['cart', 'build:tools']);
   if (state.board.unlocked) for (const p of townProjects()) out.push([`proj:${p.id}`, 'town:projects']);
   if (state.achievements.includes('regularSupplier')) out.push(['stall', 'crew']);
-  for (const r of RESEARCH) if (!researched(state, r.id) && stepDone(state, r.gate)) out.push([`study:${r.id}`, 'town:research']);
+  for (const r of openResearch(state)) out.push([`study:${r.id}`, 'town:research']);
   for (const a of ACHIEVEMENTS) if (achievementShown(a)) out.push([`ach:${a.id}`, 'journal']);
   for (const a of knownAreas(state)) out.push([`area:${a}`, 'explore']);
   return out;

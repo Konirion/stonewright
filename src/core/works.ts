@@ -3,11 +3,12 @@
 // top of Storehouse levels, and Works make resources two ages behind you with no job and no hireling.
 import { actionTime, gatherBaseTime, xpPerAction, rungForLevel } from './formulas';
 import { BUILDINGS, BuildingId, Cost, ItemId, ageProjectName, METALS, NODES, PARTS, PRICE_RATIO, PoolId, RECIPES, RecipeDef, TOOL_WOOD, itemName, levelKey } from './data';
-import { ANVIL_SPEED, SMELT_SPEED, addXp, canAfford, have, inputsOf, isSmelt, itemCap, leadershipLevel, level, log, pay, recipeLock, roomLock, softRate } from './engine';
+import { ANVIL_SPEED, SMELT_SPEED, addXp, canAfford, crewBoss, have, inputsOf, isSmelt, itemCap, leadershipLevel, level, log, pay, recipeLock, roomLock, softRate } from './engine';
 import { areaName } from './explore';
 import { cutCost } from './legacy';
 import { itemValueSeconds } from './town';
 import type { GameState } from './state';
+import { reserveOf } from './trades';
 
 /** Is a metal's age open: Bronze from the start, each later one once the age before it is finished. */
 const ageOpen = (s: GameState, i: number): boolean => i === 0 || s.trials.includes(METALS[i - 1].id);
@@ -176,6 +177,8 @@ export function worksLock(s: GameState, id: string): string | null {
   const w = worksDef(id);
   const built = s.works?.[id];
   if (!worksOpen(s, w)) return 'Not open yet';
+  const boss = crewBoss(s, w.rung);
+  if (boss) return `No one will work there until ${boss} is beaten`;
   if (built && built.level >= WORKS_MAX) return 'Top level';
   if (!built && level(s, 'construction') < worksConstruction(w)) return `Needs Construction ${worksConstruction(w)}`;
   if (!built && !worksOptions(s, w).length) return 'Nothing it could make yet';
@@ -190,7 +193,7 @@ export function buildWorks(s: GameState, id: string): string | null {
   pay(s, cost);
   const w = worksDef(id);
   const cur = s.works?.[id];
-  const next = cur ? { ...cur, level: cur.level + 1 } : { level: 1, on: true, pick: worksOptions(s, w)[0].id, t: 0 };
+  const next = cur ? { ...cur, level: cur.level + 1 } : { level: 1, on: true };
   s.works = { ...(s.works ?? {}), [id]: next };
   addXp(s, 'construction', (10 + next.level) * xpPerAction(rungForLevel(worksConstruction(w))));
   log(s, cur ? `${w.name} level ${next.level}.` : `Built the ${w.name}. It works on its own, about half as fast as a new hireling.`);
@@ -199,10 +202,6 @@ export function buildWorks(s: GameState, id: string): string | null {
 export function toggleWorks(s: GameState, id: string): void {
   const w = s.works?.[id];
   if (w) s.works = { ...s.works, [id]: { ...w, on: !w.on } };
-}
-export function pickWorks(s: GameState, id: string, pick: string): void {
-  const w = s.works?.[id];
-  if (w && worksOptions(s, worksDef(id)).some((o) => o.id === pick)) s.works = { ...s.works, [id]: { ...w, pick, t: 0 } };
 }
 
 /**
@@ -222,31 +221,43 @@ function stepSeconds(w: WorksDef, pick: string): number {
   const r = RECIPES.find((x) => x.id === pick)!;
   return actionTime(r.base, r.rung) / (isSmelt(r) ? SMELT_SPEED : 1) / (r.skill === 'smithing' && r.station === 'anvil' ? ANVIL_SPEED : 1);
 }
-/** What a Works makes an hour while it runs. */
-export function worksPerHour(s: GameState, id: string): { item: ItemId; n: number } | null {
+/** What one step of a Works gives. */
+function stepOutput(w: WorksDef, id: string): [ItemId, number] {
+  if (w.kind === 'gather') return [NODES.find((n) => n.id === id)!.item, 1];
+  return Object.entries(RECIPES.find((x) => x.id === id)!.outputs)[0] as [ItemId, number];
+}
+/** Why a Works leaves one of its products alone right now, or null. */
+function partStalled(s: GameState, w: WorksDef, id: string): string | null {
+  if (w.kind === 'gather') {
+    const item = stepOutput(w, id)[0], cap = itemCap(s, item);
+    return cap !== null && have(s, item) >= cap - 1e-9 ? 'Full' : null;
+  }
+  // A raw material only above half its store, and a made one only above half of what your crew keeps: a Works uses up
+  // what's spare and never drains what you're saving (2026-12-14).
+  const short = (Object.entries(worksInputs(s, RECIPES.find((x) => x.id === id)!)) as [ItemId, number][]).filter(([k, v]) => have(s, k) - worksReserve(s, k) < v - 1e-9);
+  return short.length ? `Low on ${short.map(([k]) => itemName(k, 2).toLowerCase()).join(' and ')}` : null;
+}
+const worksReserve = (s: GameState, k: ItemId): number => { const cap = itemCap(s, k); return cap !== null ? cap / 2 : reserveOf(s, k); };
+/** Each thing a Works can make: how many an hour right now (its time is shared equally), or why it's skipped. */
+export function worksParts(s: GameState, id: string): { id: string; item: ItemId; perHour: number; why: string | null }[] {
   const b = s.works?.[id];
-  if (!b) return null;
+  if (!b) return [];
   const w = worksDef(id);
-  const per = 3600 * worksRate(s, id) / stepSeconds(w, b.pick);
-  if (w.kind === 'gather') return { item: NODES.find((n) => n.id === b.pick)!.item, n: per };
-  const r = RECIPES.find((x) => x.id === b.pick)!;
-  const [item, out] = Object.entries(r.outputs)[0] as [ItemId, number];
-  return { item, n: per * out };
+  const parts = worksOptions(s, w).map((o) => ({ id: o.id, why: partStalled(s, w, o.id) }));
+  const open = parts.filter((p) => !p.why).length;
+  return parts.map((p) => {
+    const [item, out] = stepOutput(w, p.id);
+    return { ...p, item, perHour: p.why ? 0 : (3600 * worksRate(s, id) * out) / open / stepSeconds(w, p.id) };
+  });
 }
 /** Why a Works isn't making anything right now, or null. */
 export function worksStalled(s: GameState, id: string): string | null {
   const b = s.works?.[id];
   if (!b) return null;
+  const boss = crewBoss(s, worksDef(id).rung);
+  if (boss) return `No one will work there until ${boss} is beaten`;
   if (!b.on) return 'Switched off';
-  const w = worksDef(id);
-  if (w.kind === 'gather') {
-    const item = NODES.find((n) => n.id === b.pick)!.item;
-    const cap = itemCap(s, item);
-    return cap !== null && have(s, item) >= cap - 1e-9 ? `The ${itemName(item, 2).toLowerCase()} store is full` : null;
-  }
-  const r = RECIPES.find((x) => x.id === b.pick)!;
-  const short = (Object.entries(worksInputs(s, r)) as [ItemId, number][]).filter(([k, v]) => have(s, k) < v - 1e-9).map(([k]) => itemName(k, 2).toLowerCase());
-  return short.length ? `Waiting for ${short.join(' and ')}` : null;
+  return worksParts(s, id).every((p) => p.why) ? (worksDef(id).kind === 'gather' ? 'Every store is full' : 'Waiting for spare materials') : null;
 }
 
 /**
@@ -267,23 +278,31 @@ function addRoom(s: GameState, item: ItemId, n: number): number {
   return room;
 }
 
-/** Every Works, for dt seconds (called from the game loop next to the outposts, so time away counts too). */
+/**
+ * Every Works, for dt seconds (called from the game loop next to the outposts, so time away counts too). Since 2026-12-14
+ * a Works makes a little of everything: its time is shared between its products, leaving out full stores and anything
+ * whose materials aren't spare.
+ */
 export function runWorks(s: GameState, dt: number): void {
   for (const [id, b] of Object.entries(s.works ?? {})) {
     if (!b || !b.on) continue;
     const w = worksDef(id);
-    if (!w || !worksOptions(s, w).some((o) => o.id === b.pick)) continue;
-    b.t += (dt * worksRate(s, id)) / stepSeconds(w, b.pick);
-    const n = Math.floor(b.t);
-    if (n <= 0) continue;
-    b.t -= n;
-    if (w.kind === 'gather') { addRoom(s, NODES.find((x) => x.id === b.pick)!.item, n); continue; }
-    const r: RecipeDef = RECIPES.find((x) => x.id === b.pick)!;
-    const inputs = worksInputs(s, r);
-    const k = Math.min(n, ...(Object.entries(inputs) as [ItemId, number][]).map(([it, v]) => Math.floor((have(s, it) + 1e-9) / v)));
-    if (k <= 0) continue;
-    pay(s, Object.fromEntries(Object.entries(inputs).map(([it, v]) => [it, v * k])));
-    for (const [it, v] of Object.entries(r.outputs) as [ItemId, number][]) addRoom(s, it, v * k);
+    if (!w || crewBoss(s, w.rung)) continue;
+    const open = worksOptions(s, w).filter((o) => !partStalled(s, w, o.id));
+    const ts = (b.ts ??= {});
+    for (const o of open) {
+      ts[o.id] = (ts[o.id] ?? 0) + (dt * worksRate(s, id)) / open.length / stepSeconds(w, o.id);
+      const n = Math.floor(ts[o.id]);
+      if (n <= 0) continue;
+      ts[o.id] -= n;
+      if (w.kind === 'gather') { addRoom(s, stepOutput(w, o.id)[0], n); continue; }
+      const r: RecipeDef = RECIPES.find((x) => x.id === o.id)!;
+      const inputs = worksInputs(s, r);
+      const k = Math.min(n, ...(Object.entries(inputs) as [ItemId, number][]).map(([it, v]) => Math.floor((have(s, it) - worksReserve(s, it) + 1e-9) / v)));
+      if (k <= 0) continue;
+      pay(s, Object.fromEntries(Object.entries(inputs).map(([it, v]) => [it, v * k])));
+      for (const [it, v] of Object.entries(r.outputs) as [ItemId, number][]) addRoom(s, it, v * k);
+    }
   }
 }
 /** Works open now that aren't built yet, and built ones (for the Camp tab). */

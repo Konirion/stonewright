@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { setJob, tick, have, packCount, gatherTime, gatherYield, nodeById, itemCap } from '../src/core/engine';
-import { DIARIES, QUESTS, checkDiaries, checkQuests, currentQuest, doResearch, rollMorning, season } from '../src/core/journal';
+import { DIARIES, QUESTS, checkDiaries, checkQuests, currentQuest, doResearch, openResearch, RESEARCH, RESEARCH_BRANCHES, rollMorning, season } from '../src/core/journal';
 import { advance } from '../src/core/town';
 import { xpForLevel } from '../src/core/formulas';
 import { newGame as freshGame } from '../src/core/state';
@@ -58,6 +58,11 @@ describe('Journal', () => {
     const cap = itemCap(s, 'stone')!;
     s.bank = { planks: 100, nails: 100 };
     s.xp.construction = xpForLevel(25);
+    expect(doResearch(s, 'shelving')).toBe('Study Saw Sets first'); // a branch is read in order (2026-12-14)
+    s.research.push('saw1', 'saw2', 'surveying', 'saw3');
+    expect(openResearch(s).map((r) => r.id)).toContain('shelving');
+    expect(openResearch(s).length).toBeLessThanOrEqual(6);
+    expect(RESEARCH_BRANCHES.flatMap((b) => b.books).sort()).toEqual(RESEARCH.map((r) => r.id).sort()); // every book is in one branch
     expect(doResearch(s, 'shelving')).toBeNull();
     expect(itemCap(s, 'stone')).toBe(Math.floor(cap * 1.05));
   });

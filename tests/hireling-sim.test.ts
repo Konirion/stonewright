@@ -41,6 +41,8 @@ import { OUTPOSTS, buildOutpost } from '../src/core/outposts';
 const STEP = 30;
 /** Food runs start farming in the Iron age when true; otherwise once the Steel trial is done. */
 let FOOD_EARLY = false;
+const SIM_ENV = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+let TRADES_ON = !!SIM_ENV.TRADES;
 /** All runs make packs and a Hauler's Ring once the Steel trial is done (Crafting at the Bench). */
 let PACKS_ON = true;
 /** Food runs put hireling 2 on the Kitchen hand chain (once Leadership 10 and the Kitchen allow) instead of doing it yourself. */
@@ -306,7 +308,7 @@ function stockUp(s: GameState, item: ItemId, n: number) {
 }
 
 /** Craft efficiency (2026-12-06): read each family's books in order when the gate is met and crowns allow. */
-const EFF_BOOKS = ['smelt1', 'saw1', 'spin1', 'smelt2', 'saw2', 'spin2', 'smelt3', 'saw3', 'spin3'];
+const EFF_BOOKS = ['whetstones', 'smelt1', 'saw1', 'spin1', 'bellows', 'smelt2', 'saw2', 'spin2', 'surveying', 'smelt3', 'saw3', 'spin3']; // and what comes before them in their branch
 function study(s: GameState) {
   if (DAY) watchdog(s, `study ${JSON.stringify([...arguments].slice(1, 3))}`);
   for (const id of EFF_BOOKS) {
@@ -962,6 +964,8 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
         if (h.job?.kind !== 'chain') assign(s, h.id, 'chain:kitchen'); // the Kitchen hand runs the whole food chain
         return;
       }
+      // TRADES=1: give them trades instead (trades.ts) and leave them to it, to compare pacing.
+      if (TRADES_ON) { const id = `chain:${['metal', 'gather', 'food', 'wood', 'craft'][i % 5]}`; if (h.job?.kind !== 'chain') assign(s, h.id, id); return; }
       const steelOpenH = s.trials.includes('iron') && level(s, 'mining') >= 20;
       // Early hirelings chop logs for charcoal or mine ore; from Steel, coal and iron ore.
       let want = i % 2 === 0 ? (have(s, 'softwood') < have(s, 'bronzeOre') ? 'gather:softwood' : 'gather:bronzeOre') : 'gather:ironOre';
@@ -1230,3 +1234,16 @@ it('a day in the life: check-ins, time away and sleep', () => {
   }
   console.log(['', 'Island ferry, measured', ...out].join(String.fromCharCode(10)));
 }, 10 * 60 * 1000);
+
+// Optional: TRADES_COMPARE=1 npx vitest run tests/hireling-sim.test.ts — hand-picked jobs vs trades (2026-12-14), 8 seeds.
+it.skipIf(!SIM_ENV.TRADES_COMPARE)('hand-picked hireling jobs vs trades, averaged over seeds', () => {
+  const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+  const keys = ['River Bridge', 'Titanium trial', 'Hired #2', 'Hired #3', 'Smithing 40'];
+  for (const food of [false, true]) for (const on of [false, true]) {
+    TRADES_ON = on;
+    const rs = seeds.map((sd) => play(sd, false, 260, food));
+    const avg = (k: string) => (rs.reduce((a, r) => a + (r.times[k] ?? 280), 0) / rs.length).toFixed(1);
+    console.log(`${on ? 'trades    ' : 'hand-picked'} food ${food}: ${keys.map((k) => `${k} ${avg(k)}`).join(' · ')} · earned ${Math.round(rs.reduce((a, r) => a + Number(/earned (\d+)/.exec(r.end)![1]), 0) / rs.length)}`);
+  }
+  TRADES_ON = false;
+}, 900_000);

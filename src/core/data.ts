@@ -667,7 +667,7 @@ for (const r of RECIPES) {
  * stopping when one job's inputs run out. They work 10% slower (walking between stations, swapping tools) and
  * only work toward a stock target, so a hand-managed specialist is still best when you're watching.
  */
-export type ChainId = 'kitchen' | 'make';
+export type ChainId = 'kitchen' | 'make' | 'metal' | 'wood' | 'food' | 'craft' | 'herb' | 'gather'; // the last six are trades (trades.ts)
 export interface ChainDef { id: ChainId; name: string; desc: string; station?: BuildingId }
 export const CHAINS: ChainDef[] = [
   { id: 'kitchen', name: 'Kitchen hand', desc: 'Tends the farm, fishes and cooks to keep about a day of meals for the crew.', station: 'kitchen' },

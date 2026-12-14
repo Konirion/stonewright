@@ -172,7 +172,7 @@ describe('Hireling slot 5 and retirement', () => {
 
 describe('Trophy research and the Legacy of the Old Smiths', () => {
   it('each drop has one permanent research, gated on having found it', async () => {
-    const { RESEARCH, researchLock, doResearch, researchAmount } = await import('../src/core/journal');
+    const { RESEARCH, RESEARCH_BRANCHES, researchLock, doResearch, researchAmount } = await import('../src/core/journal');
     const drops = ['bones', 'boarHide', 'wolfFang', 'goblinEar', 'lurkerScale', 'bearPelt', 'magmaCrystal', 'trollFat', 'guardianCore'];
     const trophies = RESEARCH.filter((r) => /^Find /.test(r.gate.label));
     expect(trophies).toHaveLength(drops.length);
@@ -180,7 +180,12 @@ describe('Trophy research and the Legacy of the Old Smiths', () => {
     expect(researchLock(s, trophies.find((r) => r.id === 'seasonedRange')!)).toMatch(/troll fat/);
     s.found.push('trollFat', 'bones');
     s.crowns = 1e6; s.bank.trollFat = 40; s.bank.bonemeal = 40;
+    const hunting = RESEARCH_BRANCHES.find((b) => b.id === 'hunting')!.books;
+    s.research.push(...hunting.slice(1, hunting.indexOf('seasonedRange')));
+    expect(doResearch(s, 'seasonedRange')).toBe('Study Bonemeal Beds first');
+    s.research.push('boneBeds');
     expect(doResearch(s, 'seasonedRange')).toBeNull();
+    s.research = s.research.filter((id) => id !== 'boneBeds');
     expect(researchAmount(s, 'burn')).toBeCloseTo(0.05, 9); // 5 points since 2026-12-02 (every research at least 5%)
     expect(doResearch(s, 'boneBeds')).toBeNull();
     const t0 = s.farmTime;

@@ -1,4 +1,4 @@
-import { buildFitting, buildStore, buildWorks, pickWorks, toggleWorks } from '../core/works';
+import { buildFitting, buildStore, buildWorks, toggleWorks } from '../core/works';
 import './style.css';
 import { openHelp, renderHelp } from './help';
 import { openEffects, renderEffects } from './effects';
@@ -27,12 +27,15 @@ import { openSkillSheet, renderSkillSheet, renderSkills } from './skills';
 import { banner, setBanner, setState, setUpdateReady, state, ui, updateReady, bootLoad } from './store';
 import { builtFx, toggleFx, trackFx } from './fx';
 import { closePicker, openPicker, renderPicker } from './tab-crew';
+import { notesSeen, openNotes, renderNotes } from './notes';
+import { openStock, renderStockSheet } from './stock-sheet';
+import { setKeep, setPriority, type Priority, type TradeId } from '../core/trades';
 import { renderActions, renderBank, renderLog, renderMobileNav } from './tab-store';
 import { forgeName } from '../core/legacy';
 import { applyTheme, nextTheme } from './theme';
 import { runLogText } from '../core/runlog';
 import { giveUpChallenge } from '../core/town';
-import { resetTips, tipSeen, toggleTips } from './tips';
+import { renderTip, resetTips, tipGo, tipSeen, toggleTips } from './tips';
 import { startStats, toggleStats } from './stats';
 applyTheme(); // before the first draw, so the page never flashes the wrong colours
 offlineCatchUp();
@@ -63,8 +66,8 @@ onSaveProblem((kind) => {
 startStats(); // anonymous stats (ui/stats.ts); never from a local build
 autoEquip(state); // saves from before gear went on by itself
 
-window.addEventListener('popstate', () => { if (ui.picker || ui.skillSheet || ui.myPicker || ui.choice || ui.help || ui.effects || ui.secret) { closePicker(true); render(); } });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (ui.picker || ui.skillSheet || ui.myPicker || ui.choice || ui.help || ui.effects || ui.secret)) { closePicker(); render(); } });
+window.addEventListener('popstate', () => { if (ui.picker || ui.skillSheet || ui.myPicker || ui.choice || ui.help || ui.effects || ui.secret || ui.stock || ui.notes) { closePicker(true); render(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (ui.picker || ui.skillSheet || ui.myPicker || ui.choice || ui.help || ui.effects || ui.secret || ui.stock || ui.notes)) { closePicker(); render(); } });
 
 // ---------- Render loop ----------
 
@@ -107,11 +110,11 @@ function render(): void {
   put('skills', renderSkills());
   put('job', renderJob());
   put('actions', renderActions());
-  put('bank-body', renderBank());
+  put('bank-body', renderTip('storage') + renderBank());
   put('log', renderLog());
   put('mnav', renderMobileNav());
   put('mtop', renderMobileTop());
-  put('picker', renderPicker() || renderSkillSheet() || renderMyPicker() || renderChoice() || renderHelp() || renderEffects() || renderSecretSheet());
+  put('picker', renderPicker() || renderStockSheet() || renderNotes() || renderSkillSheet() || renderMyPicker() || renderChoice() || renderHelp() || renderEffects() || renderSecretSheet());
   document.body.dataset.mtab = ui.mobileStore ? 'store' : ui.actionsTab === 'journal' ? 'more' : ui.actionsTab;
   renderLive();
 }
@@ -229,7 +232,7 @@ function act(a: string): void {
     case 'oxcart': err = buildOxcart(state); break;
     case 'cartme': err = assignCart(state, 'you', x === 'give'); break;
     case 'cartfor': err = assignCart(state, Number(x), y === 'give'); break;
-    case 'pick': openPicker(Number(x)); break;
+    case 'pick': openPicker(Number(x), y); break;
     case 'skillinfo': openSkillSheet(x as SkillId | AttrId); break;
     case 'pickgroup':
       if (ui.picker) { ui.picker.group = a.slice('pickgroup:'.length); document.querySelector('.sheet-list')?.scrollTo({ top: 0 }); }
@@ -278,7 +281,11 @@ function act(a: string): void {
     case 'storeb': err = buildStore(state, x); break;
     case 'works': err = buildWorks(state, x); break;
     case 'workson': toggleWorks(state, x); break;
-    case 'workspick': pickWorks(state, x, y); break;
+    // What the crew keeps stocked (trades, 2026-12-14).
+    case 'stock': openStock(x as ItemId, (y || null) as TradeId | null); break;
+    case 'stocklist': openStock(null, x as TradeId); break;
+    case 'keep': setKeep(state, x as ItemId, Number(y)); break;
+    case 'pri': setPriority(state, x as ItemId, Number(y) as Priority); break;
     case 'fertile': err = upgradeFertile(state); break; // Fertilised beds (2026-12-03)
     case 'yardup': err = upgradeYard(state); break;
     case 'treasury': err = upgradeTreasury(state); break; // the Treasury (2026-12-06) // Training yard levels (2026-12-03)
@@ -301,6 +308,7 @@ function act(a: string): void {
         if (screen === 'work') { ui.explorePage = false; ui.skill = sub as SkillId; }
         if (screen === 'build') ui.campTab = sub;
         if (screen === 'town') ui.townTab = sub;
+        if (screen === 'crew') ui.crewTab = sub ?? 'hirelings';
       }
       scrollToAct = target;
       break;
@@ -328,6 +336,7 @@ function act(a: string): void {
     case 'jtab': ui.journalTab = x; break;
     case 'ctab': ui.campTab = x; break;
     case 'ttab': ui.townTab = x; break;
+    case 'wtab': ui.crewTab = x; break;
     case 'export': ui.menuOpen = false; exportSave(); break;
     case 'copyrunlog':
       navigator.clipboard?.writeText(runLogText(state)).then(
@@ -337,6 +346,9 @@ function act(a: string): void {
     case 'import': ui.menuOpen = false; importSave(); break;
     case 'fx': ui.menuOpen = false; toggleFx(); break;
     case 'tipseen': tipSeen(x); break;
+    case 'tipgo': { const go = tipGo(x); if (go) { act(go); return; } break; }
+    case 'notes': openNotes(); break;
+    case 'notesseen': notesSeen(); break;
     case 'tips': toggleTips(); break;
     case 'stats': toggleStats(); break;
     case 'tipsreset': resetTips(); break;

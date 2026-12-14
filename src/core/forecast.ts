@@ -8,6 +8,26 @@ import { advance, offlineLimit } from './town';
 import { foraging } from './explore';
 import { cookInputs, dishById, inputsOf } from './engine';
 
+/**
+ * Watch some items' stock in a copy of the game and remember the most each has held (2026-12-14). A look ahead moves in
+ * steps of minutes, and a Works or a hireling can take from a store between two looks, so a store that filled looked as
+ * if it hadn't: the time to full jumped by hours, or went away. `take` gives an item's peak since the last `take`.
+ */
+function watchPeaks(s: GameState, items: ItemId[]): { take: (id: ItemId) => number } {
+  const held: Partial<Record<ItemId, number>> = {};
+  const peak: Partial<Record<ItemId, number>> = {};
+  for (const id of items) {
+    if (s.bank[id] === undefined) s.bank[id] = 0;
+    held[id] = peak[id] = s.bank[id]!;
+    Object.defineProperty(s.bank, id, {
+      enumerable: true, configurable: true,
+      get: () => held[id],
+      set: (v: number) => { held[id] = v; if (v > peak[id]!) peak[id] = v; },
+    });
+  }
+  return { take: (id) => { const p = peak[id]!; peak[id] = held[id]!; return p; } };
+}
+
 export interface AwayNote { at: number; title: string; body: string; tag: string }
 
 /** How finely the forecast looks: a note can be up to this late. */
@@ -40,7 +60,7 @@ const FARM_GROUP_S = 15 * 60;
  * is already tending the farm (you, a farmhand or the kitchen hand), since they'll harvest it.
  */
 export function farmNote(s: GameState, now: number): AwayNote | null {
-  const tending = s.job?.kind === 'farm' || s.hirelings.some((h) => !h.unpaid && (h.job?.kind === 'farm' || (h.job?.kind === 'chain' && h.job.chain === 'kitchen')));
+  const tending = s.job?.kind === 'farm' || s.hirelings.some((h) => !h.unpaid && (h.job?.kind === 'farm' || (h.job?.kind === 'chain' && (h.job.chain === 'kitchen' || h.job.chain === 'food'))));
   if (tending) return null;
   // Only your own plots: a hireling's plots are theirs to reap.
   const growing = s.beds
@@ -71,8 +91,10 @@ export function forecast(state: GameState, now: number): AwayNote[] {
   const limit = offlineLimit(s);
   const notes: AwayNote[] = [];
   const items = Object.keys(ITEMS) as ItemId[];
-  const isFull = (id: ItemId) => { const cap = itemCap(s, id); return cap !== null && cap > 0 && have(s, id) >= cap - 1e-6; };
-  const full = new Set(items.filter(isFull));
+  const isFull = (id: ItemId, n: number) => { const cap = itemCap(s, id); return cap !== null && cap > 0 && n >= cap - 1e-6; };
+  const full = new Set(items.filter((id) => isFull(id, have(s, id))));
+  const stored = items.filter((id) => ITEMS[id].pool);
+  const peaks = watchPeaks(s, stored);
   const stopped = new Set(s.hirelings.filter((h) => stopReason(s, h)).map((h) => h.id));
   let working = !!s.job;
   // Leaving with no job (2026-12-04): a reminder a few minutes in, while there's still time to come back and pick one.
@@ -81,12 +103,12 @@ export function forecast(state: GameState, now: number): AwayNote[] {
   for (let t = STEP_S; t <= limit && notes.length < MAX_NOTES; t += STEP_S) {
     advance(s, STEP_S);
     const at = now + t * 1000;
-    for (const id of items) {
-      if (full.has(id) || !isFull(id)) continue;
+    for (const id of stored) {
+      if (full.has(id) || !isFull(id, peaks.take(id))) continue;
       full.add(id);
       // What you're gathering yourself: say you carry on (dropping the rest) rather than just that it's full.
       const mine = s.job?.kind === 'gather' && !s.dropMode && nodeById(s.job.node).item === id ? nodeById(s.job.node) : null;
-      notes.push({ at, title: 'Storehouse full', body: mine ? fullKeepGoing(mine) : `No room for more ${ITEMS[id].name.toLowerCase()} (${Math.floor(have(s, id))}/${itemCap(s, id)}).`, tag: `full-${id}` });
+      notes.push({ at, title: 'Storehouse full', body: mine ? fullKeepGoing(mine) : `No room for more ${ITEMS[id].name.toLowerCase()} (${itemCap(s, id)}/${itemCap(s, id)}).`, tag: `full-${id}` });
     }
     for (const h of s.hirelings) {
       const why = stopReason(s, h);
@@ -187,10 +209,11 @@ export function jobRunway(state: GameState, horizonS = 24 * 3600, stepS = 120): 
   const s = deserialize(serialize(state));
   if (!s) return null;
   const key = jobKey(s.job);
+  const peaks = item && cap !== null ? watchPeaks(s, [item]) : null;
   for (let t = stepS; t <= horizonS; t += stepS) {
     const prev = serialize(s);
     advance(s, stepS);
-    if (item && cap !== null && have(s, item) >= (itemCap(s, item) ?? Infinity) - 1e-6) return { seconds: t, kind: 'full', item };
+    if (item && peaks && peaks.take(item) >= (itemCap(s, item) ?? Infinity) - 1e-6) return { seconds: t, kind: 'full', item };
     if (jobKey(s.job) !== key) {
       // Find what ran out at the moment it stopped (2026-12-03): by the end of the step a hireling may have brought
       // more in, and then nothing looks short ("Runs out in 18 min" with no item).

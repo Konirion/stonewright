@@ -1,7 +1,9 @@
 // Hirelings, Leadership and achievements. Design doc: "Hirelings, Leadership and achievements". No DOM.
+import { perk } from './perks';
 import { DISHES, ITEMS, ItemId, METALS, NODES, PROJECTS, RECIPES, SKILLS, itemName } from './data';
-import { addLeadership, chainLock, crewLock, hint, itemKnown, cookLock, fedBonusFor, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob, type Worker } from './engine';
+import { addLeadership, chainLock, crewLock, hint, itemKnown, cookLock, fedBonusFor, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob, WAGE_TIER_STEP, type Worker } from './engine';
 import { GameState, Hireling, Job } from './state';
+import { TRADES } from './trades';
 import { hasHeirloom, heirloomLevel } from './legacy';
 import { SECRETS } from './journal';
 import { CHALLENGES, challengeOn } from './challenges';
@@ -250,9 +252,11 @@ export function hirelingJobs(s: GameState): { id: string; label: string; job: Jo
     made.add(item);
     out.push(mk(item, r.name.replace(/ \(rough [a-z]+\)$/, '')));
   }
+  // Trades (trades.ts): keep a bundle of skills stocked. Offered from the first hireling.
+  for (const t of TRADES) if (!chainLock(s, t.id)) out.push({ id: `chain:${t.id}`, label: t.name, job: { kind: 'chain', chain: t.id, t: 0 } });
   if (!chainLock(s, 'kitchen')) out.unshift({ id: 'chain:kitchen', label: 'Kitchen hand', job: { kind: 'chain', chain: 'kitchen', t: 0 } });
   if (s.achievements.includes('regularSupplier')) {
-    out.unshift({ id: 'trade', label: "Trader: fills orders while you're away and sells from full stores", job: { kind: 'trade', t: 0 } });
+    out.unshift({ id: 'trade', label: "Trader", job: { kind: 'trade', t: 0 } });
   }
   return out;
 }
@@ -273,6 +277,7 @@ export function assign(s: GameState, hirelingId: number, id: string): string | n
   const opt = hirelingJobs(s).find((o) => o.id === id);
   if (!opt) return 'That job is locked';
   if (jobId(opt.job) !== jobId(h.job)) {
+    h.aim = undefined;
     h.chainTarget = undefined; // a new product starts at its own default
     // The old job's step ends too (2026-12-03): a trip out turns for home and deposits, a craft stops. It used to
     // run on, so a hireling moved from planks to steel kept chopping logs, or kept sawing until the logs ran out.
@@ -296,15 +301,16 @@ export const BOARD_MULT_NO_KITCHEN = 1.5;
  * Wage per in-game day: 30% of the crown value of a day of their work (1 crown = 10 s of work).
  * Without food from your Kitchen they eat at the Inn and the wage is 1.5×.
  */
-/** Wages rise 1.2x per tier of the best job a hireling did that day (a titanium miner asks more than a pine chopper). */
-export const WAGE_TIER_STEP = 1.2;
-
 export function dailyWage(s: GameState, fed = false, tier = 1): number {
   return Math.round(0.3 * hirelingRate(s) * (1200 / 10) * (fed ? 1 : BOARD_MULT_NO_KITCHEN) * WAGE_TIER_STEP ** (tier - 1));
 }
 
-/** Today's bill for one hireling: their best job's tier so far (or their current job's, at the start of a day). */
-export const wageTier = (h: Hireling): number => h.dayTier ?? 1;
+/**
+ * The tier today's wage is billed at: the average of the work they've done today, by time (2026-12-14). It was their best
+ * job of the day, so a minute on titanium cost a whole day of titanium pay, and a trade moves about all day.
+ */
+export const wageTier = (h: Hireling): number =>
+  h.dayS ? 1 + Math.log((h.dayPay ?? h.dayS) / h.dayS) / Math.log(WAGE_TIER_STEP) : h.dayTier ?? 1;
 
 /** The dish a hireling eats today: the best one in the Storehouse (biggest work bonus), once you have a Kitchen. */
 export function mealFor(s: GameState, last?: ItemId): ItemId | null {
@@ -324,8 +330,8 @@ export function payWages(s: GameState): void {
   for (const h of s.hirelings) {
     // A dish lasts MEAL_DAYS days: between meals the hireling stays fed on the last one.
     const tier = wageTier(h);
-    h.dayTier = undefined; // a new day's bill starts from the next job they work
-    if ((h.fedDays ?? 0) > 0 && h.fedBonus) {
+    h.dayTier = h.dayS = h.dayPay = undefined; // a new day's bill starts from the next job they work
+    if ((h.fedDays ?? 0) > 1 - 1e-9 && h.fedBonus) {
       const wage = dailyWage(s, true, tier);
       if (s.crowns >= wage) {
         s.crowns -= wage;
@@ -342,7 +348,7 @@ export function payWages(s: GameState): void {
       const varied = !!meal && !!h.lastMeal && meal !== h.lastMeal;
       const wasFed = !!h.fedBonus;
       h.fedBonus = meal ? fedBonusFor(DISHES.find((d) => d.id === meal)!) + (varied ? VARIETY_BONUS : 0) : 0;
-      h.fedDays = meal ? MEAL_DAYS - 1 : 0;
+      h.fedDays = meal ? Math.max(0, h.fedDays ?? 0) + MEAL_DAYS * (1 + perk(s, 'food')) - 1 : 0; // a cook stretches meals: the part of a day left over counts towards the next
       if (meal && !wasFed) hint(s, `${h.name} works harder after a proper meal.`);
       if (varied) hint(s, `${h.name} is excited to eat ${ITEMS[meal!].name.toLowerCase()} for a change.`);
       if (meal && h.lastMeal === meal) sameDish.push(h.name.split(' ')[0]);
@@ -385,6 +391,7 @@ export function payNow(s: GameState, hirelingId: number): string | null {
   const wage = dailyWage(s, !!mealFor(s), wageTier(h));
   if (s.crowns < wage) return `Needs ${wage} crowns`;
   s.crowns -= wage;
+  h.dayTier = undefined;
   h.unpaid = false;
   log(s, `${h.name} is paid and back at work.`);
   return null;

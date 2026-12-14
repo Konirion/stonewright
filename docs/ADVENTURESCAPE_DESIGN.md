@@ -704,10 +704,10 @@ In the game, these live on the **Camp** tab.
 
 **Storage buildings (2026-12-06).** Storage comes in layers on top of Storehouse levels, and the layers come in slowly from the Steel age, when the age projects start asking for raw items in one go. The Ore yard, the Log shed and the Smokehouse (Titanium age; the Ore yard moved from the Steel age on 2026-12-09, so the % layers all come after the river bridge, and its levels aren't held back by the bridge) and the Granary (Cobalt age) each add 3% to their own store a level, up to 10. The Warehouse adds 2% to every store a level, up to 10 (Cobalt age). The Cart shed (Titanium age) adds 50 to every store for each Handcart and 150 for each Ox cart. Levels open 4 at a time: 4 in the age a building opens, 4 more each age after. Each needs Construction to put up (Ore yard 12, Log shed and Smokehouse 18, Cart shed 20, Granary 25, Warehouse 30), not to level; levels cost ×1.15 more each and include a raw item, so the Storehouse limits them too. Cap: `(200 × 1.09^level + yard heirloom + Cart shed) × (1 + storage buildings + Shelving + Deep cellars + …)`.
 
-**Works (2026-12-06).** Automation for resources two ages behind you, on Camp's Works tab. When an age's project two after a resource's own is built (the river bridge for Bronze-age things, so in the Titanium age), two Works open for that age: a **crew** that gathers any spot you've found in its area (Kettle Hollow crew: stone, clay, copper and tin, softwood, shrimp), and a **works** that runs any smelting, forging, sawing or stone-cutting recipe of its age (Bronze works: bronze bars, rivets, softwood planks, charcoal). Rules:
+**Works (2026-12-06).** Automation for resources two ages behind you, on the Crew tab's Works page (Camp's until 2026-12-14, moved so everything that works for you is in one place). When an age's project two after a resource's own is built (the river bridge for Bronze-age things, so in the Titanium age), two Works open for that age: a **crew** that gathers every spot you've found in its area (Kettle Hollow crew: stone, clay, copper and tin, softwood, shrimp), and a **works** that runs every smelting, forging, sawing or stone-cutting recipe of its age (Bronze works: bronze bars, rivets, softwood planks, charcoal). Since 2026-12-14 a Works makes a little of everything: its time is shared equally between its products, skipping full stores and anything short of materials. A works uses a raw material only while its store is over half full, and a made one only above half the amount your crew keeps. There is nothing to pick, only an on/off switch. Rules:
 - Half a level-1 hireling's rate from Leadership alone (decided 2026-12-06: it's fully automatic, with no wage, food or slot): `0.5 × (20% + 0.1 × Leadership)`, soft-capped like a hireling's, at base speed with no tools or building levels. The crew's own upgrades (Mentors, Foreman's Notes, the diary bonus) don't apply. Each level past the first adds 5% of that (about 72% of a new hireling at level 10). There's no cap (2026-12-06: a Works only makes older things, so it may pass a hireling), but from level 11 each level costs twice as much again on top of the usual ×1.15. The Foreman's office adds 10%.
 - Built from the goods of the age you're in when it opens, worth about 2.5 hours of work (the Kettle Hollow crew: 7 titanium bars, 25 gears, 88 hardwood planks). Each level costs 40% of that, ×1.15 a level. Construction 12 + 8 × the Works's age to build; none to level.
-- From the Storehouse into the Storehouse. A crew stops when its store is full; a works waits for its inputs. Smelting in a works needs no charcoal or coal from you: it keeps its own fuel as part of the work (decided 2026-12-06: with fuel, keeping several Works going took a hireling or two mining coal, which defeats automation). Each has an on/off switch and a choice of what it makes. No XP (decided 2026-12-06).
+- From the Storehouse into the Storehouse. A crew stops when its store is full; a works waits for its inputs. Smelting in a works needs no charcoal or coal from you: it keeps its own fuel as part of the work (decided 2026-12-06: with fuel, keeping several Works going took a hireling or two mining coal, which defeats automation). Each has an on/off switch. No XP (decided 2026-12-06).
 
 Old saves keep their workbench levels as building levels, up to 40.
 
@@ -731,7 +731,7 @@ toolPower(t,n) = 1.15^{t-1} \times (1 + 0.02n) \times 1.0075^n \qquad upgradeCos
 
 At n = 40 a tool is about ×2.4 its base power, so the exponential part only shows late.
 
-**Hirelings.** You start alone and can have up to 5 hirelings, each working one job at a reduced rate. See Hirelings, Leadership and achievements for how they unlock, what they cost and what they can do.
+**Hirelings.** You start alone and can have up to 5 hirelings, each working a trade or one job at a reduced rate. See Hirelings, Leadership and achievements for how they unlock, what they cost and what they can do.
 
 **Workshop (global hireling upgrades).** Three tracks stack and apply to every hireling: Tool Racks (speed), Harnesses (carry) and Mentors (rate), +1% (or a point) a level, 20 levels per track (+20% each; was +0.5% over 40 until 2026-12-06). Costs and materials: see Workshop.
 
@@ -860,6 +860,31 @@ Hirelings are the game's parallel income: you still do one job at a time, and ea
 
 **Your own job picker (2026-11-29).** The current-job panel and the phone top bar have a Change button (Pick a job when idle) that opens the same sheet as the hireling picker: a tab per skill, and a row for each job you can do now with about how much XP an hour it gives (from a short run on a copy of the game). The skill pages stay for the detail. A hireling's card shows Plots only when their job grows something, or they have plots to hand back.
 
+**Trades (2026-12-14, `src/core/trades.ts`).** A hireling takes a trade and keeps everything in it stocked. There are seven for five slots, so what to go without is the choice. One job only is still there. Two hirelings may share a trade and take different items. Trades are offered from the first hireling, and work 10% slower than one job (changing tools and stations).
+
+| Trade | Keeps stocked | Perk at full (`src/core/perks.ts`) |
+|---|---|---|
+| **Gatherer** | Ore, stone, clay, coal and logs. Makes nothing | Your gathering trips are 5% shorter |
+| **Smith** | Bars, charcoal and parts. Uses your ore first and mines when it runs short | Your smithing is 5% faster |
+| **Builder** | Planks, bricks, firebricks and cut stone. Uses your logs, clay and stone first | Your sawing and stonework are 5% faster |
+| **Cook** | Crops, fish and meals | Meals last the crew 10% longer |
+| **Crafter** | Cord, rope and leather, then lures and jewellery if you ask | Your pack holds 5% more |
+| **Herbalist** | Herbs and potion doses | The crew gets half of your Haste and Harvest potions |
+| **Trader** | Fills orders while you're away and sells from full stores | They sell for 5% more |
+
+- **Perks** start at nothing, take 24 hours of work in the trade to fill, and fade ten times faster in any other job. They count only while the hireling is in the trade and paid, and two hirelings in one trade don't add up.
+- **A smith or builder doesn't stock raw materials.** They fetch enough for their next batch when your store runs short, so a gatherer is the one who keeps the raw stores full.
+- **Turns.** A hireling stays on an item until it's stocked or for an hour, then every other short item of that priority gets a turn before it gets another. Without this a gatherer stayed on coal for as long as a smith burned it. A maker short of two things fetches the one no gatherer is already out for.
+
+- **Amounts.** Each item has an amount to keep: a full store for raw materials, 100 for made goods, 20 for a meal, and none (left to you) for gear, jewellery, gems, potions, lures, silver and gold bars, and the metal of the age you're in. You can change any of them, from the Crew tab or from Storage.
+- **Priority.** High, medium (the default) or low. High items are worked on first, then whatever is at the lowest share of its amount (exact ties go raw materials first, then roughly lowest tier first). An item counts as short again below 90%.
+- **Reserve.** Making one thing never takes another below half its amount. Crops and drops have no reserve. With everything stocked they carry on making goods, lowest share first.
+- **Crops first.** A cook (or anyone with plots who needs a crop) harvests and replants the moment a plot is ripe or empty. They break off cooking, and turn for home from a fishing trip with what they have. (Tried 2026-12-14: waiting up to half an hour so plots ripen together. With 6 plots that meant 41 farm visits in 4 days instead of 187, but 12% fewer crops for 5% more fish: one hireling works the plots in turn, so a bunch waits on itself.)
+- **What they sow.** In plots you haven't given to anyone, whatever crop you chose. In their own plots a cook grows for the whole crew: first crops someone is using (food for the meals, flax and hemp once there's a crafter), then the rest, the lowest first and counting what's already growing. A crafter or herbalist with plots grows only what their own goods need.
+- **Other trades' goods.** Before the Foreman's Office they use what the Storehouse has to spare. With it they fetch it themselves.
+- **Bosses.** From the Saltreach on, nothing in an area is worked on until its boss is beaten, for trades and Works alike.
+- **Pacing (8 seeds, with perks, turns and the research tree).** Against the sim's hand-picked jobs, trades reach the Titanium trial at 175.7 hours against 200.9 without food, and 167.6 against 197.0 with it (13 to 15% sooner). The third hireling comes 11 to 19 hours sooner, and crowns earned by hour 260 rise 46 to 61%. The research tree made hand-picked runs 6 to 9 hours longer, and trade runs 1 to 12 hours shorter.
+
 **Make jobs and the Foreman's Office (changed 2026-11-29).** Before the office, a hireling works the one step you pick (smelt bronze bars, burn charcoal) and stops when its inputs run out. **The Foreman's Office** is a small town project at Leadership 10 (600 crowns, 60 planks, 40 bricks, 40 rivets, Construction 5). Once it's built, every cooking and crafting job in the job picker is a **make job**: the hireling works back from the product and does whichever step is short, ore to bars, logs to charcoal and planks, bars to parts and gear, until the stock you set. When there's nothing to make (waiting on crops or drops, or the stock is reached), the hireling tops up the product's raw inputs instead, the emptiest store first (fish and fuel for a cook, ore and logs for a smith), and stands idle only once every one is full (added 2026-11-30). The kitchen hand does the same with fish and fuel.
 
 | Job | Stops at (default; change it on the crew card) |
@@ -879,7 +904,7 @@ Hirelings are the game's parallel income: you still do one job at a time, and ea
 **Wages and upkeep**
 
 - **Wage:** 30% of the crown value of a day of their work. Item values are set by work time, so this is about 7 crowns per in-game day at the base 20% rate (11 while they eat at the Inn), rising with their rate as Leadership and Mentors grow. A hireling's output is worth about 3× their wage, but only if you turn it into goods the board wants: in the simulation, early wages take about 40% of commission income.
-- **Skilled work costs more (2026-11-28):** the wage rises 1.2× per tier of the best job a hireling did that day, billed each Morning: a Steel smelter costs 1.44× a pine chopper, a Titanium miner 1.73×. Switching someone to cheap work just before Morning doesn't help. Chains bill at the step they're on, and traders and idle hirelings at tier 1. The crew card shows today's wage. In the 200-hour sim this cut unspent crowns at hour 200 from 18,000–26,000 to 5,700–19,000, moved the third hireling about 3 to 8 hours later (about 92 hours on average without food, 87 with), and made feeding hirelings worth more (meals now save about 8,000 crowns over a run, up from 5,400).
+- **Skilled work costs more (2026-11-28; averaged since 2026-12-14):** the wage rises 1.2× per tier of the work, billed each Morning at the average of the day by time, so half a day on tier 3 and half on tier 1 costs 1.22× (it was the best job of the day, which billed a whole day of titanium for a minute of it). Resting doesn't count: a Steel smelter costs 1.44× a pine chopper, a Titanium miner 1.73×. Switching someone to cheap work just before Morning barely helps. Chains bill at the step they're on, and traders and idle hirelings at tier 1. The crew card shows today's wage. In the 200-hour sim this cut unspent crowns at hour 200 from 18,000–26,000 to 5,700–19,000, moved the third hireling about 3 to 8 hours later (about 92 hours on average without food, 87 with), and made feeding hirelings worth more (meals now save about 8,000 crowns over a run, up from 5,400).
 - **Board and meals:** until you have a Kitchen, hirelings eat at the Inn and their wage is 1.5×. After the Kitchen, each eats your best dish, and one dish keeps them fed for 2 in-game days at the base wage.
 - **Fed hirelings work faster:** +4 points of rate, +2 more per dish tier above the first (Shrimp Hash +4, Shrimp Dumplings +6, salmon dishes +8, tomato dishes +10), inside the 40% cap. Wages are set from the unfed rate, so the bonus is pure gain. This is what makes food worth doing before Combat without making it required: skip it and hirelings simply eat at the Inn.
 - **Managing food well pays more:** a meal that differs from the hireling's last one adds +2 points (a varied diet), so growing two crops and cooking two dishes is worth it; hirelings pick a different dish when they can. Fed hirelings also earn 50% more Leadership XP (a well-fed crew follows you better), and commissions for dishes pay a 1.6× premium instead of 1.25×.
@@ -1203,7 +1228,18 @@ Steps stay on the main line (soft gates). In the sim the quests cost a little ti
 | 4 | The Saltreach | Win a fight there during a storm | Hirelings +1 point of rate |
 | 5 | The Deep Caves | Find a ruby in the deep caves | Gems 10% more often |
 
-**Research.** Named upgrades bought with crowns and materials, in the Kittens style. Each shows up once its gate is met (a skill level, Leadership or commissions delivered), and the next locked one is hinted at. All are small and additive:
+**Research.** Named upgrades bought with crowns and materials, in the Kittens style. All are small and additive.
+
+**The research tree (2026-12-14).** Six branches, each read in order, so at most six books are open at once (it was every book whose level you had, about 20 around level 30). A branch shows the book you can study now, or only what the next one needs ("Next: Smithing 30"), with a dot per book. Books are ordered by level, with the ones that save raw materials ahead of the optional ones near them. A save that had already read ahead keeps its books and carries on at the first unread one.
+
+| Branch | Order |
+|---|---|
+| Mining and smelting | Whetstones, Furnace Notes, Better Bellows, Assay Tables, The Founder's Book, Deep-Mine Charts |
+| Building | Saw Sets, Kerf and Grain, Surveyor's Chain, Mill Plans, Storehouse Shelving |
+| Cord and rope | A Spinning Wheel, Rope Walk Notes, The Chandler's Ledger |
+| Food and herbs | The Farmer's Almanac, Tide Tables, Kitchen Notes, An Herbal |
+| Trade and crew | Ledgers, Foreman's Notes |
+| Hunting | Bonemeal Beds, Leather Aprons, Weapon Drills, Fang Tinctures, Goblin War Paint, Scale-Lined Nets, Pelt-Lined Packs, Crystal-Lined Furnace, Seasoned Range, Guardian Cogs |
 
 Since 2026-12-02 research gives no speed (buildings and tools do); the six speed books became yield, fuel, frenzy, extra-craft and extra-bar bonuses. Every book gives at least 5% (or 5 points of burn chance, or 2 points of hireling rate, which is 5 to 10% faster for a crew at 20 to 40 points).
 

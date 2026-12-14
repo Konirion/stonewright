@@ -39,9 +39,12 @@ const TOPICS: [string, string, string[]][] = [
     'The Inn adds board slots and time away. Research (Town\'s Research tab) gives small bonuses for the rest of the run.',
   ]],
   ['crew', 'Hirelings', [
-    'Hirelings each do one job at a reduced rate, using your tools. They\'re paid each morning. Unpaid hirelings stop working until you pay them.',
+    'Give a hireling a trade and they keep everything in it stocked, at a reduced rate and using your tools. You set how many of each item to keep, and its priority (high, medium or low). You can also give them one job only. Each trade builds a small passive bonus over a day of work, and loses it quickly if they change trade.',
+    'Plots you give a cook grow what the whole crew needs: food for meals, and flax for a crafter. In the other plots they tend whatever crop you chose.',
+    'They\'re paid each morning, by the average of the work they did that day: older materials cost less. Unpaid hirelings stop working until you pay them.',
     'Each new slot needs an achievement, a Leadership level and a fee. The Crew tab shows what\'s missing.',
     'A hireling told to make something gathers what it needs too, once you have the foreman\'s office.',
+    'Later, the Crew tab gets a Works page: buildings that make old materials on their own, with no wage or food.',
   ]],
   ['explore', 'Exploring and areas', [
     'Spots and enemies start hidden. Explore an area (the compass tile on Work) to find them. Exploring trains Agility.',

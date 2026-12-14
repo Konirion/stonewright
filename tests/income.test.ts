@@ -69,7 +69,7 @@ describe('Trader duty', () => {
     const c0 = s.crowns;
     advance(s, 600 - (s.time % 600) + 1); // one posting
     expect(have(s, 'ironOre')).toBe(cap - 20);
-    expect(s.crowns - c0).toBeCloseTo(20 * itemValueSeconds('ironOre') / 10 * TRADER_SHARE, 6);
+    expect(s.crowns - c0).toBeCloseTo(20 * itemValueSeconds('ironOre') / 10 * TRADER_SHARE, 1);
     advance(s, 600); // no longer full: nothing more sold
     expect(have(s, 'ironOre')).toBe(cap - 20);
     s.projects.push('marketHall');

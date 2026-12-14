@@ -4,8 +4,8 @@ import { hirelingRate, itemCap, level, recipeById, recipeTime } from '../src/cor
 import { xpForLevel } from '../src/core/formulas';
 import { itemValueSeconds } from '../src/core/town';
 import {
-  CART_SHED, FITTING_STEP, WORKS_SHARE, buildFitting, buildStore, buildWorks, fittingCost, nextFitting, pickWorks, runWorks,
-  storeLock, toggleWorks, worksCost, worksLock, worksOptions, worksPerHour, worksRate, worksDef,
+  CART_SHED, FITTING_STEP, WORKS_SHARE, buildFitting, buildStore, buildWorks, fittingCost, nextFitting, runWorks,
+  storeLock, toggleWorks, worksCost, worksLock, worksOptions, worksParts, worksStalled, worksRate, worksDef,
 } from '../src/core/works';
 import { METALS } from '../src/core/data';
 
@@ -90,11 +90,11 @@ describe('Works (2026-12-06)', () => {
     s.workshop.mentors = 10; // Mentors help the crew, not the Works (2026-12-06)
     expect(worksRate(s, 'crew-1')).toBeCloseTo(WORKS_SHARE * (0.2 + 0.001), 9); // Leadership 1
     expect(hirelingRate(s)).toBeGreaterThan(0.2);
-    pickWorks(s, 'crew-1', 'stone');
-    const per = worksPerHour(s, 'crew-1')!;
-    expect(per.item).toBe('stone');
+    // A little of everything it can reach (2026-12-14), its time shared equally.
+    const parts = worksParts(s, 'crew-1');
+    expect(parts.map((p) => p.item)).toEqual(expect.arrayContaining(['stone', 'clay', 'bronzeOre', 'softwood']));
     runWorks(s, 3600);
-    expect(s.bank.stone ?? 0).toBeCloseTo(per.n, -0.5);
+    for (const p of parts) expect(Math.abs((s.bank[p.item] ?? 0) - p.perHour), p.item).toBeLessThanOrEqual(1);
     runWorks(s, 3600 * 1000);
     expect(s.bank.stone).toBe(itemCap(s, 'stone'));
     toggleWorks(s, 'crew-1');
@@ -108,11 +108,13 @@ describe('Works (2026-12-06)', () => {
     Object.assign(s.bank, worksCost(s, 'works-1'));
     expect(buildWorks(s, 'works-1')).toBeNull();
     expect(worksOptions(s, worksDef('works-1')).map((o) => o.id)).toContain('smelt-bronze');
-    pickWorks(s, 'works-1', 'smelt-bronze');
-    s.bank.bronzeOre = 100;
+    s.bank.bronzeOre = itemCap(s, 'bronzeOre')!;
+    const ore = s.bank.bronzeOre;
     runWorks(s, 3600);
     expect(s.bank.bronzeBar ?? 0).toBeGreaterThan(0); // no charcoal needed
-    expect(s.bank.bronzeOre).toBeLessThan(100);
+    expect(s.bank.bronzeOre).toBeLessThan(ore);
+    runWorks(s, 3600 * 1000);
+    expect(s.bank.bronzeOre).toBeGreaterThanOrEqual(itemCap(s, 'bronzeOre')! / 2); // it never goes below half a store
     expect(s.bank.charcoal ?? 0).toBe(0);
   });
 
@@ -127,6 +129,24 @@ describe('Works (2026-12-06)', () => {
     expect(buildWorks(s, 'crew-1')).toBeNull();
     expect(worksRate(s, 'crew-1')).toBeCloseTo(base * 1.05, 9);
     expect(level(s, 'construction')).toBeGreaterThan(0);
+  });
+});
+
+describe('Works and bosses (2026-12-14)', () => {
+  it('a Works in an area with an unbeaten boss cannot be built, and an old one stops until the boss falls', () => {
+    const s = newGame(0);
+    s.trials = ['bronze', 'iron', 'steel', 'titanium', 'cobalt', 'mithril'];
+    s.xp.construction = xpForLevel(80); s.xp.mining = xpForLevel(80);
+    s.tools.pickaxe.tier = 6;
+    s.discovered.push('titaniumOre');
+    expect(worksLock(s, 'crew-4')).toMatch(/until .* is beaten/);
+    s.works = { 'crew-4': { level: 5, on: true } };
+    runWorks(s, 36000);
+    expect(s.bank.titaniumOre ?? 0).toBe(0);
+    expect(worksStalled(s, 'crew-4')).toMatch(/until .* is beaten/);
+    s.bosses[4] = 1;
+    runWorks(s, 36000);
+    expect(s.bank.titaniumOre ?? 0).toBeGreaterThan(0);
   });
 });
 

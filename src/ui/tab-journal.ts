@@ -3,7 +3,7 @@ import { gi } from './icons';
 import { HUNT, METALS, NODES, SKILLS } from '../core/data';
 import { canAfford, nodeLock } from '../core/engine';
 import { ACHIEVEMENTS } from '../core/hirelings';
-import { DIARIES, HUNTS, huntDone, QUESTS, RESEARCH, SECRETS, researchCrowns, nextSecretLead, Step, currentQuest, diaryDone, questDone, researchLock, researched, stepDone } from '../core/journal';
+import { DIARIES, HUNTS, huntDone, QUESTS, RESEARCH, RESEARCH_BRANCHES, SECRETS, nextBook, openResearch, researchCrowns, nextSecretLead, Step, currentQuest, diaryDone, questDone, researchLock, researched } from '../core/journal';
 import { HEIRLOOMS, LEGACY_PER_ROOT, ownedHeirloomLevel, heirloomNextCost, keepBookCost, legacyBonus, legacyStorage, legacyXp, retireLock, retirePoints } from '../core/legacy';
 import { VAGUE, btn, fmt, goAct, priceHtml, section, tabGrid, teaser } from './helpers';
 import { achievementShown, isNew, nc, newKeys, nt } from './reveals';
@@ -216,16 +216,30 @@ export function renderAchievements(): string {
   return `<div class="rows">${groups}${hidden ? '<p class="hint">More appear as you make a start on them.</p>' : ''}</div>`;
 }
 
-/** Research (a Town tab since 2026-12-02; it was in the Journal): what you can study now, a hint at the next, and what you've studied. Empty until there's something. */
+/**
+ * Research (a Town tab since 2026-12-02; it was in the Journal). A tree since 2026-12-14: one branch per subject, read in
+ * order. A branch shows the book you can study now, or what the next one needs, and what you've read. A branch appears
+ * once you can study its first book. Empty until there's something.
+ */
 export function renderResearch(): string {
-  const open = RESEARCH.filter((r) => !researched(state, r.id) && stepDone(state, r.gate));
-  const locked = RESEARCH.filter((r) => !researched(state, r.id) && !stepDone(state, r.gate));
+  const can = new Set(openResearch(state).map((r) => r.id));
+  const started = RESEARCH_BRANCHES.filter((b) => b.books.some((id) => can.has(id) || researched(state, id)));
+  if (!started.length) return '';
+  const branches = started.map((b) => ({ b, next: nextBook(state, b), read: b.books.filter((id) => researched(state, id)) }));
+  // Branches with a book to study come first, then those waiting, then the finished ones.
+  const rank = (x: (typeof branches)[number]): number => (!x.next ? 2 : can.has(x.next.id) ? 0 : 1);
+  const html = branches.sort((x, y) => rank(x) - rank(y)).map(({ b, next, read }) => {
+    const dots = b.books.map((id) => `<i class="${researched(state, id) ? 'read' : id === next?.id && can.has(id) ? 'now' : ''}"></i>`).join('');
+    const head = `<div class="branch-head"><h3>${b.name}</h3><span class="dots" role="img" aria-label="${read.length} of ${b.books.length} studied">${dots}</span></div>`;
+    let body = '';
+    if (next && can.has(next.id)) {
+      const ok = !researchLock(state, next) && state.crowns >= researchCrowns(state, next) && canAfford(state, next.items);
+      body = `<div class="row${nc(`study:${next.id}`)}"><div><div class="name">${gi('book')} ${next.name}${nt(`study:${next.id}`)}</div><div class="meta">${next.desc}</div>
+      <div class="cost">${priceHtml(researchCrowns(state, next), next.items)}</div></div>${btn(`study:${next.id}`, 'Study', { disabled: !ok, primary: ok })}</div>`;
+    } else body = `<p class="hint">${next ? `Next: ${next.gate.label}` : 'All studied'}</p>`;
+    return `<div class="branch">${head}${body}</div>`;
+  }).join('');
   const studied = RESEARCH.filter((r) => researched(state, r.id));
-  const research = open.map((r) => {
-    const ok = !researchLock(state, r) && state.crowns >= researchCrowns(state, r) && canAfford(state, r.items);
-    return `<div class="row${nc(`study:${r.id}`)}"><div><div class="name">${gi('book')} ${r.name}${nt(`study:${r.id}`)}</div><div class="meta">${r.desc}</div>
-      <div class="cost">${priceHtml(researchCrowns(state, r), r.items)}</div></div>${btn(`study:${r.id}`, 'Study', { disabled: !ok, primary: ok })}</div>`;
-  }).join('') + (locked.length ? teaser(VAGUE) : '')
+  return html + (RESEARCH_BRANCHES.length > started.length ? teaser(VAGUE) : '')
     + (studied.length ? section('studied', `Studied (${studied.length})`, studied.map((r) => `<div class="row done"><div><div class="name">${gi('book')} ${r.name}</div><div class="meta">${r.desc}</div></div></div>`).join(''), false) : '');
-  return open.length || studied.length ? research : '';
 }

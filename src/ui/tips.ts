@@ -10,10 +10,14 @@ import { viewOf } from './reveals';
 import { notifyOn, pushSupported } from './push';
 import { state } from './store';
 
-interface Tip { id: string; text: string; /** The screen it shows on (a view, or a view prefix ending in ':'). */ view: string; when?: (s: GameState) => boolean }
+interface Tip { id: string; text: string; /** The screen it shows on (a view, or a view prefix ending in ':'). */ view: string; when?: (s: GameState) => boolean;
+  /** A button that takes you there: its label and the action it runs. */ go?: (s: GameState) => [string, string] }
 
 /** Raw items whose Storehouse is full. */
 const fullStores = (s: GameState): ItemId[] => (Object.keys(ITEMS) as ItemId[]).filter((k) => ITEMS[k].pool && (itemCap(s, k) ?? Infinity) > 0 && have(s, k) >= (itemCap(s, k) ?? Infinity) - 1e-9);
+
+const TRADE_IDS = ['metal', 'wood', 'food', 'craft', 'herb', 'gather'];
+const trader = (s: GameState, id?: string) => s.hirelings.find((h) => h.job?.kind === 'chain' && (id ? h.job.chain === id : TRADE_IDS.includes(h.job.chain)));
 
 /** In order: where several could show, the first unseen one wins. */
 export const TIPS: Tip[] = [
@@ -27,14 +31,20 @@ export const TIPS: Tip[] = [
   { id: 'fight', view: 'work:attack', text: 'Take food with you. You eat when you\'re hurt, and walk home when it runs out or your pack fills with spoils.' },
   { id: 'board', view: 'town:board', text: 'The board is where crowns come from. Make what an order asks for and deliver it before it comes down. New orders go up each morning and evening.' },
   { id: 'research', view: 'town:research', text: 'Research costs crowns and materials, and gives a small bonus for the rest of the run.' },
-  { id: 'crew', view: 'crew', text: 'Hirelings each do one job of their own, a bit slower than you, using your tools. They\'re paid each morning, and stop if you can\'t pay.' },
+  // Hireling trades and Works (2026-12-14): pointers, one step at a time. New ids, so long-running saves see them too.
+  { id: 'tradesNew', view: 'work:', when: (s) => s.hirelings.length > 0 && !trader(s), text: 'A hireling can take a whole trade and keep everything in it stocked.', go: () => ['Show me', 'go:crew|'] },
+  { id: 'trades', view: 'crew', when: (s) => s.hirelings.length > 0 && !trader(s), text: 'Pick a trade for a hireling and they keep everything in it stocked. They\'re paid each morning, and stop if you can\'t pay.', go: (s) => ['Pick one', `pick:${s.hirelings[0].id}:Trades`] },
+  { id: 'stock', view: 'crew', when: (s) => !!trader(s), text: 'Choose how many of each thing your crew keeps, and what they do first.', go: (s) => ['Show me', `stocklist:${(trader(s)!.job as { chain: string }).chain}`] },
+  { id: 'plots', view: 'crew', when: (s) => (!!trader(s, 'food') || !!trader(s, 'craft') || !!trader(s, 'herb')) && s.beds.length > 0, text: 'Cooks, crafters and herbalists can be given plots on their card. A cook grows for the whole crew, the others for their own goods.' },
+  { id: 'works', view: 'crew:works', when: (s) => Object.keys(s.works ?? {}).length > 0, text: 'Works make a little of everything from older ages. Switch one off to save its materials.' },
+  { id: 'storage', view: 'storage', when: (s) => !!trader(s), text: 'Tap an item to choose how many your crew keeps.' },
   // Away alerts (2026-12-03): after your first time away, if the phone can do it and it's off.
   { id: 'alerts', view: 'work:', when: (s) => (s.stats.offlineS ?? 0) > 600 && pushSupported() && !notifyOn(), text: "Your phone can tell you when a store fills, someone stops working, or time away stops counting. Turn on Away alerts on the Journal's Settings tab." },
   { id: 'journal', view: 'journal', text: 'Your quest is the main path: each one ends with a big build in Town that opens the next age. The Guide tab explains how everything works.' },
 ];
 
 /** The tip to show on this screen now, or null. */
-export function currentTip(): Tip | null {
+export function currentTip(view?: string): Tip | null {
   if (state.tipsOff) return null;
   // A save from before tips that's already well under way: count them all as seen, so they don't pile up. Only past the
   // blast furnace (2026-12-03): before it, the tips still help.
@@ -47,18 +57,20 @@ export function currentTip(): Tip | null {
     if (!state.projects.includes('blastFurnace') && TIPS.every((x) => seen.includes(x.id))) state.tipsSeen = ['start', 'trip'];
     state.tipsRestored = true;
   }
-  const v = viewOf();
+  const v = view ?? viewOf();
   const seen = state.tipsSeen ?? [];
   return TIPS.find((t) => !seen.includes(t.id) && (t.view.endsWith(':') ? v.startsWith(t.view) : v === t.view) && (!t.when || t.when(state))) ?? null;
 }
 
 /** The tip card, at the top of the screen it belongs to. */
-export function renderTip(): string {
-  const t = currentTip();
+export function renderTip(view?: string): string {
+  const t = currentTip(view);
   if (!t) return '';
-  return `<div class="tip" role="note">${gi('book')}<p>${t.text}</p><button data-act="tipseen:${t.id}">Got it</button></div>`;
+  return `<div class="tip" role="note">${gi('book')}<p>${t.text}</p><span class="tip-btns">${t.go ? `<button class="primary" data-act="tipgo:${t.id}">${t.go(state)[0]}</button>` : ''}<button data-act="tipseen:${t.id}">Got it</button></span></div>`;
 }
 
+/** A tip's way there: it counts as seen. Returns the action to run. */
+export function tipGo(id: string): string | null { const t = TIPS.find((x) => x.id === id); const go = t?.go?.(state)[1] ?? null; tipSeen(id); return go; }
 export function tipSeen(id: string): void { (state.tipsSeen ??= []).includes(id) || state.tipsSeen!.push(id); }
 export function toggleTips(): void { state.tipsOff = !state.tipsOff; }
 export function resetTips(): void { state.tipsSeen = []; state.tipsOff = false; }

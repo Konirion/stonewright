@@ -39,7 +39,7 @@ export function renderSettings(): string {
     row('Share progress', 'Sends milestones, like reaching an age, with hours played and the game version, to help balance the game. A random id from this device, no account, nothing personal.', `<button data-act="stats">${statsOn() ? 'On' : 'Off'}</button>`),
     `<div class="section-label">Start over</div>`,
     row('Reset game', 'Deletes your save in this browser. This can\'t be undone.', '<button data-act="reset" class="danger">Reset…</button>'),
-    `<p class="credits">${gi('book')} Stonewright v${__APP_VERSION__}</p>`,
+    `<p class="credits">${gi('book')} Stonewright v${__APP_VERSION__} <button data-act="notes">What's new</button></p>`,
     `<p class="credits">Material icons by ${ICON_CREDITS.join(', ')} from <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, recoloured.</p>`,
   ].join('');
 }

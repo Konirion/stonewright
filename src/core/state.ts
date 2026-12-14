@@ -1,3 +1,4 @@
+import type { PerkId } from './perks';
 import { refundFunding } from './funding';
 import { STARTING_DISCOVERIES, migrateDiscoveries } from './explore';
 import { TOOL_MAX_PLUS, TOOL_PER_METAL, TOOL_STEP, levelFromXp } from './formulas';
@@ -48,7 +49,7 @@ export interface Hireling {
   workHours?: number;
   /** Hours of work by kind (mining, smithing, trading...), for their title. */
   jobHours?: Record<string, number>;
-  /** The highest job tier they worked today; their wage is billed at it each morning. */
+  /** The tier an unpaid wage is owed at (until 2026-12-14, the best job tier of the day). */
   dayTier?: number;
   id: number; name: string; story: string;
   job: Job | null; pack: Partial<Record<ItemId, number>>;
@@ -64,10 +65,21 @@ export interface Hireling {
   lastMeal?: ItemId;
   /** On a chain: the stock target you set (bars or planks); defaults per chain. */
   chainTarget?: number;
+  /** In a trade (trades.ts): the item they're stocking now. */
+  aim?: ItemId;
+  /** In a trade: when this turn on `aim` began (game seconds), and the short items that have had a turn this round. */
+  turn?: { from: number; had: ItemId[] };
+  /** The trade whose perk they've built up, and the hours of work in it (perks.ts). */
+  perk?: { t: PerkId; h: number };
+  /** Seconds worked today, and those seconds weighted by each job's tier: wages are billed at the day's average (2026-12-14). */
+  dayS?: number; dayPay?: number;
   /** On a chain: the step they're doing now, and the stock it stops at. */
   step?: Job | null;
   stepGoal?: { item: ItemId; qty: number } | null;
 }
+
+/** What the crew keeps of an item: an amount (or a full store) and a priority (1 high, 0 medium, -1 low). Unset: the default. */
+export interface StockPick { keep?: number | 'full'; pri?: 1 | 0 | -1 }
 
 export interface Applicant { name: string; story: string; slot: number; /** You've been told you can afford to hire them. */ told?: boolean }
 
@@ -139,7 +151,10 @@ export interface GameState {
   /** Storage buildings (2026-12-06): Ore yard, Log shed, Smokehouse, Granary, Warehouse (levels) and the Cart shed (1 when built). */
   stores?: Partial<Record<string, number>>;
   /** Works (2026-12-06): automation for resources two ages behind. Built ones only: level (0 to 10), on/off, what it makes, progress. */
-  works?: Partial<Record<string, { level: number; on: boolean; pick: string; t: number }>>;
+  /** `ts` is each product's progress: since 2026-12-14 a Works shares its time between everything it can make (`pick` and `t` are from before). */
+  works?: Partial<Record<string, { level: number; on: boolean; ts?: Record<string, number>; pick?: string; t?: number }>>;
+  /** What the crew's trades keep stocked, where you've changed it (trades.ts). */
+  stock?: Partial<Record<ItemId, StockPick>>;
   /** Herblore buffs switched on, by tier index (0 = tier I). */
   buffs: Partial<Record<BuffId, number>>;
   /** Agility XP (the attribute, from trips you walk). */
@@ -272,6 +287,8 @@ export interface GameState {
   secrets: string[];
   /** First-run tips (ui/tips.ts): the ones you've dismissed, and whether tips are off. Kept through retirement. */
   tipsSeen?: string[]; tipsOff?: boolean;
+  /** The newest patch notes you've been shown (notes.ts). */
+  notesSeen?: string;
   /** Set once an old save's skipped tips were given back (tips.ts; 2026-12-03). */
   tipsRestored?: boolean;
   /** Anonymous stats (core/runlog.ts, ui/stats.ts): a random id made on this device, whether sharing is off, and
@@ -474,7 +491,7 @@ export function deserialize(raw: string): GameState | null {
       tally: data.tally ?? Object.fromEntries(Object.entries(migrateBank(data.bank ?? {})).map(([k, v]) => [k, Math.floor(v as number)])),
     };
     // Saves with a chain running from before the foreman's office: they keep it, so the office counts as built.
-    if ((data.hirelings ?? []).some((h: any) => h.job?.kind === 'chain') && !out.projects.includes('foreman')) out.projects = [...out.projects, 'foreman'];
+    if ((data.hirelings ?? []).some((h: any) => h.job?.kind === 'chain' && !['metal', 'wood', 'food', 'craft', 'herb', 'gather'].includes(h.job.chain)) && !out.projects.includes('foreman')) out.projects = [...out.projects, 'foreman'];
     // Saves from before exploration: count everything already reached as found.
     if (!data.discovered) out.discovered = migrateDiscoveries(out, (k) => levelFromXp(out.xp[k as SkillId] ?? 0), NODES);
     // Saves from before the Training Yard and the Workshop were town projects (2026-12-02): built ones count as built.

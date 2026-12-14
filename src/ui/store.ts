@@ -1,4 +1,6 @@
 // Shared UI state: the game, the UI settings, and the banner. Set the game or the banner through setState and setBanner.
+import type { ItemId } from '../core/data';
+import type { TradeId } from '../core/trades';
 import { type AttrId, type PlayerJob } from '../core/skillinfo';
 import { EnchantTarget, PoolId, SkillId } from '../core/data';
 import { GameState } from '../core/state';
@@ -31,6 +33,10 @@ export const ui = {
   journalTab: 'quest',
   /** Camp's and Town's own tabs (2026-12-02). */
   campTab: 'build', townTab: 'board',
+  /** The Crew tab's pages (2026-12-14): hirelings (with the Workshop), and Works once they open. */
+  crewTab: 'hirelings',
+  /** What the crew keeps stocked (stock-sheet.ts): a trade's list, or one item's sheet (opened from that list or Storage). */
+  stock: null as { item: ItemId | null; trade: TradeId | null } | null,
   /** Phones: the Storehouse is its own section of the bottom bar. */
   mobileStore: false,
   logFilter: 'all' as 'all' | 'events' | 'hints',
@@ -44,6 +50,8 @@ export const ui = {
   choice: null as string | null,
   /** The What now? sheet is open. */
   help: false,
+  /** The patch notes are open (notes.ts). */
+  notes: false,
   /** A secret's sheet is open (secret-sheet.ts). */
   secret: null as string | null,
   /** The Active effects sheet (buffs, ring, town event) is open. */

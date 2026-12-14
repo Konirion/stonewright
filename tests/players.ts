@@ -9,8 +9,8 @@ import { BUILDINGS, BUILDING_WORK, NODES, PROJECTS, WORKSHOP_TRACKS, type Cost, 
 import { RESEARCH, currentQuest, doResearch, researchCrowns, researchLock } from '../src/core/journal';
 import { buildRoad, innCost_, innLock, itemValueSeconds, roadCost_, roadLock, treasuryCost, treasuryLock, upgradeInn, upgradeTreasury } from '../src/core/town';
 import {
-  CART_SHED, STORE_BUILDINGS, buildFitting, buildStore, buildWorks, fittingCost, nextFitting, pickWorks, storeCost, storeLock, worksCost, worksLock,
-  worksOptions, worksShown,
+  CART_SHED, STORE_BUILDINGS, buildFitting, buildStore, buildWorks, fittingCost, nextFitting, storeCost, storeLock, worksCost, worksLock,
+  worksShown,
 } from '../src/core/works';
 import type { GameState } from '../src/core/state';
 
@@ -140,13 +140,6 @@ export function shop(s: GameState, p: Persona, rnd: () => number, me: Shopper, s
     // A little time toward it each round: the raw items and goods it still needs.
     for (const [k, v] of Object.entries(g.items) as [ItemId, number][]) if (have(s, k) < v) { stockUp(k, v); break; }
     if (fits(g)) { done(g); me.goal = null; }
-  }
-  // Works: point each at whatever its area or age makes that the Storehouse is lowest on.
-  for (const w of worksShown(s)) {
-    const b = s.works?.[w.id];
-    if (!b) continue;
-    const opts = worksOptions(s, w);
-    if (opts.length && rnd() < 0.2) pickWorks(s, w.id, opts[Math.floor(rnd() * opts.length)].id);
   }
 }
 

@@ -1,4 +1,6 @@
 // The Storehouse, the log, the tab bar and the phone bottom bar.
+import { renderNotesCard } from './notes';
+import { keepText, priTag, stockable } from './stock-sheet';
 import { ic, gi } from './icons';
 import { ITEMS, ItemId } from '../core/data';
 import { have, itemCap } from '../core/engine';
@@ -10,7 +12,7 @@ import { hasNew, ndot, viewIs } from './reveals';
 import { renderSkillChips, renderSkillGrid } from './skills';
 import { state, ui } from './store';
 import { renderCampPage } from './tab-camp';
-import { renderHirelings } from './tab-crew';
+import { renderCrewPage } from './tab-crew';
 import { renderJournal } from './tab-journal';
 import { renderTownPage } from './tab-town';
 import { renderWork } from './tab-work';
@@ -48,10 +50,10 @@ export function renderActions(): string {
   if (!tabs.some(([id]) => id === ui.actionsTab) && ui.actionsTab !== 'skills') ui.actionsTab = 'work';
   const tabHtml = `<div class="tabs" role="tablist">${tabs.map(([id, l]) => `<button role="tab" aria-selected="${ui.actionsTab === id}" class="${ui.actionsTab === id ? 'on' : ''}" data-act="atab:${id}">${l}${id === 'work' ? '' : ndot(hasNew((v) => viewIs(v, id)))}</button>`).join('')}</div>`;
   const t = ui.actionsTab;
-  const body = t === 'skills' ? renderSkillGrid() : t === 'build' ? renderCampPage() : t === 'town' ? renderTownPage() : t === 'crew' ? renderHirelings() : t === 'journal' ? renderJournal() : renderWork();
+  const body = t === 'skills' ? renderSkillGrid() : t === 'build' ? renderCampPage() : t === 'town' ? renderTownPage() : t === 'crew' ? renderCrewPage() : t === 'journal' ? renderJournal() : renderWork();
   // Phones only (CSS): the nudges, since the job panel they sit in on wider screens is hidden there (2026-12-03).
   const nudges = t === 'work' ? renderNudges() : '';
-  return tabHtml + (t === 'work' ? renderSkillChips() : '') + (nudges ? `<div class="nudges-m">${nudges}</div>` : '') + renderTip() + body;
+  return tabHtml + (t === 'work' ? renderSkillChips() : '') + (nudges ? `<div class="nudges-m">${nudges}</div>` : '') + (renderNotesCard() || renderTip()) + body;
 }
 
 export function renderBank(): string {
@@ -67,7 +69,8 @@ export function renderBank(): string {
   const isFull = (k: ItemId) => { const cap = itemCap(state, k); return cap !== null && have(state, k) >= cap; };
   // Every entry is a row in the same columns: name, then the raw item, an arrow and what it becomes (bars and
   // planks line up). A chain shows both ends once you've held either; a single item fills the first column.
-  const cell = (k: ItemId) => `<span class="st-cell${isFull(k) ? ' full' : ''}" title="${ITEMS[k].name}${isFull(k) ? ' · full' : ''}">${ic(k)} ${count(k)}</span>`;
+  // With a crew, a tap on an item they can stock opens its amount and priority (trades, 2026-12-14).
+  const cell = (k: ItemId) => stockable(k) ? `<button class="st-cell st-tap${isFull(k) ? ' full' : ''}" data-act="stock:${k}" aria-label="${ITEMS[k].name}: ${fmtItem(k, have(state, k))}. ${keepText(k)}"><span>${ic(k)} ${count(k)}</span><small class="st-keep">${keepText(k)}${priTag(k)}</small></button>` : `<span class="st-cell${isFull(k) ? ' full' : ''}" title="${ITEMS[k].name}${isFull(k) ? ' · full' : ''}">${ic(k)} ${count(k)}</span>`;
   const known = (k: ItemId) => state.bank[k] !== undefined;
   const line = (label: string, a: string, b?: string) =>
     `<div class="st-row"><span class="st-lbl">${label}</span>${a}${b !== undefined ? `<span class="st-arrow" aria-hidden="true">→</span>${b}` : ''}</div>`;

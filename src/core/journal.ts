@@ -275,6 +275,27 @@ export const RESEARCH: ResearchDef[] = [
 ];
 
 export const researched = (s: GameState, id: string): boolean => s.research.includes(id);
+
+/**
+ * The research tree (2026-12-14): six branches, each read in order, so at most six books are open at once (it was every
+ * book whose level you had, about 20 around level 30). Ordered by level, except that the books that save raw
+ * materials come before the optional ones near them, so the ages don't wait on those. Hunting follows the areas, with Weapon Drills where its price falls.
+ */
+export const RESEARCH_BRANCHES: { id: string; name: string; books: string[] }[] = [
+  { id: 'metal', name: 'Mining and smelting', books: ['whetstones', 'smelt1', 'bellows', 'smelt2', 'smelt3', 'deepCharts'] },
+  { id: 'building', name: 'Building', books: ['saw1', 'saw2', 'surveying', 'saw3', 'shelving'] },
+  { id: 'crafting', name: 'Cord and rope', books: ['spin1', 'spin2', 'spin3'] },
+  { id: 'food', name: 'Food and herbs', books: ['almanac', 'tideTables', 'kitchenNotes', 'herbal'] },
+  { id: 'town', name: 'Trade and crew', books: ['ledgers', 'foreman'] },
+  { id: 'hunting', name: 'Hunting', books: ['boneBeds', 'aprons', 'drills', 'fangTinctures', 'warPaint', 'scaleNets', 'peltPacks', 'crystalFurnace', 'seasonedRange', 'guardianCogs'] },
+];
+/** The next book in a branch: the first you haven't read (older saves may have read past it). Undefined: all read. */
+export const nextBook = (s: GameState, branch: (typeof RESEARCH_BRANCHES)[number]): ResearchDef | undefined => {
+  const id = branch.books.find((b) => !researched(s, b));
+  return id ? RESEARCH_BY_ID.get(id) : undefined;
+};
+/** Books you can study now: next in their branch, with the level or find they ask for. */
+export const openResearch = (s: GameState): ResearchDef[] => RESEARCH_BRANCHES.map((b) => nextBook(s, b)).filter((r): r is ResearchDef => !!r && stepDone(s, r.gate));
 const RESEARCH_BY_ID = new Map(RESEARCH.map((r) => [r.id, r]));
 
 /**
@@ -299,6 +320,8 @@ export function researchLock(s: GameState, r: ResearchDef): string | null {
   if (researched(s, r.id)) return 'Done';
   if (challengeOn(s, 'oldWays')) return 'No research on a By Hand and Habit run';
   if (!stepDone(s, r.gate)) return `Needs ${r.gate.label}`;
+  const first = nextBook(s, RESEARCH_BRANCHES.find((b) => b.books.includes(r.id))!)!;
+  if (first.id !== r.id) return `Study ${first.name} first`;
   return null;
 }
 export function doResearch(s: GameState, id: string): string | null {

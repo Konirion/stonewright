@@ -1,13 +1,18 @@
 // The Crew tab: hireling cards and the job picker.
+import { PERK_HOURS, PERK_MAX, perkBuilt, perkJob, type PerkId } from '../core/perks';
 import { renderWorkshop } from './tab-camp';
+import { renderWorks } from './tab-works';
+import { tradeLines } from './stock-sheet';
+import { goalOf, isTrade, tradeDef } from '../core/trades';
+import { hasNew } from './reveals';
 import { choice } from './choice';
 import { ic, gi } from './icons';
 import { hirelingOutput } from '../core/skillinfo';
 import { GEAR_TARGET, HANDCART, CHAINS, DISHES, ITEMS, itemName, ItemId, NODES, RECIPES, SKILLS, OXCART } from '../core/data';
-import { crewLock, nodeLock, freeCarts, hirelingGrowth, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, HIRELING_CARRY, nodeById, recipeById } from '../core/engine';
+import { TRADE_SPEED, WORKSHOP_STEP, have, crewLock, nodeLock, freeCarts, hirelingGrowth, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, HIRELING_CARRY, nodeById, recipeById } from '../core/engine';
 import { SLOTS, dailyWage, wageTier, mealFor, hireLock, applicantShown, hirelingJobs, jobId, queuedJob, slotGates, type Gate } from '../core/hirelings';
 import { GameState } from '../core/state';
-import { btn, fmt, hrs } from './helpers';
+import { btn, fmt, hrs, tabGrid } from './helpers';
 import { CREW_REST_NUDGE_S, nudgesOn } from '../core/nudges';
 import { rareGems } from '../core/skillinfo';
 import { state, ui } from './store';
@@ -31,6 +36,15 @@ export function crewStatus(h: GameState['hirelings'][number]): { text: string; t
   }
   if (h.job.kind === 'chain') {
     const cj = h.job;
+    if (isTrade(cj.chain)) {
+      if (!h.step) return { text: cj.chain === 'food' && state.beds.some((b) => b.plantedAt !== null) ? 'Resting until the next crop is ready' : 'Resting: stocked, or waiting for materials', tone: 'meta' };
+      if (h.step.kind === 'farm') return { text: 'Tending the farm', tone: 'good' };
+      const of = h.aim ? ` (${fmt(have(state, h.aim))} of ${fmt(goalOf(state, h.aim))})` : '';
+      const what = h.aim ? ITEMS[h.aim].name : 'Working';
+      // On the way to it: name the step too ("Bronze rivets: smelt bronze bar").
+      const made = h.step.kind === 'craft' ? Object.keys(recipeById(h.step.recipe).outputs)[0] : h.step.kind === 'cook' ? h.step.dish : h.step.kind === 'gather' ? nodeById(h.step.node).item : '';
+      return { text: `${what}${of}${made && made !== h.aim ? `: ${stepLabel(h.step)}` : ''}`, tone: 'good' };
+    }
     const name = cj.chain === 'make' && cj.item ? `Making ${ITEMS[cj.item].name.toLowerCase()}` : CHAINS.find((c) => c.id === cj.chain)!.name;
     // The last step makes the item itself: just "Making steel bar", not "Making steel bar: smelt steel bar" (2026-12-06).
     const last = h.step?.kind === 'craft' && cj.item && (recipeById(h.step.recipe).outputs as Record<string, number>)[cj.item];
@@ -101,6 +115,15 @@ function tradeCats(): string {
   return `<div class="meta">Fills orders for:</div><div class="sell-list">${chips}</div>`;
 }
 
+/** The Crew tab: Hirelings and Works as two pages (2026-12-14), or just the hirelings until the first Works opens. */
+export function renderCrewPage(): string {
+  const works = renderWorks();
+  if (!works) { ui.crewTab = 'hirelings'; return renderHirelings(); }
+  const tabs = tabGrid([['hirelings', 'Hirelings', 'crew'], ['works', 'Works', 'crew:works']].map(([id, label, view]) =>
+    ({ id, label, act: `wtab:${id}`, on: id === ui.crewTab, dot: id !== ui.crewTab && hasNew((v) => v === view) })));
+  return `${tabs}${ui.crewTab === 'works' ? `<div class="rows">${works}</div>` : renderHirelings()}`;
+}
+
 export function renderHirelings(): string {
   const wage = dailyWage(state);
   const jobs = hirelingJobs(state);
@@ -119,19 +142,20 @@ export function renderHirelings(): string {
     // Cards like the Legacy page (2026-12-05): name and level, status, what they bring in, three stat tiles, then the
     // job and its settings. Their story is in the name's tooltip.
     const tiles = `<div class="cr-stats">
-        <div class="cr-stat"><span class="lg-label">Speed</span><b>${Math.round(hirelingRateFor(state, h) * 100)}%</b><span class="meta">of yours</span></div>
+        <div class="cr-stat"><span class="lg-label">Speed</span><b>${Math.round(hirelingRateFor(state, h) * (1 + WORKSHOP_STEP * state.workshop.racks) * (h.job?.kind === 'chain' && isTrade(h.job.chain) ? TRADE_SPEED : 1) * 100)}%</b><span class="meta">of yours</span></div>
         <div class="cr-stat"><span class="lg-label">Carries</span><b>${carry[1]}</b><span class="meta">${carry[0]}</span></div>
-        <div class="cr-stat"><span class="lg-label">Wage</span><b>${gi('crown')} ${wageNow}</b><span class="meta">a day</span></div></div>`;
+        <div class="cr-stat"><span class="lg-label">Wage</span><b>${gi('crown')} ${wageNow}</b><span class="meta" title="The average of the work they've done today">today</span></div></div>`;
     const cartBtn = state.carts > 0 ? cart ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : '';
-    const out = crewOutput(h);
+    const trade = h.job?.kind === 'chain' && isTrade(h.job.chain) ? h.job.chain : null;
+    const out = trade ? '' : crewOutput(h); // a trade moves between things: its list says how it stands
     const pay = h.unpaid ? btn(`paynow:${h.id}`, `Pay ${dailyWage(state, !!mealFor(state), wageTier(h))}`, { disabled: state.crowns < dailyWage(state, !!mealFor(state), wageTier(h)), primary: state.crowns >= dailyWage(state, !!mealFor(state), wageTier(h)) }) : '';
     return `<div class="cr-card">
       <div class="cr-head"><span class="cr-ic">${gi('hireling')}</span><div class="cr-who"><div class="name" title="${h.name.split(' ')[0]} ${h.story}.">${h.name}</div>
         <div class="meta">${hirelingTitle(h, g)}</div></div><span class="cr-lv">Level ${lv}</span></div>
       <div class="bar cr-bar" title="Progress to level ${lv + 1}"><i style="width:${Math.round(hirelingLevelProgress(h, g) * 100)}%"></i></div>
-      <div class="crew-status">${status}${pay}</div>${out ? `<div class="cr-out">${out}</div>` : ''}
+      <div class="crew-status">${status}${pay}</div>${out ? `<div class="cr-out">${out}</div>` : ''}${trade ? tradeLines(h, trade) : ''}${perkLine(h)}
       ${tiles}${fed ? `<div class="meta">Fed: ${fed}.</div>` : ''}
-      <div class="crew-assign"><div class="assign">Job ${pick}</div>${plotsPicker(h)}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}${cartBtn ? `<div class="cr-cart">${cartBtn}</div>` : ''}</div>${h.job?.kind === 'trade' ? tradeCats() : ''}</div>`;
+      <div class="crew-assign"><div class="assign">${trade ? 'Trade' : 'Job'} ${pick}</div>${plotsPicker(h)}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}${cartBtn ? `<div class="cr-cart">${cartBtn}</div>` : ''}</div>${h.job?.kind === 'trade' ? tradeCats() : ''}</div>`;
   }).join('');
   // Pay all (2026-12-01): with two or more waiting on their wage, one button pays everyone you can afford.
   const unpaid = state.hirelings.filter((h) => h.unpaid);
@@ -168,7 +192,7 @@ export function jobGroup(j: NonNullable<GameState['job']>): string {
     const r = RECIPES.find((x) => (x.outputs[item] ?? 0) > 0);
     if (r) return SKILLS.find((x) => x.id === r.skill)!.name;
   }
-  if (j.kind === 'chain' || j.kind === 'trade') return 'Duties';
+  if (j.kind === 'chain' || j.kind === 'trade') return 'Trades';
   if (j.kind === 'gather') return SKILLS.find((x) => x.id === nodeById(j.node).skill)!.name;
   if (j.kind === 'farm') return 'Farming';
   if (j.kind === 'cook') return 'Cooking';
@@ -183,11 +207,40 @@ export function jobIcon(j: NonNullable<GameState['job']>): string {
   if (j.kind === 'cook') return ic(j.dish);
   if (j.kind === 'farm') return ic('potato');
   if (j.kind === 'chain') {
-    if (j.chain === 'kitchen') return ic('shrimpHash');
+    if (j.chain === 'kitchen' || j.chain === 'food') return ic('shrimpHash');
+    if (isTrade(j.chain)) return ic(({ metal: 'ironBar', wood: 'planks', craft: 'rope', herb: 'glimmerleaf', gather: 'softwood' } as const)[j.chain]);
     return ic(j.item ?? 'bronzeBar');
   }
   if (j.kind === 'trade') return gi('crown');
   return gi('hireling');
+}
+
+/** What each trade's perk does, for the picker. */
+const upTo = (t: PerkId): string => `up to ${Math.round(PERK_MAX[t] * 100)}%`;
+/** What a trade's passive bonus grows to, for the picker and a card with none yet. */
+const PERK_TEXT: Record<PerkId, string> = {
+  metal: `your smithing is ${upTo('metal')} faster`, wood: `your sawing and stone cutting are ${upTo('wood')} faster`, food: `your crew's meals last ${upTo('food')} longer`,
+  craft: `your pack holds ${upTo('craft')} more`, herb: `your crew gets ${upTo('herb')} of your Haste and Harvest potions`, gather: `your gathering trips are ${upTo('gather')} shorter`, trade: `they sell for ${upTo('trade')} more`,
+};
+/** A card's perk: what it gives now, and how long until it's all there. */
+function perkLine(h: GameState['hirelings'][number]): string {
+  const t = perkJob(h);
+  if (!t) return '';
+  const n = perkBuilt(h) * PERK_MAX[t];
+  const p = `${(n * 100).toFixed(1).replace(/\.0$/, '')}%`;
+  const now: Record<PerkId, string> = {
+    metal: `your smithing is ${p} faster`, wood: `your sawing and stone cutting are ${p} faster`, food: `your crew's meals last ${p} longer`,
+    craft: `your pack holds ${p} more`, herb: `your crew gets ${p} of your Haste and Harvest potions`, gather: `your gathering trips are ${p} shorter`, trade: `they sell for ${p} more`,
+  };
+  const built = h.perk?.t === t ? h.perk.h : 0;
+  const left = Math.ceil(PERK_HOURS - built);
+  return `<div class="meta">Passive: ${n >= 0.001 ? now[t] : PERK_TEXT[t]}${built >= PERK_HOURS ? '' : h.perk && h.perk.t !== t ? '. Starts once they settle in' : `. Full after ${left} more hour${left === 1 ? '' : 's'} of work`}</div>`;
+}
+
+/** A trade's passive bonus, on its own line under the description. */
+function passive(j: NonNullable<GameState['job']>): string {
+  const t = perkJob({ job: j } as GameState['hirelings'][number]);
+  return t ? `<small class="wrap passive">Passive: ${PERK_TEXT[t]}</small>` : '';
 }
 
 /** A short second line for a job in the picker. */
@@ -196,8 +249,9 @@ export function jobNote(j: NonNullable<GameState['job']>): string {
   if (j.kind === 'craft') { const r = recipeById(j.recipe); return `${SKILLS.find((x) => x.id === r.skill)!.name} ${r.level} · tier ${r.rung}`; }
   if (j.kind === 'cook') return 'Feeds the crew';
   if (j.kind === 'farm') return 'Plants and harvests your plots';
+  if (j.kind === 'chain' && isTrade(j.chain)) return tradeDef(j.chain).desc;
   if (j.kind === 'chain') return j.chain === 'make' ? 'Gathers and makes everything it needs' : CHAINS.find((c) => c.id === j.chain)!.desc;
-  if (j.kind === 'trade') return "Fills orders while you're away, sells from full stores";
+  if (j.kind === 'trade') return 'Delivers orders while you\'re away, and sells from stores that are full.';
   return '';
 }
 
@@ -206,9 +260,10 @@ export function renderPicker(): string {
   const p = ui.picker;
   const h = p && state.hirelings.find((x) => x.id === p.hireling);
   if (!p || !h) return '';
-  const jobs = hirelingJobs(state);
   const current = jobId(queuedJob(h.job));
-  const groups = new Map<string, typeof jobs>();
+  // The Cook does what the Kitchen hand did: the old one shows only for someone still on it.
+  const jobs = hirelingJobs(state).filter((o) => o.id !== 'chain:kitchen' || current === o.id);
+  const groups = new Map<string, typeof jobs>([['Trades', []]]); // trades first: they suit most hirelings
   for (const o of jobs) {
     const g = jobGroup(o.job);
     if (!groups.has(g)) groups.set(g, []);
@@ -218,7 +273,7 @@ export function renderPicker(): string {
   const tabs = [...groups.keys()].map((g) =>
     `<button class="${g === group ? 'on' : ''}" data-act="pickgroup:${g}" aria-pressed="${g === group}">${g}${groups.get(g)!.some((o) => o.id === current) ? '<i class="dot" title="Current job"></i>' : ''}</button>`).join('');
   const rows = (groups.get(group) ?? []).map((o) =>
-    `<button class="pick-row${o.id === current ? ' on' : ''}" data-act="pickjob:${h.id}:${o.id}"><span class="pic">${jobIcon(o.job)}</span><span class="txt"><b>${o.label.replace(/^Chain: /, '')}</b><small>${jobNote(o.job)}</small></span>${o.id === current ? '<span class="now">Current</span>' : ''}</button>`).join('');
+    `<button class="pick-row${o.id === current ? ' on' : ''}" data-act="pickjob:${h.id}:${o.id}"><span class="pic">${jobIcon(o.job)}</span><span class="txt"><b>${o.label.replace(/^Chain: /, '')}</b><small${perkJob({ job: o.job } as typeof h) ? ' class="wrap"' : ''}>${jobNote(o.job)}</small>${passive(o.job)}</span>${o.id === current ? '<span class="now">Current</span>' : ''}</button>`).join('');
   return `<button class="sheet-back" data-act="pickclose" aria-label="Close" tabindex="-1"></button>
     <div class="sheet" role="dialog" aria-modal="true" aria-label="Job for ${h.name}">
       <div class="sheet-head"><span class="grip" aria-hidden="true"></span><h3>Job for ${h.name}</h3><button class="x" data-act="pickclose" aria-label="Close">✕</button></div>
@@ -234,19 +289,21 @@ function bossNote(group: string): string {
   return why.map((w) => `<p class="hint">${w}.</p>`).join('');
 }
 
-export function openPicker(id: number): void {
+export function openPicker(id: number, group?: string): void {
   const h = state.hirelings.find((x) => x.id === id);
   if (!h) return;
   const cur = hirelingJobs(state).find((o) => o.id === jobId(queuedJob(h.job)));
   ui.skillSheet = null;
-  ui.picker = { hireling: id, group: cur ? jobGroup(cur.job) : '' };
+  ui.picker = { hireling: id, group: group || (cur ? jobGroup(cur.job) : '') };
   history.pushState({ picker: true }, ''); // so Android's Back closes the sheet, not the game
   document.body.classList.add('sheet-open');
 }
 
 export function closePicker(fromBack = false): void {
-  if (!ui.picker && !ui.skillSheet && !ui.myPicker && !ui.choice && !ui.help && !ui.effects && !ui.secret) return;
+  if (!ui.picker && !ui.skillSheet && !ui.myPicker && !ui.choice && !ui.help && !ui.effects && !ui.secret && !ui.stock && !ui.notes) return;
   ui.picker = null;
+  ui.stock = null;
+  ui.notes = false;
   ui.help = false;
   ui.effects = false;
   ui.secret = null;

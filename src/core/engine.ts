@@ -1,4 +1,6 @@
 // Game rules that change state. No DOM.
+import { fadePerk, growPerk, perk } from './perks';
+import { isTrade, tradeCrop, tradeItems, tradeStep } from './trades';
 import { AREA_BUILD_SPEED, BUFFS, projectRef, PROJECTS, DIAMOND, MAGMA, OXCART, TROLL_FAT, CREW_BOSS_FROM, ENEMIES } from './data';
 import { STAT_LEVELS, queueStat } from './runlog';
 import {
@@ -73,7 +75,7 @@ export const itemCap = (s: GameState, item: ItemId): number | null => {
 };
 
 export const packCapacity = (s: GameState): number => Math.min(challengeOn(s, 'light') ? LIGHT_PACK_CARRY : Infinity, // On Foot (a challenge run)
-  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0, hasOxcart(s, 'you') ? OXCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (Math.min(99, strengthLevel(s)) - 1) + STRAP_CARRY * s.straps + researchAmount(s, 'carry'))));
+  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0, hasOxcart(s, 'you') ? OXCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (Math.min(99, strengthLevel(s)) - 1) + STRAP_CARRY * s.straps + researchAmount(s, 'carry') + perk(s, 'craft'))));
 
 /** Strength: +0.5% pack capacity per level (Attributes). */
 /** Roads (2026-12-06): each level cuts every trip leg by 1% of what's left, so 25 levels is −22%, 50 is −39%, 100 is −63%. */
@@ -183,9 +185,13 @@ export function nodeLock(s: GameState, n: NodeDef): string | null {
  * you've beaten the area's boss. You can still go yourself. A node's rung is its area.
  */
 export function crewLock(s: GameState, n: NodeDef): string | null {
-  if (n.rung < CREW_BOSS_FROM || (s.bosses[n.rung] ?? 0) > 0) return null;
-  const e = ENEMIES.find((x) => x.area === n.rung);
-  return e ? `Hirelings won't work ${areaPlace(n.rung)} until ${e.boss.replace(/^The /, 'the ')} is beaten` : null;
+  const boss = crewBoss(s, n.rung);
+  return boss ? `Hirelings won't work ${areaPlace(n.rung)} until ${boss} is beaten` : null;
+}
+/** The boss that keeps your crew and Works out of an area, or null. */
+export function crewBoss(s: GameState, area: number): string | null {
+  if (area < CREW_BOSS_FROM || (s.bosses[area] ?? 0) > 0) return null;
+  return ENEMIES.find((x) => x.area === area)?.boss.replace(/^The /, 'the ') ?? null;
 }
 
 /** The time of day (the town clock: 20-minute days, four phases). */
@@ -575,9 +581,14 @@ function stepDurationFor(s: GameState, job: Job, player: boolean, tripMult = 1):
   if (job.kind === 'fight') return fightStep(s, job);
   if (job.kind === 'explore' && (job.phase === 'out' || job.phase === 'back')) return walkLeg(s, job.area);
   if (job.kind === 'gather' && job.phase !== 'gather') d *= tripMult * (job.short ? 0.5 : 1) * roadMult(s) * areaTripMult(s, nodeById(job.node).rung);
-  if (!player) return d;
-  const trip = job.kind === 'gather' && job.phase !== 'gather' ? 1 - ringEffect(s, 'trip time') : 1;
-  return (d * trip) / (1 + buffEffect(s, 'haste'));
+  if (!player) return d / (1 + buffEffect(s, 'haste') * perk(s, 'herb')); // a herbalist shares your potions with the crew
+  const trip = job.kind === 'gather' && job.phase !== 'gather' ? 1 - ringEffect(s, 'trip time') - perk(s, 'gather') : 1;
+  return (d * trip) / (1 + buffEffect(s, 'haste') + perkSpeed(s, job));
+}
+/** A smith makes your smithing faster, a builder your sawing and stonework (perks.ts). */
+function perkSpeed(s: GameState, job: Job): number {
+  const skill = job.kind === 'craft' ? recipeById(job.recipe).skill : null;
+  return skill === 'smithing' ? perk(s, 'metal') : skill === 'construction' ? perk(s, 'wood') : 0;
 }
 
 function baseStepDuration(s: GameState, job: Job): number {
@@ -683,7 +694,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
     if (j.kind === 'farm') {
       if (!s.buildings.plot) { stop(s, w, rules, 'Stopped: needs the Farm.'); break; }
       if (j.task === undefined || j.bed === undefined || !farmTaskValid(s, j.bed, j.task)) {
-        const pick = pickFarmTask(s, rules.id);
+        const pick = pickFarmTask(s, rules.id, !!rules.quiet);
         if (!pick) { stop(s, w, rules, 'Nothing to tend right now: the next crop is still growing.'); break; }
         j.bed = pick.bed; j.task = pick.task; j.t = 0;
       }
@@ -823,7 +834,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       } else if (j.phase === 'gather') {
         // Hirelings have no levels, so no yield bonus and no skill XP (Hirelings: what they do).
         const extra = floorMult(gatherRaw(s, n, j)); // past the 2 s floor, speed becomes yield
-        const got = (rules.player ? gatherYield(s, n) : 1) * extra * (n.perSwing ?? 1);
+        const got = (rules.player ? gatherYield(s, n) : 1 + buffEffect(s, 'harvest') * perk(s, 'herb')) * extra * (n.perSwing ?? 1);
         // Drop as you go (you only): no hauling, so no trips home, just XP. A full pack waiting for room drops the rest too.
         if (!(rules.player && (s.dropMode || (j.dropping && packCount(w) >= rules.carry)))) w.pack[n.item] = (w.pack[n.item] ?? 0) + got;
         tally(s, n.item, got);
@@ -1014,6 +1025,7 @@ function spendForEnchant(s: GameState, pool: PoolId, tier: number): void {
 
 /** Chains need the foreman's office (a Leadership 10 project); the Kitchen hand also needs the Kitchen. */
 export function chainLock(s: GameState, chain: ChainId): string | null {
+  if (isTrade(chain)) return tradeItems(s, chain).length ? null : 'Nothing in this trade yet';
   const c = CHAINS.find((x) => x.id === chain)!;
   if (!s.projects.includes('foreman')) return "Needs the foreman's office";
   if (c.station && !s.buildings[c.station]) return `Needs the ${BUILDINGS.find((b) => b.id === c.station)!.name}`;
@@ -1042,12 +1054,12 @@ const MAKE_BATCH = 10;
  */
 export function planMake(s: GameState, item: ItemId, target: number, depth = 0, owner?: number): Step | null {
   if (depth > 6 || have(s, item) >= target - 1e-9) return null;
-  if (CROPS.some((c) => c.id === item)) return pickFarmTask(s, owner) ? { job: { kind: 'farm', t: 0 }, goal: null } : null; // grown, not made
+  if (CROPS.some((c) => c.id === item)) return pickFarmTask(s, owner, true) ? { job: { kind: 'farm', t: 0 }, goal: null } : null; // grown, not made
   const dish = DISHES.find((d) => d.id === item);
   if (dish) {
     if (cookLock(s, dish)) return null;
     if (have(s, dish.fish) < 1) { const n = bestNode(s, dish.fish); return n ? gatherStep(n) : null; }
-    if (dish.crop && have(s, dish.crop) < 1) { const f = pickFarmTask(s, owner); return f ? { job: { kind: 'farm', t: 0 }, goal: null } : null; }
+    if (dish.crop && have(s, dish.crop) < 1) { const f = pickFarmTask(s, owner, true); return f ? { job: { kind: 'farm', t: 0 }, goal: null } : null; }
     if (cookShort(s, dish)) { const n = bestNode(s, fuelToCut(s)); return n ? gatherStep(n) : null; }
     return { job: { kind: 'cook', dish: dish.id, t: 0 }, goal: { item, qty: target } };
   }
@@ -1069,14 +1081,14 @@ export function planMake(s: GameState, item: ItemId, target: number, depth = 0, 
 export const kitchenTarget = (s: GameState): number => 20 + 10 * s.hirelings.length;
 
 /** The fastest unlocked node for an item (hirelings get no XP, so speed is all that matters). */
-function bestNode(s: GameState, item: ItemId): NodeDef | null {
+export function bestNode(s: GameState, item: ItemId): NodeDef | null {
   // Chains are only ever a hireling's job, so spots behind an unbeaten boss are left out (crewLock).
   return NODES.filter((n) => n.item === item && !nodeLock(s, n) && !crewLock(s, n)).sort((a, b) => a.rung - b.rung)[0] ?? null;
 }
 
-type Step = { job: Job; goal: { item: ItemId; qty: number } | null };
-const gatherStep = (n: NodeDef): Step => ({ job: { kind: 'gather', node: n.id, phase: 'out', t: 0, then: null }, goal: null });
-const craftStep = (recipe: string, item: ItemId, qty: number): Step => ({ job: { kind: 'craft', recipe, t: 0 }, goal: { item, qty } });
+export type Step = { job: Job; goal: { item: ItemId; qty: number } | null };
+export const gatherStep = (n: NodeDef): Step => ({ job: { kind: 'gather', node: n.id, phase: 'out', t: 0, then: null }, goal: null });
+export const craftStep = (recipe: string, item: ItemId, qty: number): Step => ({ job: { kind: 'craft', recipe, t: 0 }, goal: { item, qty } });
 
 /** The next step of a chain: whatever is short, nearest the finished good first. Null means nothing to do. */
 export function chooseChainStep(s: GameState, job: Extract<Job, { kind: 'chain' }>, stockTarget?: number, owner?: number): Step | null {
@@ -1097,7 +1109,7 @@ export function chooseChainStep(s: GameState, job: Extract<Job, { kind: 'chain' 
   if (!dishes.length) return null;
   const cookable = dishes.filter((d) => !cookShort(s, d) && have(s, d.id) < target).sort((a, b) => have(s, a.id) - have(s, b.id));
   const cropsLow = dishes.some((d) => !!d.crop && have(s, d.crop) < target);
-  if (cropsLow && pickFarmTask(s, owner)) return { job: { kind: 'farm', t: 0 }, goal: null };
+  if (cropsLow && pickFarmTask(s, owner, true)) return { job: { kind: 'farm', t: 0 }, goal: null };
   const fishLow = dishes.map((d) => d.fish).find((f) => have(s, f) < target && bestNode(s, f));
   if (fishLow && !cookable.length) return gatherStep(bestNode(s, fishLow)!);
   if (cookable.length) return { job: { kind: 'cook', dish: cookable[0].id, t: 0 }, goal: { item: cookable[0].id, qty: target } };
@@ -1141,24 +1153,33 @@ function runChain(s: GameState, h: GameState['hirelings'][number], dt: number): 
   const rules: WorkerRules = hirelingRules(s, s.hirelings.indexOf(h), true);
   let left = dt;
   // Crops take hours, so a hireling whose job grows something reaps and sows the moment a plot is ready or empty,
-  // breaking off cooking or crafting at home to do it (a trip out is finished first).
-  const grows = job.chain === 'kitchen' || (job.chain === 'make' && !!job.item && !!cropIn(job.item));
+  // breaking off cooking or crafting at home to do it. On a trip they turn for home with what they have (2026-12-14): a
+  // slow hireling takes a quarter of an hour to fill a pack, and an empty plot grows nothing.
+  const trade = isTrade(job.chain) ? job.chain : null;
+  const grows = job.chain === 'kitchen' || trade === 'food' || trade === 'herb' || (!!trade && plotsOf(s, h.id).length > 0) || (job.chain === 'make' && !!job.item && !!cropIn(job.item));
   for (let guard = 0; left > 1e-9 && guard < 10_000; guard++) {
     if (grows && (!h.step || h.step.kind === 'cook' || h.step.kind === 'craft') && farmNow(s, h.id)) {
       h.step = { kind: 'farm', t: 0 }; h.stepGoal = null;
     }
+    if (grows && h.step?.kind === 'gather' && h.step.phase !== 'back' && farmNow(s, h.id)) {
+      const w: Worker = { job: h.step, pack: h.pack };
+      setWorkerJob(w, null, s);
+      h.step = w.job; h.stepGoal = null;
+      continue;
+    }
     const reached = h.stepGoal && have(s, h.stepGoal.item) >= h.stepGoal.qty;
     if (!h.step || reached) {
-      const next = chooseChainStep(s, job, h.chainTarget, h.id);
+      const next = trade ? tradeStep(s, h, trade) : chooseChainStep(s, job, h.chainTarget, h.id);
       if (!next) { // nothing short: wait
-        if (h.step) hint(s, `${h.name} has filled the stockpile and is waiting.`);
+        if (h.step && !trade) hint(s, `${h.name} has filled the stockpile and is waiting.`);
         h.step = null; h.stepGoal = null; return;
       }
       h.step = next.job;
       h.stepGoal = next.goal;
     }
     const inner: Worker = { job: h.step, pack: h.pack };
-    const slice = Math.min(left, 120);
+    // A trade looks up often while crafting, so it stops at the stock it leaves alone.
+    const slice = Math.min(left, trade && (h.step?.kind === 'craft' || h.step?.kind === 'cook') ? 20 : 120);
     const rest = runWorker(s, inner, rules, slice);
     h.pack = inner.pack;
     h.step = inner.job;
@@ -1171,11 +1192,7 @@ function runChain(s: GameState, h: GameState['hirelings'][number], dt: number): 
 
 /** A plot `owner` tends that needs sowing, or is ripe with room in the Storehouse for what it gives. */
 function farmNow(s: GameState, owner?: number): boolean {
-  const f = pickFarmTask(s, owner);
-  if (!f) return false;
-  if (f.task === 'plant') return true;
-  const crop = s.beds[f.bed].crop;
-  return have(s, crop) < (itemCap(s, crop) ?? Infinity);
+  return !!s.buildings.plot && !!pickFarmTask(s, owner, true);
 }
 
 export const cropById = (id: ItemId) => CROPS.find((c) => c.id === id)!;
@@ -1227,8 +1244,10 @@ export const plotsOf = (s: GameState, owner: number): number[] => s.beds.flatMap
 const tends = (s: GameState, i: number, owner?: number): boolean =>
   owner !== undefined && plotsOf(s, owner).length ? s.beds[i].owner === owner : s.beds[i].owner === undefined;
 
-export function pickFarmTask(s: GameState, owner?: number): { bed: number; task: 'plant' | 'harvest' } | null {
-  for (let i = 0; i < s.beds.length; i++) if (tends(s, i, owner) && farmTaskValid(s, i, 'harvest')) return { bed: i, task: 'harvest' };
+/** `room`: only harvest crops the Storehouse has room for, so one full crop doesn't hold up the others (2026-12-14). */
+export function pickFarmTask(s: GameState, owner?: number, room = false): { bed: number; task: 'plant' | 'harvest' } | null {
+  const fits = (i: number) => !room || have(s, s.beds[i].crop) < (itemCap(s, s.beds[i].crop) ?? Infinity);
+  for (let i = 0; i < s.beds.length; i++) if (tends(s, i, owner) && farmTaskValid(s, i, 'harvest') && fits(i)) return { bed: i, task: 'harvest' };
   for (let i = 0; i < s.beds.length; i++) if (tends(s, i, owner) && farmTaskValid(s, i, 'plant')) return { bed: i, task: 'plant' };
   return null;
 }
@@ -1249,6 +1268,7 @@ export function plotCrop(s: GameState, owner: number): ItemId | null {
   const h = s.hirelings.find((x) => x.id === owner);
   const j = h?.job;
   if (!j) return null;
+  if (j.kind === 'chain' && isTrade(j.chain)) return tradeCrop(s, j.chain);
   if (j.kind === 'chain' && j.chain === 'make' && j.item) return cropIn(j.item);
   if (j.kind === 'cook') return DISHES.find((d) => d.id === j.dish)?.crop ?? null;
   if (j.kind === 'craft') return cropIn(Object.keys(recipeById(j.recipe).outputs)[0] as ItemId);
@@ -1493,12 +1513,13 @@ export function jobKind(j: Job): string {
 const TITLE_RANKS: [number, string][] = [[1, 'Green'], [5, 'Steady'], [10, 'Seasoned'], [15, 'Veteran'], [20, 'Master']];
 const TITLE_ROLES: Record<string, string> = {
   mining: 'miner', woodcutting: 'woodcutter', fishing: 'angler', farming: 'farmhand', smithing: 'smith', construction: 'sawyer',
-  crafting: 'crafter', herblore: 'brewer', cooking: 'cook', trading: 'trader', 'odd jobs': 'hand',
+  crafting: 'crafter', herblore: 'brewer', cooking: 'cook', trading: 'trader', metal: 'smith', wood: 'builder', food: 'cook', craft: 'crafter', herb: 'herbalist', gather: 'gatherer', 'odd jobs': 'hand',
 };
 /** The kind of work a job is for a title. A make job counts as what it makes (planks: sawyer), not the step it's on. */
 function titleKind(j: Job): string {
   if (j.kind !== 'chain') return jobKind(j);
   if (j.chain === 'kitchen') return 'cooking';
+  if (isTrade(j.chain)) return j.chain; // a trade is its own title
   const item = j.item;
   if (!item) return 'odd jobs';
   if (CROPS.some((c) => c.id === item)) return 'farming';
@@ -1533,6 +1554,11 @@ export function hirelingLevelProgress(h: { workHours?: number }, g = HIRELING_GR
   while (lv < 99 && left >= hirelingLevelHours(lv, g)) { left -= hirelingLevelHours(lv, g); lv++; }
   return left / hirelingLevelHours(lv, g);
 }
+
+/** A hireling in a trade works 10% slower than one kept on a single job: they change tools and stations all day (2026-12-14). */
+export const TRADE_SPEED = 0.9;
+/** Wages rise 1.2x per tier of the work (a titanium miner asks more than a pine chopper). */
+export const WAGE_TIER_STEP = 1.2;
 
 /** Leadership XP per hireling-hour: 30 actions' XP at the job's tier (tuned by tests/hireling-sim.test.ts). */
 export const LEADERSHIP_ACTIONS_PER_HOUR = 30;
@@ -1592,6 +1618,7 @@ export function tick(s: GameState, dt: number): void {
   if (s.job?.kind !== 'fight') s.hp = Math.min(maxHp(s), s.hp + dt * restRate(s));
   const racks = 1 + WORKSHOP_STEP * s.workshop.racks;
   for (const h of s.hirelings) {
+    fadePerk(h, dt);
     if (h.unpaid || !h.job) { // anonymous stats: crew time by state
       if (h.unpaid) s.stats.crewUnpaidS = (s.stats.crewUnpaidS ?? 0) + dt; else s.stats.crewIdleS = (s.stats.crewIdleS ?? 0) + dt;
       continue;
@@ -1620,9 +1647,14 @@ export function tick(s: GameState, dt: number): void {
       (h.jobHours ??= {})[kind] = (h.jobHours[kind] ?? 0) + dt / 3600;
     }
     if (hirelingLevel(h, g) > lvBefore) hint(s, `${h.name} is getting the hang of things.`);
-    h.dayTier = Math.max(h.dayTier ?? 1, jobRung(rungJob)); // wages bill the best job of the day
+    // Wages bill the average of the day's work (2026-12-14), as a trade moves between old and new materials all day.
+    if (h.job.kind !== 'chain' || h.step) {
+      growPerk(h, dt);
+      h.dayS = (h.dayS ?? 0) + dt;
+      h.dayPay = (h.dayPay ?? 0) + dt * WAGE_TIER_STEP ** (jobRung(rungJob) - 1);
+    }
     addLeadership(s, (LEADERSHIP_ACTIONS_PER_HOUR * fedMult * xpPerAction(jobRung(rungJob)) * dt) / 3600);
-    if (h.job.kind === 'chain') runChain(s, h, dt * hirelingRateFor(s, h) * racks); // a chain is just how they work now: no penalty
+    if (h.job.kind === 'chain') runChain(s, h, dt * hirelingRateFor(s, h) * racks * (isTrade(h.job.chain) ? TRADE_SPEED : 1)); // a make job: no penalty
     else runWorker(s, h, hirelingRules(s, s.hirelings.indexOf(h)), dt * hirelingRateFor(s, h) * racks * (h.job.kind === 'gather' ? hirelingAreaMult(s, nodeById(h.job.node).rung) : 1));
   }
   drainBuffs(s, dt);

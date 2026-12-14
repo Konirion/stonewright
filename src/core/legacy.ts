@@ -243,7 +243,7 @@ export function retire(s: GameState, now = Date.now()): GameState {
   };
   next.achievements = [...s.achievements];
   next.secrets = [...s.secrets];
-  next.tipsSeen = [...(s.tipsSeen ?? [])]; next.tipsOff = s.tipsOff; // tips you've seen stay seen
+  next.tipsSeen = [...(s.tipsSeen ?? [])]; next.tipsOff = s.tipsOff; next.notesSeen = s.notesSeen; // tips you've seen stay seen
   queueStat(s, 'retired'); // anonymous stats: the id, the setting and anything not yet sent carry on
   next.statsId = s.statsId; next.statsOff = s.statsOff; next.statsQueue = [...(s.statsQueue ?? [])];
   next.statsSeen = (s.statsSeen ?? []).filter((k) => k.startsWith('a:')); // achievements and the like stay reported

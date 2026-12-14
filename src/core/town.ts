@@ -1,5 +1,6 @@
 // Calendar, item values, the commission board and the Inn. No DOM.
 // Design doc: "Town: calendar, commissions and crowns".
+import { perk } from './perks';
 import { type Cost, PRICE_RATIO, YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost, ITEMS, PARTS } from './data';
 import { addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, hint, hirelingCarry, itemCap, leadershipLevel, level, log, pay, rand01, roomLock, tick, addCrowns, purseCap } from './engine';
 import { harbourSlots, haulOutposts, payOutposts, OUTPOSTS } from './outposts';
@@ -391,7 +392,7 @@ export function runTraders(s: GameState, away: boolean): void {
     const fill = tradeFill(s);
     for (const c of [...s.board.list]) {
       if (c.bounty || c.special || !fill.includes(tradeCat(c.item)) || deliverLock(s, c)) continue;
-      const paid = settle(s, c, 1);
+      const paid = settle(s, c, 1 + perk(s, 'trade'));
       today.orders += paid;
       s.stats.traderOrders = (s.stats.traderOrders ?? 0) + 1; // the crowns are in crownsEarned, like any commission
       log(s, `${ts[0].name.split(' ')[0]} filled an order for ${c.qty} ${itemName(c.item, c.qty).toLowerCase()} while you were away: ${paid} crowns.`);
@@ -404,7 +405,7 @@ export function runTraders(s: GameState, away: boolean): void {
     const n = Math.min(hirelingCarry(s), Math.floor(have(s, k)));
     if (n < 1) break;
     pay(s, { [k]: n });
-    const crowns = n * itemValueCrowns(k) * traderShare(s);
+    const crowns = n * itemValueCrowns(k) * traderShare(s) * (1 + perk(s, 'trade'));
     addCrowns(s, crowns);
     today.overflow += crowns;
     today.sold[k] = (today.sold[k] ?? 0) + n;

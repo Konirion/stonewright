@@ -120,9 +120,9 @@ describe('Hirelings at work', () => {
   });
 });
 
-it('wages rise 1.2x per tier, billed at the best job a hireling did that day', async () => {
+it("wages rise 1.2x per tier, billed at the average of the day's work (2026-12-14)", async () => {
   const { newGame } = await import('../src/core/state');
-  const { payWages, dailyWage } = await import('../src/core/hirelings');
+  const { payWages, dailyWage, wageTier } = await import('../src/core/hirelings');
   const { tick } = await import('../src/core/engine');
   const s = newGame(0);
   s.trials = ['bronze', 'iron', 'steel'];
@@ -131,12 +131,14 @@ it('wages rise 1.2x per tier, billed at the best job a hireling did that day', a
   tick(s, 60);
   s.hirelings[0].job = { kind: 'gather', node: 'stone', phase: 'out', t: 0 }; // switched to cheap work before Morning
   tick(s, 60);
-  expect(s.hirelings[0].dayTier).toBe(3);
+  // Half the day on tier 3, half on tier 1: (1.44 + 1) / 2 of the tier-1 wage, not all of it at tier 3.
+  const mixed = wageTier(s.hirelings[0]);
+  expect(1.2 ** (mixed - 1)).toBeCloseTo(1.22, 6);
   expect(dailyWage(s, false, 3) / dailyWage(s, false, 1)).toBeCloseTo(1.44, 1); // Steel: 1.2^2
   s.crowns = 1000;
   payWages(s);
-  expect(1000 - s.crowns).toBe(dailyWage(s, false, 3));
-  expect(s.hirelings[0].dayTier).toBeUndefined();
+  expect(1000 - s.crowns).toBe(dailyWage(s, false, mixed));
+  expect(s.hirelings[0].dayS).toBeUndefined();
 });
 
 it('slot 4 needs the high pass stabilised, Leadership 50 and the Bunkhouse extension', async () => {

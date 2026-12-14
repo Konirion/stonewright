@@ -1,14 +1,14 @@
 // The Camp tab: buildings, tools and packs, vehicles and the Workshop.
 import { gi } from './icons';
-import { FERTILE_MAX, FERTILE_STEP, fertileCost, HANDCART, NODES, RECIPES, WORKSHOP_TRACKS, BUILDINGS, BUILDING_WORK, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, TOOL_NAMES, TOOL_TIERS, ToolSlot, OXCART, itemName, workLine } from '../core/data';
+import { FERTILE_MAX, FERTILE_STEP, fertileCost, HANDCART, NODES, RECIPES, WORKSHOP_TRACKS, BUILDINGS, BUILDING_WORK, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, TOOL_NAMES, TOOL_TIERS, ToolSlot, OXCART, workLine } from '../core/data';
 import { itemCap, level, fertileLock, cartLock, buildingLevel, buildingLevelLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, oxcartLock, nextOxHolder, toolRung } from '../core/engine';
 import { storageCap, tackleMult, toolPower, workbenchSpeed, TACKLE_PER_METAL } from '../core/formulas';
-import { AREAS, areaName, areaPlace } from '../core/explore';
-import { ageRow, btn, lcFirst, costHtml, fmt, optToggle, pctBonus, learnLast, learnLastHtml, lockTeaser, moreToLearn, nextLockedOnly, section, tabGrid, teaser as learnTeaser } from './helpers';
+import { AREAS, areaPlace } from '../core/explore';
+import { ageRow, btn, lcFirst, costHtml, fmt, pctBonus, learnLast, learnLastHtml, lockTeaser, moreToLearn, nextLockedOnly, section, tabGrid, teaser as learnTeaser } from './helpers';
 import { campBuildings, campCart, campFittings, campPools, hasNew, heldAll, nc, nt } from './reveals';
 import { state, ui } from './store';
 import { WORKSHOP_STEP, buildingLevelCost_, storehouseCost_, workshopCost_ } from '../core/engine';
-import { CART_SHED, FITTING_STEP, STORE_BUILDINGS, WORKS_MAX, WORKS_STEP, cartShedRoom, fittingBonus, fittingCost, fittingMetals, fittingsBuilt, storeCost, storeLevel, storeLock, storeShown, worksCost, worksLock, worksOptions, worksPerHour, worksShown, worksStalled } from '../core/works';
+import { CART_SHED, FITTING_STEP, STORE_BUILDINGS, cartShedRoom, fittingBonus, fittingCost, fittingMetals, fittingsBuilt, storeCost, storeLevel, storeLock, storeShown } from '../core/works';
 export function renderTools(): string {
   const slots: ToolSlot[] = state.buildings.plot ? ['pickaxe', 'axe', 'hoe'] : ['pickaxe', 'axe']; // the hoe once you farm
   const forge: [number, string][] = []; // [tier, row]: forged next, sorted by tier under the tools you have
@@ -137,7 +137,6 @@ export function renderConstruction(): string {
     ['build', 'Buildings', `${b ? `<div class="section-label">To build</div>${b}` : teaser || '<p class="hint">Nothing new to build yet.</p>'}${builtList}`],
     ['storage', 'Storehouse', storehouse ? `<div class="section-label">Storehouse capacity</div>${storehouse}${renderStoreBuildings()}` : ''],
     ['fittings', 'Fittings', renderFittings()],
-    ['works', 'Works', renderWorks()],
     ['tools', 'Tools', `${renderTools()}${vehicles}`],
   ];
   const shown = pages.filter(([, , html]) => html.trim());
@@ -242,31 +241,3 @@ function renderStoreBuildings(): string {
   return rows ? `<div class="section-label">Storage buildings</div>${rows}` : '';
 }
 const POOL_WORD: Record<string, string> = { ore: 'ore', timber: 'timber', fish: 'fish', farm: 'crop' };
-
-/** Works: one gathering crew and one conversion works per old age, each running on its own. */
-function renderWorks(): string {
-  const shown = worksShown(state);
-  if (!shown.length) return '';
-  const rows = shown.map((w) => {
-    const b = state.works?.[w.id];
-    const lock = worksLock(state, w.id);
-    const cost = worksCost(state, w.id);
-    if (!b) {
-      return `<div class="row${nc(`works:${w.id}`)}"><div><div class="name">${gi('camp')} ${w.name}${nt(`works:${w.id}`)}</div>
-        <div class="meta">${w.kind === 'gather' ? `Gathers in ${areaName(w.rung)} by itself` : `Smelts, forges and saws ${METALS[w.rung - 1].name.toLowerCase()}-age goods by itself, with its own fuel`}, about half as fast as a new hireling. No wage, no food.</div>
-        <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
-        ${btn(`works:${w.id}`, 'Build', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
-    }
-    const out = worksPerHour(state, w.id);
-    const why = worksStalled(state, w.id);
-    const opts = worksOptions(state, w).map((o) => `<button class="seg${o.id === b.pick ? ' on' : ''}" data-act="${o.id === b.pick ? 'noop' : `workspick:${w.id}:${o.id}`}">${o.label}</button>`).join('');
-    const status = why ? `<span class="warn">${why}</span>` : out ? `About ${fmt(out.n, out.n < 10 ? 1 : 0)} ${itemName(out.item, Math.round(out.n)).toLowerCase()} an hour` : '';
-    return `<div class="row"><div><div class="name">${gi('camp')} ${w.name} <span class="meta">· level ${b.level}${b.level >= WORKS_MAX ? ' · top level' : ''}</span></div>
-      <div class="meta">${status}</div>
-      <div class="works-picks">${opts}</div>
-      ${opts && optToggle(`workson:${w.id}`, b.on, 'Running', 'Switch it off when you need the raw items yourself.')}
-      ${b.level < WORKS_MAX ? `<div class="meta">Next level: ${Math.round(WORKS_STEP * 100)}% more of its base rate</div><div class="cost">${costHtml(cost)}</div>` : ''}${lock && lock !== 'Top level' ? `<div class="lock">${lock}</div>` : ''}</div>
-      ${b.level < WORKS_MAX ? btn(`works:${w.id}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) }) : '<span class="good">Top level</span>'}</div>`;
-  }).join('');
-  return `<p class="hint">Works make the things of ages two behind you, on their own, from the Storehouse into the Storehouse.</p>${rows}`;
-}
