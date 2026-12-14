@@ -8,8 +8,8 @@ import { hasNew } from './reveals';
 import { choice } from './choice';
 import { ic, gi } from './icons';
 import { hirelingOutput } from '../core/skillinfo';
-import { GEAR_TARGET, HANDCART, CHAINS, DISHES, ITEMS, itemName, ItemId, NODES, RECIPES, SKILLS, OXCART } from '../core/data';
-import { TRADE_SPEED, WORKSHOP_STEP, have, crewLock, nodeLock, freeCarts, hirelingGrowth, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, HIRELING_CARRY, nodeById, recipeById } from '../core/engine';
+import { GEAR_TARGET, CHAINS, DISHES, ITEMS, itemName, ItemId, NODES, RECIPES, SKILLS } from '../core/data';
+import { TRADE_SPEED, WORKSHOP_STEP, have, crewLock, nodeLock, freeCarts, hirelingGrowth, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, hirelingCarryNow, packCount, nodeById, recipeById } from '../core/engine';
 import { SLOTS, dailyWage, wageTier, mealFor, hireLock, applicantShown, hirelingJobs, jobId, queuedJob, slotGates, type Gate } from '../core/hirelings';
 import { GameState } from '../core/state';
 import { btn, fmt, hrs, tabGrid } from './helpers';
@@ -52,6 +52,17 @@ export function crewStatus(h: GameState['hirelings'][number]): { text: string; t
     return h.step ? { text: `${name}: ${stepLabel(h.step)}`, tone: 'good' } : { text: `${name}: waiting (stockpile full or inputs short)`, tone: 'meta' };
   }
   return { text: `Working: ${stepLabel(h.job)}`, tone: 'good' };
+}
+
+/** On a gathering trip: how full their pack is, and which leg they're on (2026-12-14). */
+export function packLine(h: GameState['hirelings'][number]): string {
+  const j = h.step ?? h.job;
+  if (h.unpaid || j?.kind !== 'gather' || j.resting) return '';
+  const n = Math.floor(packCount({ job: j, pack: h.pack }));
+  const max = hirelingCarryNow(state, h);
+  const what = itemName(nodeById(j.node).item, 2).toLowerCase();
+  const leg = j.phase === 'gather' ? '' : j.phase === 'out' ? ' · walking there' : ' · walking home';
+  return `<div class="meta">Carrying ${fmt(n)} of ${fmt(max)} ${what}${leg}</div><div class="bar cr-bar" role="img" aria-label="Pack ${Math.min(100, Math.round((n / max) * 100))}% full"><i style="width:${Math.min(100, (n / max) * 100)}%"></i></div>`;
 }
 
 export function stepLabel(j: NonNullable<GameState['job']>): string {
@@ -136,7 +147,7 @@ export function renderHirelings(): string {
     const cart = hirelingHasCart(state, state.hirelings.indexOf(h));
     const fed = h.fedBonus && h.lastMeal ? `ate your ${ITEMS[h.lastMeal].name.toLowerCase()}` : state.buildings.kitchen ? 'ate at the Inn' : '';
     const wageNow = dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h));
-    const carry = state.oxHolders.includes(h.id) ? ['Ox cart', OXCART.carry] : cart ? ['Handcart', HANDCART.carry] : ['On foot', HIRELING_CARRY];
+    const carry = state.oxHolders.includes(h.id) ? ['Ox cart', hirelingCarryNow(state, h)] : cart ? ['Handcart', hirelingCarryNow(state, h)] : ['On foot', hirelingCarryNow(state, h)];
     const g = hirelingGrowth(state);
     const lv = hirelingLevel(h, g);
     // Cards like the Legacy page (2026-12-05): name and level, status, what they bring in, three stat tiles, then the
@@ -153,7 +164,7 @@ export function renderHirelings(): string {
       <div class="cr-head"><span class="cr-ic">${gi('hireling')}</span><div class="cr-who"><div class="name" title="${h.name.split(' ')[0]} ${h.story}.">${h.name}</div>
         <div class="meta">${hirelingTitle(h, g)}</div></div><span class="cr-lv">Level ${lv}</span></div>
       <div class="bar cr-bar" title="Progress to level ${lv + 1}"><i style="width:${Math.round(hirelingLevelProgress(h, g) * 100)}%"></i></div>
-      <div class="crew-status">${status}${pay}</div>${out ? `<div class="cr-out">${out}</div>` : ''}${trade ? tradeLines(h, trade) : ''}${perkLine(h)}
+      <div class="crew-status">${status}${pay}</div>${packLine(h)}${out ? `<div class="cr-out">${out}</div>` : ''}${trade ? tradeLines(h, trade) : ''}${perkLine(h)}
       ${tiles}${fed ? `<div class="meta">Fed: ${fed}.</div>` : ''}
       <div class="crew-assign"><div class="assign">${trade ? 'Trade' : 'Job'} ${pick}</div>${plotsPicker(h)}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}${cartBtn ? `<div class="cr-cart">${cartBtn}</div>` : ''}</div>${h.job?.kind === 'trade' ? tradeCats() : ''}</div>`;
   }).join('');

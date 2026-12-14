@@ -462,6 +462,9 @@ const hirelingRules = (s: GameState, i: number, quiet = false): WorkerRules => {
   };
 };
 
+/** How much a hireling carries a trip: on foot or with a cart, and the Workshop's Harnesses. */
+export const hirelingCarryNow = (s: GameState, h: GameState['hirelings'][number]): number => hirelingRules(s, s.hirelings.indexOf(h)).carry;
+
 export const agilityLevel = (s: GameState): number => Math.min(99, levelFromXp(s.agility));
 /** Chance per trip leg to find a shortcut that halves it. */
 export const shortcutChance = (s: GameState): number => SHORTCUT_PER_LEVEL * Math.min(99, agilityLevel(s)) * (hasSecret(s, 'owlOak') ? SECRET_EFFECT.shortcuts : 1);
