@@ -9,7 +9,7 @@ import {
   itemName,
 } from './data';
 import {
-  BASE_ACTION, earlyXpBoost, TOOL_MAX_PLUS, TOOL_PER_METAL, TACKLE_PER_METAL, tackleMult, actionTime, burnLeft, cookXp, foodPerFish, growthHours, levelFromXp, rungForLevel, storageCap, toolPower, toolUpgradeCost,
+  BASE_ACTION, earlyXpBoost, TOOL_MAX_PLUS, TOOL_PER_METAL, TACKLE_PER_METAL, tackleMult, actionTime, burnLeft, cookBaseTime, cookXp, gatherBaseTime, gatherXp, MAGIC_XP_MULT, foodPerFish, growthHours, levelFromXp, rungForLevel, storageCap, toolPower, toolUpgradeCost,
   tripTime, VALLEY_AREAS, FIREPIT_BURN, FIREPIT_BURN_CAP, workbenchSpeed, xpPerAction, yieldBonus,
 } from './formulas';
 import { GameState, Job } from './state';
@@ -217,13 +217,13 @@ export const brewOutputs = (s: GameState, r: RecipeDef): Cost => (r.brewTier
 export function gatherTime(s: GameState, n: NodeDef): number {
   if (isFishTool(n.tool)) {
     const ft = FISH_TOOLS.find((t) => t.id === n.tool)!;
-    return actionTime(BASE_ACTION.gather, n.rung) / (toolPower(ft.tier, 0) * tackleMult(s.tackle)) / speedFor(s, n.skill, n.rung, n.building) / (biting(s, n) ? BITE_SPEED : 1);
+    return gatherBaseTime(n) / (toolPower(ft.tier, 0) * tackleMult(s.tackle)) / speedFor(s, n.skill, n.rung, n.building) / (biting(s, n) ? BITE_SPEED : 1);
   }
   const tool = s.tools[n.tool];
   const penalty = tiersShort(s, n) === 1 ? UNDER_TIER_PENALTY : 1;
   const enchanted = 1 + enchantBonus(s, `tool:${n.tool}` as EnchantTarget);
   const ash = n.rung === 7 && n.skill === 'mining' && eventOn(s, 'ashfall') ? 1.1 : 1; // ashfall loosens the seams on the Steps
-  return (actionTime(BASE_ACTION.gather, n.rung) * penalty) / (toolPower(toolRung(tool.tier), tool.plus) * enchanted * ash) / speedFor(s, n.skill, n.rung);
+  return (gatherBaseTime(n) * penalty) / (toolPower(toolRung(tool.tier), tool.plus) * enchanted * ash) / speedFor(s, n.skill, n.rung);
 }
 
 export const gatherYield = (s: GameState, n: NodeDef): number =>
@@ -703,7 +703,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         s.stats.crops += 1;
         bed.left -= 1;
         // Farming XP is per bed: 5 actions per harvested item and 12 for planting (review #4).
-        if (rules.player) addXp(s, 'farming', 5 * xpPerAction(crop.rung));
+        if (rules.player) addXp(s, 'farming', 5 * gatherXp(crop));
         // A secret: on an autumn night, mushrooms come up in a ring round this plot (it gives one more ever after).
         if (rules.player && dayPhase(s) === 'Night' && season(s) === 'Autumn' && rollUnder(s, secretChance(s, 'fairyRing', 1 / 150, 1 / 30))) {
           ringAPlot(s, j.bed);
@@ -722,7 +722,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         if (s.useBonemeal && have(s, 'bonemeal') >= 1) { s.bank.bonemeal = have(s, 'bonemeal') - 1; extra += BONEMEAL_EXTRA; }
         bed.left = BED_YIELD;
         if (extra) bed.per = (BED_YIELD + extra) / BED_YIELD; else delete bed.per;
-        if (rules.player) addXp(s, 'farming', 12 * xpPerAction(crop.rung));
+        if (rules.player) addXp(s, 'farming', 12 * gatherXp(crop));
       }
       j.task = undefined;
       continue;
@@ -769,7 +769,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       if (j.scale && have(s, 'lurkerScale') >= 1) { s.bank.lurkerScale = have(s, 'lurkerScale') - 1; gain *= SCALE_ENCHANT_MULT; }
       if (hasSecret(s, 'mistLights')) gain *= SECRET_EFFECT.enchant;
       s.enchant[j.target] = (s.enchant[j.target] ?? 0) + gain;
-      if (rules.player) addXp(s, 'magic', xpPerAction(j.tier));
+      if (rules.player) addXp(s, 'magic', xpPerAction(j.tier) * MAGIC_XP_MULT);
       continue;
     }
     if (j.kind === 'cook') {
@@ -903,8 +903,8 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         }
         if (rules.player) gatherSecrets(s, n);
         if (rules.player) {
-          addXp(s, n.skill, xpPerAction(n.rung) * extra);
-          addStrength(s, 0.1 * xpPerAction(n.rung) * extra); // Strength: 10% of every gathering action's XP
+          addXp(s, n.skill, gatherXp(n) * extra);
+          addStrength(s, 0.1 * gatherXp(n) * extra); // Strength: 10% of every gathering action's XP
         }
         // Some room at home, but less than a full pack: once the pack holds all of it, take it home and fill the
         // Storehouse rather than carry more than fits.
@@ -1377,7 +1377,7 @@ export const dishById = (id: ItemId): DishDef => DISHES.find((d) => d.id === id)
 const fishNode = (fish: ItemId) => NODES.find((n) => n.item === fish)!;
 
 export function cookTime(s: GameState, d: DishDef): number {
-  return actionTime(BASE_ACTION.cooking, rungForLevel(d.level)) / speedFor(s, 'cooking', undefined, d.station === 'firepit' ? 'firepit' : 'kitchen');
+  return cookBaseTime(d) / speedFor(s, 'cooking', undefined, d.station === 'firepit' ? 'firepit' : 'kitchen');
 }
 
 /** Cooking: Fuel. A log burns for ceil(rung ÷ 2) cooks: softwood 1, hardwood 2, teak and yew 3, ironwood 4. */

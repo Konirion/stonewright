@@ -27,12 +27,12 @@ describe('Calendar', () => {
 
 describe('Item values', () => {
   it('prices follow the work that went in', () => {
-    // Charcoal: 5 logs at 6 s / 85% plus one 12 s burn, for 5. Bronze bar: ore + charcoal + a 12 s smelt.
-    expect(itemValueSeconds('charcoal')).toBeCloseTo((5 * 6 / 0.85 + 12) / 5, 6);
+    // Charcoal: 5 logs at 6 s / 85% plus one 10 s burn, for 5. Bronze bar: ore + charcoal + a 12 s smelt.
+    expect(itemValueSeconds('charcoal')).toBeCloseTo((5 * 6 / 0.85 + 10) / 5, 6);
     expect(itemValueSeconds('bronzeBar')).toBeCloseTo(6 / 0.85 + itemValueSeconds('charcoal') + 12, 6);
     // Bronze sword: 10 bars plus 10 forging actions.
     expect(itemValueSeconds('bronzeWeapon')).toBeCloseTo(10 * itemValueSeconds('bronzeBar') + 120, 6);
-    expect(Math.round(itemValueCrowns('bronzeWeapon'))).toBe(41);
+    expect(Math.round(itemValueCrowns('bronzeWeapon'))).toBe(40);
     expect(itemValueSeconds('ironWeapon')).toBeGreaterThan(itemValueSeconds('bronzeWeapon') * 2);
   });
 });

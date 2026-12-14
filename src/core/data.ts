@@ -264,6 +264,8 @@ export interface NodeDef {
   building?: BuildingId;
   /** Fishing: the time of day this fish bites best (Fishing: bite times). */
   bite?: 'Morning' | 'Day' | 'Evening' | 'Night';
+  /** Action time × this and XP × this, for spots that are quicker or slower than their tier (Levels and XP: Speeds). */
+  time?: number; xpMult?: number;
   /** Items each swing brings up (the cinder seam's coal comes up in lumps of 3). */
   perSwing?: number;
 }
@@ -282,51 +284,51 @@ export const FRENZY = { chance: 1 / 60, catches: 20, speed: 1.5, lureChance: 1 /
 
 // Review #5: Stone, Clay and Coal sit at Mining 1 / rung 1. Review #6: a node's tool tier is its rung; one below works at ×4.
 export const NODES: NodeDef[] = [
-  { id: 'stone', name: 'Quarry stone', skill: 'mining', item: 'stone', level: 1, rung: 1, tool: 'pickaxe' },
-  { id: 'clay', name: 'Clay bank', skill: 'mining', item: 'clay', level: 1, rung: 1, tool: 'pickaxe' },
+  { id: 'stone', name: 'Quarry stone', skill: 'mining', item: 'stone', level: 1, rung: 1, tool: 'pickaxe', time: 0.9, xpMult: 0.8 },
+  { id: 'clay', name: 'Clay bank', skill: 'mining', item: 'clay', level: 1, rung: 1, tool: 'pickaxe', time: 0.8, xpMult: 0.7 },
   { id: 'bronzeOre', name: 'Copper and tin', skill: 'mining', item: 'bronzeOre', level: 1, rung: 1, tool: 'pickaxe' },
   { id: 'ironOre', name: 'Iron vein', skill: 'mining', item: 'ironOre', level: 10, rung: 2, tool: 'pickaxe' },
   // Fuel by era: charcoal (from logs) for Bronze and Iron; coal is the Steel age's new resource, mined from level 20.
-  { id: 'coal', name: 'Cinder Pits coal seam', skill: 'mining', item: 'coal', level: 20, rung: 3, tool: 'pickaxe' },
+  { id: 'coal', name: 'Cinder Pits coal seam', skill: 'mining', item: 'coal', level: 20, rung: 3, tool: 'pickaxe', xpMult: 0.9 },
   // The same iron ore from a deeper, farther vein: slower per item, but tier-3 XP for Mining 20 to 30.
-  { id: 'deepIron', name: 'Deep iron vein', skill: 'mining', item: 'ironOre', level: 20, rung: 3, tool: 'pickaxe' },
+  { id: 'deepIron', name: 'Deep iron vein', skill: 'mining', item: 'ironOre', level: 20, rung: 3, tool: 'pickaxe', time: 1.15, xpMult: 1.3 },
   // Silver (Mining 14) and Gold (Mining 38, the Saltreach) for jewelry. Sapphires drop while mining tier-3+ nodes from Mining 26.
-  { id: 'silverOre', name: 'Silver seam', skill: 'mining', item: 'silverOre', level: 14, rung: 2, tool: 'pickaxe' },
-  { id: 'goldOre', name: 'Cliff gold vein', skill: 'mining', item: 'goldOre', level: 38, rung: 4, tool: 'pickaxe', project: 'bridge' },
+  { id: 'silverOre', name: 'Silver seam', skill: 'mining', item: 'silverOre', level: 14, rung: 2, tool: 'pickaxe', time: 1.25, xpMult: 1.5 },
+  { id: 'goldOre', name: 'Cliff gold vein', skill: 'mining', item: 'goldOre', level: 38, rung: 4, tool: 'pickaxe', project: 'bridge', time: 1.4, xpMult: 1.7 },
   { id: 'titaniumOre', name: 'Cliff titanium lode', skill: 'mining', item: 'titaniumOre', level: 30, rung: 4, tool: 'pickaxe', project: 'bridge' },
   { id: 'softwood', name: 'Pine stand', skill: 'woodcutting', item: 'softwood', level: 1, rung: 1, tool: 'axe' },
   { id: 'hardwood', name: 'Oak grove', skill: 'woodcutting', item: 'hardwood', level: 20, rung: 3, tool: 'axe' },
   // In-between spots (2026-12-01): the same logs from farther out, with the next tier's XP, so no ten-level stretch
   // goes without something new. Old pines in the hills (Woodcutting 10) and coastal oaks on the Saltreach (30).
-  { id: 'hillPines', name: 'Old hill pines', skill: 'woodcutting', item: 'softwood', level: 10, rung: 2, tool: 'axe' },
-  { id: 'coastOaks', name: 'Coastal oaks', skill: 'woodcutting', item: 'hardwood', level: 30, rung: 4, tool: 'axe', project: 'bridge' },
+  { id: 'hillPines', name: 'Old hill pines', skill: 'woodcutting', item: 'softwood', level: 10, rung: 2, tool: 'axe', time: 1.15, xpMult: 1.3 },
+  { id: 'coastOaks', name: 'Coastal oaks', skill: 'woodcutting', item: 'hardwood', level: 30, rung: 4, tool: 'axe', project: 'bridge', time: 1.15, xpMult: 1.3 },
   // The Cobalt age: Bluewater Isle (area 5), reached by the ferry. Rubies drop while mining tier-5 nodes from Mining 47.
   { id: 'cobaltOre', name: 'Black-rock cobalt seam', skill: 'mining', item: 'cobaltOre', level: 40, rung: 5, tool: 'pickaxe', project: 'ferry' },
-  { id: 'exotic', name: 'Teak forest', skill: 'woodcutting', item: 'exotic', level: 45, rung: 5, tool: 'axe', project: 'ferry' },
+  { id: 'exotic', name: 'Teak forest', skill: 'woodcutting', item: 'exotic', level: 45, rung: 5, tool: 'axe', project: 'ferry', time: 0.9 },
   // The Mithril age: Mistmere (area 6), over the high pass.
   { id: 'mithrilOre', name: 'Mithril lode', skill: 'mining', item: 'mithrilOre', level: 50, rung: 6, tool: 'pickaxe', project: 'highPass' },
-  { id: 'yew', name: 'Yew wood', skill: 'woodcutting', item: 'yew', level: 55, rung: 6, tool: 'axe', project: 'highPass' },
+  { id: 'yew', name: 'Yew wood', skill: 'woodcutting', item: 'yew', level: 55, rung: 6, tool: 'axe', project: 'highPass', time: 1.2, xpMult: 1.4 },
   // The Adamantine age: the Ashen Steps (area 7), up the ash road. No new wood: ironwood waits for Hollowcrown.
   // Hollowcrown (area 8): ironwood at Woodcutting 70. The Adamantine axe is its axe (no new metal at 70).
-  { id: 'ironwood', name: 'Ironwood stand', skill: 'woodcutting', item: 'ironwood', level: 70, rung: 8, tool: 'axe', project: 'gorgeBridge' },
+  { id: 'ironwood', name: 'Ironwood stand', skill: 'woodcutting', item: 'ironwood', level: 70, rung: 8, tool: 'axe', project: 'gorgeBridge', time: 1.25, xpMult: 1.35 },
   // Emberfall (area 9): orichalcum scrap dug out of the old smiths' ruins.
   { id: 'orichalcumOre', name: 'Ruined forge halls', skill: 'mining', item: 'orichalcumOre', level: 80, rung: 9, tool: 'pickaxe', project: 'oldWay' },
   // The Last Seam (area 10, rung 10): the seam the old smiths dug their orichalcum from, behind the relit forge.
   { id: 'seamOre', name: 'The Last Seam', skill: 'mining', item: 'seamOre', level: 90, rung: 10, tool: 'pickaxe', project: 'oldForge' },
   // The cinder seam (2026-11-29): hot black coal on the Ashen Steps. Tier-7 XP, and 3 coal a swing, so late-game coal
   // is worth mining instead of a tier-3 chore. The same coal as the Cinder Pits.
-  { id: 'cinderSeam', name: 'Cinder seam', skill: 'mining', item: 'coal', level: 60, rung: 7, tool: 'pickaxe', project: 'ashRoad', perSwing: 3 },
+  { id: 'cinderSeam', name: 'Cinder seam', skill: 'mining', item: 'coal', level: 60, rung: 7, tool: 'pickaxe', project: 'ashRoad', perSwing: 3, xpMult: 0.9 },
   { id: 'adamantineOre', name: 'Obsidian adamantine seam', skill: 'mining', item: 'adamantineOre', level: 60, rung: 7, tool: 'pickaxe', project: 'ashRoad' },
   // Fishing: each fish has its own tool at its metal tier.
-  { id: 'shrimp', name: 'Shrimp shallows', skill: 'fishing', item: 'shrimp', level: 1, rung: 1, tool: 'net', building: 'dock', bite: 'Day' },
-  { id: 'salmon', name: 'Salmon run', skill: 'fishing', item: 'salmon', level: 20, rung: 3, tool: 'rod', building: 'dock', bite: 'Morning' },
+  { id: 'shrimp', name: 'Shrimp shallows', skill: 'fishing', item: 'shrimp', level: 1, rung: 1, tool: 'net', building: 'dock', bite: 'Day', time: 0.8, xpMult: 0.75 },
+  { id: 'salmon', name: 'Salmon run', skill: 'fishing', item: 'salmon', level: 20, rung: 3, tool: 'rod', building: 'dock', bite: 'Morning', time: 1.1, xpMult: 1.2 },
   // In-between spot (2026-12-01): big salmon at the river mouth on the Saltreach, tier-4 XP for Fishing 30 to 40.
-  { id: 'mouthSalmon', name: 'River mouth salmon', skill: 'fishing', item: 'salmon', level: 30, rung: 4, tool: 'rod', building: 'dock', bite: 'Evening', project: 'bridge' },
-  { id: 'tuna', name: 'Tuna grounds', skill: 'fishing', item: 'tuna', level: 40, rung: 5, tool: 'driftNet', building: 'dock', bite: 'Night', project: 'ferry' },
-  { id: 'lakeChar', name: 'Mistmere char', skill: 'fishing', item: 'lakeChar', level: 50, rung: 6, tool: 'harpoon', building: 'dock', bite: 'Evening', project: 'highPass' },
+  { id: 'mouthSalmon', name: 'River mouth salmon', skill: 'fishing', item: 'salmon', level: 30, rung: 4, tool: 'rod', building: 'dock', bite: 'Evening', project: 'bridge', time: 1.25, xpMult: 1.45 },
+  { id: 'tuna', name: 'Tuna grounds', skill: 'fishing', item: 'tuna', level: 40, rung: 5, tool: 'driftNet', building: 'dock', bite: 'Night', project: 'ferry', time: 0.9 },
+  { id: 'lakeChar', name: 'Mistmere char', skill: 'fishing', item: 'lakeChar', level: 50, rung: 6, tool: 'harpoon', building: 'dock', bite: 'Evening', project: 'highPass', time: 1.2, xpMult: 1.3 },
   // Instead of the design doc's lobster, which doesn't fit hot springs: the same tier, a cage trap.
-  { id: 'shark', name: 'Old harbour sharks', skill: 'fishing', item: 'shark', level: 80, rung: 9, tool: 'sharkHarpoon', building: 'dock', bite: 'Morning', project: 'oldWay' },
-  { id: 'crayfish', name: 'Hot-spring crayfish', skill: 'fishing', item: 'crayfish', level: 60, rung: 7, tool: 'cageTrap', building: 'dock', bite: 'Night', project: 'ashRoad' },
+  { id: 'shark', name: 'Old harbour sharks', skill: 'fishing', item: 'shark', level: 80, rung: 9, tool: 'sharkHarpoon', building: 'dock', bite: 'Morning', project: 'oldWay', time: 1.5, xpMult: 1.7 },
+  { id: 'crayfish', name: 'Hot-spring crayfish', skill: 'fishing', item: 'crayfish', level: 60, rung: 7, tool: 'cageTrap', building: 'dock', bite: 'Night', project: 'ashRoad', time: 0.75, xpMult: 0.75 },
 ];
 
 export interface FishToolDef { id: FishToolId; name: string; tier: number; cost: Cost; smithing: number; trial?: MetalDef['id'] }
@@ -341,22 +343,22 @@ export const FISH_TOOLS: FishToolDef[] = [
 ];
 
 /** Farming: crops grow in real time on beds; growthHours(t) = 2 × 1.25^(t−1). */
-export interface CropDef { id: ItemId; name: string; level: number; rung: number; use: string }
+export interface CropDef { id: ItemId; name: string; level: number; rung: number; use: string; /** XP × this (default 1; Levels and XP: Speeds). */ xpMult?: number }
 export const CROPS: CropDef[] = [
   { id: 'potato', name: 'Potato', level: 1, rung: 1, use: 'Food' },
-  { id: 'flax', name: 'Flax', level: 1, rung: 1, use: 'Cord' },
+  { id: 'flax', name: 'Flax', level: 1, rung: 1, use: 'Cord', xpMult: 0.9 },
   { id: 'wheat', name: 'Wheat', level: 15, rung: 2, use: 'Food' },
-  { id: 'tomato', name: 'Tomato', level: 30, rung: 4, use: 'Food' },
-  { id: 'glimmerleaf', name: 'Glimmerleaf', level: 10, rung: 2, use: 'Potions' },
-  { id: 'marshmint', name: 'Marshmint', level: 20, rung: 3, use: 'Potions' },
-  { id: 'emberthyme', name: 'Emberthyme', level: 30, rung: 4, use: 'Potions' },
-  { id: 'hemp', name: 'Hemp', level: 35, rung: 4, use: 'Rope' },
+  { id: 'tomato', name: 'Tomato', level: 30, rung: 4, use: 'Food', xpMult: 1.1 },
+  { id: 'glimmerleaf', name: 'Glimmerleaf', level: 10, rung: 2, use: 'Potions', xpMult: 1.2 },
+  { id: 'marshmint', name: 'Marshmint', level: 20, rung: 3, use: 'Potions', xpMult: 1.2 },
+  { id: 'emberthyme', name: 'Emberthyme', level: 30, rung: 4, use: 'Potions', xpMult: 1.2 },
+  { id: 'hemp', name: 'Hemp', level: 35, rung: 4, use: 'Rope', xpMult: 1.1 },
   // The Mithril age: grown at home, and found wild by foraging at Mistmere.
-  { id: 'cloudberries', name: 'Cloudberries', level: 45, rung: 6, use: 'Food' },
+  { id: 'cloudberries', name: 'Cloudberries', level: 45, rung: 6, use: 'Food', xpMult: 1.1 },
   // The Adamantine age's herb: grown at home, and found wild when foraging on the Ashen Steps.
-  { id: 'starfennel', name: 'Starfennel', level: 55, rung: 6, use: 'Potions' },
+  { id: 'starfennel', name: 'Starfennel', level: 55, rung: 6, use: 'Potions', xpMult: 1.2 },
   // The Orichalcum age's herb: grown at home, and found wild when foraging at Emberfall.
-  { id: 'dragonroot', name: 'Dragonroot', level: 80, rung: 9, use: 'Potions' },
+  { id: 'dragonroot', name: 'Dragonroot', level: 80, rung: 9, use: 'Potions', xpMult: 1.2 },
 ];
 
 /** Gems: a sapphire drops on 1 in 400 actions at tier-3+ mining nodes from Mining 26, guaranteed by the 800th (pity).
@@ -394,35 +396,35 @@ export function bedCost(n: number): Cost {
 }
 
 /** Cooking: a dish is one fish serving plus one crop; dish level is the higher of the two. Firepit dishes are fish alone. */
-export interface DishDef { id: ItemId; fish: ItemId; crop?: ItemId; level: number; /** Grilled over the Firepit: no crop, burns more, heals less. */ station?: 'firepit'; /** XP per cook × this (default 1). */ xpMult?: number }
+export interface DishDef { id: ItemId; fish: ItemId; crop?: ItemId; level: number; /** Grilled over the Firepit: no crop, burns more, heals less. */ station?: 'firepit'; /** Cooking time × this (default 1): a pie is slower than a hash (Levels and XP: Speeds). */ time?: number; /** XP per cook × this (default 1). */ xpMult?: number }
 export const DISHES: DishDef[] = [
-  { id: 'grilledShrimp', fish: 'shrimp', level: 1, station: 'firepit', xpMult: 1.25 }, // 25% more XP (2026-11-30): it carries you to Cooking 5
+  { id: 'grilledShrimp', fish: 'shrimp', level: 1, station: 'firepit', time: 0.8, xpMult: 1 }, // 25% more XP than the other grills (2026-11-30): it carries you to Cooking 5
   // Cooking 12 (2026-12-03; was 20): salmon comes at Fishing 20, and Cooking runs behind, so it sat unused.
-  { id: 'grilledSalmon', fish: 'salmon', level: 12, station: 'firepit' },
-  { id: 'grilledTuna', fish: 'tuna', level: 40, station: 'firepit' },
-  { id: 'grilledChar', fish: 'lakeChar', level: 50, station: 'firepit' },
-  { id: 'grilledCrayfish', fish: 'crayfish', level: 60, station: 'firepit' },
-  { id: 'grilledShark', fish: 'shark', level: 80, station: 'firepit' },
+  { id: 'grilledSalmon', fish: 'salmon', level: 12, station: 'firepit', time: 0.8, xpMult: 0.8 },
+  { id: 'grilledTuna', fish: 'tuna', level: 40, station: 'firepit', time: 0.8, xpMult: 0.8 },
+  { id: 'grilledChar', fish: 'lakeChar', level: 50, station: 'firepit', time: 0.8, xpMult: 0.8 },
+  { id: 'grilledCrayfish', fish: 'crayfish', level: 60, station: 'firepit', time: 0.8, xpMult: 0.8 },
+  { id: 'grilledShark', fish: 'shark', level: 80, station: 'firepit', time: 0.8, xpMult: 0.8 },
   // Level 5 (changed 2026-11-30 from 1) with 25% more XP: grilled shrimp takes you to 5, so Cooking 1 to 15 isn't
   // one level-1 dish all the way (5.2 h of cooking before, 3.7 h now).
-  { id: 'shrimpHash', fish: 'shrimp', crop: 'potato', level: 5, xpMult: 1.25 },
-  { id: 'shrimpDumplings', fish: 'shrimp', crop: 'wheat', level: 15 },
-  { id: 'shrimpPomodoro', fish: 'shrimp', crop: 'tomato', level: 30 },
-  { id: 'salmonHash', fish: 'salmon', crop: 'potato', level: 20 },
-  { id: 'salmonCroute', fish: 'salmon', crop: 'wheat', level: 20 },
-  { id: 'salmonTomato', fish: 'salmon', crop: 'tomato', level: 30 },
-  { id: 'tunaCroquettes', fish: 'tuna', crop: 'potato', level: 40 },
-  { id: 'tunaFlatbread', fish: 'tuna', crop: 'wheat', level: 40 },
-  { id: 'tunaTomato', fish: 'tuna', crop: 'tomato', level: 40 },
-  { id: 'charRosti', fish: 'lakeChar', crop: 'potato', level: 50 },
-  { id: 'charPie', fish: 'lakeChar', crop: 'wheat', level: 50 },
-  { id: 'charCloudberry', fish: 'lakeChar', crop: 'cloudberries', level: 50 },
-  { id: 'crayfishBoil', fish: 'crayfish', crop: 'potato', level: 60 },
-  { id: 'crayfishPasty', fish: 'crayfish', crop: 'wheat', level: 60 },
-  { id: 'crayfishTart', fish: 'crayfish', crop: 'cloudberries', level: 60 },
-  { id: 'sharkMash', fish: 'shark', crop: 'potato', level: 80 },
-  { id: 'sharkPie', fish: 'shark', crop: 'wheat', level: 80 },
-  { id: 'sharkCloudberry', fish: 'shark', crop: 'cloudberries', level: 80 },
+  { id: 'shrimpHash', fish: 'shrimp', crop: 'potato', level: 5, time: 0.85, xpMult: 1.12 },
+  { id: 'shrimpDumplings', fish: 'shrimp', crop: 'wheat', level: 15, time: 1.25, xpMult: 1.35 },
+  { id: 'shrimpPomodoro', fish: 'shrimp', crop: 'tomato', level: 30, xpMult: 1.1 },
+  { id: 'salmonHash', fish: 'salmon', crop: 'potato', level: 20, time: 0.85, xpMult: 0.9 },
+  { id: 'salmonCroute', fish: 'salmon', crop: 'wheat', level: 20, time: 1.25, xpMult: 1.35 },
+  { id: 'salmonTomato', fish: 'salmon', crop: 'tomato', level: 30, xpMult: 1.1 },
+  { id: 'tunaCroquettes', fish: 'tuna', crop: 'potato', level: 40, time: 0.85, xpMult: 0.9 },
+  { id: 'tunaFlatbread', fish: 'tuna', crop: 'wheat', level: 40, time: 1.25, xpMult: 1.35 },
+  { id: 'tunaTomato', fish: 'tuna', crop: 'tomato', level: 40, xpMult: 1.1 },
+  { id: 'charRosti', fish: 'lakeChar', crop: 'potato', level: 50, time: 0.85, xpMult: 0.9 },
+  { id: 'charPie', fish: 'lakeChar', crop: 'wheat', level: 50, time: 1.25, xpMult: 1.35 },
+  { id: 'charCloudberry', fish: 'lakeChar', crop: 'cloudberries', level: 50, xpMult: 1.1 },
+  { id: 'crayfishBoil', fish: 'crayfish', crop: 'potato', level: 60, time: 0.85, xpMult: 0.9 },
+  { id: 'crayfishPasty', fish: 'crayfish', crop: 'wheat', level: 60, time: 1.25, xpMult: 1.35 },
+  { id: 'crayfishTart', fish: 'crayfish', crop: 'cloudberries', level: 60, xpMult: 1.1 },
+  { id: 'sharkMash', fish: 'shark', crop: 'potato', level: 80, time: 0.85, xpMult: 0.9 },
+  { id: 'sharkPie', fish: 'shark', crop: 'wheat', level: 80, time: 1.25, xpMult: 1.35 },
+  { id: 'sharkCloudberry', fish: 'shark', crop: 'cloudberries', level: 80, xpMult: 1.1 },
 ];
 
 export interface MetalDef { id: 'bronze' | 'iron' | 'steel' | 'titanium' | 'cobalt' | 'mithril' | 'adamantine' | 'orichalcum'; name: string; rung: number; ore: ItemId; bar: ItemId; level: number }
@@ -510,6 +512,9 @@ export const ROUGH_GEMS_PER_CUT = 3;
 /** ...and a heavier setting: 1.5x the piece's bars, so brute force costs main-line time (about 12 more bars a set). */
 export const ROUGH_BAR_MULT = 1.5;
 
+/** Weapons and armour give 20% more XP than the same time on parts (Levels and XP: Speeds). */
+export const GEAR_XP = 1.2;
+
 function gearRecipes(): RecipeDef[] {
   const out: RecipeDef[] = [];
   METALS.forEach((m, i) => {
@@ -524,7 +529,7 @@ function gearRecipes(): RecipeDef[] {
       const item = gearItem(m.id, p.slot);
       out.push({
         id: `gear-${m.id}-${p.slot.toLowerCase()}`, name: `Forge ${ITEMS[item].name}`, skill: 'smithing', station: 'anvil',
-        level: m.level, rung: m.rung, base: 12 * p.bars, inputs, outputs: { [item]: 1 }, xpMult: p.bars,
+        level: m.level, rung: m.rung, base: 12 * p.bars, inputs, outputs: { [item]: 1 }, xpMult: p.bars * GEAR_XP,
         trial: prev?.id, group: 'gear',
       });
       // Soft gates: a side skill never blocks the main line. Without Crafting to cut the gem, three rough ones will do.
@@ -535,7 +540,7 @@ function gearRecipes(): RecipeDef[] {
         rough[m.bar] = p.bars * ROUGH_BAR_MULT; // a rough gem needs a heavier setting
         out.push({
           id: `gear-${m.id}-${p.slot.toLowerCase()}-rough`, name: `Forge ${ITEMS[item].name} (rough ${gem.name})`, skill: 'smithing', station: 'anvil',
-          level: m.level, rung: m.rung, base: 12 * p.bars, inputs: rough, outputs: { [item]: 1 }, xpMult: p.bars,
+          level: m.level, rung: m.rung, base: 12 * p.bars, inputs: rough, outputs: { [item]: 1 }, xpMult: p.bars * GEAR_XP,
           trial: prev?.id, group: 'gear',
         });
       }
@@ -569,7 +574,7 @@ export const RECIPES: RecipeDef[] = [
   { id: 'smelt-bronze', name: 'Smelt Bronze bar', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 12, inputs: { bronzeOre: 1, charcoal: 1 }, outputs: { bronzeBar: 1 } },
   { id: 'smelt-iron', name: 'Smelt Iron bar', skill: 'smithing', station: 'furnace', level: 10, rung: 2, base: 12, inputs: { ironOre: 2 / 2, charcoal: 1 }, outputs: { ironBar: 1 / 2 }, heats: 2, trial: 'bronze' },
   // The kiln burns a batch of 5 logs into 5 charcoal: the Bronze and Iron ages' fuel (1 per Bronze bar, 2 per Iron bar).
-  { id: 'charcoal', name: 'Burn charcoal', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 12, inputs: { softwood: 5 }, outputs: { charcoal: 5 }, note: 'Fuel for Bronze and Iron.' },
+  { id: 'charcoal', name: 'Burn charcoal', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 10, inputs: { softwood: 5 }, outputs: { charcoal: 5 }, note: 'Fuel for Bronze and Iron.' },
   { id: 'forge-rivets', name: 'Forge Bronze rivets', skill: 'smithing', station: 'anvil', level: 1, rung: 1, base: 12, inputs: { bronzeBar: 1 }, outputs: { rivets: perBar('rivets') } },
   { id: 'smelt-steel', name: 'Smelt Steel bar', skill: 'smithing', station: 'furnace', level: 20, rung: 3, base: 12, inputs: { ironOre: 5 / 4, coal: 2 }, outputs: { steelBar: 1 / 4 }, heats: 4, trial: 'iron' },
   // Tiers: Titanium is 8 heats of 12/8 ore and 16/8 coal, 20.7 s each.
@@ -591,62 +596,62 @@ export const RECIPES: RecipeDef[] = [
   { id: 'forge-bearings', name: 'Forge Cobalt bearings', skill: 'smithing', station: 'anvil', level: 40, rung: 5, base: 12, inputs: { cobaltBar: 1 }, outputs: { bearings: perBar('bearings') }, trial: 'titanium' },
   { id: 'forge-gears', name: 'Forge Titanium gears', skill: 'smithing', station: 'anvil', level: 30, rung: 4, base: 12, inputs: { titaniumBar: 1 }, outputs: { gears: perBar('gears') }, trial: 'steel' },
   // Clay recipes, fired in the Smithing furnace.
-  { id: 'bake-bricks', name: 'Fire bricks', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 12, inputs: { clay: 2, charcoal: 1 }, outputs: { bricks: 1 } },
-  { id: 'mix-fireclay', name: 'Mix fire clay', skill: 'smithing', station: 'furnace', level: 30, rung: 4, base: 12, inputs: { clay: 4, titaniumOre: 1 }, outputs: { fireClay: 4 }, trial: 'steel' },
-  { id: 'fire-firebricks', name: 'Fire firebricks', skill: 'smithing', station: 'furnace', level: 30, rung: 4, base: 12, inputs: { fireClay: 2, coal: 1 }, outputs: { firebricks: 1 }, trial: 'steel' },
+  { id: 'bake-bricks', name: 'Fire bricks', skill: 'smithing', station: 'furnace', level: 1, rung: 1, base: 12, inputs: { clay: 2, charcoal: 1 }, outputs: { bricks: 1 }, xpMult: 1.4 },
+  { id: 'mix-fireclay', name: 'Mix fire clay', skill: 'smithing', station: 'furnace', level: 30, rung: 4, base: 8, inputs: { clay: 4, titaniumOre: 1 }, outputs: { fireClay: 4 }, xpMult: 0.8, trial: 'steel' },
+  { id: 'fire-firebricks', name: 'Fire firebricks', skill: 'smithing', station: 'furnace', level: 30, rung: 4, base: 14, inputs: { fireClay: 2, coal: 1 }, outputs: { firebricks: 1 }, xpMult: 1.8, trial: 'steel' },
   { id: 'forge-hinges', name: 'Forge Steel hinges', skill: 'smithing', station: 'anvil', level: 20, rung: 3, base: 12, inputs: { steelBar: 1 }, outputs: { hinges: perBar('hinges') }, trial: 'iron' },
   { id: 'forge-nails', name: 'Forge Iron nails', skill: 'smithing', station: 'anvil', level: 10, rung: 2, base: 12, inputs: { ironBar: 1 }, outputs: { nails: perBar('nails') }, trial: 'bronze' },
   // Sawing (changed 2026-11-30): whole logs and planks. A saw of n logs takes n log-times and gives n logs' XP,
   // close to the doc's 0.8-per-rung plank ratio (hardwood exact, teak and yew 2% dearer, ironwood 5%).
   // Cut stone (2026-12-01): 4 quarry stone a block, slow. Construction trains here too.
-  { id: 'cut-stone', name: 'Cut stone blocks', skill: 'construction', station: 'masons', level: 12, rung: 3, base: 24, inputs: { stone: 4 }, outputs: { cutStone: 1 }, xpMult: 2 },
+  { id: 'cut-stone', name: 'Cut stone blocks', skill: 'construction', station: 'masons', level: 12, rung: 3, base: 24, inputs: { stone: 4 }, outputs: { cutStone: 1 }, xpMult: 3 },
   // Late masonry (2026-12-01): the same blocks cut to a finer standard, for Construction 80 to 99.
-  { id: 'fine-cut-stone', name: 'Fine-cut stone blocks', skill: 'construction', station: 'masons', level: 80, rung: 9, base: 24, inputs: { stone: 8, firebricks: 1 }, outputs: { cutStone: 1 }, xpMult: 2 },
-  { id: 'keystone', name: 'Cut keystones', skill: 'construction', station: 'masons', level: 90, rung: 10, base: 24, inputs: { stone: 12, firebricks: 2 }, outputs: { cutStone: 1 }, xpMult: 2 },
-  { id: 'saw-softwood', name: 'Saw Softwood planks', skill: 'construction', station: 'sawpit', level: 1, rung: 1, base: 12, inputs: { softwood: 1 }, outputs: { planks: 1 } },
+  { id: 'fine-cut-stone', name: 'Fine-cut stone blocks', skill: 'construction', station: 'masons', level: 80, rung: 9, base: 30, inputs: { stone: 8, firebricks: 1 }, outputs: { cutStone: 1 }, xpMult: 4 },
+  { id: 'keystone', name: 'Cut keystones', skill: 'construction', station: 'masons', level: 90, rung: 10, base: 36, inputs: { stone: 12, firebricks: 2 }, outputs: { cutStone: 1 }, xpMult: 5 },
+  { id: 'saw-softwood', name: 'Saw Softwood planks', skill: 'construction', station: 'sawpit', level: 1, rung: 1, base: 10, inputs: { softwood: 1 }, outputs: { planks: 1 } },
   // Woodcutting: the plank ratio is 0.8 per rung after rung 2.
-  { id: 'saw-hardwood', name: 'Saw Hardwood planks', skill: 'construction', station: 'sawpit', level: 15, rung: 3, base: 60, inputs: { hardwood: 5 }, outputs: { hardPlanks: 4 }, xpMult: 5 },
-  { id: 'saw-exotic', name: 'Saw Teak planks', skill: 'construction', station: 'sawpit', level: 35, rung: 5, base: 24, inputs: { exotic: 2 }, outputs: { exoticPlanks: 1 }, xpMult: 2 },
-  { id: 'saw-ironwood', name: 'Saw Ironwood planks', skill: 'construction', station: 'sawpit', level: 60, rung: 8, base: 48, inputs: { ironwood: 4 }, outputs: { ironwoodPlanks: 1 }, xpMult: 4 },
-  { id: 'saw-yew', name: 'Saw Yew planks', skill: 'construction', station: 'sawpit', level: 45, rung: 6, base: 60, inputs: { yew: 5 }, outputs: { yewPlanks: 2 }, xpMult: 5 },
-  { id: 'smelt-silver', name: 'Smelt Silver bar', skill: 'smithing', station: 'furnace', level: 14, rung: 2, base: 12, inputs: { silverOre: 2, charcoal: 1 }, outputs: { silverBar: 1 } },
-  { id: 'smelt-gold', name: 'Smelt Gold bar', skill: 'smithing', station: 'furnace', level: 38, rung: 4, base: 12, inputs: { goldOre: 2, coal: 2 }, outputs: { goldBar: 1 } },
+  { id: 'saw-hardwood', name: 'Saw Hardwood planks', skill: 'construction', station: 'sawpit', level: 15, rung: 3, base: 60, inputs: { hardwood: 5 }, outputs: { hardPlanks: 4 }, xpMult: 6 },
+  { id: 'saw-exotic', name: 'Saw Teak planks', skill: 'construction', station: 'sawpit', level: 35, rung: 5, base: 20, inputs: { exotic: 2 }, outputs: { exoticPlanks: 1 }, xpMult: 2.2 },
+  { id: 'saw-ironwood', name: 'Saw Ironwood planks', skill: 'construction', station: 'sawpit', level: 60, rung: 8, base: 54, inputs: { ironwood: 4 }, outputs: { ironwoodPlanks: 1 }, xpMult: 7 },
+  { id: 'saw-yew', name: 'Saw Yew planks', skill: 'construction', station: 'sawpit', level: 45, rung: 6, base: 60, inputs: { yew: 5 }, outputs: { yewPlanks: 2 }, xpMult: 7 },
+  { id: 'smelt-silver', name: 'Smelt Silver bar', skill: 'smithing', station: 'furnace', level: 14, rung: 2, base: 12, inputs: { silverOre: 2, charcoal: 1 }, outputs: { silverBar: 1 }, xpMult: 1.2 },
+  { id: 'smelt-gold', name: 'Smelt Gold bar', skill: 'smithing', station: 'furnace', level: 38, rung: 4, base: 12, inputs: { goldOre: 2, coal: 2 }, outputs: { goldBar: 1 }, xpMult: 1.3 },
   { id: 'forge-pipes', name: 'Forge Iron pipes', skill: 'smithing', station: 'anvil', level: 10, rung: 2, base: 12, inputs: { ironBar: 1 }, outputs: { pipes: 4 }, trial: 'bronze' },
-  // Crafting at the Bench: 15 s × 1.2^(rung−1).
-  { id: 'bench-cord', name: 'Spin cord at the Bench', skill: 'crafting', station: 'bench', level: 1, rung: 1, base: 15, inputs: { flax: 1 }, outputs: { cord: 1 } },
+  // Crafting at the Bench: about 15 s × 1.2^(rung−1); cord is quicker, gold and gems slower (Levels and XP: Speeds).
+  { id: 'bench-cord', name: 'Spin cord at the Bench', skill: 'crafting', station: 'bench', level: 1, rung: 1, base: 10, inputs: { flax: 1 }, outputs: { cord: 1 } },
   // Silver jewelry trains Crafting from level 1, so it isn't limited by how fast flax grows (review #38).
   { id: 'silver-jewelry', name: 'Craft silver jewellery', skill: 'crafting', station: 'bench', level: 1, rung: 2, base: 15, inputs: { silverBar: 1 }, outputs: { silverJewelry: 1 }, xpMult: 4 },
   // Fibers: hemp twists into rope at 0.8:1. Rubies are cut at Crafting 50.
-  { id: 'twist-rope', name: 'Twist hemp rope', skill: 'crafting', station: 'bench', level: 25, rung: 4, base: 75, inputs: { hemp: 5 }, outputs: { rope: 4 }, xpMult: 5 },
-  { id: 'cut-diamond', name: 'Cut a diamond', skill: 'crafting', station: 'bench', level: 60, rung: 7, base: 15, inputs: { diamond: 1 }, outputs: { cutDiamond: 1 }, xpMult: 3 },
-  { id: 'cut-emerald', name: 'Cut an emerald', skill: 'crafting', station: 'bench', level: 40, rung: 5, base: 15, inputs: { emerald: 1 }, outputs: { cutEmerald: 1 }, xpMult: 3 },
-  { id: 'cut-ruby', name: 'Cut a ruby', skill: 'crafting', station: 'bench', level: 50, rung: 6, base: 15, inputs: { ruby: 1 }, outputs: { cutRuby: 1 }, xpMult: 3 },
+  { id: 'twist-rope', name: 'Twist hemp rope', skill: 'crafting', station: 'bench', level: 25, rung: 4, base: 60, inputs: { hemp: 5 }, outputs: { rope: 4 }, xpMult: 6 },
+  { id: 'cut-diamond', name: 'Cut a diamond', skill: 'crafting', station: 'bench', level: 60, rung: 7, base: 40, inputs: { diamond: 1 }, outputs: { cutDiamond: 1 }, xpMult: 14 },
+  { id: 'cut-emerald', name: 'Cut an emerald', skill: 'crafting', station: 'bench', level: 40, rung: 5, base: 24, inputs: { emerald: 1 }, outputs: { cutEmerald: 1 }, xpMult: 7 },
+  { id: 'cut-ruby', name: 'Cut a ruby', skill: 'crafting', station: 'bench', level: 50, rung: 6, base: 30, inputs: { ruby: 1 }, outputs: { cutRuby: 1 }, xpMult: 9 },
   // Lures (Crafting 20): a mid-level Crafting item. Owning one makes fishing frenzies likelier; each frenzy uses one.
   { id: 'craft-lures', name: 'Craft silver lures', skill: 'crafting', station: 'bench', level: 20, rung: 3, base: 15, inputs: { silverBar: 1, cord: 2 }, outputs: { lures: 5 }, xpMult: 3, note: 'More fishing frenzies at bite time.' },
-  { id: 'cut-sapphire', name: 'Cut a sapphire', skill: 'crafting', station: 'bench', level: 30, rung: 4, base: 15, inputs: { sapphire: 1 }, outputs: { cutSapphire: 1 }, xpMult: 3 },
+  { id: 'cut-sapphire', name: 'Cut a sapphire', skill: 'crafting', station: 'bench', level: 30, rung: 4, base: 20, inputs: { sapphire: 1 }, outputs: { cutSapphire: 1 }, xpMult: 5 },
   // Set gems (2026-12-01): a cut gem in gold makes two pieces of gold jewelry, for Crafting 70 to 99.
-  { id: 'set-sapphire', name: 'Set a sapphire in gold', skill: 'crafting', station: 'bench', level: 70, rung: 8, base: 30, inputs: { goldBar: 1, cutSapphire: 1 }, outputs: { goldJewelry: 2 }, xpMult: 2 },
-  { id: 'set-ruby', name: 'Set a ruby in gold', skill: 'crafting', station: 'bench', level: 80, rung: 9, base: 30, inputs: { goldBar: 1, cutRuby: 1 }, outputs: { goldJewelry: 2 }, xpMult: 2 },
-  { id: 'set-diamond', name: 'Set a diamond in gold', skill: 'crafting', station: 'bench', level: 90, rung: 10, base: 30, inputs: { goldBar: 1, cutDiamond: 1 }, outputs: { goldJewelry: 2 }, xpMult: 2 },
-  { id: 'gold-jewelry', name: 'Craft gold jewellery', skill: 'crafting', station: 'bench', level: 38, rung: 4, base: 15, inputs: { goldBar: 1 }, outputs: { goldJewelry: 1 }, xpMult: 2 },
+  { id: 'set-sapphire', name: 'Set a sapphire in gold', skill: 'crafting', station: 'bench', level: 70, rung: 8, base: 30, inputs: { goldBar: 1, cutSapphire: 1 }, outputs: { goldJewelry: 2 }, xpMult: 8 },
+  { id: 'set-ruby', name: 'Set a ruby in gold', skill: 'crafting', station: 'bench', level: 80, rung: 9, base: 30, inputs: { goldBar: 1, cutRuby: 1 }, outputs: { goldJewelry: 2 }, xpMult: 9 },
+  { id: 'set-diamond', name: 'Set a diamond in gold', skill: 'crafting', station: 'bench', level: 90, rung: 10, base: 30, inputs: { goldBar: 1, cutDiamond: 1 }, outputs: { goldJewelry: 2 }, xpMult: 10 },
+  { id: 'gold-jewelry', name: 'Craft gold jewellery', skill: 'crafting', station: 'bench', level: 38, rung: 4, base: 20, inputs: { goldBar: 1 }, outputs: { goldJewelry: 1 }, xpMult: 4 },
   // Herblore at the Still: dosesPerHerb = (0.5 + 0.01 × Herblore level) × 1.2^(herb tier − 1).
-  { id: 'brew-glimmerleaf', name: 'Brew glimmerleaf', skill: 'herblore', station: 'still', level: 1, rung: 2, base: 12, inputs: { glimmerleaf: 1 }, outputs: { doses: 1 }, brewTier: 2 },
-  { id: 'brew-dragonroot', name: 'Brew dragonroot', skill: 'herblore', station: 'still', level: 70, rung: 9, base: 12, inputs: { dragonroot: 1 }, outputs: { doses: 1 }, brewTier: 9 },
-  { id: 'brew-starfennel', name: 'Brew starfennel', skill: 'herblore', station: 'still', level: 50, rung: 6, base: 12, inputs: { starfennel: 1 }, outputs: { doses: 1 }, brewTier: 6 },
+  { id: 'brew-glimmerleaf', name: 'Brew glimmerleaf', skill: 'herblore', station: 'still', level: 1, rung: 2, base: 10, inputs: { glimmerleaf: 1 }, outputs: { doses: 1 }, brewTier: 2 },
+  { id: 'brew-dragonroot', name: 'Brew dragonroot', skill: 'herblore', station: 'still', level: 70, rung: 9, base: 16, inputs: { dragonroot: 1 }, outputs: { doses: 1 }, xpMult: 2, brewTier: 9 },
+  { id: 'brew-starfennel', name: 'Brew starfennel', skill: 'herblore', station: 'still', level: 50, rung: 6, base: 14, inputs: { starfennel: 1 }, outputs: { doses: 1 }, xpMult: 1.6, brewTier: 6 },
   // Marshmint (2026-12-03): brewed from Herblore 15, fortified with wolf fangs from 20.
-  { id: 'brew-marshmint', name: 'Brew marshmint', skill: 'herblore', station: 'still', level: 15, rung: 3, base: 12, inputs: { marshmint: 1 }, outputs: { doses: 1 }, brewTier: 3 },
-  { id: 'brew-emberthyme', name: 'Brew emberthyme', skill: 'herblore', station: 'still', level: 30, rung: 4, base: 12, inputs: { emberthyme: 1 }, outputs: { doses: 1 }, brewTier: 4 },
+  { id: 'brew-marshmint', name: 'Brew marshmint', skill: 'herblore', station: 'still', level: 15, rung: 3, base: 12, inputs: { marshmint: 1 }, outputs: { doses: 1 }, xpMult: 1.2, brewTier: 3 },
+  { id: 'brew-emberthyme', name: 'Brew emberthyme', skill: 'herblore', station: 'still', level: 30, rung: 4, base: 12, inputs: { emberthyme: 1 }, outputs: { doses: 1 }, xpMult: 1.3, brewTier: 4 },
   // Combat drops (Combat: signature drops). A wolf fang fortifies 5 brews (+25% doses); hides tan into leather; bones grind into bonemeal.
   // Fortified brews (2026-12-01) work at one tier above their herb, so they give that tier's XP: the in-between
   // method for the ten levels before each new herb. Each herb has its own catalyst from a fight, one per 5 brews:
   // wolf fangs for glimmerleaf, goblin ears for emberthyme, lurker scales for starfennel, troll fat for dragonroot.
   // (The emberthyme one keeps its old id so saves and hireling jobs still find it.)
-  { id: 'brew-glimmerleaf-fang', name: 'Fortified glimmerleaf brew', skill: 'herblore', station: 'still', level: 10, rung: 3, base: 12, inputs: { glimmerleaf: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, brewTier: 2, brewMult: 1.25, needsFound: 'wolfFang' },
-  { id: 'brew-marshmint-fang', name: 'Fortified marshmint brew', skill: 'herblore', station: 'still', level: 20, rung: 4, base: 12, inputs: { marshmint: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, brewTier: 3, brewMult: 1.25, needsFound: 'wolfFang' },
-  { id: 'brew-emberthyme-fang', name: 'Fortified emberthyme brew', skill: 'herblore', station: 'still', level: 30, rung: 5, base: 12, inputs: { emberthyme: 1, goblinEar: 0.2 }, outputs: { doses: 1 }, brewTier: 4, brewMult: 1.25, needsFound: 'goblinEar' },
-  { id: 'brew-starfennel-fang', name: 'Fortified starfennel brew', skill: 'herblore', station: 'still', level: 50, rung: 7, base: 12, inputs: { starfennel: 1, lurkerScale: 0.2 }, outputs: { doses: 1 }, brewTier: 6, brewMult: 1.25, needsFound: 'lurkerScale' },
-  { id: 'brew-dragonroot-fang', name: 'Fortified dragonroot brew', skill: 'herblore', station: 'still', level: 70, rung: 10, base: 12, inputs: { dragonroot: 1, trollFat: 0.2 }, outputs: { doses: 1 }, brewTier: 9, brewMult: 1.25, needsFound: 'trollFat' },
-  { id: 'tan-leather', name: 'Tan leather', skill: 'crafting', station: 'bench', level: 10, rung: 2, base: 15, inputs: { boarHide: 1 }, outputs: { leather: 1 }, needsFound: 'boarHide' },
+  { id: 'brew-glimmerleaf-fang', name: 'Fortified glimmerleaf brew', skill: 'herblore', station: 'still', level: 10, rung: 3, base: 15, inputs: { glimmerleaf: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, xpMult: 2, brewTier: 2, brewMult: 1.25, needsFound: 'wolfFang' },
+  { id: 'brew-marshmint-fang', name: 'Fortified marshmint brew', skill: 'herblore', station: 'still', level: 20, rung: 4, base: 15, inputs: { marshmint: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, xpMult: 2, brewTier: 3, brewMult: 1.25, needsFound: 'wolfFang' },
+  { id: 'brew-emberthyme-fang', name: 'Fortified emberthyme brew', skill: 'herblore', station: 'still', level: 30, rung: 5, base: 15, inputs: { emberthyme: 1, goblinEar: 0.2 }, outputs: { doses: 1 }, xpMult: 2, brewTier: 4, brewMult: 1.25, needsFound: 'goblinEar' },
+  { id: 'brew-starfennel-fang', name: 'Fortified starfennel brew', skill: 'herblore', station: 'still', level: 50, rung: 7, base: 15, inputs: { starfennel: 1, lurkerScale: 0.2 }, outputs: { doses: 1 }, xpMult: 2, brewTier: 6, brewMult: 1.25, needsFound: 'lurkerScale' },
+  { id: 'brew-dragonroot-fang', name: 'Fortified dragonroot brew', skill: 'herblore', station: 'still', level: 70, rung: 10, base: 15, inputs: { dragonroot: 1, trollFat: 0.2 }, outputs: { doses: 1 }, xpMult: 2, brewTier: 9, brewMult: 1.25, needsFound: 'trollFat' },
+  { id: 'tan-leather', name: 'Tan leather', skill: 'crafting', station: 'bench', level: 10, rung: 2, base: 15, inputs: { boarHide: 1 }, outputs: { leather: 1 }, xpMult: 3, needsFound: 'boarHide' },
   { id: 'grind-bonemeal', name: 'Grind bonemeal', skill: 'farming', station: 'plot', level: 1, rung: 1, base: 12, inputs: { bones: 1 }, outputs: { bonemeal: 1 }, needsFound: 'bones' },
   ...gearRecipes(),
 ];
@@ -1070,27 +1075,34 @@ export function storehouseCost(pool: PoolId, n: number): Cost {
 
 /**
  * Combat (design doc: Combat): one enemy per area at the area's unlock level + 5, tuned in sim/sim8_combat.py to
- * about 18 s a kill (8% longer per area), a max hit of 15% of a same-level player's HP, and food eaten at about 25%
- * of an hour of cooking at that tier. `accuracy` is their accuracy rating; `defence` is a level.
+ * about 18 s a kill (8% longer per area) and a max hit of 15% of a same-level player's HP. `accuracy` is their accuracy
+ * rating; `defence` is a level. 2026-12-14: accuracy rises by area (5, then 2 + 2 x area); it was 5 for all of them, so
+ * a goblin hit you no more often than a rat. Food eaten is now 26% of an hour of cooking in area 1, up to 97% in area 10.
  */
 export interface EnemyDef { area: number; name: string; level: number; hp: number; maxHit: number; accuracy: number; defence: number; project?: ProjectId; /** Signature drop: 1 kill in 8, pity at 16. */ drop: ItemId; /** The area's boss: a big one with a name, or (from the Ashen Steps) a different creature. */ boss: string; /** How the boss turns up, when it isn't a bigger one of the same kind. */ bossArrives?: string }
 export const ENEMIES: EnemyDef[] = [
   { area: 1, name: 'Quarry rat', level: 6, hp: 8, maxHit: 2, accuracy: 5, defence: 6, drop: 'bones', boss: 'Old Gnawtooth' },
-  { area: 2, name: 'Hill boar', level: 15, hp: 15, maxHit: 3, accuracy: 5, defence: 15, drop: 'boarHide', boss: 'Ironbristle' },
-  { area: 3, name: 'Pit wolf', level: 25, hp: 26, maxHit: 5, accuracy: 5, defence: 25, drop: 'wolfFang', boss: 'Greymaw' },
-  { area: 4, name: 'Dune goblin', level: 35, hp: 45, maxHit: 6, accuracy: 5, defence: 35, project: 'bridge', drop: 'goblinEar', boss: 'Chief Skabble' },
-  { area: 5, name: 'Reef lurker', level: 45, hp: 70, maxHit: 7, accuracy: 5, defence: 45, project: 'ferry', drop: 'lurkerScale', boss: 'The Pale Lurker' },
+  { area: 2, name: 'Hill boar', level: 15, hp: 15, maxHit: 3, accuracy: 6, defence: 15, drop: 'boarHide', boss: 'Ironbristle' },
+  { area: 3, name: 'Pit wolf', level: 25, hp: 26, maxHit: 5, accuracy: 8, defence: 25, drop: 'wolfFang', boss: 'Greymaw' },
+  { area: 4, name: 'Dune goblin', level: 35, hp: 45, maxHit: 6, accuracy: 10, defence: 35, project: 'bridge', drop: 'goblinEar', boss: 'Chief Skabble' },
+  { area: 5, name: 'Reef lurker', level: 45, hp: 70, maxHit: 7, accuracy: 12, defence: 45, project: 'ferry', drop: 'lurkerScale', boss: 'The Pale Lurker' },
   // Mistmere (plan: the Combat table's area 6). Pelts line an outpost's tents.
-  { area: 6, name: 'Fell bear', level: 55, hp: 104, maxHit: 9, accuracy: 5, defence: 55, project: 'highPass', drop: 'bearPelt', boss: 'Old Greyfoot' },
+  { area: 6, name: 'Fell bear', level: 55, hp: 104, maxHit: 9, accuracy: 14, defence: 55, project: 'highPass', drop: 'bearPelt', boss: 'Old Greyfoot' },
   // The Ashen Steps (the Combat table's area 7). The boss is a different creature: a serpent that sleeps under the terraces.
   // Hollowcrown (the Combat table's area 8). Troll fat keeps a dish from burning.
-  { area: 8, name: 'Moss troll', level: 75, hp: 187, maxHit: 11, accuracy: 5, defence: 75, project: 'gorgeBridge', drop: 'trollFat', boss: 'Old Mossback' },
+  { area: 8, name: 'Moss troll', level: 75, hp: 187, maxHit: 11, accuracy: 18, defence: 75, project: 'gorgeBridge', drop: 'trollFat', boss: 'Old Mossback' },
   // Emberfall (area 9): the old smiths' guardians, still on watch in their halls. The old forge needs their cores.
-  { area: 9, name: 'Ruin guardian', level: 85, hp: 321, maxHit: 13, accuracy: 5, defence: 85, project: 'oldWay', drop: 'guardianCore', boss: 'The Last Warden', bossArrives: 'Something huge unfolds from the rubble. The Last Warden is still on watch.' },
+  { area: 9, name: 'Ruin guardian', level: 85, hp: 321, maxHit: 13, accuracy: 20, defence: 85, project: 'oldWay', drop: 'guardianCore', boss: 'The Last Warden', bossArrives: 'Something huge unfolds from the rubble. The Last Warden is still on watch.' },
   // The Last Seam (area 10): blind things in the deep shaft, and the Heart of the Mountain at the bottom.
-  { area: 10, name: 'Seam crawler', level: 95, hp: 550, maxHit: 15, accuracy: 5, defence: 95, project: 'oldForge', drop: 'heartstone', boss: 'The Heart of the Mountain', bossArrives: 'The rock at the bottom of the shaft starts to move. The Heart of the Mountain has woken.' },
-  { area: 7, name: 'Magma elemental', level: 65, hp: 156, maxHit: 10, accuracy: 5, defence: 65, project: 'ashRoad', drop: 'magmaCrystal', boss: 'The Ash Wyrm', bossArrives: 'The ground shifts. The Ash Wyrm comes up out of the ash.' },
+  { area: 10, name: 'Seam crawler', level: 95, hp: 550, maxHit: 15, accuracy: 22, defence: 95, project: 'oldForge', drop: 'heartstone', boss: 'The Heart of the Mountain', bossArrives: 'The rock at the bottom of the shaft starts to move. The Heart of the Mountain has woken.' },
+  { area: 7, name: 'Magma elemental', level: 65, hp: 156, maxHit: 10, accuracy: 16, defence: 65, project: 'ashRoad', drop: 'magmaCrystal', boss: 'The Ash Wyrm', bossArrives: 'The ground shifts. The Ash Wyrm comes up out of the ash.' },
 ];
+/**
+ * Armour for the area (design doc: Combat, 2026-12-14): each area expects armour of its own metal (goblins expect
+ * titanium). For each metal your set falls short, its monsters' accuracy goes up by this much of itself: 2 = three times
+ * the accuracy one metal behind, five times two behind.
+ */
+export const ARMOUR_SHORT_STEP = 2;
 export const SIGNATURE_DROP = { chance: 1 / 8, pity: 16 };
 /**
  * Bosses (Combat: bosses): each trip out has a 4% chance that the area's boss turns up first. A boss has 5x the HP,

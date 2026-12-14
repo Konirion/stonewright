@@ -2,9 +2,9 @@
 // you get it, for the Journal's quest steps and the Work screen's hints (nudges.ts). Found from the anonymous stats: a
 // player sat at "Build the training yard" with nothing saying it needs Cooking 5. No DOM: screens are named the way
 // the UI's viewOf names them ('work:cooking', 'town:projects'). Text follows docs/WRITING_STYLE.md.
-import { BUILDINGS, CROPS, DISHES, ITEMS, METALS, NODES, PROJECTS, RECIPES, SKILLS, itemName, projectRef, type Cost, type ItemId, type SkillId } from './data';
+import { BUILDINGS, CROPS, DISHES, GEAR_PIECES, ITEMS, METALS, NODES, PROJECTS, RECIPES, SKILLS, gearItem, itemName, projectRef, type Cost, type ItemId, type SkillId } from './data';
 import { buildingLock, have, level, nodeLock, recipeLock, toolCraftCost, toolCraftLock } from './engine';
-import { areaLoot, bossReadyLevel, enemyByArea, fightLock } from './combat';
+import { areaLoot, areaMetal, armourShort, bossReadyLevel, enemyByArea, fightLock } from './combat';
 import { areaPlace, areaTo, exploreLock } from './explore';
 import { outpostKey, projectKey, stillNeeded } from './funding';
 import { leadershipLevel } from './engine';
@@ -118,7 +118,16 @@ export function stepNeeds(s: GameState, st: Step): Need[] {
     const want = bossReadyLevel(n.area), a = level(s, 'attack'), d = level(s, 'defence');
     const out: Need[] = lock ? lockNeed(s, lock) : [];
     if (Math.min(a, d) < want) out.push({ kind: 'do', text: `${e.boss} is a hard fight below Attack and Defence ${want}. You're at ${a} and ${d}.`, go: { view: 'work:attack' } });
-    else if (!lock) out.push({ kind: 'do', text: `Fight ${e.name.toLowerCase()}s ${areaPlace(n.area)} until ${e.boss.replace(/^The /, 'the ')} turns up. Bring food.`, go: { view: 'work:attack', act: `fight:${n.area}` } });
+    // Armour for the area (2026-12-14): the pieces of its metal you haven't forged or put on yet.
+    const m = areaMetal(n.area);
+    const short = armourShort(s, n.area) > 0;
+    if (short) {
+      const better = (id: string | undefined) => METALS.findIndex((x) => x.id === id) >= METALS.indexOf(m);
+      const forge = GEAR_PIECES.filter((p) => p.slot !== 'Weapon' && !better(s.equip[p.slot]) && have(s, gearItem(m.id, p.slot)) < 1);
+      if (forge.length) out.push({ kind: 'do', text: `Forge a ${m.name.toLowerCase()} ${listOf(forge.map((p) => itemName(gearItem(m.id, p.slot), 1).toLowerCase().replace(`${m.id} `, '')))}. In weaker armour, monsters there hit you far more often.`, go: { view: 'work:smithing', act: `craft:gear-${m.id}-${forge[0].slot.toLowerCase()}` } });
+      else if (d >= want && d < m.level) out.push({ kind: 'do', text: `Your ${m.name.toLowerCase()} armour needs Defence ${m.level}.`, go: { view: 'work:attack' } });
+    }
+    if (!short && !lock && Math.min(a, d) >= want) out.push({ kind: 'do', text: `Fight ${e.name.toLowerCase()}s ${areaPlace(n.area)} until ${e.boss.replace(/^The /, 'the ')} turns up. Bring food.`, go: { view: 'work:attack', act: `fight:${n.area}` } });
     return out;
   }
   // A town project.

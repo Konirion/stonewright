@@ -120,7 +120,7 @@ The Storehouse holds everything you own: one tab per skill, item icons with coun
 - Fire clay: 4 clay + 1 titanium ore gives 4 fire clay, so it needs Mining 30.
 - Firebrick: 2 fire clay + 1 coal gives 1 firebrick.
 
-**Cut stone (added 2026-12-01), cut at the Mason's yard.** The Mason's yard is a Camp building (60 stone, 30 planks, 4 bronze bars; Construction 12, after the Sawpit). Cutting stone is a Construction recipe at level 12: 4 quarry stone give 1 block, at tier-3 speed with a 24-second base (slow) and double XP. Cut stone has no cap, so it is also the way to bank quarry stone. It goes into the area builds from Valley Head on.
+**Cut stone (added 2026-12-01), cut at the Mason's yard.** The Mason's yard is a Camp building (60 stone, 30 planks, 4 bronze bars; Construction 12, after the Sawpit). Cutting stone is a Construction recipe at level 12: 4 quarry stone give 1 block, at tier-3 speed with a 24-second base (slow) and triple XP (double until 2026-12-14). Cut stone has no cap, so it is also the way to bank quarry stone. It goes into the area builds from Valley Head on.
 
 Kitchen, Still and Bench use bricks. Training Yard and Bunkhouse use firebricks. High Workshop and Inn levels use firebricks plus gold bars.
 
@@ -141,15 +141,15 @@ Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder
 | Ruby | Cobalt |
 | Diamond | Adamantine |
 
-**Woodcutting.** Five woods, with time per log × 1.2 per rung and the plank ratio 0.8 per rung after rung 2. Sawing works in whole logs and planks (changed 2026-11-30): each recipe is the closest small whole-number ratio, and a saw of n logs takes n log-times and gives n logs' XP.
+**Woodcutting.** Five woods, with time per log about × 1.2 per rung (teak is quicker, yew and ironwood slower) and the plank ratio 0.8 per rung after rung 2. Sawing works in whole logs and planks (changed 2026-11-30): each recipe is the closest small whole-number ratio, and a saw of n logs takes about n log-times and gives a little over n logs' XP (Levels and XP: Speeds).
 
 | Wood | Level | Time per log | Sawing recipe | Axe needed | Used for |
 |---|---|---|---|---|---|
 | Softwood (pine) | 1 | 6.0 s | 1 log → 1 plank | Bronze | Plot, Dock, early camps |
 | Hardwood (oak) | 20 | 8.6 s | 5 logs → 4 planks | Steel | Kitchen, Bench, Training Yard, Bunkhouse |
-| Exotic (teak) | 45 | 12.4 s | 2 logs → 1 plank | Cobalt | Mid Workshop and Inn levels, carts |
-| Yew (Mistmere, added 2026-11-29) | 55 | 14.9 s | 5 logs → 2 planks | Mithril | The Mistmere outpost and its Smokehouse. Yew planks at Construction 45. |
-| Mythical (ironwood, Hollowcrown) | 70 | 21.5 s | 4 logs → 1 plank | Adamantine | The Hollowcrown and Emberfall outposts, the Old Way and the Old Forge; planks at Construction 60 |
+| Exotic (teak) | 45 | 11.2 s | 2 logs → 1 plank | Cobalt | Mid Workshop and Inn levels, carts |
+| Yew (Mistmere, added 2026-11-29) | 55 | 17.9 s | 5 logs → 2 planks | Mithril | The Mistmere outpost and its Smokehouse. Yew planks at Construction 45. |
+| Mythical (ironwood, Hollowcrown) | 70 | 26.9 s | 4 logs → 1 plank | Adamantine | The Hollowcrown and Emberfall outposts, the Old Way and the Old Forge; planks at Construction 60 |
 
 **Wood uses.** Logs are the Bronze and Iron ages' fuel: the Furnace's kiln burns 5 logs into 5 charcoal per action, and every Bronze bar needs 1 and every Iron bar 2, so Woodcutting climbs alongside Smithing from the first smelt. Logs also go to the Sawpit as planks (Construction), into Furnace and Sawpit builds, and as Cooking fuel (see Cooking).
 
@@ -157,18 +157,18 @@ Mining and woodcutting each use one pickaxe or axe, upgraded up the metal ladder
 
 | Fish | Level | Time per fish | Food per fish | Tool |
 |---|---|---|---|---|
-| Shrimp | 1 | 6.0 s | 1.00 | Bronze Net |
-| Salmon | 20 | 8.6 s | 5 logs → 4 planks | Steel Rod |
-| Tuna | 40 | 12.4 s | 2 logs → 1 plank | Cobalt Drift Net |
-| Lake char (Mistmere, added 2026-11-29) | 50 | 14.9 s | 5 logs → 2 planks | Mithril Harpoon (2 mithril bars and 20 rope); bites in the Evening |
-| Hot-spring crayfish (the Ashen Steps; replaces the Lobster, 2026-11-29) | 60 | 17.9 s | 0.33 | Adamantine Cage Trap (2 adamantine bars, 6 yew planks and 10 rope); bites at Night |
-| Shark (Emberfall's old harbour) | 80 | 25.8 s | 0.21 | Orichalcum Harpoon (1 orichalcum bar and 6 rope); bites in the Morning |
+| Shrimp | 1 | 4.8 s | 1.00 | Bronze Net |
+| Salmon | 20 | 9.5 s | 5 logs → 4 planks | Steel Rod |
+| Tuna | 40 | 11.2 s | 2 logs → 1 plank | Cobalt Drift Net |
+| Lake char (Mistmere, added 2026-11-29) | 50 | 17.9 s | 5 logs → 2 planks | Mithril Harpoon (2 mithril bars and 20 rope); bites in the Evening |
+| Hot-spring crayfish (the Ashen Steps; replaces the Lobster, 2026-11-29) | 60 | 13.4 s | 0.33 | Adamantine Cage Trap (2 adamantine bars, 6 yew planks and 10 rope); bites at Night |
+| Shark (Emberfall's old harbour) | 80 | 38.7 s | 0.21 | Orichalcum Harpoon (1 orichalcum bar and 6 rope); bites in the Morning |
 
 **Bite times (2026-11-28).** Each fish bites best at one time of day on the town clock: shrimp by Day, salmon in the Morning, tuna at Night. During its bite time a catch is 1.25× as fast. The log says "The shrimp are biting." when they start, and the row shows "biting now".
 
 **Frenzies**, only during bite time: 1 catch in 60 starts one ("The water boils with shrimp!"), and the next 20 catches are 1.5× faster again, on top of the bite. A frenzy ends early if the bite time ends. Both bonuses were halved from the first draft so the two together stay small: about +6% from the bite and +2 to 3% more from frenzies over a whole day, or roughly +25% while you fish only at bite times. This is Fishing's mechanic, as burning is Cooking's: it rewards timing your fishing around the clock without punishing you for ignoring it.
 
-**Silver lures (Crafting 20).** One silver bar and 2 cord make 5 lures at the Bench (3 actions' XP at tier 3, a little better Crafting XP than silver jewelry from level 20). A **Silver lures** switch on the Fishing page (on by default, shown once you've had lures; added 2026-12-04) uses them: while it's on and you have a lure, a frenzy starts on 1 catch in 15 during bite time instead of 1 in 60, and lasts 25 catches instead of 20 (changed 2026-12-04; it was 1 in 40, then 1 in 30). A lure is used only when a frenzy starts, never during one. That makes fishing about 25% faster while the fish are biting, or about 4% over a whole day. Hirelings fishing use them too.
+**Silver lures (Crafting 20).** One silver bar and 2 cord make 5 lures at the Bench (3 actions' XP at tier 3, better Crafting XP an hour than silver jewelry from level 20). A **Silver lures** switch on the Fishing page (on by default, shown once you've had lures; added 2026-12-04) uses them: while it's on and you have a lure, a frenzy starts on 1 catch in 15 during bite time instead of 1 in 60, and lasts 25 catches instead of 20 (changed 2026-12-04; it was 1 in 40, then 1 in 30). A lure is used only when a frenzy starts, never during one. That makes fishing about 25% faster while the fish are biting, or about 4% over a whole day. Hirelings fishing use them too.
 
 **Every side skill has a mechanic of its own:**
 
@@ -198,7 +198,7 @@ The game is played ironman: nothing is traded or sold, and every item comes from
 
 **Anvil work is faster (2026-12-02).** Forging at the anvil (parts, weapons and armour) takes 20% less time than its listed time, so it gives 25% more Smithing XP an hour than smelting. The first test players' Smithing fell 10 or more levels behind Mining, every age project needs a Smithing level, and the spare ore went to waste. Prices still use the listed time, so commissions pay the same.
 
-**Faster smelting, more forging XP (2026-12-03).** Smelting takes a third less than its listed time (8 s for a 12 s heat), and forging at the anvil gives 20% more XP. Each smelt or forge gave the same XP as one pickaxe swing but took twice as long, and used up ore and fuel besides, so Smithing earned about half of Mining's XP an hour, and an hour of mining made twice the ore an hour of smelting could use. Now smelting earns about 0.75 of Mining's XP an hour and forging about 0.95, and smelting uses ore half again as fast. In the hireling sim (nine runs, averages): Smithing 30 at 36 h (was 43), Smithing 40 at 66 h (was 73), the Titanium trial at 127 h (was 134). Prices still use the listed time.
+**Faster smelting, more forging XP (2026-12-03).** Smelting takes a third less than its listed time (8 s for a 12 s heat), and forging at the anvil gives 20% more XP. Each smelt or forge gave the same XP as one pickaxe swing but took twice as long, and used up ore and fuel besides, so Smithing earned about half of Mining's XP an hour, and an hour of mining made twice the ore an hour of smelting could use. Now smelting and forging parts earn about 0.75 of Mining's XP an hour (forging was written here as 0.95 until 2026-12-14; the code always gave 0.75), and weapons and armour 0.9 since 2026-12-14, and smelting uses ore half again as fast. In the hireling sim (nine runs, averages): Smithing 30 at 36 h (was 43), Smithing 40 at 66 h (was 73), the Titanium trial at 127 h (was 134). Prices still use the listed time.
 
 **What Smithing and Crafting levels give (2026-12-03).** Before, these were the only skills whose levels gave nothing but new recipes. Each Smithing level is now a 0.25% chance that a smelt burns no fuel (its coal or charcoal is given back): 10% at Smithing 40, about 25% at 99. It matters most later, when a bar takes several coal a heat; saving ore would matter less. Each Crafting level is a 0.25% chance that a craft makes twice as much for twice the XP, added to Leather Aprons research's chance. Hirelings get the same chances, from your levels.
 
@@ -543,7 +543,25 @@ levelCost(L) = 150 \times 1.075^{L-1} \qquad xpPerAction(tier) = \frac{levelCost
 - **Early boost:** skill XP is doubled at level 1 and fades evenly to normal at level 20 (`1 + (20 − level) / 19`), so the opening goes quicker without touching the long game. It isn't shown to the player. Attributes (Strength, Agility, Leadership) don't get it, and Strength's 10% share is of the unboosted XP.
 - Each skill level gives gather yield, exactly +25% at level 99 (25% × level ÷ 99; it was 0.25% a level, +25% at 100).
 - A new tier resets the pace: actions per level drop back to 80, then climb to about 155 by the tier's last level, so moving up always feels faster.
-- Action time per item = base × 1.2^(tier−1). Base is 6 s for gathering, 10 s for Cooking, 12 s for Smithing, Herblore and Construction, 15 s for Crafting.
+- Action time per item = base × 1.2^(tier−1). Base is 6 s for gathering, 10 s for Cooking, 12 s for Smithing, Herblore and Construction, 15 s for Crafting, adjusted by activity (Speeds, below).
+
+**Speeds (added 2026-12-14).** Until now every spot, plank and brew at a tier gave exactly the same XP an hour, and a few recipes had been left far too low (tanning leather, rope, setting gems in gold). Activities now differ in speed and in XP. The rate is XP an hour against plain gathering at the same tier, before tools and bonuses:
+
+| Rate | What | Why |
+|---|---|---|
+| 0.5 to 0.6 | Bonemeal, charcoal, fire clay, cord, rope, softwood and hardwood planks, plain glimmerleaf and marshmint brews | Routine work, made in bulk |
+| 0.65 to 0.8 | Smelting metal bars, parts, bricks, firebricks, teak, yew and ironwood planks, cut stone, later brews, fortified brews (0.8), enchanting (0.75), dishes and grilled fish from level 30 (0.7 to 0.8; shrimp dishes and early grills up to 1.3) | The main lines |
+| 0.9 | Weapons and armour, silver bars; coal, quarry stone, clay and shrimp are quick but give less XP each | |
+| 1.0 | All ores for the metals, pine, oak, crayfish | The ages are paced on these, so they keep the plain time and XP |
+| 1.1 to 1.2 | Deep iron, silver and gold seams, hill pines, coastal oaks, teak, yew, ironwood, salmon, tuna, char, sharks | The better places to train: most are slower, with more XP each |
+| 1.2 | Leather (10.8 XP, was 3.6), silver lures, gold jewelry (was 0.8) | Needs a fight, or metal bars |
+| 1.5 to 2.1 | Silver jewelry (1.6), cutting gems (sapphire 1.5, emerald 1.75, ruby 1.8, diamond 2.1), setting gems in gold (1.6 to 2, was 0.4) | Scarce inputs |
+
+- **Quick or slow.** Potato dishes cook in 0.85 of the time with 0.9 of the XP, wheat dishes take 1.25 with 1.35, tomato and cloudberry dishes give 1.1, and grilled fish takes 0.8 with 0.8.
+- **Farming.** Crops grow in real time, so only the XP varies: flax 0.9, tomato, hemp and cloudberries 1.1, herbs 1.2.
+- **Prices** follow the new times (a bronze sword is 40 crowns, was 41). Hirelings and Works use the same times.
+- **Pacing.** Over 24 runs of 260 hours (12 seeds, with and without food), the Titanium trial moved from about 198 to 193 hours, the River Bridge from 67 to 64, and Smithing 40 from 82 to 78. No run got stuck. The late ages aren't simulated.
+- `tests/xp-rates.test.ts` keeps every activity inside these limits.
 
 **Hours of active play to reach a level (one job, 85% efficiency, no bonuses, with the early boost)**
 
@@ -1069,30 +1087,37 @@ A hit does 1 to max hit damage, evenly spread. `power(t) = 1.15^(t−1)` is the 
 |---|---|---|---|---|---|
 | Attack or Defence | 3.9 | 7.7 | 11.6 | 20.5 | 80 |
 
-**Areas and enemies.** There's one enemy per area, at the area's unlock level + 5, fought on the same trips and travel times as gathering. Each area's enemy is tuned to three targets at matched level and gear:
+**Areas and enemies.** There's one enemy per area, at the area's unlock level + 5, fought on the same trips and travel times as gathering. Each area's enemy is tuned to two targets at matched level and gear, and its accuracy rises by area:
 
 - About 18 s a kill in area 1, growing 8% per area.
 - An enemy's max hit is 15% of the HP a player of its level has.
-- Food eaten per hour is about 25% of what an hour of cooking at that tier makes, so a cooking session feeds several fighting sessions. (The pacing review cut this from 40%.)
+- **Accuracy (2026-12-14):** 5 in area 1, then 2 + 2 × area (6, 8, 10 and so on up to 22). It was 5 everywhere, set so food eaten stayed at about 25% of an hour of cooking, which meant a dune goblin hit you no more often than a quarry rat. Food eaten per hour is now 26% of what an hour of cooking at that tier makes in area 1, 47% in area 4 and 97% in area 10.
 
-| Area | Enemy level | HP | Max hit | Kill time | Kills an hour | Food an hour |
-|---|---|---|---|---|---|---|
-| 1 | 6 | 8 | 2 | 17 s | 147 | 59 |
-| 2 | 15 | 15 | 3 | 19 s | 134 | 45 |
-| 3 | 25 | 26 | 5 | 21 s | 122 | 42 |
-| 4 | 35 | 45 | 6 | 23 s | 110 | 29 |
-| 5 | 45 | 70 | 7 | 25 s | 101 | 23 |
-| 6 | 55 | 104 | 9 | 26 s | 90 | 22 |
-| 7 | 65 | 156 | 10 | 29 s | 80 | 18 |
-| 8 | 75 | 187 | 11 | 31 s | 70 | 11 |
-| 9 | 85 | 321 | 13 | 33 s | 59 | 9 |
-| 10 | 95 | 380 | 14 | 36 s | 48 | 8 |
+| Area | Enemy level | HP | Max hit | Accuracy | Kill time | Kills an hour | Food an hour |
+|---|---|---|---|---|---|---|---|
+| 1 | 6 | 8 | 2 | 5 | 17 s | 147 | 59 |
+| 2 | 15 | 15 | 3 | 6 | 19 s | 133 | 56 |
+| 3 | 25 | 26 | 5 | 8 | 21 s | 121 | 59 |
+| 4 | 35 | 45 | 6 | 10 | 23 s | 109 | 57 |
+| 5 | 45 | 70 | 7 | 12 | 25 s | 99 | 47 |
+| 6 | 55 | 104 | 9 | 14 | 26 s | 87 | 47 |
+| 7 | 65 | 156 | 10 | 16 | 29 s | 77 | 36 |
+| 8 | 75 | 187 | 11 | 18 | 31 s | 65 | 36 |
+| 9 | 85 | 321 | 13 | 20 | 33 s | 55 | 26 |
+| 10 | 95 | 380 | 14 | 22 | 36 s | 43 | 23 |
 
 Kills and food an hour include walking and eating, at 85% efficiency, with a 50-slot pack and the best dish your Cooking allows. Enemy names and looks are still to be written; they should fit each area (the quarry, the river, the Saltreach and so on).
 
-**Fighting up or down.** One area above your level gives about 10% to 15% more XP an hour for 40% to 80% more food. One area below costs XP and saves food. Two areas up early is how you get knocked out. Gear one metal behind costs about 15% damage, matching the metal power curve.
+**Armour for the area (2026-12-14).** Each area expects armour of its own metal: bronze for rats, iron for boars, steel for wolves, titanium for goblins, cobalt, mithril and adamantine for areas 5 to 7, adamantine again in area 8, and orichalcum in areas 9 and 10. For each metal your set falls short, the monsters' accuracy goes up by twice its value: three times one metal behind, five times two behind. Each piece counts by its share (body 50%, shield 30%, helm 20%), and an empty slot counts as bronze, so first fights with rats don't change. Better armour than the area expects gives no extra beyond its own rating.
 
-**Food and the pack.** Food and loot share your pack. The pack is what makes better dishes worth cooking: in area 9, Shrimp Hash lets you fight 59% of each trip and the best dish 68%, and you eat 43 dishes an hour instead of 13. Strength, packs, the Handcart and the Burden potion all help combat for the same reason.
+- At level 30, a dune goblin hits you about 16% of the time in titanium, 37% in steel and 51% in iron.
+- Bosses at the advised levels take about 6 to 10 dishes in the right set, and are beaten every time with 20. One metal behind, with 20 dishes, Chief Skabble is beaten about 70% of the time, and the last two bosses far less. Two behind mostly fails.
+- The fight row says what the area's full set would cut their hits to, and a boss step in the Journal lists the pieces still to forge.
+- In the sims, Chief Skabble falls at about 165 h and the Titanium trial comes at about 195 h (12 seeds, with and without food), counting 24 titanium bars for the set. It was about 150 h and 181 h before monsters' accuracy rose and armour mattered.
+
+**Fighting up or down.** Fighting an area above your level now means fighting without its armour, so it costs more food and gives less XP an hour than your own area. One area below costs XP and saves food. Two areas up early is how you get knocked out. A weapon one metal behind costs about 15% damage, matching the metal power curve.
+
+**Food and the pack.** Food and loot share your pack. The pack is what makes better dishes worth cooking: in area 9, Shrimp Hash lets you fight 44% of each trip and the best dish 65%, and you eat 65 dishes an hour instead of 26. Strength, packs, the Handcart and the Burden potion all help combat for the same reason.
 
 **Getting knocked out.** At 0 HP you're carried home. You keep your gear, and everything in your pack is lost. When you're below half HP with no food left, you walk home on your own ("You've run out of food and head home."), deposit, heal, pack more food if the Storehouse has any, and go back out. HP refills whenever you get home. Worn gear leaves the Storehouse, so commissions and traders can't take it.
 

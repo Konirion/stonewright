@@ -1,6 +1,6 @@
 // Combat (design doc: Combat). Melee only, fought as a job: walk out with food, fight until the food runs out or the
 // pack is full of loot, walk home and deposit. Numbers are tuned in sim/sim8_combat.py. No DOM.
-import { BOSS, CREW_BOSS_FROM, ENEMIES, EnemyDef, SIGNATURE_DROP, YARD_DROP_STEP, YARD_REST_STEP, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem, projectRef, PROJECTS } from './data';
+import { ARMOUR_SHORT_STEP, BOSS, CREW_BOSS_FROM, ENEMIES, EnemyDef, SIGNATURE_DROP, YARD_DROP_STEP, YARD_REST_STEP, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem, projectRef, PROJECTS } from './data';
 import { healFor, healGrilled, levelFromXp } from './formulas';
 import { GameState, Job } from './state';
 import { addXp, buffEffect, deposit, tripFor, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility, vehicleTripMult, addCrowns, roadMult } from './engine';
@@ -119,7 +119,24 @@ export const hitChance = (s: GameState, e: EnemyDef): number => {
   const a = accuracy(s);
   return a / (a + enemyDefence(e));
 };
-export const theirHitChance = (s: GameState, e: EnemyDef): number => e.accuracy / (e.accuracy + defenceRating(s));
+/** The metal whose armour an area expects (design doc: Combat, Armour for the area): the best one its tier allows. */
+export const areaMetal = (area: number): MetalDef => [...METALS].reverse().find((m) => m.rung <= area)!;
+const metalStep = (m: MetalDef['id'] | undefined): number => Math.max(0, METALS.findIndex((x) => x.id === m)); // an empty slot counts as bronze, so first fights with rats stay easy
+/** How many metals short of the area's your armour is, by each piece's share: 0 in the full set or better, 1 in a full set one metal behind. */
+export const armourShort = (s: GameState, area: number): number => {
+  const want = metalStep(areaMetal(area).id);
+  return (Object.entries(ARMOUR_SHARE) as [Exclude<GearSlot, 'Weapon'>, number][])
+    .reduce((a, [slot, share]) => a + share * Math.max(0, want - metalStep(s.equip[slot])), 0);
+};
+/** Their chance to hit you, or what it would be in the area's full armour. */
+export const theirHitChance = (s: GameState, e: EnemyDef): number => {
+  const a = e.accuracy * (1 + ARMOUR_SHORT_STEP * armourShort(s, e.area));
+  return a / (a + defenceRating(s));
+};
+export const theirHitChanceInSet = (s: GameState, e: EnemyDef): number => {
+  const m = areaMetal(e.area).id;
+  return theirHitChance({ ...s, equip: { ...s.equip, Body: m, Shield: m, Helm: m } }, e);
+};
 
 // ---------- Equipment ----------
 

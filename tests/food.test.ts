@@ -89,7 +89,7 @@ describe('Farming', () => {
     s.buildings.bench = true;
     s.bank.flax = 30;
     setJob(s, { kind: 'craft', recipe: 'bench-cord', t: 0 });
-    tick(s, 15 * 25 + 1);
+    tick(s, 10 * 25 + 1);
     expect(have(s, 'cord')).toBe(25);
     expect(buildingLock(s, 'dock')).toMatch(/Farming 5/);
     s.xp.farming = 1e4;
@@ -133,7 +133,7 @@ describe('Cooking', () => {
   it('cooks fish + crop over a log; burns about half the time at the dish level', () => {
     const s = kitchen();
     setJob(s, { kind: 'cook', dish: 'shrimpHash', t: 0 });
-    advance(s, 10 * 200 + 1);
+    advance(s, 8.5 * 200 + 1);
     const tries = 200;
     expect(have(s, 'shrimp')).toBe(500 - tries);
     expect(have(s, 'softwood')).toBe(500 - tries); // the fuller woodpile burns first

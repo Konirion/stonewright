@@ -118,13 +118,13 @@ describe('Herblore', () => {
     s.xp.herblore = 1e6;
     expect(setBuff(s, 'haste', 1)).toBeNull();
     const job = { kind: 'craft' as const, recipe: 'saw-softwood', t: 0 };
-    expect(stepDuration(s, job)).toBeCloseTo(12 / 1.03, 6);
+    expect(stepDuration(s, job)).toBeCloseTo(10 / 1.03, 6);
     const xp0 = s.xp.mining;
     s.xp.mining = 0;
     s.bank.stone = 0;
     s.job = { kind: 'gather', node: 'stone', phase: 'gather', t: 0 }; // already at the node
     tick(s, gatherTime(s, nodeById('stone')) + 0.01);
-    expect(s.xp.mining).toBeCloseTo(xpPerAction(1) * 1.02 * earlyXpBoost(1), 9); // level 1: the early boost doubles it
+    expect(s.xp.mining).toBeCloseTo(0.8 * xpPerAction(1) * 1.02 * earlyXpBoost(1), 9); // level 1: the early boost doubles it
     s.xp.mining = xp0;
     setJob(s, null);
     tick(s, 3600); // 3 doses an hour

@@ -28,14 +28,17 @@ def p(t): return 1.15 ** (t - 1)
 def trip(t): return 20 * 1.55 ** (t - 1)
 METAL_RUNG = {1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 7, 9: 9, 10: 9}  # no metal at 70 and 90
 
+STEPS = [1, 2, 3, 4, 5, 6, 7, 9]  # the rungs with a metal, in order
+ARMOUR_SHORT_STEP = 2.0  # their accuracy rises by this much of itself for each metal your armour falls short (2026-12-14)
+
 SWING = 2.4
 RESPAWN = 3.0
 EFF = 0.85
 
 # Enemies: one per area, level = the area's unlock level + 5. Their stats are tuned per area (solve_enemies)
-# against three targets at matched level and gear:
+# against two targets at matched level and gear:
 KILL_S = lambda t: 18 * 1.08 ** (t - 1)   # seconds per kill, slowly longer
-FOOD_SHARE = 0.25                          # food eaten per hour = 25% of an hour of cooking at that tier (pacing review: was 40%)
+ACCURACY = lambda t: 5 if t == 1 else 2 + 2 * t   # their accuracy rating, rising by area (2026-12-14; was solved for food = 25% of an hour of cooking, about 5 everywhere)
 MAXHIT_SHARE = 0.15                        # their max hit = 15% of the HP of a player of their level
 ENEMY_LEVEL = lambda t: RL[t - 1] + 5
 ENEMIES = {}  # t -> dict(hp, mx, att, dfn)
@@ -51,20 +54,11 @@ COOK_H = lambda t: 3600 * EFF / (10 * 1.2 ** (t - 1)) * 0.75   # dishes per hour
 def solve_enemies():
     for t in range(1, 11):
         Le = ENEMY_LEVEL(t)
-        ENEMIES[t] = dict(hp=10, mx=max(1, round(MAXHIT_SHARE * hp(Le))), att=Le, dfn=Le)
+        ENEMIES[t] = dict(hp=10, mx=max(1, round(MAXHIT_SHARE * hp(Le))), acc=ACCURACY(t), dfn=Le)
         # HP for the kill time
         for _ in range(30):
             f = fight(Le, t)
             ENEMIES[t]['hp'] = max(5, round(ENEMIES[t]['hp'] * KILL_S(t) / f['kill']))
-        # Attack level for the food target (bisection)
-        lo, hi = -7.9, 400
-        for _ in range(60):
-            mid = (lo + hi) / 2
-            ENEMIES[t]['att'] = mid
-            f = fight(Le, t)
-            if f['food_h'] / (EFF * f['tripeff']) > FOOD_SHARE * COOK_H(t) / EFF: hi = mid
-            else: lo = mid
-        ENEMIES[t]['att'] = round(lo)
 
 def fight(L, t, gear=None, cooking=None, pack=50):
     """Player with all three combat stats at L, gear of `gear` metal rung, fighting area t."""
@@ -74,7 +68,8 @@ def fight(L, t, gear=None, cooking=None, pack=50):
     dfn = (L + 8) * (1 + 0.25 * armour)
     mx = math.floor(1 + (L + 8) * pw / 4)
     E = ENEMIES[t]
-    e_acc = (E['att'] + 8) * p(METAL_RUNG[t])
+    short = max(0, STEPS.index(METAL_RUNG[t]) - STEPS.index(g))   # metals your armour is behind the area's
+    e_acc = E['acc'] * (1 + ARMOUR_SHORT_STEP * short)
     e_def = (E['dfn'] + 8) * (1 + 0.25 * p(METAL_RUNG[t]))
     e_mx = E['mx']
     e_hp = E['hp']
@@ -123,10 +118,10 @@ solve_enemies()
 
 if __name__ == '__main__':
     print('Enemies:', {t: e for t, e in ENEMIES.items()})
-    print('area  enemy_lv  enemy_hp  hit%  their_hit%  maxhit  their_max  kill_s  kills/h  food/h  trip_eff  xp/dmg')
+    print('area  enemy_lv  enemy_hp  hit%  their_hit%  maxhit  their_max  kill_s  kills/h  food/h  trip_eff  xp/dmg  food as % of cooking')
     for t in range(1, 11):
         f = fight(RL[t - 1] + 5, t)
-        print(f"{t:>4}  {ENEMY_LEVEL(t):>8}  {f['e_hp']:>8}  {f['hc']*100:>4.0f}  {f['ehc']*100:>10.0f}  {f['mx']:>6}  {f['e_mx']:>9}  {f['kill']:>6.1f}  {f['kills_h']:>7.0f}  {f['food_h']:>6.1f}  {f['tripeff']:>8.2f}  {xp_per_damage(t):>6.2f}")
+        print(f"{t:>4}  {ENEMY_LEVEL(t):>8}  {f['e_hp']:>8}  {f['hc']*100:>4.0f}  {f['ehc']*100:>10.0f}  {f['mx']:>6}  {f['e_mx']:>9}  {f['kill']:>6.1f}  {f['kills_h']:>7.0f}  {f['food_h']:>6.1f}  {f['tripeff']:>8.2f}  {xp_per_damage(t):>6.2f}  {f['food_h'] / f['tripeff'] / COOK_H(t) * 100:>6.0f}")
     print('\nxp/dmg ratio per tier:', [round(xp_per_damage(t + 1) / xp_per_damage(t), 3) for t in range(1, 10)])
     print('\nHours to level, one skill trained alone:', {l: round(hours_to(l), 1) for l in (10, 20, 30, 50, 100)})
     print('Attack, Strength and Defence all to 100 (Strength gets 10% of combat XP, gathering not counted):',

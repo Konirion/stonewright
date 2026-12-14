@@ -41,9 +41,12 @@ describe('Quest step needs', () => {
   it('a boss step gives the levels to reach first, then says to fight', () => {
     const s = stuck();
     const skabble = () => stepNeeds(s, step('Beat Chief Skabble')).map((n) => n.text);
-    expect(skabble()).toEqual(['the training yard', "Chief Skabble is a hard fight below Attack and Defence 30. You're at 12 and 12."]);
+    expect(skabble()).toEqual(['the training yard', "Chief Skabble is a hard fight below Attack and Defence 30. You're at 12 and 12.", 'Forge a titanium platebody, shield and helm. In weaker armour, monsters there hit you far more often.']);
     s.projects.push('yard');
     set(s, { attack: 30, defence: 31 });
+    s.equip = { Weapon: 'titanium', Body: 'titanium', Shield: 'steel', Helm: 'titanium' };
+    expect(skabble()).toEqual(['Forge a titanium shield. In weaker armour, monsters there hit you far more often.']);
+    s.equip.Shield = 'titanium';
     expect(skabble()).toEqual(['Fight dune goblins on the Saltreach until Chief Skabble turns up. Bring food.']);
   });
 

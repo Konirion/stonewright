@@ -3,7 +3,7 @@ import {
   assignCart, wearRing, build, buildCart, buildingLock, freeCarts, craftRing, hirelingHasCart, stepDuration, enchantBonus, enchantLock, gatherTime, have, nodeById, packCapacity, ringEffect,
   setJob, tick,
 } from '../src/core/engine';
-import { xpPerAction } from '../src/core/formulas';
+import { MAGIC_XP_MULT, xpPerAction } from '../src/core/formulas';
 import { GameState, deserialize, newGame as freshGame, serialize } from '../src/core/state';
 import { buildProject, upgradeInn } from '../src/core/town';
 import { ALL_DISCOVERIES } from '../src/core/explore';
@@ -49,7 +49,7 @@ describe('Magic', () => {
     tick(s, 12 * 5 + 0.1);
     expect(s.enchant['tool:pickaxe']).toBeCloseTo(5, 9);
     expect(have(s, 'stone') + have(s, 'clay')).toBe(400 - 5 * 20);
-    expect(s.xp.magic).toBeCloseTo(5 * xpPerAction(1) * 2, 9); // level 1: the early boost doubles it
+    expect(s.xp.magic).toBeCloseTo(5 * xpPerAction(1) * MAGIC_XP_MULT * 2, 9); // level 1: the early boost doubles it
     expect(enchantBonus(s, 'tool:pickaxe')).toBeCloseTo(0.25 * (1 - 0.99 ** 5), 9);
     expect(gatherTime(s, nodeById('stone'))).toBeCloseTo(before / (1 + enchantBonus(s, 'tool:pickaxe')), 9);
   });

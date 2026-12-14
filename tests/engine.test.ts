@@ -29,7 +29,7 @@ describe('Bronze age bootstrap', () => {
       setJob(s, null);
     }
     expect(have(s, 'bronzeBar')).toBe(0);
-    expect(s.xp.smithing - xp0).toBeCloseTo(24 * 150 / 80 * 1.2, 6); // forging gives 20% more XP (2026-12-03)
+    expect(s.xp.smithing - xp0).toBeCloseTo(24 * 150 / 80 * 1.2 * 1.2, 6); // forging gives 20% more XP (2026-12-03), and gear 20% more again (2026-12-14)
     expect(s.trials).not.toContain('bronze'); // a set is just gear now
     s.discovered.push('bronzeOre');
     s.bank = { bronzeBar: 30, rivets: 40, planks: 60, bricks: 40, stone: 100 };
@@ -90,12 +90,12 @@ describe('Bronze age bootstrap', () => {
     runGather(s, 'softwood', 900);
     expect(build(s, 'sawpit')).toBeNull();
     setJob(s, { kind: 'craft', recipe: 'saw-softwood', t: 0 });
-    tick(s, 12 * 15);
+    tick(s, 10 * 15 + 1);
     expect(Math.floor(have(s, 'planks'))).toBe(15);
     runGather(s, 'bronzeOre', 1200);
     runGather(s, 'softwood', 1200);
     setJob(s, { kind: 'craft', recipe: 'charcoal', t: 0 });
-    tick(s, 12 * 6);
+    tick(s, 10 * 6);
     expect(have(s, 'charcoal')).toBe(30);
     setJob(s, { kind: 'craft', recipe: 'smelt-bronze', t: 0 });
     tick(s, 8 * 20); // 8 s a heat: smelting is a third faster than listed (2026-12-03)
@@ -119,7 +119,7 @@ describe('Bronze age bootstrap', () => {
     s.tools.pickaxe = { tier: 0, plus: 0 }; // Worn counts as tier 1
     expect(nodeLock(s, iron)).toBeNull();
     expect(nodeLock(s, { ...iron, rung: 3 })).toMatch(/Needs at least/);
-    expect(gatherTime(s, nodeById('stone'))).toBeCloseTo(6 / 0.8, 5);
+    expect(gatherTime(s, nodeById('bronzeOre'))).toBeCloseTo(6 / 0.8, 5);
   });
 
   it('pack-and-trip efficiency matches the formula with pockets', () => {

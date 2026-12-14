@@ -7,7 +7,7 @@ import { checkAchievements, checkApplicant, payWages, remindApplicant } from './
 import { QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmount, rollMorning, season, stepDone } from './journal';
 import { cutCost, cutCrowns, legacyOffline } from './legacy';
 import { runWorks } from './works';
-import { BASE_ACTION, OFFLINE_LIMIT_S, actionTime, foodPerFish, rungForLevel, xpPerAction } from './formulas';
+import { BASE_ACTION, OFFLINE_LIMIT_S, actionTime, cookBaseTime, foodPerFish, gatherBaseTime, rungForLevel, xpPerAction } from './formulas';
 import { Commission, GameState } from './state';
 import { areaLoot, enemyByArea, fightLock, hitChance, maxHit, RESPAWN, SWING } from './combat';
 import { ENEMIES } from './data';
@@ -65,7 +65,7 @@ export function itemValueSeconds(item: ItemId): number {
   const crop = CROPS.find((c) => c.id === item);
   const dish = DISHES.find((d) => d.id === item);
   if (node) {
-    v = actionTime(BASE_ACTION.gather, node.rung) / PRICE_EFFICIENCY;
+    v = gatherBaseTime(node) / PRICE_EFFICIENCY;
   } else if (item === 'berries') {
     // Foraged in Kettle Hollow: priced like any rung-1 gathering (2026-12-06; a full store of them sold by a Trader threw).
     v = actionTime(BASE_ACTION.gather, 1) / PRICE_EFFICIENCY;
@@ -76,7 +76,7 @@ export function itemValueSeconds(item: ItemId): number {
     // A fish serving, a crop, a log of fuel and the cook.
     const fish = NODES.find((n) => n.item === dish.fish)!;
     v = itemValueSeconds(dish.fish) / foodPerFish(fish.rung) + (dish.crop ? itemValueSeconds(dish.crop) : 0) + itemValueSeconds('softwood')
-      + actionTime(BASE_ACTION.cooking, rungForLevel(dish.level));
+      + cookBaseTime(dish);
   } else if (item === 'sapphire' || item === 'emerald' || item === 'ruby' || item === 'diamond') {
     // Gems: priced at 40 mining actions at their tier. Finds became 1 in 400 on 2026-11-30, but the price stayed,
     // because pricing them at 400 actions would double what Cobalt-and-up gear pays on commissions.

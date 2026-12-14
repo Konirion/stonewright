@@ -120,10 +120,10 @@ describe('Titanium tier', () => {
     s.trials = ['bronze', 'iron', 'steel'];
     s.bank = { clay: 100, coal: 100, charcoal: 10, titaniumOre: 10 };
     setJob(s, { kind: 'craft', recipe: 'mix-fireclay', t: 0 });
-    tick(s, 12 * 1.2 ** 3 * 2 + 0.1);
+    tick(s, 8 * 1.2 ** 3 * 2 + 0.1);
     expect(have(s, 'fireClay')).toBe(8); // 4 clay + 1 titanium ore make 4 fire clay
     setJob(s, { kind: 'craft', recipe: 'fire-firebricks', t: 0 });
-    tick(s, 12 * 1.2 ** 3 * 4 + 0.1);
+    tick(s, 14 * 1.2 ** 3 * 4 + 0.1);
     expect(have(s, 'firebricks')).toBe(4); // 2 fire clay + 1 coal make 1 firebrick
     setJob(s, { kind: 'craft', recipe: 'bake-bricks', t: 0 });
     tick(s, 12 * 3 + 0.1);

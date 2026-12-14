@@ -3,10 +3,10 @@ import { choice } from './choice';
 import { ic, gi } from './icons';
 import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RING_PLUS_STEP, RingId, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , buffTierLevel, type DishDef } from '../core/data';
 import { UNDER_TIER_PENALTY, cropFound, cropToolTier, hoeLock, hoeShort, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
-import { cookXp, xpPerAction } from '../core/formulas';
+import { cookXp, gatherXp } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
-import { STYLES, bossReadyLevel, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, Style } from '../core/combat';
+import { STYLES, areaMetal, armourShort, bossReadyLevel, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, theirHitChanceInSet, Style } from '../core/combat';
 import { SKILL_BUILDING, VAGUE, btn, costHtml, fmt, pctBonus, isActive, lcFirst, learnLast, learnLastHtml, lockTeaser, moreToLearn, teaser, exploreTeaser, ageRow, findHint, iconAmounts, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
 import { nc, nt, skillOpen } from './reveals';
 import { skillHead } from './skills';
@@ -43,8 +43,8 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
       const bite = n.bite ? (frenzy ? ' · <span class="good">frenzy!</span>' : biting(state, n) ? ' · <span class="good">biting now</span>' : '') : '';
       // Everything that used to be hover-only is on the row (2026-12-06: phones can't hover): XP each, and yield past 100%.
       const y = gatherYield(state, n) * (t < MIN_ACTION_S ? floorMult(t) : 1);
-      const meta = `Level ${n.level} · ${t < MIN_ACTION_S ? MIN_ACTION_S.toFixed(1) : t.toFixed(1)} s · ${xpPerAction(n.rung).toFixed(1)} XP${y > 1.005 ? ` · ${pctBonus(y)} yield` : ''}${bite}`;
-      const tip = `${areaName(n.rung)} · ${xpPerAction(n.rung).toFixed(1)} XP each · yield ×${gatherYield(state, n).toFixed(3)}${n.bite ? ` · bites best in the ${n.bite.toLowerCase()}` : ''}`;
+      const meta = `Level ${n.level} · ${t < MIN_ACTION_S ? MIN_ACTION_S.toFixed(1) : t.toFixed(1)} s · ${gatherXp(n).toFixed(1)} XP${y > 1.005 ? ` · ${pctBonus(y)} yield` : ''}${bite}`;
+      const tip = `${areaName(n.rung)} · ${gatherXp(n).toFixed(1)} XP each · yield ×${gatherYield(state, n).toFixed(3)}${n.bite ? ` · bites best in the ${n.bite.toLowerCase()}` : ''}`;
       return `<div class="row slim${active ? ' active' : ''}${nc(`node:${n.id}`)}" title="${tip}"><div><div class="name">${ic(n.item)} ${n.name}${nt(`node:${n.id}`)}</div>
         <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : slow}</div>
         ${active ? btn('stop', 'Stop') : btn(`gather:${n.id}`, 'Gather', { disabled: !!lock, primary: !lock })}</div>`;
@@ -288,9 +288,12 @@ export function renderCombat(): string {
     if (lock) return reach ? lockTeaser(lock, e.area) : teaser(VAGUE);
     const active = isActive('fight', String(e.area));
     const tip = `You hit ${Math.round(hitChance(state, e) * 100)}% of the time; they hit you ${Math.round(theirHitChance(state, e) * 100)}% of the time`;
+    // Armour for the area (2026-12-14): what its own metal would bring their hits down to, until you're wearing it all.
+    const m = areaMetal(e.area);
+    const armourLine = armourShort(state, e.area) > 0 ? `<div class="meta warn">Full ${m.name.toLowerCase()} armour${level(state, 'defence') < m.level ? ` (Defence ${m.level})` : ''} would cut that to ${Math.round(theirHitChanceInSet(state, e) * 100)}%.</div>` : '';
     // Slim like the other rows: the boss is a short tag, its name in the tooltip.
     const boss = state.bosses[e.area] ? ` · <span class="good" title="Beat ${e.boss}${state.bosses[e.area] > 1 ? ` ×${state.bosses[e.area]}` : ''}">boss beaten</span>` : '';
-    return `<div class="row slim${active ? ' active' : ''}" title="${tip}"><div><div class="name">${gi('combat')} ${e.name}</div><div class="meta io">Level ${e.level} · ${areaName(e.area)} · hits up to ${e.maxHit}${boss}</div><div class="meta">You hit ${Math.round(hitChance(state, e) * 100)}% of the time, they hit ${Math.round(theirHitChance(state, e) * 100)}%</div>${!state.bosses[e.area] && Math.min(level(state, 'attack'), level(state, 'defence')) < bossReadyLevel(e.area) ? `<div class="meta">Its boss is a hard fight below Attack and Defence ${bossReadyLevel(e.area)}.</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    return `<div class="row slim${active ? ' active' : ''}" title="${tip}"><div><div class="name">${gi('combat')} ${e.name}</div><div class="meta io">Level ${e.level} · ${areaName(e.area)} · hits up to ${e.maxHit}${boss}</div><div class="meta">You hit ${Math.round(hitChance(state, e) * 100)}% of the time, they hit ${Math.round(theirHitChance(state, e) * 100)}%</div>${armourLine}${!state.bosses[e.area] && Math.min(level(state, 'attack'), level(state, 'defence')) < bossReadyLevel(e.area) ? `<div class="meta">Its boss is a hard fight below Attack and Defence ${bossReadyLevel(e.area)}.</div>` : ''}${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? btn('stop', 'Stop') : btn(`fight:${e.area}`, 'Fight', { disabled: !!lock || !armed, primary: !lock && armed })}</div>`;
   }).join('');
   // Compact: one line each for style, gear and food (2026-12-01).

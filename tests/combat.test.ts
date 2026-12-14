@@ -1,7 +1,7 @@
 import { buildProject } from '../src/core/town';
 import { describe, expect, it } from 'vitest';
 import { have, packCapacity, recipeById, recipeLock, setJob, tick } from '../src/core/engine';
-import { combatLevel, equip, fightJob, hitChance, maxHit, maxHp, strengthLevel, theirHitChance, xpPerDamage } from '../src/core/combat';
+import { areaMetal, armourShort, combatLevel, defenceRating, equip, fightJob, hitChance, maxHit, maxHp, strengthLevel, theirHitChance, theirHitChanceInSet, xpPerDamage } from '../src/core/combat';
 import { ENEMIES } from '../src/core/data';
 import { xpForLevel } from '../src/core/formulas';
 import { GameState, newGame as freshGame } from '../src/core/state';
@@ -36,6 +36,31 @@ describe('Combat', () => {
     expect(theirHitChance(s, rat)).toBeCloseTo(5 / (5 + 14 * 1.25), 6); // 22%
     expect(xpPerDamage(1)).toBeCloseTo(0.46, 9);
     expect(xpPerDamage(4)).toBeCloseTo(0.46 * 1.25 ** 3, 9);
+  });
+
+  it('tougher monsters hit more often: accuracy is 5, then 2 + 2 × area (2026-12-14)', () => {
+    for (const e of ENEMIES) expect(e.accuracy).toBe(e.area === 1 ? 5 : 2 + 2 * e.area);
+    const s = fighter(30, 'titanium'); // the right armour or better for all four
+    const chances = [1, 2, 3, 4].map((a) => theirHitChance(s, ENEMIES.find((e) => e.area === a)!));
+    expect(chances).toEqual([...chances].sort((a, b) => a - b));
+    expect(new Set(chances).size).toBe(4);
+  });
+
+  it('each area expects armour of its own metal: every metal behind adds twice the accuracy (2026-12-14)', () => {
+    expect([1, 4, 7, 8, 9, 10].map((a) => areaMetal(a).id)).toEqual(['bronze', 'titanium', 'adamantine', 'adamantine', 'orichalcum', 'orichalcum']);
+    const goblin = ENEMIES.find((e) => e.area === 4)!;
+    const s = fighter(30, 'titanium');
+    expect(armourShort(s, 4)).toBe(0);
+    expect(theirHitChance(s, goblin)).toBeCloseTo(10 / (10 + defenceRating(s)), 6); // 16%
+    s.equip.Shield = 'steel'; // 30% of the set, one metal behind
+    expect(armourShort(s, 4)).toBeCloseTo(0.3, 9);
+    expect(theirHitChance(s, goblin)).toBeCloseTo(16 / (16 + defenceRating(s)), 6);
+    expect(theirHitChanceInSet(s, goblin)).toBeCloseTo(theirHitChance(fighter(30, 'titanium'), goblin), 6);
+    const steel = fighter(30, 'steel');
+    expect(theirHitChance(steel, goblin)).toBeCloseTo(30 / (30 + defenceRating(steel)), 6); // 37%
+    const bare = fighter(6);
+    bare.equip = { Weapon: 'bronze' };
+    expect(armourShort(bare, 1)).toBe(0); // an empty slot counts as bronze: first fights with rats are unchanged
   });
 
   it('gear needs Attack or Defence at its metal level, and leaves the Storehouse while worn', () => {

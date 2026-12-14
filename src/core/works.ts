@@ -1,7 +1,7 @@
 // Fittings, storage buildings and Works (docs/PLAN_BUILDINGS.md, 2026-12-06): Camp buildings that follow how Kittens
 // Game's buildings work together. Fittings bring each age's goods into old buildings, storage buildings add a % on
 // top of Storehouse levels, and Works make resources two ages behind you with no job and no hireling.
-import { BASE_ACTION, actionTime, xpPerAction, rungForLevel } from './formulas';
+import { actionTime, gatherBaseTime, xpPerAction, rungForLevel } from './formulas';
 import { BUILDINGS, BuildingId, Cost, ItemId, ageProjectName, METALS, NODES, PARTS, PRICE_RATIO, PoolId, RECIPES, RecipeDef, TOOL_WOOD, itemName, levelKey } from './data';
 import { ANVIL_SPEED, SMELT_SPEED, addXp, canAfford, have, inputsOf, isSmelt, itemCap, leadershipLevel, level, log, pay, recipeLock, roomLock, softRate } from './engine';
 import { areaName } from './explore';
@@ -218,7 +218,7 @@ export const worksRate = (s: GameState, id: string): number => {
 };
 /** Seconds of base work for one gather or one recipe step (no tools, buildings or potions: a Works has none). */
 function stepSeconds(w: WorksDef, pick: string): number {
-  if (w.kind === 'gather') return actionTime(BASE_ACTION.gather, NODES.find((n) => n.id === pick)!.rung);
+  if (w.kind === 'gather') return gatherBaseTime(NODES.find((n) => n.id === pick)!);
   const r = RECIPES.find((x) => x.id === pick)!;
   return actionTime(r.base, r.rung) / (isSmelt(r) ? SMELT_SPEED : 1) / (r.skill === 'smithing' && r.station === 'anvil' ? ANVIL_SPEED : 1);
 }

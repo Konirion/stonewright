@@ -47,6 +47,17 @@ export const actionTime = (base: number, rung: number): number => base * 1.2 ** 
 export const BASE_ACTION = { gather: 6, cooking: 10, smithing: 12, herblore: 12, construction: 12, crafting: 15 } as const;
 
 /**
+ * Speeds (Levels and XP, 2026-12-14): a spot or dish can be quicker or slower than its tier (time) and give more or less
+ * XP an action (xpMult). Both default to 1. Ores for the metals keep 1, because the ages are paced on them.
+ */
+export const gatherBaseTime = (n: { rung: number; time?: number }): number => actionTime(BASE_ACTION.gather, n.rung) * (n.time ?? 1);
+export const cookBaseTime = (d: { level: number; time?: number }): number => actionTime(BASE_ACTION.cooking, rungForLevel(d.level)) * (d.time ?? 1);
+/** XP for one action on a gathering spot, or one action's worth on a crop. */
+export const gatherXp = (n: { rung: number; xpMult?: number }): number => xpPerAction(n.rung) * (n.xpMult ?? 1);
+/** Enchanting gives half as much again as the plain curve: each action uses up 20 raw items. */
+export const MAGIC_XP_MULT = 1.5;
+
+/**
  * Early levels (Levels and XP: early boost): skill XP is doubled at level 1, fading evenly to normal at level 20,
  * so the opening goes quicker without touching the long game. Hidden from the player.
  */

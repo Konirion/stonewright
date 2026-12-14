@@ -26,7 +26,7 @@ import { RINGS, type RingId, altarCost } from '../src/core/data';
 import { BUILDINGS, DISHES, ITEMS, ItemId, NODES, type NodeDef, METALS, TOOL_HANDLE_PLANKS, TOOL_WOOD, PROJECTS, ProjectId, RECIPES, bedCost, innCost, maxBeds, roadCost, storehouseCost } from '../src/core/data';
 import { SLOTS, assign, hire, slotGates } from '../src/core/hirelings';
 import { GameState, newGame } from '../src/core/state';
-import { bossReadyLevel, combatLevel, equip, fightJob, fightLock, strengthLevel } from '../src/core/combat';
+import { areaMetal, armourShort, bossReadyLevel, combatLevel, equip, fightJob, fightLock, strengthLevel } from '../src/core/combat';
 import { ENEMIES } from '../src/core/data';
 import { STORE_BUILDINGS, buildStore, storeCost, storeLock } from '../src/core/works';
 import { RESEARCH, doResearch, researchLock } from '../src/core/journal';
@@ -123,7 +123,11 @@ function buildWhenReady(s: GameState) {
 function deliverFromStock(s: GameState) {
   const next = PROJECTS.find((p) => p.id === AGE_ORDER.find((x) => !s.projects.includes(x)));
   // Kept back: the next age project's goods, any unbuilt building's, the Bunkhouse's, and 30 meals for the crew.
-  const costs = [next?.items ?? {}, ...BUILDINGS.filter((b) => !s.buildings[b.id]).map((b) => b.cost), s.projects.includes('bunkhouse') ? {} : PROJECTS.find((p) => p.id === 'bunkhouse')!.items];
+  // The outpost the age project waits for is counted on top (2026-12-14): the sim sold the Saltreach outpost's 30 bars.
+  const post = next?.outpost && !s.outposts?.[next.outpost] ? OUTPOSTS.find((o) => o.area === next.outpost)!.items : {};
+  const ageGoods: Partial<Record<ItemId, number>> = { ...next?.items };
+  for (const [k, v] of Object.entries(post) as [ItemId, number][]) ageGoods[k] = (ageGoods[k] ?? 0) + v;
+  const costs = [ageGoods, ...BUILDINGS.filter((b) => !s.buildings[b.id]).map((b) => b.cost), s.projects.includes('bunkhouse') ? {} : PROJECTS.find((p) => p.id === 'bunkhouse')!.items];
   for (const c of [...s.board.list]) {
     if (c.bounty || c.special) continue;
     const keep = Math.max(0, ...costs.map((x) => (x as Partial<Record<ItemId, number>>)[c.item as ItemId] ?? 0)) + (DISHES.some((d) => d.id === c.item) ? 30 : 0);
@@ -238,9 +242,13 @@ const producer = (item: ItemId) => RECIPES.find((r) => (r.outputs[item] ?? 0) > 
 
 /** Make what the board asks for when it's quick, then deliver. */
 function workTheBoard(s: GameState) {
+  // With the area's boss beaten, the age's bars are saved for its outpost and project (2026-12-14): no commissions in that metal.
+  const next = PROJECTS.find((p) => p.id === AGE_ORDER.find((x) => !s.projects.includes(x)));
+  const saving = next?.gate && next.outpost && s.bosses[next.outpost] ? `${next.gate}Bar` as ItemId : null;
   for (const c of [...s.board.list]) {
     if (c.bounty || c.special) continue; // the bot doesn't hunt bounties or chase special orders
     const r = producer(c.item);
+    if (saving && (c.item === saving || (r?.inputs as Partial<Record<ItemId, number>> | undefined)?.[saving])) continue;
     if (have(s, c.item) < c.qty && r) craft(s, r.id, () => have(s, c.item) >= c.qty, 2400);
     else if (have(s, c.item) < c.qty && DISHES.some((d) => d.id === c.item)) cook(s, c.item, () => have(s, c.item) >= c.qty, 2400);
     if (have(s, c.item) >= c.qty) deliver(s, c.id);
@@ -447,8 +455,9 @@ function buildAge(s: GameState, metal: keyof typeof AGE) {
   note(`build: ${buildProject(s, id) ?? 'built'}`);
 }
 
-function forgeSet(s: GameState, metal: 'bronze' | 'iron' | 'steel' | 'titanium' | 'cobalt') {
-  for (const p of ['Weapon', 'Body', 'Shield', 'Helm']) {
+function forgeSet(s: GameState, metal: 'bronze' | 'iron' | 'steel' | 'titanium' | 'cobalt', toWear = false) {
+  for (const p of ['Weapon', 'Body', 'Shield', 'Helm'] as const) {
+    if (toWear && s.equip[p] === metal) continue; // for a fight, the piece you're wearing will do
     const item = `${metal}${p}` as ItemId;
     if (have(s, item) >= 1) continue; // keep one of each in stock
     const cut = `gear-${metal}-${p.toLowerCase()}`;
@@ -486,7 +495,7 @@ function fight(s: GameState, maxS = 1800) {
   s.style = a <= d && a <= st ? 'accurate' : d <= st ? 'defensive' : 'aggressive';
   const want = [...ENEMIES].reverse().find((e) => e.level <= combatLevel(s) + 4 && (!e.project || s.projects.includes(e.project)));
   if (want && !discovered(s, `enemy:${want.area}`)) ensureFound(s, `enemy:${want.area}`);
-  const area = [...ENEMIES].reverse().find((e) => !fightLock(s, e.area) && e.level <= combatLevel(s) + 4)?.area ?? 1;
+  const area = [...ENEMIES].reverse().find((e) => !fightLock(s, e.area) && e.level <= combatLevel(s) + 4 && armourShort(s, e.area) === 0)?.area ?? 1; // in armour that suits it (2026-12-14)
   if (fightLock(s, area)) return;
   setJob(s, fightJob(area));
   FIGHT_S += drive(s, () => !s.job, maxS);
@@ -539,7 +548,7 @@ function huntBoss(s: GameState, area: number, maxS = 3600) {
   if (Math.min(a, d) < READY || dishCount(s) < 15) {
     const t0 = s.time;
     // The toughest ground you can hold (2026-12-07; was the area before the boss's): more XP a kill.
-    const grounds = ENEMIES.filter((e) => e.area <= area && e.level <= combatLevel(s) + 5).map((e) => e.area).sort((x, y) => y - x);
+    const grounds = ENEMIES.filter((e) => e.area <= area && e.level <= combatLevel(s) + 5 && armourShort(s, e.area) === 0).map((e) => e.area).sort((x, y) => y - x);
     for (const g of grounds) ensureFound(s, `enemy:${g}`);
     const train = grounds.find((g) => !fightLock(s, g)) ?? area - 1;
     ensureFound(s, `enemy:${train}`);
@@ -570,12 +579,13 @@ function buildYard(s: GameState) {
   buildProject(s, 'yard');
 }
 
-/** An age quest's boss (2026-12-07): the Yard, the best set, 30 meals, then train and hunt (up to six hours a round). */
+/** An age quest's boss (2026-12-07): the Yard, the best set, 100 meals (2026-12-14; was 30), then train and hunt (up to six hours a round). */
 function questBoss(s: GameState, area: number): boolean {
   if (s.bosses[area]) return true;
   if (area > 2) { buildYard(s); if (!s.projects.includes('yard')) return false; }
-  for (const m of ['cobalt', 'titanium', 'steel'] as const) if (s.trials.includes(m)) { forgeSet(s, m); break; }
-  prepFood(s, 30);
+  // The armour the boss's area expects (2026-12-14), which is open once the metal before it is done.
+  forgeSet(s, areaMetal(area).id as 'titanium', true);
+  prepFood(s, 100);
   huntBoss(s, area, 6 * 3600);
   return !!s.bosses[area];
 }
@@ -789,7 +799,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       // hunting, alongside the mining, rather than all of it at the end of the age.
       if (!s.bosses[4] && (s.projects.includes('yard') || have(s, 'titaniumBar') >= 6)) {
         buildYard(s);
-        if (s.projects.includes('yard')) { if (s.trials.includes('steel') && level(s, 'attack') >= 30) forgeSet(s, 'titanium'); prepFood(s, 30); huntBoss(s, 4, 2 * 3600); }
+        if (s.projects.includes('yard')) { if (s.trials.includes('steel') && level(s, 'defence') >= 30) forgeSet(s, 'titanium', true); prepFood(s, 30); huntBoss(s, 4, 2 * 3600); }
       }
       if (s.tools.pickaxe.tier >= 4 && level(s, 'smithing') >= 38 && level(s, 'construction') >= 20) buildAge(s, 'titanium');
       if (s.tools.pickaxe.tier >= 4 && s.trials.includes('titanium')) forgeSet(s, 'titanium');
@@ -981,8 +991,8 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
 }
 
 it('hireling slots unlock at a sensible pace, with crowns binding first', () => {
-  const results = [...[11, 22, 33].map((seed) => play(seed)), play(11, true), play(22, true), play(11, false, 200, true), play(22, false, 200, true),
-    play(11, false, 200, true, true), play(22, false, 200, true, true)];
+  const results = [...[11, 22, 33].map((seed) => play(seed, false, 260)), play(11, true, 260), play(22, true, 260), play(11, false, 260, true), play(22, false, 260, true),
+    play(11, false, 260, true, true), play(22, false, 260, true, true)];
   const keys = [...new Set(results.flatMap((r) => Object.keys(r.times)))];
   const rows = keys.map((k) => `${k.padEnd(24)} ${results.map((r) => String(r.times[k] ?? '—').padStart(7)).join('')}`);
   console.log(`\nHours of play at each milestone (seeds ${results.map((r) => `${r.seed}${r.trader ? 'T' : ''}${r.food ? 'F' : ''}`).join(', ')}; T = hireling 2 on Trader duty once unlocked, F = also farms, fishes and cooks; the last two columns also fight after the Titanium trial)\n${rows.join('\n')}\n\n${results.map((r) => r.end).join('\n')}`);
@@ -1016,7 +1026,10 @@ it('hireling slots unlock at a sensible pace, with crowns binding first', () => 
     // cooking and training Attack and Defence from 10 to 30 for a player who hasn't fought since Ironbristle.
     // 190 (2026-12-10): the hoe and crops per pick. Over 12 seeds the trial moved about 3 h (175.5 to 178.4 h plain,
     // 176.6 to 180.3 h with food, fewer misses); seed 11 went from 183.8 to 187.3.
-    expect(r.times['Titanium trial']).toBeLessThan(190);
+    // 220, over 260 h runs (2026-12-14; was 190 over 200 h): tougher monsters hit more often, and each area expects armour
+    // of its own metal, so Skabble takes a titanium set (24 bars). Over 24 runs (12 seeds, with and without food) he falls
+    // at about 165 h (was 150) and the trial comes at about 195 h (was 181).
+    expect(r.times['Titanium trial']).toBeLessThan(220);
     expect(r.times['Hired #3']).toBeDefined();
     expect(r.times['Hired #3']).toBeGreaterThanOrEqual(r.times['River Bridge']); // slot 3 opens after the river bridge (2026-12-02)
   }
