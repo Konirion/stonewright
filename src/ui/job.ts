@@ -182,7 +182,7 @@ export function jobTitle(): { title: string; phase: string } {
     const crop = j.task === 'plant' && b.owner === undefined ? b.next ?? b.crop : b.crop; // a plot sows its next crop
     return { title: `${j.task === 'harvest' ? 'Harvesting' : 'Planting'} ${ITEMS[crop].name.toLowerCase()} · plot ${j.bed! + 1}`, phase: 'Tending the farm' };
   }
-  if (j.kind === 'cook') return { title: `Cooking ${ITEMS[j.dish].name}`, phase: 'At the kitchen' };
+  if (j.kind === 'cook') return { title: `Cooking ${ITEMS[j.dish].name}`, phase: j.fuelling ? 'Adding fuel to the fire' : 'At the kitchen' };
   if (j.kind === 'chain') return { title: 'Chain', phase: '' };
   if (j.kind === 'enchant') return { title: `Enchanting: ${ENCHANT_TARGETS.find((t) => t.id === j.target)!.name}`, phase: `At the sanctum · tier ${j.tier} ${POOL_NAMES[j.pool].toLowerCase()}` };
   if (j.kind === 'explore') {
@@ -204,6 +204,7 @@ export function jobTitle(): { title: string; phase: string } {
       : j.phase === 'rest' ? 'Resting at home' : j.ko ? 'Being carried home' : `Walking home with the spoils${then}`;
     return { title: `Fighting: ${e.name}s`, phase };
   }
+  if (j.kind === 'scavenge') return { title: 'Scavenging', phase: '' }; // hirelings only
   const r = recipeById(j.recipe);
   const at = `At the ${BUILDINGS.find((b) => b.id === r.station)!.name.toLowerCase()}`;
   if (r.heats) { // the bar in the furnace: how many of its heats are done

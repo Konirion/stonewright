@@ -1,17 +1,18 @@
 // The Work tab: each skill's page (gathering, smithing, farming, cooking, crafting, herblore, magic, combat) and exploring.
 import { choice } from './choice';
 import { ic, gi } from './icons';
-import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, BUFF_TIERS, RINGS, RING_PLUS_STEP, RingId, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , buffTierLevel, type DishDef } from '../core/data';
-import { UNDER_TIER_PENALTY, cropFound, cropToolTier, hoeLock, hoeShort, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, buffDrain, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBuff, setBedCrop, log, neededToolTier } from '../core/engine';
-import { cookXp, gatherXp } from '../core/formulas';
+import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, buffTier, ENCHANT_ITEMS, POTION_FULL_H, POTION_LOW_H, RITE_STREAK_DAYS, POTION_EXTRA, POTION_HERBS, potionRecipeId, RITES, STRENGTHS, RINGS, RING_PLUS_STEP, RingId, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , type DishDef } from '../core/data';
+import { UNDER_TIER_PENALTY, cropFound, cropToolTier, hoeLock, hoeShort, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBedCrop, log, neededToolTier } from '../core/engine';
+import { MAGIC_XP_MULT, cookXp, gatherXp, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
 import { STYLES, areaMetal, armourShort, bossReadyLevel, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, theirHitChanceInSet, Style } from '../core/combat';
-import { SKILL_BUILDING, VAGUE, btn, costHtml, fmt, pctBonus, isActive, lcFirst, learnLast, learnLastHtml, lockTeaser, moreToLearn, teaser, exploreTeaser, ageRow, findHint, iconAmounts, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
+import { SKILL_BUILDING, VAGUE, btn, costHtml, fmt, hrs, tabGrid, pctBonus, isActive, lcFirst, learnLast, learnLastHtml, lockTeaser, moreToLearn, teaser, exploreTeaser, ageRow, findHint, iconAmounts, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
 import { nc, nt, skillOpen } from './reveals';
 import { skillHead } from './skills';
 import { POOL_NAMES, state, ui } from './store';
-import { cookInputs, dishBurn, ringPlusCost_ } from '../core/engine';
+import { hasHerbalist } from '../core/trades';
+import { brewOutputs, enchantGain, potionSeconds, riteStreak, stepDuration, buffSource, riteCost, riteSize, FUELS, FUEL_CAP, cookFood, dishBurn, fuelCooks, fuelIn, ringPlusCost_ } from '../core/engine';
 import { jobTitleFor } from './tab-crew';
 export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
   if (skill === 'fishing' && !state.buildings.dock) {
@@ -110,6 +111,23 @@ export function renderFarming(): string {
     <div class="section-label">At the farm</div>${learnLast(RECIPES.filter((r) => r.skill === 'farming' && (!r.needsFound || found(state, r.needsFound))).sort((a, b) => a.level - b.level).map(recipeRow))}</div>`;
 }
 
+/** The fish you can cook now. */
+export const cookFishes = (): ItemId[] => [...new Set(DISHES.filter((d) => !cookLock(state, d)).map((d) => d.fish))];
+/** The fish and crop picked on the Cooking page: your pick, else what you're cooking now, else your best fish in stock. */
+export function cookPick(fishes: ItemId[]): { fish: ItemId; crop?: ItemId } {
+  const job = state.job?.kind === 'cook' ? state.job.dish : null;
+  const now = DISHES.find((d) => d.id === job);
+  const p = ui.cook ?? now;
+  const fish = p && fishes.includes(p.fish) ? p.fish : [...fishes].reverse().find((f) => have(state, f) > 0) ?? fishes[fishes.length - 1];
+  // A crop that doesn't go with this fish, or not yet, counts as no crop.
+  const d = p?.crop ? DISHES.find((x) => x.fish === fish && x.crop === p.crop) : undefined;
+  return { fish, crop: d && !cookLock(state, d) ? d.crop : undefined };
+}
+
+/** One choice in a two-column picker (Cooking and Herblore). */
+const pick = (act: string, icon: string, name: string, note: string, on: boolean, o: { off?: boolean; short?: boolean } = {}): string =>
+  `<button class="cook-pick${on ? ' on' : ''}" data-act="${act}" aria-pressed="${on}"${o.off ? ' disabled' : ''}>${icon}<span><b>${name}</b><small${o.short ? ' class="short"' : ''}>${note}</small></span></button>`;
+
 export function renderCooking(): string {
   if (!state.buildings.firepit && !state.buildings.kitchen) {
     const lock = buildingLock(state, 'firepit');
@@ -125,8 +143,8 @@ export function renderCooking(): string {
     const pit = d.station === 'firepit';
     const burn = dishBurn(state, d);
     // Icons with amounts, like the smithing rows (2026-12-04; it was words): what's missing shows in red, the names
-    // are in each icon's tooltip. The log is whichever wood you'd burn.
-    const need = cookInputs(state, d);
+    // are in each icon's tooltip. Fuel has its own bar below.
+    const need = cookFood(state, d);
     // Three lines (2026-12-04): the name and count, the ingredients, then time, burn and heal, each kept whole.
     const [burnTxt, burnTone] = burn > 0.3 ? ['burns often', 'warn'] : burn > 0.1 ? ['sometimes burns', ''] : burn > 0 ? ['rarely burns', ''] : ["doesn't burn", 'ok'];
     const stats = `<span>${cookTime(state, d).toFixed(1)} s</span><span>${cookXp(d.level, d.xpMult).toFixed(1)} XP</span><span class="${burnTone}">${burnTxt}</span><span>heals ${dishHeal(d.id)}</span>`;
@@ -135,15 +153,38 @@ export function renderCooking(): string {
       <div class="meta io">${iconAmounts(need, need, true)}</div><div class="meta cook-stats">${stats}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? btn('stop', 'Stop') : btn(`cook:${d.id}`, d.station === 'firepit' ? 'Grill' : 'Cook', { disabled: !!lock || !!short, primary: !lock && !short })}</div>`;
   };
-  // Two folding sections (2026-12-04): the Firepit grills fish, the Kitchen cooks meals (a fish and a crop).
-  const list = (ds: DishDef[]) => learnLast(nextLockedOnly(ds, (d) => !!cookLock(state, d), (d) => d.level).map(row));
-  const grill = section('cook-firepit', 'Firepit · grilled fish', list(DISHES.filter((d) => d.station === 'firepit')));
-  const meals = state.buildings.kitchen ? section('cook-kitchen', 'Kitchen · meals', list(DISHES.filter((d) => d.station !== 'firepit'))) : '';
+  // Pick a fish and a crop (2026-12-14; it was a list of every dish): one column each, then what they make. Only what you
+  // can cook is listed. A fish with no crop is grilled.
+  const fishes = cookFishes();
+  const crops = [...new Set(DISHES.filter((d) => d.crop && !cookLock(state, d) && cropFound(state, d.crop)).map((d) => d.crop!))];
+  const { fish, crop } = cookPick(fishes);
+  const dish = DISHES.find((d) => d.fish === fish && d.crop === crop);
+  const fishCol = fishes.map((f) => pick(`cookfish:${f}`, ic(f), ITEMS[f].name, `have ${fmt(have(state, f))}`, f === fish, { short: have(state, f) <= 0 })).join('');
+  const cropCol = !state.buildings.kitchen ? '<p class="hint">Build a Kitchen to add a crop and cook meals.</p>'
+    : pick('cookcrop:', ic('grilledShrimp'), 'No crop', 'grilled', !crop) + crops.map((c) => {
+      const d = DISHES.find((x) => x.fish === fish && x.crop === c);
+      const lock = d ? cookLock(state, d) : 'no dish with this fish';
+      return pick(`cookcrop:${c}`, ic(c), ITEMS[c].name, lock ? lcFirst(lock).replace('cooking', 'Cooking') : `have ${fmt(have(state, c))}`, c === crop, { off: !!lock, short: !lock && have(state, c) < 1 });
+    }).join('');
+  // The fire (2026-12-14): how many cooks of fuel it holds, and what it's fed with.
+  const fuel = fuelIn(state);
+  const cooks = (n: number) => `${n} cook${n === 1 ? '' : 's'}`;
+  const fuels = FUELS.filter((k) => have(state, k) >= 1 || k === state.fuelFrom).map((k) => ({ value: k as string, label: ITEMS[k].name, note: `${cooks(fuelCooks(k))} each · have ${fmt(have(state, k))}`, icon: ic(k) }));
+  const fire = `<div class="row fire-row"><div class="name">Fire <small class="meta">fuel for ${cooks(Math.floor(fuel + 1e-9))} of ${FUEL_CAP}</small></div>
+    <div class="bar fire-bar" role="img" aria-label="Fire ${Math.round((fuel / FUEL_CAP) * 100)}% full"><i style="width:${(fuel / FUEL_CAP) * 100}%"></i></div>
+    <div class="assign">Refuel with ${choice('fuel', 'Refuel the fire with', state.fuelFrom ?? '', [{ value: '', label: 'Any wood', note: 'Whichever wood you have the fullest store of' }, ...fuels], (v) => { state.fuelFrom = (v || undefined) as ItemId | undefined; })}</div>
+    <div class="meta">Filled up whenever it drops below half${state.fuelFrom ? '. If you run out, any wood is used' : ''}.</div></div>`;
+  // The next dish to come, as a teaser, and the next fish to find.
+  const later = DISHES.filter((d) => cookLock(state, d) && (d.station === 'firepit' || state.buildings.kitchen)).sort((a, b) => a.level - b.level);
+  const teasers = learnLast(later.slice(0, 1).map(row));
+  const cols = fishes.length
+    ? `<div class="cook-cols"><div><div class="section-label">Fish</div>${fishCol}</div><div><div class="section-label">Crop</div>${cropCol}</div></div><div class="section-label">Makes</div>${dish ? row(dish) : ''}${fire}${teasers}`
+    : teasers;
   // Troll fat (Hollowcrown): a greased pan can't burn a dish.
   const fat = found(state, 'trollFat')
     ? optToggle('fat', state.useFat, `${ic('trollFat')} Troll fat in the pan`, `One keeps the next ${TROLL_FAT.cooks} cooks from burning.`, `${fmt(have(state, 'trollFat'))} left${state.fatLeft > 0 ? ` · ${state.fatLeft} cooks on this one` : ''}`)
     : '';
-  return `<div class="rows">${grill}${meals}${opts(fat)}</div>`;
+  return `<div class="rows">${cols}${opts(fat)}</div>`;
 }
 
 export function renderSmithing(): string {
@@ -224,34 +265,49 @@ export function renderMagic(): string {
     const lock = buildingLock(state, 'sanctum');
     return `<div class="rows"><p class="hint">Build the Sanctum to start Magic${lock ? `: ${lcFirst(lock)}` : ''}. It takes firebricks, titanium gears, a cut sapphire and a Hauler's Ring, which is set into the altar.</p></div>`;
   }
+  const tabs = tabGrid([['enchant', 'Enchanting'], ['rites', 'Rites']].map(([id, label]) => ({ id, label, act: `mtab:${id}`, on: ui.magicTab === id })));
+  return `<div class="rows">${tabs}${ui.magicTab === 'rites' ? renderRites() : renderEnchanting()}</div>`;
+}
+
+/** Enchanting (2026-12-14): what to enchant on the left, what to spend on the right, and what it gives below. */
+function renderEnchanting(): string {
   const maxTier = magicTier(state);
   if (ui.enchTier > maxTier) ui.enchTier = maxTier;
   const owned = ENCHANT_TARGETS.filter((t) => !t.id.startsWith('ring:') || !!state.rings[t.id.slice(5) as RingId] || (state.enchant[t.id] ?? 0) > 0);
-  if (!owned.some((t) => t.id === ui.enchTarget)) ui.enchTarget = owned[0].id;
-  const targets = choice('ench:target', 'Enchant target', ui.enchTarget, owned.map((t) => ({ value: t.id, label: t.name, icon: gi('sparkle'), note: `+${(enchantBonus(state, t.id) * 100).toFixed(1)}% ${t.effect}` })), (v) => { ui.enchTarget = v as EnchantTarget; });
-  const pools = choice('ench:pool', 'Spend from', ui.enchPool, (Object.keys(POOL_NAMES) as PoolId[]).map((p) => ({ value: p, label: POOL_NAMES[p] })), (v) => { ui.enchPool = v as PoolId; });
-  const tiers = choice('ench:tier', 'Tier to spend', String(ui.enchTier), Array.from({ length: maxTier }, (_, i) => ({ value: String(i + 1), label: `Tier ${i + 1}` })), (v) => { ui.enchTier = Number(v); });
-  const lock = enchantLock(state, ui.enchTarget, ui.enchPool, ui.enchTier);
-  const stock = rawOfTier(state, ui.enchPool, ui.enchTier).map((x) => `${fmt(x.have)} ${itemName(x.item, Math.floor(x.have)).toLowerCase()}`).join(', ') || 'nothing of this tier';
-  const active = state.job?.kind === 'enchant';
-  const list = owned.map((t) => {
-    const E = state.enchant[t.id] ?? 0;
-    const pct = (enchantBonus(state, t.id) * 100).toFixed(1);
-    return `<div class="row"><div><div class="name">${gi('sparkle')} ${t.name}</div><div class="meta">Enchantment ${E.toFixed(1)} · +${pct}% ${t.effect} (up to +${t.cap * 100}%)</div></div></div>`;
+  const target = owned.find((t) => t.id === ui.enchTarget) ?? owned[0];
+  ui.enchTarget = target.id;
+  const pct = (x: number) => `+${(x * 100).toFixed(1)}%`;
+  const stockOf = (p: PoolId, tier: number) => rawOfTier(state, p, tier).reduce((a, x) => a + Math.floor(x.have), 0);
+  const tiers = choice('ench:tier', 'Tier to spend', String(ui.enchTier), Array.from({ length: maxTier }, (_, i) => ({ value: String(i + 1), label: `Tier ${i + 1}`, note: `You have ${fmt(stockOf(ui.enchPool, i + 1))}` })), (v) => { ui.enchTier = Number(v); });
+  const left = owned.map((t) => pick(`enchtarget:${t.id}`, gi('sparkle'), t.name, `${pct(enchantBonus(state, t.id))} · up to ${t.cap * 100}%`, t === target)).join('');
+  const right = (Object.keys(POOL_NAMES) as PoolId[]).map((p) => {
+    const raw = rawOfTier(state, p, ui.enchTier);
+    const n = stockOf(p, ui.enchTier);
+    const best = [...raw].sort((a, b) => b.have - a.have)[0];
+    return pick(`enchpool:${p}`, best ? ic(best.item) : '', POOL_NAMES[p], raw.length ? `have ${fmt(n)}` : 'none at this tier', p === ui.enchPool, { off: !raw.length, short: n < ENCHANT_ITEMS });
   }).join('');
-  return `<div class="rows">
-    <div class="row"><div>
-      <div class="assign">Target ${targets}</div>
-      <div class="assign">Spend ${pools} ${tiers}</div>
-      <div class="meta">You have ${stock}.</div>${lock ? `<div class="lock">${lock}</div>` : ''}
-      ${found(state, 'lurkerScale') ? `<div class="job-btns">${btn('scale', ui.enchScale ? `Setting lurker scales: on (${fmt(have(state, 'lurkerScale'))})` : 'Set a lurker scale in each: off', { primary: ui.enchScale })}</div>` : ''}</div>
-      ${active ? '<span class="meta">Enchanting</span>' : btn('enchant', 'Enchant', { disabled: !!lock, primary: !lock })}</div>
-    <div class="row${altarReady(state) ? ' active' : ''}"><div><div class="name">${gi('candle')} Overflow altar</div>
-      <div class="meta">Raw items the Storehouse can't hold are drawn into the altar instead of lost, if you can channel their tier. It's weaker than enchanting by hand and teaches you nothing.</div>
+  const lock = enchantLock(state, target.id, ui.enchPool, ui.enchTier);
+  const scale = ui.enchScale && found(state, 'lurkerScale');
+  const now = enchantBonus(state, target.id);
+  const then = target.cap * (1 - 0.99 ** ((state.enchant[target.id] ?? 0) + enchantGain(state, ui.enchTier, scale)));
+  // Small steps late on: two decimals when one would show no change.
+  const dp = (then - now) * 100 < 0.1 ? 2 : 1;
+  const step = (x: number) => `+${(x * 100).toFixed(dp)}%`;
+  const job = { kind: 'enchant' as const, target: target.id, pool: ui.enchPool, tier: ui.enchTier, t: 0, scale };
+  const j = state.job;
+  const active = j?.kind === 'enchant' && j.target === job.target && j.pool === job.pool && j.tier === job.tier;
+  const spend = rawOfTier(state, ui.enchPool, ui.enchTier).filter((x) => x.have >= 1).map((x) => itemName(x.item, 2).toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' or $1') || `tier ${ui.enchTier} ${POOL_NAMES[ui.enchPool].toLowerCase()}`;
+  return `<div class="cook-cols"><div><div class="section-label">Enchant</div>${left}</div><div><div class="section-label">Spend</div>${right}<div class="assign">${tiers}</div></div></div>
+    <div class="section-label">Gives</div>
+    <div class="row slim${active ? ' active' : ''}"><div><div class="name">${gi('sparkle')} ${target.name} ${step(now)} → ${step(then)}</div>
+      <div class="meta">Raises ${target.effect.replace(/^of /, '')}. Uses ${ENCHANT_ITEMS} ${spend}.</div><div class="meta">${stepDuration(state, job).toFixed(1)} s · ${(xpPerAction(ui.enchTier) * MAGIC_XP_MULT).toFixed(1)} XP</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+      ${active ? btn('stop', 'Stop') : btn('enchant', 'Enchant', { disabled: !!lock, primary: !lock })}</div>
+    ${found(state, 'lurkerScale') ? optToggle('scale', ui.enchScale, `${ic('lurkerScale')} Set a lurker scale in each`, `Half as much again from each enchant.`, `${fmt(have(state, 'lurkerScale'))} left`) : ''}
+    <div class="section-label">Overflow altar</div>
+    <div class="row${altarReady(state) ? ' active' : ''}"><div><div class="meta">Takes raw items your full stores can't hold, up to your Magic tier. It's weaker than enchanting by hand and gives no XP.</div>
       <div class="assign">Feeds ${choice('altar', 'The altar feeds', state.altar ?? '', [{ value: '', label: 'Nothing', note: 'Overflow is lost' }, ...owned.map((t) => ({ value: t.id, label: t.name, icon: gi('sparkle') }))], (v) => { setAltar(state, v === '' ? null : v as EnchantTarget); })}</div>
       ${state.altar && !altarReady(state) ? '<div class="lock">Make that ring first</div>' : ''}${state.altarItems >= 1 ? `<div class="meta">Drawn in so far: ${fmt(state.altarItems)} items.</div>` : ''}
-      ${altarRow()}</div>${altarLock(state) === 'Top level' ? '' : btn('altarup', 'Upgrade', { disabled: !!altarLock(state) || !canAfford(state, altarCost(state.altarLevel)) })}</div>
-    <div class="section-label">Enchantments</div>${list}</div>`;
+      ${altarRow()}</div>${altarLock(state) === 'Top level' ? '' : btn('altarup', 'Upgrade', { disabled: !!altarLock(state) || !canAfford(state, altarCost(state.altarLevel)) })}</div>`;
 }
 
 export function altarRow(): string {
@@ -316,25 +372,67 @@ export function renderHerblore(): string {
     return `<div class="rows"><p class="hint">Build the Still to start Herblore${lock ? `: ${lcFirst(lock)}` : ''}. Grow Glimmerleaf on the farm from Farming 10.</p></div>`;
   }
   const hl = level(state, 'herblore');
-  const brews = learnLast(RECIPES.filter((r) => r.skill === 'herblore' && (!r.needsFound || found(state, r.needsFound))).sort((a, b) => a.level - b.level).map(recipeRow));
-  // Buffs open one by one over Herblore 1 to 30; the next locked one shows as More to learn (2026-12-02).
-  const openBuffs = BUFFS.filter((b) => (b.id !== 'fury' || found(state, 'goblinEar')) && hl >= b.herblore);
-  const nextBuff = BUFFS.find((b) => (b.id !== 'fury' || found(state, 'goblinEar')) && hl < b.herblore);
-  const buffs = openBuffs.map((b) => {
-    const cur = state.buffs[b.id];
-    const opts = [{ value: '', label: 'Off' }, ...BUFF_TIERS.map((t, i) => ({ value: String(i), label: `Tier ${'I II III IV'.split(' ')[i]}: +${t.effect * 100}%`, note: `${t.perHour} dose${t.perHour > 1 ? 's' : ''} an hour`, ok: hl >= buffTierLevel(b.id, i) || i === cur }))
-      .filter((o) => o.ok).map(({ ok: _ok, ...o }) => o)]; // only tiers your Herblore can brew
-    // The next tier, so there's always something to work towards (2026-12-02).
-    const nextTier = b.tiers.findIndex((lv) => hl < lv);
-    const next = nextTier > 0 ? ` · tier ${'I II III IV'.split(' ')[nextTier]} at ${b.tiers[nextTier]}` : '';
-    // Slim (2026-12-01): name and effect on one line, the tier picker beside it.
-    return `<div class="row slim${cur !== undefined ? ' active' : ''}"><div><div class="name">${gi('potion')} ${b.name}</div><div class="meta io">${b.effect}${next}</div></div>
-      ${choice(`buff:${b.id}`, `${b.name} buff`, cur === undefined ? '' : String(cur), opts, (v) => { const err = setBuff(state, b.id, v === '' ? null : Number(v)); if (err) log(state, err, Date.now()); }, 'Off')}</div>`;
+  // Two columns (2026-12-14), like Cooking: the herb sets the strength, the second ingredient sets the potion.
+  const herbs = POTION_HERBS.filter((h) => hl >= h.level && (have(state, h.id) > 0 || cropFound(state, h.id)));
+  const kinds = BUFFS.filter((b) => hl >= b.herblore && (b.id === 'learning' || found(state, POTION_EXTRA[b.id].item)));
+  const herb = herbs.find((h) => h.id === ui.brew.herb) ?? [...herbs].reverse().find((h) => have(state, h.id) >= 1) ?? herbs[herbs.length - 1];
+  const opens = (b: (typeof BUFFS)[number]) => Math.max(herb.level, b.tiers[herb.strength]);
+  const kind = herb && kinds.find((b) => b.id === ui.brew.potion && hl >= opens(b));
+  const herbCol = herbs.map((h) => pick(`brewherb:${h.id}`, ic(h.id), ITEMS[h.id].name, `strength ${STRENGTHS[h.strength]} · have ${fmt(have(state, h.id))}`, h === herb, { short: have(state, h.id) < 1 })).join('');
+  const kindCol = !herb ? '' : pick('brewkind:', ic('doses'), 'Herb alone', 'plain doses', !kind) + kinds.map((b) => {
+    const x = POTION_EXTRA[b.id];
+    const lock = hl < opens(b) ? `Herblore ${opens(b)} at strength ${STRENGTHS[herb.strength]}` : '';
+    return pick(`brewkind:${b.id}`, ic(x.item), itemName(x.item, 2), lock || `${b.name} · have ${fmt(have(state, x.item))}`, b === kind, { off: !!lock, short: !lock && have(state, x.item) < x.n });
   }).join('');
-  const drain = buffDrain(state);
-  return `<div class="rows">
-    <div class="board-head"><span>${gi('potion')} ${fmt(have(state, 'doses'))} doses</span><span class="meta">${drain ? `using ${fmt(drain)} an hour` : 'no buffs on'}</span></div>
-    ${brews}<div class="section-label">Buffs</div>${buffs}${nextBuff ? moreToLearn([['herblore', nextBuff.herblore]]) ?? '' : ''}</div>`;
+  const recipe = herb && RECIPES.find((r) => r.id === (kind ? potionRecipeId(herb.id, kind.id) : `brew-${herb.id}`));
+  // The next herb or potion by level, as a teaser.
+  const next = Math.min(...RECIPES.filter((r) => r.skill === 'herblore' && hl < r.level).map((r) => r.level));
+  const doses = recipe ? brewOutputs(state, recipe).doses ?? 0 : 0;
+  const tier = buffTier(kind ? herb!.strength : 0);
+  const worth = recipe ? `<p class="hint">${kind ? `+${tier.effect * 100}% ${kind.effect}` : `Works in any potion at strength I, for +${tier.effect * 100}%`}. Each brew lasts ${hrs((doses / tier.perHour) * 3600)}.</p>` : '';
+  const brew = `<div class="cook-cols"><div><div class="section-label">Herb</div>${herbCol}</div><div><div class="section-label">Add</div>${kindCol}</div></div>
+    <div class="section-label">Makes</div>${recipe ? recipeRow(recipe) + worth : '<p class="hint">Grow glimmerleaf on the farm from Farming 10.</p>'}${Number.isFinite(next) ? moreToLearn([['herblore', next]]) ?? '' : ''}`;
+  // Your potions come first (2026-12-14): the ones you have or use, with time left; the rest are folded away.
+  const plain = have(state, 'doses');
+  const helper = hasHerbalist(state);
+  const row = (b: (typeof BUFFS)[number]): string => {
+    const on = state.buffs[b.id] !== undefined;
+    const kept = !!state.keepPotions?.includes(b.id);
+    const from = buffSource(state, b.id);
+    const t = from && buffTier(from.tier);
+    const left = !from ? 'None left' : from.plain ? `${hrs((plain / t!.perHour) * 3600)} of plain doses` : `${hrs(potionSeconds(state, b.id))}${on ? ' left' : ' brewed'}`;
+    return `<div class="row slim potion-row${on ? ' active' : ''}"><div><div class="name">${gi('potion')} ${b.name}${from ? ` ${STRENGTHS[from.tier]}` : ''} <span class="${from ? 'potion-left' : 'short'}">${left}</span></div>
+      <div class="meta io">${t ? `+${t.effect * 100}% ${b.effect}` : b.effect}</div></div>
+      <div class="job-btns">${on ? btn(`potion:${b.id}:0`, 'Turn off') : btn(`potion:${b.id}:1`, 'Turn on', { disabled: !from })}${helper || kept ? btn(`keeppotion:${b.id}:${kept ? 0 : 1}`, kept ? 'Stocked: on' : 'Keep stocked', { primary: kept }) : ''}</div></div>`;
+  };
+  const open = BUFFS.filter((b) => hl >= b.herblore && (b.id !== 'fury' || found(state, 'goblinEar')));
+  const used = open.filter((b) => state.buffs[b.id] !== undefined || state.keepPotions?.includes(b.id) || potionSeconds(state, b.id) >= 60);
+  const rest = open.filter((b) => !used.includes(b));
+  const kept = (state.keepPotions ?? []).length > 0;
+  const hint = kept && !helper ? 'You need a herbalist to keep potions stocked.'
+    : helper ? `Your herbalist brews a potion you keep stocked when it's under ${POTION_LOW_H} hours, up to ${POTION_FULL_H}. They look for the drops they need.`
+      : 'A hireling working as a herbalist can keep these stocked.';
+  return `<div class="rows"><div class="section-label">Your potions</div>${used.map(row).join('') || '<p class="hint">Nothing brewed yet.</p>'}
+    ${rest.length ? section('potmore', `Not brewed (${rest.length})`, rest.map(row).join(''), false) : ''}<p class="hint">${hint}</p>
+    ${brew}</div>`;
+}
+
+/** Rites (2026-12-14): one at a time, paid for each morning. */
+function renderRites(): string {
+  const m = level(state, 'magic');
+  const cost = riteCost(state);
+  const rows = RITES.filter((x) => m >= x.magic).map((x) => {
+    const on = state.rite === x.id;
+    const unpaid = on && !state.riteOk;
+    return `<div class="row slim${on && !unpaid ? ' active' : ''}"><div><div class="name">${gi('candle')} ${x.name}</div><div class="meta io">+${+((riteSize(state) + (on ? riteStreak(state) : 0)) * 100).toFixed(1)}% ${x.effect}${on && (state.riteDays ?? 0) > 0 ? ` · day ${state.riteDays}${state.riteDays! >= RITE_STREAK_DAYS ? ', fully grown' : ` of ${RITE_STREAK_DAYS}`}` : ''}</div>${unpaid ? '<div class="lock">Not paid this morning</div>' : ''}</div>
+      <div class="job-btns">${unpaid ? btn(`rite:${x.id}`, 'Pay', { disabled: state.crowns < cost }) : ''}${on ? btn('rite:', 'Stop') : btn(`rite:${x.id}`, 'Hold', { disabled: state.crowns < cost })}</div></div>`;
+  }).join('');
+  const next = RITES.find((x) => m < x.magic);
+  const l = state.ledger;
+  const net = l ? Math.round(l.taproom + (l.traderOrders ?? 0) + (l.overflow ?? 0) + l.other - l.wages - l.crews) : null;
+  const made = net === null ? '' : net >= 0 ? ` This morning you made ${fmt(net)} after wages, before orders you deliver yourself.` : ` This morning you spent ${fmt(-net)} more than you made, before orders you deliver yourself.`;
+  return `<p class="hint">Hold one rite at a time. It costs <b>${fmt(cost)} crowns</b> now and again each morning, after wages.${made}</p>
+    <p class="hint">A rite grows by 0.1% each morning you pay for it, up to 1%. Changing to another starts again.</p>${rows}${next ? moreToLearn([['magic', next.magic]]) ?? '' : ''}`;
 }
 
 /** Exploring: each known area, how much of it you've found, and a button to explore it. */

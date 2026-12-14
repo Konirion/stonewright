@@ -4,8 +4,8 @@ import { isTrade, tradeCrop, tradeItems, tradeStep } from './trades';
 import { AREA_BUILD_SPEED, BUFFS, projectRef, PROJECTS, DIAMOND, MAGMA, OXCART, TROLL_FAT, CREW_BOSS_FROM, ENEMIES } from './data';
 import { STAT_LEVELS, queueStat } from './runlog';
 import {
-  ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, BUFF_TIERS, buffTier, buffTierLevel, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RING_PLUS_STEP, RingId,
-  BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, FURY_EAR_SECONDS, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, EMERALD, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
+  ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, buffTier, RITES, RITE_BASE, RITE_COST, RITE_COST_STEP, RITE_TOP, RITE_STREAK, RITE_STREAK_DAYS, SCAVENGE_S, SCAVENGE_BERRIES, POTION_FULL_H, type RiteId, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RING_PLUS_STEP, RingId,
+  BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, EMERALD, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
   WorkshopTrack, FERTILE_MAX, FERTILE_STEP, FERTILE_FARMING, fertileCost, ringPlusCost, workshopCost, Cost, MetalDef, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_HANDLE_PLANKS, TOOL_WOOD, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WorkbenchSkill, storehouseCost, workbenchCost, BUILDING_WORK, BUILDING_MAX_LEVEL, levelKey, buildingLevelCost,
   itemName,
@@ -46,7 +46,7 @@ export const level = (s: GameState, skill: SkillId): number => levelFromXp(s.xp[
 export function addXp(s: GameState, skill: SkillId, amount: number): void {
   const before = level(s, skill);
   // The Scholar's Ring (2026-12-03) adds to the Learning buff.
-  s.xp[skill] += amount * (1 + buffEffect(s, 'learning') + ringEffect(s, 'XP in every skill')) * earlyXpBoost(before) * diaryXpMult(s) * masteryXpMult(s, skill) * (1 + legacyXp(s))
+  s.xp[skill] += amount * (1 + buffEffect(s, 'learning') + ringEffect(s, 'XP in every skill') + riteEffect(s, 'lore')) * earlyXpBoost(before) * diaryXpMult(s) * masteryXpMult(s, skill) * (1 + legacyXp(s))
     * (before < 20 && challengeDone(s, 'clock') ? CHALLENGE_REWARD.earlyXp : 1); // Against the clock's reward
   checkMastery(s, skill);
   const after = level(s, skill);
@@ -119,19 +119,61 @@ export function enchantBonus(s: GameState, target: EnchantTarget): number {
   return cap * (1 - 0.99 ** E);
 }
 
-/** A Herblore buff's effect while it's on (and there are doses left). */
 /** Is this buff open to you (its Herblore level)? A buff left on from before it was locked does nothing. */
 export const buffOpen = (s: GameState, id: BuffId): boolean => level(s, 'herblore') >= BUFFS.find((b) => b.id === id)!.herblore;
-/** The tier a buff actually runs at: the one set, or the highest your Herblore allows (for a save from before tiers moved). */
-export const buffRunTier = (s: GameState, id: BuffId): number => {
-  let t = s.buffs[id] ?? 0;
-  while (t > 0 && level(s, 'herblore') < buffTierLevel(id, t)) t--;
-  return t;
-};
+/** What a buff drinks next: its own potion, strongest first, else plain doses at strength I. Null: nothing left. */
+export function buffSource(s: GameState, id: BuffId): { tier: number; plain: boolean; left: number } | null {
+  const p = s.potions?.[id];
+  if (p) for (let t = 3; t >= 0; t--) if (p[t] > 0) return { tier: t, plain: false, left: p[t] };
+  const left = have(s, 'doses');
+  return left > 0 ? { tier: 0, plain: true, left } : null;
+}
+/** A buff's effect while it's on and there's something to drink. */
 export function buffEffect(s: GameState, id: BuffId): number {
-  const tier = s.buffs[id];
-  if (tier === undefined || have(s, 'doses') <= 0 || !buffOpen(s, id)) return 0;
-  return buffTier(buffRunTier(s, id)).effect;
+  if (s.buffs[id] === undefined || !buffOpen(s, id)) return 0;
+  const from = buffSource(s, id);
+  return from ? buffTier(from.tier).effect : 0;
+}
+
+/** Seconds a potion's own doses last, strongest first. Plain doses aren't counted: every potion shares those. */
+export const potionSeconds = (s: GameState, id: BuffId): number =>
+  (s.potions?.[id] ?? []).reduce((a, n, t) => a + (n / buffTier(t).perHour) * 3600, 0);
+
+// ---------- Rites ----------
+
+/** What a rite gives at your Magic level: 3% to 5%. */
+export const riteSize = (s: GameState): number => RITE_BASE + ((RITE_TOP - RITE_BASE) * (level(s, 'magic') - 1)) / 98;
+/** What the rite you hold has grown by, from the mornings you've paid for it. */
+export const riteStreak = (s: GameState): number => RITE_STREAK * Math.min(RITE_STREAK_DAYS, s.riteDays ?? 0);
+/** The rite's effect while it's held and paid for. */
+export const riteEffect = (s: GameState, id: RiteId): number => (s.rite === id && s.riteOk ? riteSize(s) + riteStreak(s) : 0);
+/** Crowns a day: more with each age after the Sanctum's. */
+export const riteCost = (s: GameState): number => Math.round(RITE_COST * RITE_COST_STEP ** Math.max(0, s.trials.length - 3));
+export function riteLock(s: GameState, id: RiteId): string | null {
+  if (!s.buildings.sanctum) return 'Needs the Sanctum';
+  const m = RITES.find((x) => x.id === id)!.magic;
+  return level(s, 'magic') < m ? `Needs Magic ${m}` : null;
+}
+/** Hold a rite, paying for today, or stop with null. */
+export function setRite(s: GameState, id: RiteId | null): string | null {
+  if (id === null) { s.rite = undefined; s.riteOk = undefined; s.riteDays = undefined; return null; }
+  const lock = riteLock(s, id);
+  if (lock) return lock;
+  if (s.rite === id && s.riteOk) return null;
+  if (s.crowns < riteCost(s)) return `Needs ${riteCost(s)} crowns`;
+  s.crowns -= riteCost(s);
+  if (s.rite !== id) s.riteDays = 0;
+  s.rite = id;
+  s.riteOk = true;
+  return null;
+}
+/** Each morning, after the wages: pay for the day, or go without until a morning you can. */
+export function payRite(s: GameState): void {
+  if (!s.rite) return;
+  const ok = s.crowns >= riteCost(s);
+  if (ok) { s.crowns -= riteCost(s); s.riteDays = Math.min(RITE_STREAK_DAYS, (s.riteDays ?? 0) + 1); }
+  else if (s.riteOk) log(s, `Not enough crowns for the ${RITES.find((x) => x.id === s.rite)!.name} today.`);
+  s.riteOk = ok;
 }
 
 // ---------- Gathering ----------
@@ -233,7 +275,7 @@ export function gatherTime(s: GameState, n: NodeDef): number {
 }
 
 export const gatherYield = (s: GameState, n: NodeDef): number =>
-  (1 + yieldBonus(level(s, n.skill)) + ringEffect(s, 'gather yield') + buffEffect(s, 'harvest') + researchAmount(s, 'yield', n.skill)) * areaYieldMult(s, n);
+  (1 + yieldBonus(level(s, n.skill)) + ringEffect(s, 'gather yield') + buffEffect(s, 'harvest') + riteEffect(s, 'plenty') + researchAmount(s, 'yield', n.skill)) * areaYieldMult(s, n);
 
 /**
  * Speed bonuses (regrouped 2026-12-01; design doc: Bonuses). Three groups, applied the same way everywhere:
@@ -585,8 +627,8 @@ function stepDurationFor(s: GameState, job: Job, player: boolean, tripMult = 1):
   if (job.kind === 'explore' && (job.phase === 'out' || job.phase === 'back')) return walkLeg(s, job.area);
   if (job.kind === 'gather' && job.phase !== 'gather') d *= tripMult * (job.short ? 0.5 : 1) * roadMult(s) * areaTripMult(s, nodeById(job.node).rung);
   if (!player) return d / (1 + buffEffect(s, 'haste') * perk(s, 'herb')); // a herbalist shares your potions with the crew
-  const trip = job.kind === 'gather' && job.phase !== 'gather' ? 1 - ringEffect(s, 'trip time') - perk(s, 'gather') : 1;
-  return (d * trip) / (1 + buffEffect(s, 'haste') + perkSpeed(s, job));
+  const trip = job.kind === 'gather' && job.phase !== 'gather' ? 1 - ringEffect(s, 'trip time') - perk(s, 'gather') - riteEffect(s, 'road') : 1;
+  return (d * trip) / (1 + buffEffect(s, 'haste') + perkSpeed(s, job) + (job.kind === 'craft' || job.kind === 'cook' ? riteEffect(s, 'maker') : 0));
 }
 /** A smith makes your smithing faster, a builder your sawing and stonework (perks.ts). */
 function perkSpeed(s: GameState, job: Job): number {
@@ -616,11 +658,13 @@ function baseStepDuration(s: GameState, job: Job): number {
       return PLANT_SECONDS / hoe;
     }
     case 'cook':
-      return cookTime(s, dishById(job.dish));
+      return job.fuelling ? FUEL_SECONDS : cookTime(s, dishById(job.dish));
     case 'enchant':
       return actionTime(BASE_ACTION.smithing, job.tier) / speedFor(s, 'magic', undefined, 'sanctum');
     case 'fight':
       return fightStep(s, job);
+    case 'scavenge':
+      return SCAVENGE_S;
     case 'explore':
       return exploreSeconds(job.area) / exploreParts(job.area) / (hasSecret(s, 'whiteStag') ? SECRET_EFFECT.explore : 1); // one part
   }
@@ -632,7 +676,7 @@ export const jobRung = (job: Job): number =>
     : job.kind === 'gather' ? nodeById(job.node).rung
     : job.kind === 'craft' ? recipeById(job.recipe).rung
       : job.kind === 'cook' ? rungForLevel(dishById(job.dish).level)
-        : job.kind === 'enchant' ? job.tier : job.kind === 'fight' || job.kind === 'explore' ? job.area : 1;
+        : job.kind === 'enchant' ? job.tier : job.kind === 'fight' || job.kind === 'explore' || job.kind === 'scavenge' ? job.area : 1;
 
 /** Seconds in an in-game day (town.ts owns the calendar; this avoids importing it here). */
 const DAY_SECONDS = 1200;
@@ -771,6 +815,14 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       if (finishStretch(s, j.area, () => rand01(s), addAgility)) { w.job = { ...j, phase: 'back', t: 0, part: 0, then: null }; continue; } // found the last thing: walk home
       continue;
     }
+    if (j.kind === 'scavenge') {
+      const need = stepDuration(s, j) - j.t;
+      if (dt < need) { j.t += dt; dt = 0; break; }
+      dt -= need;
+      addToStorehouse(s, j.item, j.item === 'berries' ? SCAVENGE_BERRIES : 1);
+      w.job = null; // one trip, then they look at what's needed again
+      break;
+    }
     if (j.kind === 'enchant') {
       const why = enchantLock(s, j.target, j.pool, j.tier);
       if (why) { stop(s, w, rules, `Stopped enchanting: ${why}.`); break; }
@@ -779,9 +831,8 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       dt -= need;
       j.t = 0;
       spendForEnchant(s, j.pool, j.tier);
-      let gain = 1.2 ** (j.tier - 1);
-      if (j.scale && have(s, 'lurkerScale') >= 1) { s.bank.lurkerScale = have(s, 'lurkerScale') - 1; gain *= SCALE_ENCHANT_MULT; }
-      if (hasSecret(s, 'mistLights')) gain *= SECRET_EFFECT.enchant;
+      const gain = enchantGain(s, j.tier, !!j.scale);
+      if (j.scale && have(s, 'lurkerScale') >= 1) s.bank.lurkerScale = have(s, 'lurkerScale') - 1;
       s.enchant[j.target] = (s.enchant[j.target] ?? 0) + gain;
       if (rules.player) addXp(s, 'magic', xpPerAction(j.tier) * MAGIC_XP_MULT);
       continue;
@@ -790,11 +841,21 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       const d = dishById(j.dish);
       const why = cookLock(s, d) ?? cookShort(s, d);
       if (why) { stop(s, w, rules, `Stopped cooking: ${why}.`); break; }
+      // Below half, the fire is filled before the next cook, one piece of fuel at a time.
+      if (j.t === 0 && !j.fuelling && needsFuel(s) && fuelSource(s)) j.fuelling = true;
       const need = stepDuration(s, j) - j.t;
       if (dt < need) { j.t += dt; dt = 0; break; }
       dt -= need;
       j.t = 0;
-      pay(s, cookInputs(s, d));
+      if (j.fuelling) {
+        addFuel(s);
+        const next = fuelSource(s);
+        if (!next || fuelIn(s) + fuelCooks(next) > FUEL_CAP + 1e-9) j.fuelling = undefined;
+        continue;
+      }
+      if (fuelIn(s) < 1 - 1e-9) continue; // someone else used it: fill it again
+      pay(s, cookFood(s, d));
+      s.fuel = Math.max(0, fuelIn(s) - 1);
       // Troll fat (Hollowcrown): with fat in the pan, a dish can't burn. A cook that starts without any uses one, if you use them.
       if (s.fatLeft <= 0 && s.useFat && have(s, 'trollFat') >= 1) { s.bank.trollFat = have(s, 'trollFat') - 1; s.fatLeft = TROLL_FAT.cooks; }
       const greased = s.fatLeft > 0;
@@ -946,7 +1007,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
     } else {
       const r = recipeById(j.recipe);
       const why = recipeLock(s, r) ?? recipeShort(s, r);
-      if (why) { stop(s, w, rules, `Stopped: ${r.name.toLowerCase()}. ${why}.`); break; }
+      if (why) { stop(s, w, rules, `Stopped: ${r.name[0].toLowerCase()}${r.name.slice(1)}. ${why}.`); break; }
       // Magma crystals (the Ashen Steps): a smelt starting with the furnace cold sets a crystal in it, if you use them.
       if (isSmelt(r) && j.t === 0 && s.crystalHeat <= 0 && s.useCrystals && have(s, 'magmaCrystal') >= 1) {
         s.bank.magmaCrystal = have(s, 'magmaCrystal') - 1;
@@ -971,7 +1032,10 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       const twice = r.skill === 'crafting' && rand01(s) < craftDoubleChance(s) ? 1 : 0;
       const outputs = Object.fromEntries((Object.entries(one) as [ItemId, number][]).map(([k, v]) => [k, v * batch * planks * bars * (1 + twice)]));
       for (const [k, v] of Object.entries(outputs) as [ItemId, number][]) {
-        s.bank[k] = have(s, k) + v;
+        if (r.potion) { // a potion, kept by strength; plain doses go in the bank
+          const p = ((s.potions ??= {})[r.potion] ??= [0, 0, 0, 0]);
+          p[r.strength ?? 0] += v;
+        } else s.bank[k] = have(s, k) + v;
         tally(s, k, v);
         if (k === 'planks') s.stats.planks += v;
         if (SELLABLE.includes(k) && !s.made.includes(k)) s.made.push(k);
@@ -1012,6 +1076,10 @@ export function enchantLock(s: GameState, target: EnchantTarget, pool: PoolId, t
   if (total < ENCHANT_ITEMS) return `Needs ${ENCHANT_ITEMS} of these to spend`;
   return null;
 }
+
+/** Enchantment points from one enchant by hand. */
+export const enchantGain = (s: GameState, tier: number, scale: boolean): number =>
+  1.2 ** (tier - 1) * (scale && have(s, 'lurkerScale') >= 1 ? SCALE_ENCHANT_MULT : 1) * (hasSecret(s, 'mistLights') ? SECRET_EFFECT.enchant : 1);
 
 /** Spend 20 items of the tier, from whichever you have most of. */
 function spendForEnchant(s: GameState, pool: PoolId, tier: number): void {
@@ -1159,7 +1227,7 @@ function runChain(s: GameState, h: GameState['hirelings'][number], dt: number): 
   // breaking off cooking or crafting at home to do it. On a trip they turn for home with what they have (2026-12-14): a
   // slow hireling takes a quarter of an hour to fill a pack, and an empty plot grows nothing.
   const trade = isTrade(job.chain) ? job.chain : null;
-  const grows = job.chain === 'kitchen' || trade === 'food' || trade === 'herb' || (!!trade && plotsOf(s, h.id).length > 0) || (job.chain === 'make' && !!job.item && !!cropIn(job.item));
+  const grows = farms(s, h);
   for (let guard = 0; left > 1e-9 && guard < 10_000; guard++) {
     if (grows && (!h.step || h.step.kind === 'cook' || h.step.kind === 'craft') && farmNow(s, h.id)) {
       h.step = { kind: 'farm', t: 0 }; h.stepGoal = null;
@@ -1170,7 +1238,9 @@ function runChain(s: GameState, h: GameState['hirelings'][number], dt: number): 
       h.step = w.job; h.stepGoal = null;
       continue;
     }
-    const reached = h.stepGoal && have(s, h.stepGoal.item) >= h.stepGoal.qty;
+    // A potion's doses aren't in the Storehouse: a herbalist topping one up stops at its hours (trades.ts potionStep).
+    const full = h.step?.kind === 'craft' && h.potion && recipeById(h.step.recipe).potion === h.potion && potionSeconds(s, h.potion) >= POTION_FULL_H * 3600;
+    const reached = full || (h.stepGoal && have(s, h.stepGoal.item) >= h.stepGoal.qty);
     if (!h.step || reached) {
       const next = trade ? tradeStep(s, h, trade) : chooseChainStep(s, job, h.chainTarget, h.id);
       if (!next) { // nothing short: wait
@@ -1248,6 +1318,17 @@ const tends = (s: GameState, i: number, owner?: number): boolean =>
   owner !== undefined && plotsOf(s, owner).length ? s.beds[i].owner === owner : s.beds[i].owner === undefined;
 
 /** `room`: only harvest crops the Storehouse has room for, so one full crop doesn't hold up the others (2026-12-14). */
+/** Whether a hireling's job looks after plots. */
+export function farms(s: GameState, h: GameState['hirelings'][number]): boolean {
+  if (h.job?.kind === 'farm') return true;
+  if (h.job?.kind !== 'chain') return false;
+  const { chain, item } = h.job;
+  return chain === 'kitchen' || chain === 'food' || chain === 'herb' || (isTrade(chain) && plotsOf(s, h.id).length > 0) || (chain === 'make' && !!item && !!cropIn(item));
+}
+/** Whether someone will harvest a plot without you coming back: a working hireling who looks after it, or your own farm job. */
+export const plotTended = (s: GameState, i: number): boolean =>
+  (s.job?.kind === 'farm' && tends(s, i)) || s.hirelings.some((h) => !h.unpaid && farms(s, h) && tends(s, i, h.id));
+
 export function pickFarmTask(s: GameState, owner?: number, room = false): { bed: number; task: 'plant' | 'harvest' } | null {
   const fits = (i: number) => !room || have(s, s.beds[i].crop) < (itemCap(s, s.beds[i].crop) ?? Infinity);
   for (let i = 0; i < s.beds.length; i++) if (tends(s, i, owner) && farmTaskValid(s, i, 'harvest') && fits(i)) return { bed: i, task: 'harvest' };
@@ -1411,6 +1492,7 @@ export const cooksPerLog = (log: ItemId): number => Math.ceil(NODES.find((n) => 
  * and scarce wood is saved for planks; ties go to the log that burns longest.
  */
 export function fuelLog(s: GameState): ItemId {
+  if (s.fuelFrom && have(s, s.fuelFrom) >= 1 / fuelCooks(s.fuelFrom) - 1e-9) return s.fuelFrom;
   const share = (k: ItemId) => have(s, k) / (itemCap(s, k) ?? Infinity);
   return FUEL_LOGS.filter((k) => have(s, k) >= 1 / cooksPerLog(k) - 1e-9)
     .sort((a, b) => share(b) - share(a) || cooksPerLog(b) - cooksPerLog(a))[0] ?? 'softwood';
@@ -1418,11 +1500,41 @@ export function fuelLog(s: GameState): ItemId {
 /** The log a cook cuts for fuel: the best one they can cut, for the most cooks per trip. */
 export const fuelToCut = (s: GameState): ItemId => [...FUEL_LOGS].reverse().find((k) => bestNode(s, k)) ?? 'softwood';
 
-/** One fish serving (1 ÷ food per fish), one crop and a share of a log of fuel. */
+/**
+ * The cooking fire (2026-12-14; each cook used to burn its own share of a log): it holds fuel for FUEL_CAP cooks. Below
+ * half, whoever is cooking fills it before the next dish, FUEL_SECONDS for each log or piece of charcoal.
+ */
+export const FUEL_CAP = 20;
+export const FUEL_SECONDS = 0.5;
+/** Charcoal burns as long as a hardwood log. It's only used when you pick it, since smelting needs it. */
+export const CHARCOAL_COOKS = 2;
+export const FUELS: ItemId[] = [...FUEL_LOGS, 'charcoal'];
+export const fuelCooks = (k: ItemId): number => (k === 'charcoal' ? CHARCOAL_COOKS : cooksPerLog(k));
+export const fuelIn = (s: GameState): number => s.fuel ?? 0;
+export const needsFuel = (s: GameState): boolean => fuelIn(s) < FUEL_CAP / 2;
+/** What goes on the fire next: your pick while it lasts, then any wood. Null: nothing to burn. */
+export function fuelSource(s: GameState): ItemId | null {
+  const k = fuelLog(s);
+  if (have(s, k) > 1e-6) return k;
+  return FUEL_LOGS.find((x) => have(s, x) > 1e-6) ?? null;
+}
+function addFuel(s: GameState): void {
+  const k = fuelSource(s);
+  if (!k) return;
+  const n = Math.min(1, have(s, k)); // the last piece may be part of a log
+  pay(s, { [k]: n });
+  s.fuel = Math.min(FUEL_CAP, fuelIn(s) + n * fuelCooks(k));
+}
+/** Enough fuel for one more cook, on the fire or in the Storehouse. */
+const canFuel = (s: GameState): boolean =>
+  fuelIn(s) + FUELS.reduce((a, k) => a + (k === 'charcoal' && s.fuelFrom !== k ? 0 : have(s, k) * fuelCooks(k)), 0) >= 1 - 1e-9;
+
+/** One fish serving (1 ÷ food per fish) and one crop. */
+export const cookFood = (_s: GameState, d: DishDef): Cost => ({ [d.fish]: 1 / foodPerFish(fishNode(d.fish).rung), ...(d.crop ? { [d.crop]: 1 } : {}) });
+/** What a cook uses, for planning: the food, and a share of a log when the fire is due more fuel. */
 export function cookInputs(s: GameState, d: DishDef): Cost {
-  const c: Cost = { [d.fish]: 1 / foodPerFish(fishNode(d.fish).rung), ...(d.crop ? { [d.crop]: 1 } : {}) };
-  const log = fuelLog(s);
-  c[log] = 1 / cooksPerLog(log);
+  const c = cookFood(s, d);
+  if (needsFuel(s)) { const k = fuelLog(s); c[k] = 1 / fuelCooks(k); }
   return c;
 }
 
@@ -1435,7 +1547,8 @@ export function cookLock(s: GameState, d: DishDef): string | null {
 }
 
 export function cookShort(s: GameState, d: DishDef): string | null {
-  return canAfford(s, cookInputs(s, d)) ? null : 'Not enough fish, crops or logs';
+  if (!canAfford(s, cookFood(s, d))) return d.crop ? 'Not enough fish or crops' : 'Not enough fish';
+  return canFuel(s) ? null : 'Nothing to burn on the fire';
 }
 
 /** Reproducible random number in [0, 1) (seeded by the save and a roll counter). */
@@ -1482,7 +1595,7 @@ export const softRate = (r: number): number => (r <= RATE_SOFT_CAP ? r : Math.mi
  */
 export const fedBonusFor = (d: DishDef): number => 0.04 + 0.02 * (rungForLevel(d.level) - 1);
 export const hirelingRateFor = (s: GameState, h: { fedBonus?: number; workHours?: number }): number =>
-  softRate(rawHirelingRate(s) + (h.fedBonus ?? 0) + HIRELING_LEVEL_RATE * (hirelingLevel(h, hirelingGrowth(s)) - 1));
+  softRate(rawHirelingRate(s) + (h.fedBonus ?? 0) + HIRELING_LEVEL_RATE * (hirelingLevel(h, hirelingGrowth(s)) - 1)) * (1 + riteEffect(s, 'crew'));
 /** The hireling rate before the soft cap (so per-hireling bonuses stack before it's applied once). */
 const rawHirelingRate = (s: GameState): number =>
   0.2 + 0.001 * leadershipLevel(s) + WORKSHOP_STEP * s.workshop.mentors + researchAmount(s, 'hireRate') + diaryHireRate(s);
@@ -1510,6 +1623,7 @@ export function jobKind(j: Job): string {
   if (j.kind === 'farm') return 'farming';
   if (j.kind === 'cook') return 'cooking';
   if (j.kind === 'trade') return 'trading';
+  if (j.kind === 'scavenge') return 'herblore';
   if (j.kind === 'explore') return 'odd jobs';
   return 'odd jobs';
 }
@@ -1665,43 +1779,41 @@ export function tick(s: GameState, dt: number): void {
 
 // ---------- Herblore buffs ----------
 
-/** Doses used per hour by every buff that's on. */
-export const buffDrain = (s: GameState): number =>
-  (Object.keys(s.buffs) as BuffId[]).filter((id) => buffOpen(s, id)).reduce((a, id) => a + buffTier(buffRunTier(s, id)).perHour, 0);
-
 function drainBuffs(s: GameState, dt: number): void {
-  const drain = buffDrain(s);
-  if (!drain) return;
-  if (s.buffs.fury !== undefined) {
-    const ears = have(s, 'goblinEar') - dt / FURY_EAR_SECONDS;
-    if (ears > 0) s.bank.goblinEar = ears;
-    else { s.bank.goblinEar = 0; delete s.buffs.fury; log(s, 'Out of goblin ears: Fury wore off.'); }
+  for (const id of Object.keys(s.buffs) as BuffId[]) {
+    if (!buffOpen(s, id)) continue;
+    let left = dt;
+    while (left > 1e-9) {
+      const from = buffSource(s, id);
+      if (!from) break;
+      const use = (buffTier(from.tier).perHour * left) / 3600;
+      const took = Math.min(use, from.left);
+      const now = from.left - took < 1e-9 ? 0 : from.left - took;
+      if (from.plain) s.bank.doses = now; else s.potions![id]![from.tier] = now;
+      left -= (took / use) * left;
+    }
+    // One a herbalist keeps stocked stays on, for when there's more.
+    if (!buffSource(s, id) && !(s.keepPotions?.includes(id) && s.hirelings.some((h) => h.job?.kind === 'chain' && h.job.chain === 'herb'))) {
+      delete s.buffs[id];
+      log(s, `Your ${BUFFS.find((b) => b.id === id)!.name} potion ran out.`);
+    }
   }
-  const left = have(s, 'doses') - (drain * dt) / 3600;
-  if (left > 0) { s.bank.doses = left; return; }
-  s.bank.doses = 0;
-  s.buffs = {};
-  log(s, 'Out of potion doses: every buff switched off.');
 }
 
-export function buffLock(s: GameState, id: BuffId, tier: number): string | null {
+export function buffLock(s: GameState, id: BuffId): string | null {
   if (!s.buildings.still) return 'Needs the Still';
-  if (!BUFF_TIERS[tier]) return 'No such tier';
-  if (have(s, 'doses') <= 0) return 'No potion doses';
   if (id === 'fury' && !found(s, 'goblinEar')) return 'Not found yet';
   const def = BUFFS.find((x) => x.id === id)!; // each buff opens at its own Herblore level (2026-12-02)
   if (level(s, 'herblore') < def.herblore) return `Needs Herblore ${def.herblore}`;
-  if (level(s, 'herblore') < buffTierLevel(id, tier)) return `Needs Herblore ${buffTierLevel(id, tier)}`; // each buff's tiers open at their own levels
-  if (id === 'fury' && have(s, 'goblinEar') < 1) return 'Needs goblin ears';
-  return null;
+  return buffSource(s, id) ? null : 'None brewed';
 }
 
-/** Switch a buff on at a tier, or off with null. */
-export function setBuff(s: GameState, id: BuffId, tier: number | null): string | null {
-  if (tier === null) { delete s.buffs[id]; return null; }
-  const lock = buffLock(s, id, tier);
+/** Switch a potion on or off. */
+export function setBuff(s: GameState, id: BuffId, on: boolean): string | null {
+  if (!on) { delete s.buffs[id]; return null; }
+  const lock = buffLock(s, id);
   if (lock) return lock;
-  s.buffs[id] = tier;
+  s.buffs[id] = 0;
   return null;
 }
 

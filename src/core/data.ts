@@ -125,7 +125,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   // Marshmint (2026-12-03): the herb between glimmerleaf and emberthyme, so Herblore 1 to 29 isn't one herb.
   marshmint: { id: 'marshmint', name: 'Marshmint', pool: 'farm', tab: 'farming', icon: '🍃' },
   emberthyme: { id: 'emberthyme', name: 'Emberthyme', pool: 'farm', tab: 'farming', icon: '🌱' },
-  doses: { id: 'doses', name: 'Potion doses', tab: 'herblore', icon: '🧪' },
+  doses: { id: 'doses', name: 'Plain doses', tab: 'herblore', icon: '🧪' },
   // Combat signature drops (Combat: signature drops). Uncapped, like gems.
   bones: { id: 'bones', name: 'Bones', tab: 'attack', icon: '🦴' },
   boarHide: { id: 'boarHide', name: 'Boar hide', tab: 'attack', icon: '🐗' },
@@ -224,7 +224,7 @@ const ONE: Partial<Record<ItemId, string>> = {
   potato: 'Potato', tomato: 'Tomato', berries: 'Wild berry', softwood: 'Softwood log', hardwood: 'Hardwood log', exotic: 'Teak log',
   planks: 'Softwood plank', hardPlanks: 'Hardwood plank', exoticPlanks: 'Teak plank', bricks: 'Brick', firebricks: 'Firebrick', cutStone: 'Cut stone block',
   rivets: 'Bronze rivet', nails: 'Iron nail', hinges: 'Steel hinge', gears: 'Titanium gear', bearings: 'Cobalt bearing', pipes: 'Iron pipe',
-  lures: 'Silver lure', doses: 'Potion dose', bones: 'Bone', tunaCroquettes: 'Tuna Croquette',
+  lures: 'Silver lure', doses: 'Plain dose', bones: 'Bone', tunaCroquettes: 'Tuna Croquette',
   yew: 'Yew log', yewPlanks: 'Yew plank', cloudberries: 'Cloudberry', springs: 'Mithril spring', plates: 'Adamantine plate', crayfishPasty: 'Crayfish Pasty',
   ironwood: 'Ironwood log', ironwoodPlanks: 'Ironwood plank', sigils: 'Orichalcum sigil', sharkPie: 'Shark Pie',
 };
@@ -488,7 +488,7 @@ export const BUILDINGS: BuildingDef[] = [
   // Iron age (moved from Steel, review #38): Bench (iron bars and planks, Construction 5). Opens Crafting.
   { id: 'bench', name: 'Bench', desc: 'Opens Crafting: packs, jewellery, gem cutting and rings.', cost: { ironBar: 4, planks: 30 }, skills: { construction: 5 }, requires: 'anvil' },
   // Still (iron pipes, Farming 10). Opens Herblore.
-  { id: 'still', name: 'Still', desc: 'Opens Herblore: brew herbs into potion doses for buffs.', cost: { pipes: 20, planks: 30, stone: 30 }, skills: { farming: 10 }, requires: 'plot' },
+  { id: 'still', name: 'Still', desc: 'Opens Herblore: brew herbs into potions.', cost: { pipes: 20, planks: 30, stone: 30 }, skills: { farming: 10 }, requires: 'plot' },
   // Titanium age: the Sanctum (firebricks, titanium gears and a cut sapphire; you need a Hauler's Ring, and keep it since 2026-12-05). Opens Magic.
   { id: 'sanctum', name: 'Sanctum', desc: "Opens Magic: enchant rings, tools and packs with surplus raw materials. Needs a Hauler's Ring (you keep it).", cost: { firebricks: 30, gears: 20, cutSapphire: 1 }, skills: { crafting: 30, construction: 20 } },
   // Titanium age (Skills and unlocks): the Training Yard (titanium bars, firebricks, Cooking 10, a weapon). Opens combat.
@@ -563,10 +563,63 @@ export interface RecipeDef {
   group?: 'gear';
   /** Herblore: brewing makes potion doses by formula instead of a fixed output (herb tier). */
   brewTier?: number;
-  /** Herblore: a fortified brew (with a wolf fang) makes this many times the doses. */
+  /** Herblore: a brew with a second ingredient makes this many times the doses. */
   brewMult?: number;
+  /** Herblore: which potion it brews, and at which strength (0 to 3). Without these a brew makes plain doses. */
+  potion?: BuffId; strength?: number;
   /** Hidden until you've found this item for the first time (combat signature drops). */
   needsFound?: ItemId;
+}
+/**
+ * Each buff opens at its own Herblore level, spread over the first 30, and each of its four tiers has its own level
+ * too (2026-12-02; every buff used to open at 1 and share tiers at 1, 30, 50 and 70). The strongest buffs come last
+ * at each step: Harvest, then Learning, Burden and Haste, with Fury (combat only) in between. Something new about
+ * few levels: tier II from 20 to 35, tier III from 40 to 56, tier IV from 62 to 86 (moved earlier 2026-12-02).
+ */
+export const BUFFS: { id: BuffId; name: string; effect: string; herblore: number; tiers: [number, number, number, number] }[] = [
+  { id: 'learning', name: 'Learning', effect: 'XP', herblore: 1, tiers: [1, 24, 44, 68] },
+  { id: 'harvest', name: 'Harvest', effect: 'gather yield', herblore: 8, tiers: [8, 20, 40, 62] },
+  { id: 'haste', name: 'Haste', effect: 'action speed', herblore: 15, tiers: [15, 33, 56, 86] },
+  { id: 'burden', name: 'Burden', effect: 'pack size', herblore: 22, tiers: [22, 28, 48, 74] },
+  { id: 'fury', name: 'Fury', effect: 'accuracy and max hit in combat', herblore: 30, tiers: [30, 35, 52, 80] },
+];
+/**
+ * Potions (2026-12-14): a herb and a second ingredient. The herb sets the strength, and the second ingredient sets which
+ * potion it is. A herb alone makes plain doses. These took over from the fortified brews: 25% more doses than a plain
+ * brew, and one drop lasts 5 brews. Berries are foraged, so Learning needs no fighting.
+ */
+export const POTION_EXTRA: Record<BuffId, { item: ItemId; n: number }> = {
+  learning: { item: 'berries', n: 1 }, harvest: { item: 'bones', n: 0.2 }, haste: { item: 'wolfFang', n: 0.2 },
+  burden: { item: 'boarHide', n: 0.2 }, fury: { item: 'goblinEar', n: 0.2 },
+};
+/**
+ * Keep stocked (2026-12-14): a herbalist tops a potion up once there are fewer hours of it left than the first number, and
+ * stops at the second. For a missing drop they go and look: one drop a trip (or 3 berries), about 15 minutes for a hireling
+ * at half your speed. You get about 15 drops an hour by fighting.
+ */
+export const POTION_LOW_H = 4;
+export const POTION_FULL_H = 8;
+export const SCAVENGE_S = 450;
+export const SCAVENGE_BERRIES = 3;
+/** Herbs left for those potions when a herbalist brews plain doses. */
+export const POTION_HERBS_KEPT = 10;
+export interface PotionHerb { id: ItemId; level: number; rung: number; brewTier: number; strength: number }
+export const POTION_HERBS: PotionHerb[] = [
+  { id: 'glimmerleaf', level: 1, rung: 2, brewTier: 2, strength: 0 },
+  { id: 'marshmint', level: 15, rung: 4, brewTier: 3, strength: 1 },
+  { id: 'emberthyme', level: 30, rung: 5, brewTier: 4, strength: 1 },
+  { id: 'starfennel', level: 50, rung: 7, brewTier: 6, strength: 2 },
+  { id: 'dragonroot', level: 70, rung: 10, brewTier: 9, strength: 3 },
+];
+export const STRENGTHS = ['I', 'II', 'III', 'IV'] as const;
+export const potionRecipeId = (herb: ItemId, potion: BuffId): string => `potion-${potion}-${herb}`;
+function potionRecipes(): RecipeDef[] {
+  return POTION_HERBS.flatMap((h) => BUFFS.map((b): RecipeDef => ({
+    id: potionRecipeId(h.id, b.id), name: `${b.name} potion ${STRENGTHS[h.strength]}`, skill: 'herblore', station: 'still',
+    level: Math.max(h.level, b.tiers[h.strength]), rung: h.rung, base: 15, inputs: { [h.id]: 1, [POTION_EXTRA[b.id].item]: POTION_EXTRA[b.id].n },
+    outputs: { doses: 1 }, xpMult: 2, brewTier: h.brewTier, brewMult: 1.25, potion: b.id, strength: h.strength,
+    needsFound: b.id === 'learning' ? undefined : POTION_EXTRA[b.id].item,
+  })));
 }
 export const RECIPES: RecipeDef[] = [
   // Smelting (changed 2026-11-30): shown as whole bars over heats. Ore per bar is rounded to an easy number
@@ -638,26 +691,19 @@ export const RECIPES: RecipeDef[] = [
   { id: 'brew-glimmerleaf', name: 'Brew glimmerleaf', skill: 'herblore', station: 'still', level: 1, rung: 2, base: 10, inputs: { glimmerleaf: 1 }, outputs: { doses: 1 }, brewTier: 2 },
   { id: 'brew-dragonroot', name: 'Brew dragonroot', skill: 'herblore', station: 'still', level: 70, rung: 9, base: 16, inputs: { dragonroot: 1 }, outputs: { doses: 1 }, xpMult: 2, brewTier: 9 },
   { id: 'brew-starfennel', name: 'Brew starfennel', skill: 'herblore', station: 'still', level: 50, rung: 6, base: 14, inputs: { starfennel: 1 }, outputs: { doses: 1 }, xpMult: 1.6, brewTier: 6 },
-  // Marshmint (2026-12-03): brewed from Herblore 15, fortified with wolf fangs from 20.
+  // Marshmint (2026-12-03): brewed from Herblore 15.
   { id: 'brew-marshmint', name: 'Brew marshmint', skill: 'herblore', station: 'still', level: 15, rung: 3, base: 12, inputs: { marshmint: 1 }, outputs: { doses: 1 }, xpMult: 1.2, brewTier: 3 },
   { id: 'brew-emberthyme', name: 'Brew emberthyme', skill: 'herblore', station: 'still', level: 30, rung: 4, base: 12, inputs: { emberthyme: 1 }, outputs: { doses: 1 }, xpMult: 1.3, brewTier: 4 },
-  // Combat drops (Combat: signature drops). A wolf fang fortifies 5 brews (+25% doses); hides tan into leather; bones grind into bonemeal.
-  // Fortified brews (2026-12-01) work at one tier above their herb, so they give that tier's XP: the in-between
-  // method for the ten levels before each new herb. Each herb has its own catalyst from a fight, one per 5 brews:
-  // wolf fangs for glimmerleaf, goblin ears for emberthyme, lurker scales for starfennel, troll fat for dragonroot.
-  // (The emberthyme one keeps its old id so saves and hireling jobs still find it.)
-  { id: 'brew-glimmerleaf-fang', name: 'Fortified glimmerleaf brew', skill: 'herblore', station: 'still', level: 10, rung: 3, base: 15, inputs: { glimmerleaf: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, xpMult: 2, brewTier: 2, brewMult: 1.25, needsFound: 'wolfFang' },
-  { id: 'brew-marshmint-fang', name: 'Fortified marshmint brew', skill: 'herblore', station: 'still', level: 20, rung: 4, base: 15, inputs: { marshmint: 1, wolfFang: 0.2 }, outputs: { doses: 1 }, xpMult: 2, brewTier: 3, brewMult: 1.25, needsFound: 'wolfFang' },
-  { id: 'brew-emberthyme-fang', name: 'Fortified emberthyme brew', skill: 'herblore', station: 'still', level: 30, rung: 5, base: 15, inputs: { emberthyme: 1, goblinEar: 0.2 }, outputs: { doses: 1 }, xpMult: 2, brewTier: 4, brewMult: 1.25, needsFound: 'goblinEar' },
-  { id: 'brew-starfennel-fang', name: 'Fortified starfennel brew', skill: 'herblore', station: 'still', level: 50, rung: 7, base: 15, inputs: { starfennel: 1, lurkerScale: 0.2 }, outputs: { doses: 1 }, xpMult: 2, brewTier: 6, brewMult: 1.25, needsFound: 'lurkerScale' },
-  { id: 'brew-dragonroot-fang', name: 'Fortified dragonroot brew', skill: 'herblore', station: 'still', level: 70, rung: 10, base: 15, inputs: { dragonroot: 1, trollFat: 0.2 }, outputs: { doses: 1 }, xpMult: 2, brewTier: 9, brewMult: 1.25, needsFound: 'trollFat' },
+  // Combat drops (Combat: signature drops). Hides tan into leather; bones grind into bonemeal.
   { id: 'tan-leather', name: 'Tan leather', skill: 'crafting', station: 'bench', level: 10, rung: 2, base: 15, inputs: { boarHide: 1 }, outputs: { leather: 1 }, xpMult: 3, needsFound: 'boarHide' },
   { id: 'grind-bonemeal', name: 'Grind bonemeal', skill: 'farming', station: 'plot', level: 1, rung: 1, base: 12, inputs: { bones: 1 }, outputs: { bonemeal: 1 }, needsFound: 'bones' },
+  ...potionRecipes(),
   ...gearRecipes(),
 ];
 // Recipe names read as a sentence (2026-12-06): "Smelt steel bar", "Forge cobalt sword (rough sapphires)", with only
 // the verb capitalised (buildings keep theirs: "at the Bench"), as item names are lowercase in sentences elsewhere.
 for (const r of RECIPES) {
+  if (r.potion) continue; // "Haste potion II" keeps its numeral
   const i = r.name.indexOf(' ');
   if (i > 0) r.name = r.name.slice(0, i) + r.name.slice(i).toLowerCase().replace(/the bench/, 'the Bench');
 }
@@ -1012,22 +1058,8 @@ export function workshopCost(track: WorkshopTrack, n: number): Cost {
   return { ...ladder(total * 0.9, n, ['bricks', 'firebricks'], 10), ...ladder(total * 0.1, n, ['silverJewelry', 'goldJewelry'], 10), clay: raw };
 }
 
-/** Herblore buffs: a toggle uses potion doses while it's on; at 0 doses every buff switches off. */
+/** Herblore buffs: switched on, one uses its own potions, strongest first, then plain doses at strength I. With neither it switches off. */
 export type BuffId = 'learning' | 'harvest' | 'haste' | 'burden' | 'fury';
-/**
- * Each buff opens at its own Herblore level, spread over the first 30, and each of its four tiers has its own level
- * too (2026-12-02; every buff used to open at 1 and share tiers at 1, 30, 50 and 70). The strongest buffs come last
- * at each step: Harvest, then Learning, Burden and Haste, with Fury (combat only) in between. Something new about
- * few levels: tier II from 20 to 35, tier III from 40 to 56, tier IV from 62 to 86 (moved earlier 2026-12-02).
- */
-export const BUFFS: { id: BuffId; name: string; effect: string; herblore: number; tiers: [number, number, number, number] }[] = [
-  { id: 'learning', name: 'Learning', effect: 'XP', herblore: 1, tiers: [1, 24, 44, 68] },
-  { id: 'harvest', name: 'Harvest', effect: 'gather yield', herblore: 8, tiers: [8, 20, 40, 62] },
-  { id: 'haste', name: 'Haste', effect: 'action speed', herblore: 15, tiers: [15, 33, 56, 86] },
-  { id: 'burden', name: 'Burden', effect: 'pack size', herblore: 22, tiers: [22, 28, 48, 74] },
-  // Fury: steeped with goblin ears. It drains doses like the others and one goblin ear every 5 minutes.
-  { id: 'fury', name: 'Fury', effect: 'accuracy and max hit in combat; uses goblin ears', herblore: 30, tiers: [30, 35, 52, 80] },
-];
 /**
  * Buff tiers I to IV, one per herb's Herblore level: effect, and doses used per hour (changed 2026-11-30 from five
  * tiers draining 1 to 6.6 doses a minute, which cost 33 to 94 minutes of your work an hour for +1% to +5%).
@@ -1146,7 +1178,6 @@ export const MAGMA = { smelts: 16, speed: 1.5 };
 export const TROLL_FAT = { cooks: 10 };
 /** Bonemeal: a bed planted with it yields one more. Fury drains a goblin ear every 5 minutes. */
 export const BONEMEAL_EXTRA = 1;
-export const FURY_EAR_SECONDS = 300;
 
 /**
  * Roads (Construction, Cobalt age): each level cuts every trip leg by 1% for you and your hirelings, up to 25 levels.
@@ -1159,3 +1190,23 @@ export const roadCost = (n: number): { crowns: number; items: Cost } => ({ crown
 export const ROADS_CONSTRUCTION = 25;
 /** Lurker scales (area 5): set one into an enchant to make it 50% stronger. */
 export const SCALE_ENCHANT_MULT = 1.5;
+
+/**
+ * Rites (2026-12-14): the crown sink in Magic. At the Sanctum you hold one rite at a time, paid for in crowns each
+ * morning after the wages. Small, like everything earned: 3%, up to 5% at Magic 99. The price rises 30% with each age.
+ */
+export type RiteId = 'road' | 'plenty' | 'maker' | 'lore' | 'crew';
+export const RITES: { id: RiteId; name: string; effect: string; magic: number }[] = [
+  { id: 'road', name: 'Rite of the Road', effect: 'trip speed', magic: 1 },
+  { id: 'plenty', name: 'Rite of Plenty', effect: 'gathering yield', magic: 10 },
+  { id: 'maker', name: 'Rite of the Maker', effect: 'speed at crafting and cooking', magic: 20 },
+  { id: 'lore', name: 'Rite of Lore', effect: 'XP in every skill', magic: 30 },
+  { id: 'crew', name: 'Rite of the Crew', effect: 'hireling work rate', magic: 45 },
+];
+export const RITE_BASE = 0.03;
+export const RITE_TOP = 0.05;
+/** A rite you hold grows 0.1% each morning you pay for it, for 10 mornings. Changing rite starts again. */
+export const RITE_STREAK = 0.001;
+export const RITE_STREAK_DAYS = 10;
+export const RITE_COST = 40;
+export const RITE_COST_STEP = 1.3;

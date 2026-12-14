@@ -1,7 +1,7 @@
 // Hirelings, Leadership and achievements. Design doc: "Hirelings, Leadership and achievements". No DOM.
 import { perk } from './perks';
 import { DISHES, ITEMS, ItemId, METALS, NODES, PROJECTS, RECIPES, SKILLS, itemName } from './data';
-import { addLeadership, chainLock, crewLock, hint, itemKnown, cookLock, fedBonusFor, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob, WAGE_TIER_STEP, type Worker } from './engine';
+import { canAfford, addLeadership, chainLock, crewLock, hint, itemKnown, cookLock, fedBonusFor, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob, WAGE_TIER_STEP, type Worker } from './engine';
 import { GameState, Hireling, Job } from './state';
 import { TRADES } from './trades';
 import { hasHeirloom, heirloomLevel } from './legacy';
@@ -246,6 +246,10 @@ export function hirelingJobs(s: GameState): { id: string; label: string; job: Jo
   const made = new Set<ItemId>();
   for (const r of RECIPES) {
     if (recipeLock(s, r)) continue;
+    if (r.potion) { // 25 of them: only the ones you have the ingredients for
+      if (canAfford(s, r.inputs)) out.push({ id: `craft:${r.id}`, label: r.name, job: { kind: 'craft', recipe: r.id, t: 0 } });
+      continue;
+    }
     const item = Object.keys(r.outputs)[0] as ItemId;
     if (!make) { out.push({ id: `craft:${r.id}`, label: r.name, job: { kind: 'craft', recipe: r.id, t: 0 } }); continue; }
     if (made.has(item)) continue; // one make job per product (the rough-gem recipe is a fallback, not a job)

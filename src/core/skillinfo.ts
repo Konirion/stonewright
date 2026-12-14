@@ -1,11 +1,12 @@
 // Skill details (the skill sheet): how fast a skill is levelling, how to train it, and the next levels that bring
 // something new. Rates come from running a copy of the game, so walking, hauling and every bonus are counted
 // without being listed. Unlocks are only levels, never what they are (design preferences: keep it obscured).
-import { CROPS, DIAMOND, DISHES, EMERALD, ENEMIES, ITEMS, METALS, NODES, RECIPES, RUBY, SAPPHIRE, SKILLS, type ItemId, type SkillId } from './data';
-import { cookInputs, cookLock, dishById, have, inputsOf, level, nodeLock, recipeById, recipeLock, setJob } from './engine';
+import { POTION_FULL_H, CROPS, DIAMOND, DISHES, EMERALD, ENEMIES, ITEMS, METALS, NODES, RECIPES, RUBY, SAPPHIRE, SKILLS, type ItemId, type SkillId } from './data';
+import { potionSeconds, canAfford, cookInputs, cookLock, dishById, have, inputsOf, level, nodeLock, recipeById, recipeLock, setJob } from './engine';
 import { areaPlace, areaTo, exploreLock, foraging, knownAreas } from './explore';
 import { xpForLevel } from './formulas';
 import { fightJob, fightLock } from './combat';
+import { goalOf, isTrade } from './trades';
 import { deserialize, serialize, type GameState, type Job } from './state';
 import { advance } from './town';
 import { MAX_LEVEL } from './formulas';
@@ -67,6 +68,7 @@ function jobSkill(job: Job): SkillId | null {
  */
 export function fullStock(s: GameState): void {
   const j = s.job;
+  if (j?.kind === 'cook') s.fuel = 0; // so the fuel it burns is counted too
   const need = j?.kind === 'cook' ? cookInputs(s, dishById(j.dish))
     : j?.kind === 'craft' ? (() => { const r = recipeById(j.recipe); const rough = RECIPES.find((x) => x.id === `${r.id}-rough`); return { ...(rough ? inputsOf(s, rough) : {}), ...inputsOf(s, r) }; })()
     : {};
@@ -148,6 +150,44 @@ export function hirelingOutput(state: GameState, id: number, sampleS = 3600): { 
     .slice(0, 2);
 }
 
+/** How far ahead the time left on a hireling's item looks. */
+export const ETA_MAX_S = 4 * 3600;
+const ETA_STEP_S = 60;
+/** What a hireling is making up to: an item and its amount, or a potion and its hours. Null: nothing with an end. */
+function aimOf(s: GameState, h: GameState['hirelings'][number]): { key: string; done: boolean } | null {
+  if (h.unpaid || h.job?.kind !== 'chain') return null;
+  if (h.potion && h.step) return { key: `potion:${h.potion}`, done: potionSeconds(s, h.potion) >= POTION_FULL_H * 3600 };
+  const k = isTrade(h.job.chain) ? h.aim : h.job.item;
+  if (!k || !h.step) return null;
+  const goal = isTrade(h.job.chain) ? h.order ?? goalOf(s, k) : h.chainTarget ?? Infinity;
+  // A store counts as full one short of its limit, as it does for the trade.
+  return Number.isFinite(goal) ? { key: `${k}:${h.order ?? ''}`, done: have(s, k) >= goal - (ITEMS[k].pool && !h.order ? 1 : 0) - 1e-9 } : null;
+}
+/**
+ * How long until each hireling has stocked what they're on (2026-12-14), from running a copy of the whole game: what you
+ * and the others use up counts. `next`: they'll be on something else before it's stocked. Left out: nothing within 4 hours.
+ */
+export function crewEtas(state: GameState): Map<number, { s: number; next: boolean }> {
+  const out = new Map<number, { s: number; next: boolean }>();
+  const s = deserialize(serialize(state));
+  const wait = new Map<number, string>();
+  for (const h of s?.hirelings ?? []) { const a = aimOf(s!, h); if (a && !a.done) wait.set(h.id, a.key); }
+  if (!s) return out;
+  for (let t = ETA_STEP_S; wait.size && t <= ETA_MAX_S; t += ETA_STEP_S) {
+    advance(s, ETA_STEP_S);
+    for (const [id, key] of [...wait]) {
+      const h = s.hirelings.find((x) => x.id === id);
+      const a = h && aimOf(s, h);
+      // Done, or on to the next thing: if the last one was stocked when they left it, that's done too.
+      const stocked = a?.key === key ? a.done : key.startsWith('potion:') ? potionSeconds(s, key.slice(7) as 'haste') >= POTION_FULL_H * 3600 * 0.97 : have(s, key.split(':')[0] as ItemId) >= (Number(key.split(':')[1]) || goalOf(s, key.split(':')[0] as ItemId)) * 0.97;
+      if (a?.key === key && !a.done) continue;
+      out.set(id, { s: t, next: !stocked });
+      wait.delete(id);
+    }
+  }
+  return out;
+}
+
 // ---------- Your own job picker ----------
 
 export interface PlayerJob { id: string; label: string; group: string; job: Job; icon: ItemId | null; note: string; perHour: number }
@@ -178,6 +218,7 @@ function playerJobList(s: GameState): Omit<PlayerJob, 'perHour'>[] {
   }
   for (const r of RECIPES) {
     if (recipeLock(s, r)) continue;
+    if (r.potion && !canAfford(s, r.inputs)) continue; // only potions you have the ingredients for
     out.push({ id: `craft:${r.id}`, label: r.name, group: skillName(r.skill), job: { kind: 'craft', recipe: r.id, t: 0 }, icon: Object.keys(r.outputs)[0] as ItemId, note: `${skillName(r.skill)} ${r.level}` });
   }
   if (s.buildings.plot) out.push({ id: 'farm', label: 'Tend the farm', group: 'Farming', job: { kind: 'farm', t: 0 }, icon: 'potato', note: 'Plants and harvests your plots' });

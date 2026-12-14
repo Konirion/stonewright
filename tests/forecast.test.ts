@@ -177,3 +177,81 @@ it('frenzies and lures work during time away, the same as while playing (2026-12
   expect(s.stats.frenzies ?? 0).toBeGreaterThan(0);
   expect(s.bank.lures).toBe(100 - (s.stats.frenzies ?? 0)); // one lure for each frenzy
 });
+
+describe('Away alerts with trades (2026-12-14)', () => {
+  const crew = (id: number, chain: string) => ({ id, name: `Ada${id} Fen`, story: '', job: { kind: 'chain', chain, t: 0 }, pack: {}, unpaid: false }) as never;
+  const base = () => {
+    const s = newGame(0);
+    s.discovered = [...ALL_DISCOVERIES];
+    s.buildings = { plot: true, furnace: true, kitchen: true, sawpit: true } as never;
+    s.crowns = 2000;
+    s.job = { kind: 'gather', node: 'stone', phase: 'out', t: 0 };
+    return s;
+  };
+  const tags = (s: ReturnType<typeof newGame>) => forecast(s, 0).map((n) => n.tag);
+  it('no farm alert for plots a hireling looks after, but one for yours when the cook has plots of their own', async () => {
+    const { farmNote } = await import('../src/core/forecast');
+    const s = base();
+    s.beds = [0, 1].map(() => ({ crop: 'potato', plantedAt: 0, left: 3 })) as never;
+    expect(farmNote(s, 0)).not.toBeNull();
+    s.hirelings.push(crew(1, 'food'));
+    expect(farmNote(s, 0)).toBeNull();
+    s.hirelings[0].job = { kind: 'chain', chain: 'herb', t: 0 } as never;
+    expect(farmNote(s, 0)).toBeNull();
+    s.beds[0].owner = 1; // now they tend only theirs
+    expect(farmNote(s, 0)!.title).toBe('A plot is ready');
+    s.hirelings[0].unpaid = true;
+    expect(farmNote(s, 0)!.title).toBe('A plot is ready'); // theirs is never yours to pick
+  });
+  it('a gatherer filling stores is quiet; the store you fill yourself is not', () => {
+    const s = base();
+    s.hirelings.push(crew(1, 'gather'));
+    for (const k of ['clay', 'bronzeOre', 'softwood', 'stone'] as const) s.bank[k] = itemCap(s, k)! - 5;
+    const t = tags(s);
+    expect(t).toContain('full-stone');
+    expect(t.filter((x) => x.startsWith('full-'))).toEqual(['full-stone']);
+  });
+  it('a cook waiting on crops has not stopped, and no one is reported twice', () => {
+    const s = base();
+    s.hirelings.push(crew(1, 'food'));
+    s.beds = [0, 1].map(() => ({ crop: 'potato', plantedAt: 0, left: 3 })) as never;
+    expect(tags(s).filter((x) => x.startsWith('crew-'))).toEqual([]);
+    s.hirelings.push(crew(2, 'gather'));
+    expect(tags(s).filter((x) => x === 'crew-2').length).toBeLessThanOrEqual(1);
+  });
+  it('tells you when your purse fills, once', () => {
+    const s = base();
+    s.hirelings.push({ ...(crew(1, 'x') as object), job: { kind: 'trade', t: 0 } } as never); // the trader hands in the order
+    s.crowns = 2990;
+    s.made = ['planks'];
+    s.bank.planks = 50;
+    s.board = { ...s.board, unlocked: true, refreshIdx: 0, list: [{ id: 1, item: 'planks', qty: 20, reward: 400, until: 400 }] } as never;
+    expect(tags(s).filter((t) => t === 'purse')).toEqual(['purse']);
+    s.crowns = 3000; // already full when you leave: you've seen it
+    expect(tags(s)).not.toContain('purse');
+  });
+  it('tells you when the project that ends the age can be built', () => {
+    const s = base();
+    s.buildings = { ...s.buildings, furnace: true, anvil: true } as never;
+    s.tools.pickaxe.tier = 1;
+    s.tally = { ...s.tally, bronzeWeapon: 1 } as never;
+    s.xp.smithing = 1e6; s.xp.construction = 1e6;
+    Object.assign(s.storehouse, { ore: 10, timber: 10 });
+    s.bank = { bronzeBar: 30, rivets: 40, planks: 60, bricks: 40, stone: 90 };
+    const n = forecast(s, 0).find((x) => x.tag === 'project')!;
+    expect(n.body).toBe('You can now build the smithy.');
+    s.bank.stone = 100; // it was ready before you left
+    expect(tags(s)).not.toContain('project');
+  });
+  it('tells you about an order you can fill before it comes down', () => {
+    const s = base();
+    s.made = ['planks'];
+    s.bank.planks = 50;
+    s.board = { ...s.board, unlocked: true, refreshIdx: 0, list: [{ id: 1, item: 'planks', qty: 20, reward: 90, until: 4 }] } as never;
+    const n = forecast(s, 0).find((x) => x.tag === 'order-1')!;
+    expect(n.title).toBe('An order is about to come down');
+    expect(n.body).toBe('You have the goods to fill it: 20 softwood planks.');
+    s.bank.planks = 0;
+    expect(forecast(s, 0).some((x) => x.tag === 'order-1' && /20 softwood/.test(x.body))).toBe(false);
+  });
+});

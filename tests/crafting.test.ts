@@ -1,3 +1,6 @@
+import { deserialize, serialize } from '../src/core/state';
+import { RECIPES } from '../src/core/data';
+import { recipeById } from '../src/core/engine';
 import { buildProject } from '../src/core/town';
 import { describe, expect, it } from 'vitest';
 import {
@@ -110,13 +113,14 @@ describe('Herblore', () => {
     expect(have(s, 'doses')).toBeCloseTo((0.5 + 0.01 * level(s, 'herblore')) * 1.2, 9);
   });
 
-  it('buffs drain doses every minute and all switch off at 0; Learning adds XP, Haste speeds you up', () => {
+  it('potions drain by strength, strongest first, then plain doses at strength I, then switch off', () => {
     const s = herbalist();
-    s.bank.doses = 3;
-    expect(setBuff(s, 'learning', 0)).toBeNull();
-    expect(setBuff(s, 'haste', 1)).toMatch(/Needs Herblore (15|55)/); // Haste opens at 15, tier II at 55 (2026-12-02)
+    s.bank.doses = 2;
+    expect(setBuff(s, 'learning', true)).toBeNull();
+    expect(setBuff(s, 'haste', true)).toBe('Needs Herblore 15');
     s.xp.herblore = 1e6;
-    expect(setBuff(s, 'haste', 1)).toBeNull();
+    s.potions = { haste: [0, 2, 0, 0] };
+    expect(setBuff(s, 'haste', true)).toBeNull();
     const job = { kind: 'craft' as const, recipe: 'saw-softwood', t: 0 };
     expect(stepDuration(s, job)).toBeCloseTo(10 / 1.03, 6);
     const xp0 = s.xp.mining;
@@ -127,9 +131,38 @@ describe('Herblore', () => {
     expect(s.xp.mining).toBeCloseTo(0.8 * xpPerAction(1) * 1.02 * earlyXpBoost(1), 9); // level 1: the early boost doubles it
     s.xp.mining = xp0;
     setJob(s, null);
-    tick(s, 3600); // 3 doses an hour
+    tick(s, 3600); // an hour: 2 doses of Haste II, and one plain dose for Learning
+    expect(s.potions.haste![1]).toBe(0);
+    expect(have(s, 'doses')).toBeGreaterThan(0.9);
+    expect(stepDuration(s, job)).toBeCloseTo(10 / 1.02, 6); // Haste is on plain doses now
+    tick(s, 3600);
     expect(have(s, 'doses')).toBe(0);
     expect(s.buffs).toEqual({});
+  });
+
+  it('a save from before potions keeps its doses at the strength its buffs ran at', () => {
+    const s = herbalist();
+    s.xp.herblore = 1e6;
+    s.bank.doses = 70;
+    s.buffs = { haste: 3, harvest: 2 };
+    const raw = JSON.parse(serialize(s)); delete raw.potions;
+    raw.job = { kind: 'craft', recipe: 'brew-emberthyme-fang', t: 0 };
+    const d = deserialize(JSON.stringify(raw))!;
+    expect(d.potions!.haste).toEqual([0, 0, 0, 40]); // 4 an hour against 3
+    expect(d.potions!.harvest).toEqual([0, 0, 30, 0]);
+    expect(have(d, 'doses')).toBe(0);
+    expect((d.job as { recipe: string }).recipe).toBe('brew-emberthyme');
+    expect(deserialize(serialize(d))!.potions).toEqual(d.potions); // only once
+    raw.buffs = {};
+    expect(have(deserialize(JSON.stringify(raw))!, 'doses')).toBe(70); // nothing on: they stay plain
+  });
+
+  it('every potion is a herb and something added, and the herb sets the strength', () => {
+    const p = RECIPES.filter((x) => x.potion);
+    expect(p).toHaveLength(25);
+    for (const x of p) expect(Object.keys(x.inputs)).toHaveLength(2);
+    expect(recipeById('potion-learning-glimmerleaf')).toMatchObject({ level: 1, strength: 0, inputs: { glimmerleaf: 1, berries: 1 } });
+    expect(recipeById('potion-haste-dragonroot')).toMatchObject({ level: 86, strength: 3 });
   });
 });
 
@@ -209,14 +242,13 @@ it('Smithing levels sometimes save a smelt its fuel; Crafting levels sometimes d
   expect(used / bars).toBeLessThan(1 - save + 0.07);
 });
 
-it('marshmint: grown from Farming 20, brewed from Herblore 15, fortified with wolf fangs from 20 (2026-12-03)', async () => {
+it('marshmint: grown from Farming 20, brewed from Herblore 15 (2026-12-03)', async () => {
   const { CROPS, RECIPES } = await import('../src/core/data');
   expect(CROPS.find((c) => c.id === 'marshmint')).toMatchObject({ level: 20, rung: 3, use: 'Potions' });
   expect(RECIPES.find((r) => r.id === 'brew-marshmint')).toMatchObject({ level: 15, brewTier: 3, inputs: { marshmint: 1 } });
-  expect(RECIPES.find((r) => r.id === 'brew-marshmint-fang')).toMatchObject({ level: 20, brewTier: 3, brewMult: 1.25, inputs: { marshmint: 1, wolfFang: 0.2 } });
-  // Herblore now steps up at 1, 10, 15, 20 and 30.
+  // Herblore steps up often before 30.
   const steps = [...new Set(RECIPES.filter((r) => r.skill === 'herblore' && r.level < 30).map((r) => r.level))].sort((a, b) => a - b);
-  expect(steps).toEqual(expect.arrayContaining([1, 10, 15, 20]));
+  expect(steps).toEqual([1, 8, 15, 20, 22, 24, 28]);
 });
 
 describe('Upgrade costs (2026-12-06)', () => {

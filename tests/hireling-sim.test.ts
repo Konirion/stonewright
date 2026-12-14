@@ -20,7 +20,7 @@ afterAll(async () => {
 import {
   agilityLevel, build, buyBed, canAfford, chainLock, craftPack, craftRing, wearRing, cookLock, cookShort, craftFishTool, craftTool, dishById, have, itemCap, leadershipLevel, level,
   nodeById, nodeLock, recipeById, recipeLock, recipeShort, setBedCrop as setBedCrop_, setJob, upgradeStorehouse, cropToolTier, toolCraftLock,
-  enchantBonus, enchantLock, magicTier, rawOfTier, ringLock, setAltar, setBuff, upgradeAltar, upgradeRing,
+  enchantBonus, enchantLock, magicTier, rawOfTier, ringLock, setRite, setAltar, setBuff, upgradeAltar, upgradeRing,
 } from '../src/core/engine';
 import { RINGS, type RingId, altarCost } from '../src/core/data';
 import { BUILDINGS, DISHES, ITEMS, ItemId, NODES, type NodeDef, METALS, TOOL_HANDLE_PLANKS, TOOL_WOOD, PROJECTS, ProjectId, RECIPES, bedCost, innCost, maxBeds, roadCost, storehouseCost } from '../src/core/data';
@@ -42,7 +42,10 @@ const STEP = 30;
 /** Food runs start farming in the Iron age when true; otherwise once the Steel trial is done. */
 let FOOD_EARLY = false;
 const SIM_ENV = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+let RITES_ON = false; const RITE_FROM: number[] = [];
 let TRADES_ON = !!SIM_ENV.TRADES;
+/** With trades: hireling 2 is a trader, and the player reads the Order Book and switches it on (2026-12-14). */
+let TRADER_ON = false, ORDERS_ON = false, ORDERS_ALL = false;
 /** All runs make packs and a Hauler's Ring once the Steel trial is done (Crafting at the Bench). */
 let PACKS_ON = true;
 /** Food runs put hireling 2 on the Kitchen hand chain (once Leadership 10 and the Kitchen allow) instead of doing it yourself. */
@@ -311,7 +314,7 @@ function stockUp(s: GameState, item: ItemId, n: number) {
 const EFF_BOOKS = ['whetstones', 'smelt1', 'saw1', 'spin1', 'bellows', 'smelt2', 'saw2', 'spin2', 'surveying', 'smelt3', 'saw3', 'spin3']; // and what comes before them in their branch
 function study(s: GameState) {
   if (DAY) watchdog(s, `study ${JSON.stringify([...arguments].slice(1, 3))}`);
-  for (const id of EFF_BOOKS) {
+  for (const id of ORDERS_ON ? ['ledgers', 'orderBook', ...EFF_BOOKS] : EFF_BOOKS) {
     const r = RESEARCH.find((x) => x.id === id)!;
     if (researchLock(s, r) || s.crowns < r.crowns + 300) continue;
     for (const [k, v] of Object.entries(r.items) as [ItemId, number][]) stockUp(s, k, v);
@@ -365,7 +368,7 @@ function arcane(s: GameState) {
       craft(s, 'brew-glimmerleaf', () => have(s, 'glimmerleaf') < 1 || (level(s, 'herblore') >= 20 && have(s, 'doses') >= 40), 600);
       ARCANE_STATS.brewS += s.time - t0;
     }
-    for (const id of ['haste', 'harvest', 'burden', 'learning'] as const) for (let t = 3; t >= 0; t--) if (setBuff(s, id, t) === null) break;
+    for (const id of ['haste', 'harvest', 'burden', 'learning'] as const) setBuff(s, id, true);
   }
   // Magic: the Sanctum once Crafting 30, the altar on the pickaxe, then enchanting by hand with surplus ore.
   if (!s.buildings.sanctum && s.rings.hauler && level(s, 'crafting') >= 30 && level(s, 'construction') >= 20) {
@@ -373,6 +376,7 @@ function arcane(s: GameState) {
     if (have(s, 'cutSapphire') >= 1) { stockUp(s, 'firebricks', 30); stockUp(s, 'gears', 20); build(s, 'sanctum'); }
   }
   if (s.buildings.sanctum) {
+    if (RITES_ON && !s.rite && setRite(s, level(s, 'magic') >= 10 ? 'plenty' : 'road') === null) RITE_FROM.push(s.time / 3600);
     if (!s.altar) setAltar(s, 'tool:pickaxe');
     if (canAfford(s, altarCost(s.altarLevel))) upgradeAltar(s);
     // About ten minutes a round: surplus ore first; while Magic is under 30, the best tier you can channel anyway (training).
@@ -965,6 +969,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
         return;
       }
       // TRADES=1: give them trades instead (trades.ts) and leave them to it, to compare pacing.
+      if (TRADES_ON && TRADER_ON && i === 1 && s.achievements.includes('regularSupplier')) { s.makeOrders = ORDERS_ON; if (ORDERS_ALL) s.tradeFill = ['gear', 'jewellery', 'food', 'parts', 'materials']; if (h.job?.kind !== 'trade') assign(s, h.id, 'trade'); return; }
       if (TRADES_ON) { const id = `chain:${['metal', 'gather', 'food', 'wood', 'craft'][i % 5]}`; if (h.job?.kind !== 'chain') assign(s, h.id, id); return; }
       const steelOpenH = s.trials.includes('iron') && level(s, 'mining') >= 20;
       // Early hirelings chop logs for charcoal or mine ore; from Steel, coal and iron ore.
@@ -1246,4 +1251,32 @@ it.skipIf(!SIM_ENV.TRADES_COMPARE)('hand-picked hireling jobs vs trades, average
     console.log(`${on ? 'trades    ' : 'hand-picked'} food ${food}: ${keys.map((k) => `${k} ${avg(k)}`).join(' · ')} · earned ${Math.round(rs.reduce((a, r) => a + Number(/earned (\d+)/.exec(r.end)![1]), 0) / rs.length)}`);
   }
   TRADES_ON = false;
+}, 900_000);
+
+// Optional: RITES_COMPARE=1 npx vitest run tests/hireling-sim.test.ts -t "Rites": crowns lost to a full purse with and without one held.
+it.skipIf(!SIM_ENV.RITES_COMPARE)('Rites, averaged over seeds', () => {
+  const seeds = [1, 2, 3, 4, 5, 6];
+  TRADES_ON = TRADER_ON = ORDERS_ON = ARCANE = CRAFT_EARLY = true;
+  for (const on of [false, true]) {
+    RITES_ON = on; RITE_FROM.length = 0;
+    const rs = seeds.map((sd) => play(sd, false, 400, true));
+    const mean = (f: (r: Result) => number) => Math.round(rs.reduce((a, r) => a + f(r), 0) / rs.length);
+    console.log(`RITES ${on} · Titanium trial ${(rs.reduce((a, r) => a + (r.times['Titanium trial'] ?? 400), 0) / 6).toFixed(1)} h · sanctums ${rs.filter((r) => r.state.buildings.sanctum).length}/6 · held from ${RITE_FROM.map((x) => x.toFixed(0)).join(',')} h · lost ${mean((r) => r.state.stats.crownsLost ?? 0)} · magic ${mean((r) => level(r.state, 'magic'))} · h ${mean((r) => r.state.time / 3600)}`);
+  }
+  TRADES_ON = TRADER_ON = ORDERS_ON = RITES_ON = ARCANE = CRAFT_EARLY = false;
+}, 900_000);
+
+// Optional: ORDERS_COMPARE=1 npx vitest run tests/hireling-sim.test.ts — trades alone, with a trader, and with the Order Book.
+it.skipIf(!SIM_ENV.ORDERS_COMPARE)('the Order Book, averaged over seeds', () => {
+  const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+  const keys = ['River Bridge', 'Titanium trial', 'Hired #2', 'Hired #3', 'Smithing 40'];
+  TRADES_ON = true;
+  for (const [name, tr, or] of [['trades only', false, false], ['+ trader', true, false], ['+ order book', true, true], ['+ all ticked', true, true]] as const) {
+    TRADER_ON = tr; ORDERS_ON = or; ORDERS_ALL = name === '+ all ticked';
+    const rs = seeds.map((sd) => play(sd, false, 260));
+    const mean = (f: (r: Result) => number) => Math.round(rs.reduce((a, r) => a + f(r), 0) / rs.length);
+    const avg = (k: string) => (rs.reduce((a, r) => a + (r.times[k] ?? 280), 0) / rs.length).toFixed(1);
+    console.log(`${name.padEnd(13)} ${keys.map((k) => `${k} ${avg(k)}`).join(' · ')} · read it ${rs.filter((r) => r.state.research.includes('orderBook')).length}/8 · commissions ${mean((r) => r.state.stats.commissions)} · earned ${mean((r) => r.state.stats.crownsEarned)} · trader ${mean((r) => r.state.stats.traderCrowns ?? 0)} · lost to a full purse ${mean((r) => r.state.stats.crownsLost ?? 0)} · hours ${(rs.reduce((a, r) => a + r.state.time, 0) / rs.length / 3600).toFixed(1)}`);
+  }
+  TRADES_ON = TRADER_ON = ORDERS_ON = ORDERS_ALL = false;
 }, 900_000);

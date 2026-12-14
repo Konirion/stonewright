@@ -59,7 +59,7 @@ const TOPICS: [string, string, string[]][] = [
   ['food', 'Food, farming and potions', [
     'Plant crops on the Farm. They grow while you\'re away and wait once they\'re ripe.',
     'Cook a fish with a crop for a proper dish. Your crew eats what you cook, and better food heals more in a fight.',
-    'Brew herbs at the Still for potion doses. Buffs use doses while they\'re on, and each buff and its stronger tiers open at set Herblore levels.',
+    'Brew a herb at the Still with a second ingredient to make a potion. The herb sets how strong it is, and the second ingredient sets what it does. A herb alone makes plain doses, which work in any potion at strength I.',
   ]],
   ['away', 'Time away', [
     'The game keeps going while you\'re away, up to a limit (4 hours to start; the Inn adds more). You get a summary when you come back.',

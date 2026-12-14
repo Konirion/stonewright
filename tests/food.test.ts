@@ -134,9 +134,10 @@ describe('Cooking', () => {
     const s = kitchen();
     setJob(s, { kind: 'cook', dish: 'shrimpHash', t: 0 });
     advance(s, 8.5 * 200 + 1);
-    const tries = 200;
-    expect(have(s, 'shrimp')).toBe(500 - tries);
-    expect(have(s, 'softwood')).toBe(500 - tries); // the fuller woodpile burns first
+    const tries = 500 - have(s, 'shrimp');
+    expect(tries).toBeGreaterThan(185); // 200, less half a second for each log put on the fire
+    expect(tries).toBeLessThan(200);
+    expect(have(s, 'softwood')).toBe(500 - tries - s.fuel!); // the fuller woodpile burns first; the rest is on the fire
     expect(have(s, 'hardwood')).toBe(10); // the scarce wood is saved
     const made = have(s, 'shrimpHash');
     expect(made).toBeGreaterThan(70); // burn starts at 50% and improves with levels
@@ -145,6 +146,34 @@ describe('Cooking', () => {
     expect(burnChance(1, 1)).toBe(0.5);
     expect(burnChance(11, 1)).toBeCloseTo(0.25, 9); // halfway to 20 above (2026-12-04)
     expect(burnChance(21, 1)).toBe(0); // 20 levels above: no burning
+  });
+
+  it('fills the fire below half, one piece at a time, with what you picked (2026-12-14)', async () => {
+    const { CHARCOAL_COOKS, FUEL_CAP, FUEL_SECONDS, cookShort, dishById } = await import('../src/core/engine');
+    const s = kitchen();
+    s.bank.charcoal = 12;
+    s.fuelFrom = 'charcoal';
+    setJob(s, { kind: 'cook', dish: 'shrimpHash', t: 0 });
+    advance(s, FUEL_SECONDS * 3 + 0.01);
+    expect(s.fuel).toBe(3 * CHARCOAL_COOKS);
+    expect(have(s, 'charcoal')).toBe(9);
+    advance(s, FUEL_SECONDS * 7);
+    expect(s.fuel).toBe(FUEL_CAP); // full, and no dish yet
+    expect(have(s, 'shrimp')).toBe(500);
+    advance(s, 100 * 8.5);
+    expect(have(s, 'charcoal')).toBe(0); // then wood, once the charcoal is gone
+    expect(have(s, 'softwood')).toBeLessThan(500);
+    // With nothing to burn, what's on the fire is used first, then the job stops.
+    for (const k of ['softwood', 'hardwood']) s.bank[k as 'softwood'] = 0;
+    s.fuel = 2; s.job = null;
+    const before = have(s, 'shrimp');
+    setJob(s, { kind: 'cook', dish: 'shrimpHash', t: 0 });
+    advance(s, 60);
+    expect(before - have(s, 'shrimp')).toBe(2);
+    expect(s.job).toBeNull();
+    expect(cookShort(s, dishById('shrimpHash'))).toBe('Nothing to burn on the fire');
+    s.bank.charcoal = 5; s.fuelFrom = undefined;
+    expect(cookShort(s, dishById('shrimpHash'))).not.toBeNull(); // charcoal only when you pick it
   });
 
   it('hirelings eat a dish a day once there is a Kitchen, and cost the base wage', () => {

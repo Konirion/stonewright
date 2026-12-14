@@ -9,8 +9,8 @@ import { notifyOn, enableNotify, disableNotify, loadPush, scheduleAway } from '.
 import { forecast } from '../core/forecast';
 import { OUTPOSTS, buildOutpost, upgradeBuilding, upgradeOutpost, linePelts } from '../core/outposts';
 import { type AttrId } from '../core/skillinfo';
-import { PROJECTS, RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SkillId, ToolSlot } from '../core/data';
-import { assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
+import { type BuffId, type RiteId, type EnchantTarget, PROJECTS, RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SkillId, ToolSlot } from '../core/data';
+import { setBuff, setRite, assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
 import { buildRoad, DAY_S, advance, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn, upgradeTreasury, upgradeYard, toggleTradeCat, type TradeCat } from '../core/town';
 import { assign, hire, payAll, payNow, turnAway } from '../core/hirelings';
@@ -27,9 +27,10 @@ import { openSkillSheet, renderSkillSheet, renderSkills } from './skills';
 import { banner, setBanner, setState, setUpdateReady, state, ui, updateReady, bootLoad } from './store';
 import { builtFx, toggleFx, trackFx } from './fx';
 import { closePicker, openPicker, renderPicker } from './tab-crew';
+import { cookFishes, cookPick } from './tab-work';
 import { notesSeen, openNotes, renderNotes } from './notes';
 import { openStock, renderStockSheet } from './stock-sheet';
-import { setKeep, setPriority, type Priority, type TradeId } from '../core/trades';
+import { keepPotion, setKeep, setPriority, type Priority, type TradeId } from '../core/trades';
 import { renderActions, renderBank, renderLog, renderMobileNav } from './tab-store';
 import { forgeName } from '../core/legacy';
 import { applyTheme, nextTheme } from './theme';
@@ -186,6 +187,16 @@ function act(a: string): void {
     case 'gather': setJob(state, { kind: 'gather', node: x, phase: 'out', t: 0 }); break;
     case 'craft': setJob(state, { kind: 'craft', recipe: x, t: 0 }); break;
     case 'farm': setJob(state, { kind: 'farm', t: 0 }); break;
+    case 'brewherb': ui.brew.herb = x as ItemId; break;
+    case 'brewkind': ui.brew.potion = (x || undefined) as BuffId | undefined; break;
+    case 'potion': err = setBuff(state, x as BuffId, y === '1'); break;
+    case 'keeppotion': keepPotion(state, x as BuffId, y === '1'); break;
+    case 'mtab': ui.magicTab = x; break;
+    case 'enchtarget': ui.enchTarget = a.slice(11) as EnchantTarget; break;
+    case 'enchpool': ui.enchPool = x as PoolId; break;
+    case 'rite': err = setRite(state, (x || null) as RiteId | null); break;
+    case 'cookfish': ui.cook = { fish: x as ItemId, crop: ui.cook ? ui.cook.crop : cookPick(cookFishes()).crop }; break;
+    case 'cookcrop': ui.cook = { fish: cookPick(cookFishes()).fish, crop: (x || undefined) as ItemId | undefined }; break;
     case 'cook': setJob(state, { kind: 'cook', dish: x as ItemId, t: 0 }); break;
     case 'bed': err = buyBed(state); break;
     case 'fishtool': err = craftFishTool(state, x as FishToolId); break;
@@ -327,6 +338,7 @@ function act(a: string): void {
     case 'btab': ui.bankTab = x; break;
     case 'dismiss': setBanner(''); if (reloadAfterBanner) { saveGame(state); location.reload(); return; } break;
     case 'laterupdate': setUpdateReady(false); break;
+    case 'makeorders': state.makeOrders = !state.makeOrders; break;
     case 'tradecat': toggleTradeCat(state, x as TradeCat); break;
     case 'reload': saveGame(state); location.reload(); return;
     case 'reload-nosave': location.reload(); return; // keep the last good save

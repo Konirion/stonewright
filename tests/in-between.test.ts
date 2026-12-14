@@ -20,15 +20,15 @@ it('Construction and Crafting have something new at 70, 80 and 90', () => {
   for (const lv of [70, 80, 90]) expect(at('crafting', lv)).toBe(true);
 });
 
-it('every herb has a fortified brew, one tier above it for XP', () => {
+it('every herb makes every potion, one tier above the plain brew for XP (glimmerleaf at the same tier)', () => {
   for (const r of RECIPES.filter((x) => x.brewTier && !x.brewMult)) {
     const f = RECIPES.find((x) => x.brewMult && x.brewTier === r.brewTier)!;
     expect(f).toBeDefined();
-    expect(f.rung).toBe(r.rung + 1);
+    expect(f.rung).toBe(r.brewTier === 2 ? r.rung : r.rung + 1);
   }
-  // Each herb has its own catalyst from a fight.
+  // Every potion but Learning takes a drop from a fight.
   const cats = RECIPES.filter((x) => x.brewMult).map((x) => x.needsFound);
-  expect(new Set(cats)).toEqual(new Set(['wolfFang', 'goblinEar', 'lurkerScale', 'trollFat']));
+  expect(new Set(cats)).toEqual(new Set([undefined, 'bones', 'wolfFang', 'boarHide', 'goblinEar']));
 });
 
 it('potion buffs open one by one over Herblore 1 to 30, Learning first', async () => {

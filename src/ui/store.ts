@@ -1,5 +1,5 @@
 // Shared UI state: the game, the UI settings, and the banner. Set the game or the banner through setState and setBanner.
-import type { ItemId } from '../core/data';
+import type { BuffId, ItemId } from '../core/data';
 import type { TradeId } from '../core/trades';
 import { type AttrId, type PlayerJob } from '../core/skillinfo';
 import { EnchantTarget, PoolId, SkillId } from '../core/data';
@@ -56,4 +56,10 @@ export const ui = {
   secret: null as string | null,
   /** The Active effects sheet (buffs, ring, town event) is open. */
   effects: false,
+  /** The Herblore page's picks: a herb, and the potion (its second ingredient) or none. */
+  brew: {} as { herb?: ItemId; potion?: BuffId },
+  /** The Cooking page's picks: a fish, and a crop or none. Null: not picked yet. */
+  /** The Magic page's tab: enchant or rites. */
+  magicTab: 'enchant',
+  cook: null as { fish: ItemId; crop?: ItemId } | null,
 };

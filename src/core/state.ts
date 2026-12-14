@@ -2,7 +2,7 @@ import type { PerkId } from './perks';
 import { refundFunding } from './funding';
 import { STARTING_DISCOVERIES, migrateDiscoveries } from './explore';
 import { TOOL_MAX_PLUS, TOOL_PER_METAL, TOOL_STEP, levelFromXp } from './formulas';
-import { BuffId, BuildingId, EnchantTarget, MetalDef, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId, RECIPES, SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
+import { BUFFS, BUFF_TIERS, RiteId, BuffId, BuildingId, EnchantTarget, MetalDef, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId, RECIPES, SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
 import type { ChallengeId } from './challenges';
 
 export type Job =
@@ -17,9 +17,12 @@ export type Job =
   /** Enchant one target, spending 20 raw items of one tier from one pool each action. */
   | { kind: 'enchant'; target: EnchantTarget; pool: PoolId; tier: number; t: number; /** Set a lurker scale into each enchant (+50%). */ scale?: boolean }
   /** Cook one dish over and over at the Kitchen. */
-  | { kind: 'cook'; dish: ItemId; t: number }
+  /** `fuelling`: putting fuel on the fire, one piece at a time, before the next cook (2026-12-14). */
+  | { kind: 'cook'; dish: ItemId; t: number; fuelling?: boolean }
   /** Hirelings only: keep a production chain going (the Kitchen hand, or making an item from scratch). */
   | { kind: 'chain'; chain: ChainId; item?: ItemId; t: number }
+  /** Hirelings only: a herbalist out looking for one drop (or some berries) a potion needs (2026-12-14). */
+  | { kind: 'scavenge'; item: ItemId; area: number; t: number }
   /** Exploring an area: each stretch may turn up the next thing there (explore.ts). */
   | { kind: 'explore'; area: number; t: number; /** Parts of this stretch done (2026-12-04): a stretch runs in 1-minute parts, like heats. */ part?: number;
       /** Walking out and home (2026-12-04), like a fight. Missing (old saves) means exploring. */ phase?: 'out' | 'explore' | 'back'; then?: Job | null }
@@ -67,6 +70,8 @@ export interface Hireling {
   chainTarget?: number;
   /** In a trade (trades.ts): the item they're stocking now. */
   aim?: ItemId;
+  /** In a trade: how many of `aim` they're making up to for an order on the Board (trades.ts orderStep). */
+  order?: number;
   /** In a trade: when this turn on `aim` began (game seconds), and the short items that have had a turn this round. */
   turn?: { from: number; had: ItemId[] };
   /** The trade whose perk they've built up, and the hours of work in it (perks.ts). */
@@ -76,6 +81,8 @@ export interface Hireling {
   /** On a chain: the step they're doing now, and the stock it stops at. */
   step?: Job | null;
   stepGoal?: { item: ItemId; qty: number } | null;
+  /** A herbalist: the potion they're topping up, marked Keep stocked (trades.ts potionStep). */
+  potion?: BuffId;
 }
 
 /** What the crew keeps of an item: an amount (or a full store) and a priority (1 high, 0 medium, -1 low). Unset: the default. */
@@ -155,8 +162,17 @@ export interface GameState {
   works?: Partial<Record<string, { level: number; on: boolean; ts?: Record<string, number>; pick?: string; t?: number }>>;
   /** What the crew's trades keep stocked, where you've changed it (trades.ts). */
   stock?: Partial<Record<ItemId, StockPick>>;
-  /** Herblore buffs switched on, by tier index (0 = tier I). */
+  /** Potions switched on. */
   buffs: Partial<Record<BuffId, number>>;
+  /** Potions brewed with a second ingredient (2026-12-14): doses of each, by strength I to IV. Plain doses are in the bank. */
+  potions?: Partial<Record<BuffId, number[]>>;
+  /** Potions a herbalist keeps stocked. */
+  keepPotions?: BuffId[];
+  /** The rite held at the Sanctum, and whether this morning's crowns were paid. */
+  rite?: RiteId;
+  riteOk?: boolean;
+  /** Mornings in a row you've paid for this rite: it grows a little with each. */
+  riteDays?: number;
   /** Agility XP (the attribute, from trips you walk). */
   agility: number;
   /** Handcarts built. */
@@ -217,9 +233,11 @@ export interface GameState {
   /** The last in-game day whose wages were settled. */
   wageDay: number;
   /** The last morning's crowns in and out, before commissions (the Board's ledger, 2026-12-03). */
-  ledger?: { taproom: number; traderOrders?: number; overflow?: number; other: number; wages: number; crews: number };
+  ledger?: { taproom: number; traderOrders?: number; overflow?: number; other: number; wages: number; crews: number; rites?: number };
   /** Which order categories traders fill while you're away (2026-12-03). Unset: gear and jewellery. */
   tradeFill?: import('./town').TradeCat[];
+  /** The crew makes goods for orders (the Order Book research, 2026-12-14). Unset: off. */
+  makeOrders?: boolean;
   /** Trading since this morning: crowns from orders and from full stores, and what was sold. */
   tradeToday?: { orders: number; overflow: number; sold: Partial<Record<ItemId, number>> };
   job: Job | null;
@@ -274,6 +292,10 @@ export interface GameState {
   coalFuel?: boolean;
   /** Cooks left on the troll fat in the pan (0: none), and whether to use it. */
   fatLeft: number;
+  /** Fuel in the cooking fire, in cooks (engine.ts FUEL_CAP), shared by everyone who cooks. */
+  fuel?: number;
+  /** What the fire is fed with. Unset: whichever wood's store is fullest. */
+  fuelFrom?: ItemId;
   useFat: boolean;
   /** Road levels (Construction): -1% trip time each. */
   roads: number;
@@ -358,7 +380,7 @@ export function newGame(now = Date.now()): GameState {
     toolsV: 2,
     effV: 1,
     convV: 1,
-    buffs: {},
+    buffs: {}, potions: {},
     sapphirePity: 0,
     enchant: {},
     agility: 0,
@@ -465,7 +487,8 @@ export function serialize(s: GameState): string {
 /** Parse a save, filling any fields a newer build added. Returns null if it isn't a save. */
 export function deserialize(raw: string): GameState | null {
   try {
-    const data = JSON.parse(raw);
+    // The fortified brews became potions with a second ingredient (2026-12-14): anyone on one goes to the plain brew.
+    const data = JSON.parse(raw.replace(/"brew-([a-z]+)-fang"/g, '"brew-$1"'));
     if (!data || data.version !== 1) return null;
     const base = newGame(data.lastTick ?? Date.now());
     const out: GameState = {
@@ -492,6 +515,23 @@ export function deserialize(raw: string): GameState | null {
     };
     // Saves with a chain running from before the foreman's office: they keep it, so the office counts as built.
     if ((data.hirelings ?? []).some((h: any) => h.job?.kind === 'chain' && !['metal', 'wood', 'food', 'craft', 'herb', 'gather'].includes(h.job.chain)) && !out.projects.includes('foreman')) out.projects = [...out.projects, 'foreman'];
+    // Saves from before potions had a second ingredient (2026-12-14): the doses go to the buffs that were on, at the
+    // strength each ran at, shared by how fast each used them, so nobody's buff gets weaker for what they'd brewed.
+    if (data.potions === undefined) {
+      const doses = out.bank.doses ?? 0;
+      const lv = levelFromXp(out.xp.herblore ?? 0);
+      const on = BUFFS.filter((b) => out.buffs[b.id] !== undefined && lv >= b.herblore).map((b) => {
+        let t = Math.min(out.buffs[b.id]!, 3);
+        while (t > 0 && lv < b.tiers[t]) t--;
+        return { id: b.id, t, per: BUFF_TIERS[t].perHour };
+      });
+      const per = on.reduce((a, b) => a + b.per, 0);
+      out.potions = {};
+      if (doses > 0 && per > 0) {
+        for (const b of on) { const p = [0, 0, 0, 0]; p[b.t] = (doses * b.per) / per; out.potions[b.id] = p; }
+        out.bank = { ...out.bank, doses: 0 };
+      }
+    }
     // Saves from before exploration: count everything already reached as found.
     if (!data.discovered) out.discovered = migrateDiscoveries(out, (k) => levelFromXp(out.xp[k as SkillId] ?? 0), NODES);
     // Saves from before the Training Yard and the Workshop were town projects (2026-12-02): built ones count as built.

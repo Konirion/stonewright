@@ -507,6 +507,24 @@ The Sanctum (30 firebricks, 20 titanium gears, a cut sapphire, Crafting 30, Cons
 
 **Overflow altar.** Once the Sanctum is built you can point its altar at one target. Raw items that would be lost at a full Storehouse (from your trips, hirelings' trips, the farm, and offline time) are drawn into the altar instead, at half the rate of enchanting by hand: 40 items per 1.2^(tier−1) E, with no Magic XP. Only tiers your Magic level can channel are drawn in; anything else is still lost. The altar is the away-from-keyboard sink for surplus, not the main way to enchant: about 70 items an hour overflow late in the sim, about 2 E an hour, while enchanting by hand runs about 300 actions an hour and levels Magic. In-game it says only that the altar is "weaker than enchanting by hand and teaches you nothing".
 
+**Rites (2026-12-14).** A use for spare crowns. At the Sanctum you hold one rite at a time. It costs crowns when you start it and again each morning after wages. If you can't pay, it stops working that day and starts again the next morning you can. The cost shows in the morning's ledger.
+
+| Rite | Magic | Gives |
+|---|---|---|
+| Road | 1 | trip speed (off trip time, with the ring and the gathering trade's bonus) |
+| Plenty | 10 | gathering yield |
+| Maker | 20 | speed at crafting and cooking (with Haste) |
+| Lore | 30 | XP in every skill |
+| Crew | 45 | hireling work rate |
+
+Each gives 3% at Magic 1, rising to 5% at 99, and adds to the bonuses of its kind (the Crew's multiplies the soft-capped rate). It costs 40 crowns a day in the Titanium age and 30% more with each age after: 40, 52, 68, 88, 114, 149.
+
+A rite you hold grows by 0.1% each morning you pay for it, up to 1% after 10 mornings. A morning you can't pay stops the growth without losing it. Changing to another rite starts again at 0. The Rites tab on the Magic page shows the price beside what the morning made after wages.
+
+Measured before that growth was added, over 6 seeds and about 405 hours, with a trader on the Order Book and the Sanctum built at 142 to 173 hours: crowns lost to a full purse fell from 78,604 to 60,146, about a quarter less. The Titanium trial came at 205.3 hours without and 206.5 with. So a rite doesn't use up the whole surplus. Run it with `RITES_COMPARE=1 npx vitest run tests/hireling-sim.test.ts -t "Rites"` (about 2 minutes).
+
+**The Magic page (2026-12-14).** Two tabs, Enchanting and Rites. Enchanting has two columns: what to enchant, with its bonus now and its limit, and what to spend, with how many you have of the tier you pick. Below is what one enchant gives, such as Pickaxe +4.6% → +4.8%. The separate list of enchantments is gone, as the left column shows it.
+
 **Attuning the altar.** The altar has five attunement levels. Each adds 5% of the hand rate, so overflow goes from 50% to 75% of enchanting by hand and never matches it. Level n needs Magic 10n and costs n cut sapphires and 10n titanium bars (15 sapphires and 150 bars in all). Tying it to Magic keeps hand enchanting the way forward, and sapphires keep it slow.
 
 ## Bonuses (regrouped 2026-12-01)
@@ -530,7 +548,7 @@ Each skill's Details sheet shows **where your speed comes from**: every source i
 - **Fishing:** river mouth salmon on the Saltreach (Fishing 30, tier-4 XP, bites in the Evening).
 - **Construction:** fine-cut stone at 80 (8 stone and 1 firebrick a block, tier-9 XP) and keystones at 90 (12 stone and 2 firebricks, tier-10 XP), at the Mason's yard.
 - **Crafting:** set a cut sapphire (70), ruby (80) or diamond (90) in a gold bar for 2 pieces of gold jewelry, at tiers 8, 9 and 10.
-- **Herblore:** fortified brews work one tier above their herb and give that tier's XP, and make 25% more doses. Each herb has its own catalyst from a fight, one per 5 brews: glimmerleaf (10) and marshmint (20) take wolf fangs, emberthyme (30) goblin ears, starfennel (50) lurker scales, dragonroot (70) troll fat.
+- **Herblore** (until 2026-12-14, see Potions with two ingredients)**:** fortified brews work one tier above their herb and give that tier's XP, and make 25% more doses. Each herb has its own catalyst from a fight, one per 5 brews: glimmerleaf (10) and marshmint (20) take wolf fangs, emberthyme (30) goblin ears, starfennel (50) lurker scales, dragonroot (70) troll fat.
 - **Menus:** a gathering spot folds into a closed "Replaced spots" section at the foot of the list once a better spot for the same item is open to you and your tool works it at full speed (the pine stand once the old hill pines are, the salmon run once the river mouth is).
 
 Each skill levels to 99 on one curve (the cap, like RuneScape; changed 2026-12-01 from 100), and each material's XP is set so its first level takes 80 actions and its last level of the tier takes about 155. The curve has no linear term: with one, level 9 on Bronze took 1,284 actions in simulation and crushed early pacing.
@@ -659,6 +677,12 @@ cap(n) = 200 \times 1.09^n \qquad \text{storage binds while } cap(n) < itemsPerH
 Items per hour assume 85% efficiency. Bronze storage binds for 27 upgrades, but Orichalcum is limited by the offline cap after only 11. Tune the base cap per pool if you want that crossover earlier or later.
 
 **Away alerts (added 2026-11-29).** With alerts on (Settings, in the Journal), leaving the game sends a small push server the times things are expected to happen in the next four hours: a Storehouse item fills, your job stops, a hireling stops, and time away stops counting. Leaving with no job sends a reminder 5 minutes in (2026-12-04). Coming back cancels them. The farm gets one alert of its own for the next bed to be ready, counting any beds that finish within 15 minutes after it, so a full farm doesn't send five alerts. It can be later than four hours, since crops keep growing, and there's none while you, a farmhand or the kitchen hand is tending the farm.
+
+**Away alerts with trades (2026-12-14).** The alerts were written when a hireling had one job.
+- **Plots:** no alert for any plot a working hireling looks after: their own, or the ones you haven't given out when they have none of their own. That covers every job that grows something (Cook, Herbalist, farmhand, or any trade with plots).
+- **Full stores:** only for a store you're filling yourself, or one a hireling on a single job is filling. A trade or a Works filling its stores sends nothing.
+- **Hirelings in a trade:** a rest counts as stopping only after 45 minutes, and waiting for a crop doesn't count. The alert says what they need. Each hireling sends at most one alert each time away, unless they go unpaid.
+- **New alerts:** your purse is full; the project that ends the age can be built; an order you hold the goods for comes down within two postings (at most two of these, an hour apart). Your own job stopping now says what ran out.
 
 ## Camps, tools, Workshop and hirelings
 
@@ -858,7 +882,7 @@ Hirelings are the game's parallel income: you still do one job at a time, and ea
 - **No levels:** they never get the yield bonus from skill levels, and they train none of your skills. Their work trains Leadership instead.
 - **Offline:** they work while you're away, up to the same offline limit as you.
 
-**Your own job picker (2026-11-29).** The current-job panel and the phone top bar have a Change button (Pick a job when idle) that opens the same sheet as the hireling picker: a tab per skill, and a row for each job you can do now with about how much XP an hour it gives (from a short run on a copy of the game). The skill pages stay for the detail. A hireling's card shows Plots only when their job grows something, or they have plots to hand back.
+**Your own job picker (2026-11-29).** The current-job panel and the phone top bar have a Change button (Pick a job when idle) that opens the same sheet as the hireling picker: a tab per skill, and a row for each job you can do now with about how much XP an hour it gives (from a short run on a copy of the game). The skill pages stay for the detail. A hireling's card shows Plots only when their job grows something, or they have plots to hand back. The hireling picker has two tabs (2026-12-14) and always opens on Trades. Tasks holds the tab per skill.
 
 **Trades (2026-12-14, `src/core/trades.ts`).** A hireling takes a trade and keeps everything in it stocked. There are seven for five slots, so what to go without is the choice. One job only is still there. Two hirelings may share a trade and take different items. Trades are offered from the first hireling, and work 10% slower than one job (changing tools and stations).
 
@@ -876,6 +900,7 @@ Hirelings are the game's parallel income: you still do one job at a time, and ea
 - **A smith or builder doesn't stock raw materials.** They fetch enough for their next batch when your store runs short, so a gatherer is the one who keeps the raw stores full.
 - **Turns.** A hireling stays on an item until it's stocked or for an hour, then every other short item of that priority gets a turn before it gets another. Without this a gatherer stayed on coal for as long as a smith burned it. A maker short of two things fetches the one no gatherer is already out for.
 
+- **The Order Book (2026-12-14, research, 2,500 crowns, 60 planks and 40 nails, after Ledgers and once the foreman's office is built).** With a trader at work, a switch on the trader's card (off at first) lets hirelings in a trade make goods for the Board's orders. It uses the categories the trader fills. The hireling whose trade makes the item does it, only as many as the orders ask for, and only if they can finish before the order comes down. They use what's in the Storehouse above half the amount you keep, and never gather for an order. Anything made from something you've set no amount for is left to you: the newest metal's bars, silver, gold and cut gems. So are bounties and special orders. High priority items that are short come first. The trader hands the goods in while you're away, as before. Measured on the Steel-age test save (a trader, a smith and a gatherer, 24 hours away, 8 seeds): orders paid 4,192 crowns with it on against 175 with it off, and iron bars left fell from 365 to 136. In the pacing sim, whose player is always there and fills orders too, the Titanium trial came at 232 h against 206 h with a trader alone and 176 h with no trader (measured at 1,500 crowns).
 - **Amounts.** Each item has an amount to keep: a full store for raw materials, 100 for made goods, 20 for a meal, and none (left to you) for gear, jewellery, gems, potions, lures, silver and gold bars, and the metal of the age you're in. You can change any of them, from the Crew tab or from Storage.
 - **Priority.** High, medium (the default) or low. High items are worked on first, then whatever is at the lowest share of its amount (exact ties go raw materials first, then roughly lowest tier first). An item counts as short again below 90%.
 - **Reserve.** Making one thing never takes another below half its amount. Crops and drops have no reserve. With everything stocked they carry on making goods, lowest share first.
@@ -1020,6 +1045,32 @@ Tier II comes between Herblore 20 and 35, tier III between 40 and 56, and tier I
 
 Each tier's effect and dose cost are unchanged (+2% to +5%, 1 to 4 doses an hour). The next buff shows as More to learn, and each buff's row says when its next tier opens. A buff left on from before it was locked does nothing and uses no doses, and one set above what your Herblore allows runs at the highest tier you have. Several can run at once and their doses add up. Herbs compete with food crops for plots, but only a plot or two per buff.
 
+**Potions with two ingredients (2026-12-14; replaces the shared pool, the tier switch and the fortified brews).** A potion is a herb and a second ingredient. The herb sets the strength and the second ingredient sets the potion:
+
+| Herb | Strength | | Second ingredient | Potion |
+|---|---|---|---|---|
+| Glimmerleaf | I | | 1 wild berry | Learning |
+| Marshmint, emberthyme | II | | 1/5 bone | Harvest |
+| Starfennel | III | | 1/5 wolf fang | Haste |
+| Dragonroot | IV | | 1/5 boar hide | Burden |
+| | | | 1/5 goblin ear | Fury |
+
+A drop lasts 5 brews. Berries are foraged, so Learning needs no fighting. A potion makes 25% more doses than a plain brew and gives the XP the fortified brews gave. A herb alone makes plain doses, which work in any potion you can use, at strength I. Each potion keeps its own doses by strength. When it's on it uses the strongest first, then plain doses, then switches off by itself. Effects and doses an hour are as in the table above. No new resources: potions are counted apart from the Storehouse, like buffs.
+
+A potion needs both its herb's level and its own level from the table. So strength III starts at Herblore 50 and IV at 70, and nothing new opens from 36 to 49 or from 57 to 69 (tiers used to open at 40, 44, 48, 62 and 68). Fury no longer uses a goblin ear every 5 minutes, because the ear is in the brew; it's far cheaper in ears than before. Lurker scales and troll fat are no longer brewed and keep their uses in enchanting and cooking.
+
+The Herblore page starts with your potions: the ones you have, use or keep stocked, each with its time left. The rest are folded under "Not brewed". Below are two columns like Cooking, then what the pair makes and how long each brew lasts. You can also put a hireling on a potion as a task when you have its ingredients. Old saves: the pool goes to the buffs that were on, at the strength each ran at, shared by how fast they used it. With none on it stays as plain doses. Anyone on a fortified brew goes to the plain one.
+
+**Time left on a hireling's card (2026-12-14).** A card says when the item or potion they're on will be stocked, or when they'll move on to something else first. It comes from running a copy of the whole game up to 4 hours ahead, so what you and the rest of the crew use counts. Nothing shows when there's no amount to reach.
+
+**Keep stocked and scavenging (2026-12-14).** Each potion has a Keep stocked switch once someone works as a herbalist. Under 4 hours of it left, the herbalist brews it up to 8 hours, before anything else they do. They use the strongest herb in the store that can make it, grow the strongest you can, and leave 10 of it when brewing plain doses. A potion kept stocked stays on through a gap.
+
+With none of the second ingredient in the store, they go and look for it. A trip takes 450 seconds of work: 15 minutes at half your speed, about 34 for a new hireling at 22%. It brings back one drop, or 3 berries. They only look for what you've found yourself, in an area you can reach, and only when a potion needs it, so nothing piles up for leather, straps or rings. You get about 15 drops an hour by fighting.
+
+Measured in `tests/potions.test.ts` (one new herbalist, 4 plots, Herblore 40, four potions on): 21 trips in 24 hours, and the potions were on 99% of the time.
+
+**The Cooking page (2026-12-14).** Two columns, fish and crop, list only what you can cook. You pick one of each and the dish they make shows below with its Cook button. No crop gives grilled fish, the only choice before the Kitchen. A crop that doesn't go with the fish is greyed out.
+
 **Cooking.** The Kitchen unlocks Cooking. A dish is one fish serving plus one crop (food crops give 3 per pick at harvest), and any fish tier mixes with any crop tier. Dish level is the higher of the fish's and the crop's levels, and XP per action is `levelCost(dish level) ÷ 80 × 1.2` (the 1.2 added 2026-12-04: players found Cooking slow). Food heals HP and feeds hirelings.
 
 ```latex
@@ -1051,6 +1102,8 @@ Food heals a whole number of HP (2026-11-29): the formula is rounded up, so a be
 | Shark Steak and Mash | Shark + Potato | 80 | 20 |
 | Shark Pie | Shark + Wheat | 80 | 20 |
 | Cloudberry-Glazed Shark | Shark + Cloudberries | 80 | 23 |
+
+**The fire (2026-12-14).** Fuel goes on a fire that holds enough for 20 cooks, shared by you and your hirelings, and each cook uses one. When it drops below half, whoever is cooking fills it before the next dish, taking 0.5 s for each piece. That makes cooking on softwood about 6% slower and on ironwood about 1.5%. A picker sets what it's fed with: any wood (the rule below, the default), one kind of wood, or charcoal, which burns for 2 cooks. If the pick runs out, any wood is used. Charcoal is only burned when picked, since smelting needs it.
 
 **Fuel.** Every cook attempt burns a share of a log of any wood. Softwood burns for 1 cook, Hardwood 2, Exotic (teak) and yew 3 and Mythical (ironwood) 4 (`ceil(rung ÷ 2)`), so old wood stays useful and new wood is a little better per log. A cook burns whichever wood's store is fullest (as a share of its cap), so a full woodpile gets used and scarce wood is saved for planks; a cook who has to cut fuel cuts the best wood they can (until 2026-11-30 only softwood and hardwood counted). A burnt dish still uses its fuel. The Kitchen's Specialty can save fuel as well as cutting burn. Training Cooking to 100 takes about 14,000 attempts once burns are counted, which is about 7,000 logs if you burn the best wood you can cut. Woodcutting produces about 11,000 logs training to 100, so fuel is a real second sink next to planks without outgrowing supply.
 
@@ -1160,12 +1213,12 @@ Nothing new to gather or sell is added.
 |---|---|---|---|
 | 1 | Quarry rat | Bones | Grind into bonemeal at the Plot (Farming). A bed planted with bonemeal yields 13 instead of 12. On by default; toggle in Farming. |
 | 2 | Hill boar | Boar hide | Tan into leather at the Bench (Crafting 10). Leather straps on your pack give +2% carry each, up to 10 (+20%; was 5 until 2026-12-03). Strap n + 1 costs 5(n + 1) leather and 4 cord and needs Crafting 15 + 5n, so 75 leather for the first five. Straps 6 to 10 (Crafting 40 to 60) take rope instead of cord, and straps 8 to 10 also 3, 4 and 5 fell bear pelts: 275 leather in all. |
-| 3 | Pit wolf | Wolf fang | A fortified glimmerleaf brew (Herblore) uses a fifth of a fang, makes 25% more doses and gives the next tier's XP. Goblin ears, lurker scales and troll fat do the same for emberthyme, starfennel and dragonroot (2026-12-01). |
-| 4 | dune goblin | Goblin ear | The Fury potion buff: +1% to +5% accuracy and max hit by tier. It drains doses like the other buffs plus one goblin ear every 5 minutes. |
+| 3 | Pit wolf | Wolf fang | The second ingredient in Haste potions, a fifth of a fang each (2026-12-14). |
+| 4 | dune goblin | Goblin ear | The Fury potion buff: +1% to +5% accuracy and max hit by tier. A fifth of an ear goes into each brew (2026-12-14). |
 
-At about 15 signature drops an hour, an hour of fighting goblins keeps Fury running for about an hour, and the 75 leather for the first five straps takes about 5 hours of boars.
+At about 15 signature drops an hour, the 75 leather for the first five straps takes about 5 hours of boars.
 
-**Discovering drops.** A drop's uses stay hidden until you find it the first time: Grind bonemeal and the bonemeal switch, Tan leather and the straps, the fortified brews, and the Fury buff. The first find logs an in-world hint ("Herbalists use these in brews.").
+**Discovering drops.** A drop's uses stay hidden until you find it the first time: Grind bonemeal and the bonemeal switch, Tan leather and the straps, and the potions that use it. The first find logs an in-world hint ("Herbalists use these in brews.").
 
 **Hirelings and bosses (2026-12-07).** Outside the valley (the Saltreach on), hirelings won't gather in an area until you've beaten its boss. You can still gather there yourself, and the job picker says which boss is in the way. Not from Valley Head: its pits are behind the Training Yard, which takes titanium bars, so the crew would have had no coal or deep iron for the whole Steel age.
 

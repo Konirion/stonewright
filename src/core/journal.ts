@@ -232,7 +232,9 @@ export type ResearchEffect =
   | { kind: 'yield'; skills: SkillId[]; amount: number } | { kind: 'fuel'; amount: number } | { kind: 'frenzy'; amount: number }
   | { kind: 'extra'; skills: SkillId[]; amount: number } | { kind: 'bars'; amount: number }
   // 2026-12-06: craft efficiency, three books per family (CRAFT_FAMILY).
-  | { kind: 'efficiency'; family: CraftFamily };
+  | { kind: 'efficiency'; family: CraftFamily }
+  // 2026-12-14: the crew can make goods for the Board's orders (trades.ts orderStep).
+  | { kind: 'orders'; amount: number };
 export interface ResearchDef { id: string; name: string; desc: string; crowns: number; items: Partial<Record<ItemId, number>>; gate: Step; effect: ResearchEffect }
 const lv = (skill: SkillId, n: number, name: string): Step => ({ label: `${name} ${n}`, progress: (s) => [level(s, skill), n] });
 /** A trophy research's gate: you've had the drop at least once. */
@@ -248,6 +250,7 @@ export const RESEARCH: ResearchDef[] = [
   { id: 'surveying', name: "Surveyor's Chain", desc: 'A survey of the valley\'s paths. Every trip is 5% shorter.', crowns: 1500, items: { hinges: 20 }, gate: lv('construction', 20, 'Construction'), effect: { kind: 'trips', amount: 0.05 } },
   { id: 'drills', name: 'Weapon Drills', desc: 'A drill book from the town guard. You hit 5% more often.', crowns: 1500, items: { steelBar: 10 }, gate: lv('attack', 15, 'Attack'), effect: { kind: 'accuracy', amount: 0.05 } },
   { id: 'foreman', name: "Foreman's Notes", desc: 'A foreman\'s handbook. Hirelings gain 2 points of work rate.', crowns: 2500, items: { hinges: 20, planks: 60 }, gate: { label: 'Leadership 25', progress: (s) => [leadershipLevel(s), 25] }, effect: { kind: 'hireRate', amount: 0.02 } },
+  { id: 'orderBook', name: 'Order Book', desc: 'A book for passing orders to your crew. With a trader at work, your other hirelings can make goods for orders from what\'s in the Storehouse. Turn it on from the trader\'s card.', crowns: 2500, items: { planks: 60, nails: 40 }, gate: { label: 'The foreman\'s office', progress: (s) => [s.projects.includes('foreman') ? 1 : 0, 1] }, effect: { kind: 'orders', amount: 1 } },
   { id: 'shelving', name: 'Storehouse Shelving', desc: 'Plans for better shelving. The Storehouse holds 5% more of each raw item.', crowns: 3000, items: { planks: 80, nails: 60 }, gate: lv('construction', 25, 'Construction'), effect: { kind: 'storage', amount: 0.05 } },
   { id: 'deepCharts', name: 'Deep-Mine Charts', desc: 'An old miner\'s charts of the gem seams. Gems turn up 20% more often.', crowns: 4000, items: { gears: 20 }, gate: lv('mining', 35, 'Mining'), effect: { kind: 'gems', amount: 0.2 } },
   // Craft efficiency (2026-12-06): early crafting takes twice the raw items, the Kittens way; three books in each
@@ -286,7 +289,7 @@ export const RESEARCH_BRANCHES: { id: string; name: string; books: string[] }[] 
   { id: 'building', name: 'Building', books: ['saw1', 'saw2', 'surveying', 'saw3', 'shelving'] },
   { id: 'crafting', name: 'Cord and rope', books: ['spin1', 'spin2', 'spin3'] },
   { id: 'food', name: 'Food and herbs', books: ['almanac', 'tideTables', 'kitchenNotes', 'herbal'] },
-  { id: 'town', name: 'Trade and crew', books: ['ledgers', 'foreman'] },
+  { id: 'town', name: 'Trade and crew', books: ['ledgers', 'orderBook', 'foreman'] },
   { id: 'hunting', name: 'Hunting', books: ['boneBeds', 'aprons', 'drills', 'fangTinctures', 'warPaint', 'scaleNets', 'peltPacks', 'crystalFurnace', 'seasonedRange', 'guardianCogs'] },
 ];
 /** The next book in a branch: the first you haven't read (older saves may have read past it). Undefined: all read. */

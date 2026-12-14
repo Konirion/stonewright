@@ -368,19 +368,23 @@ body.sheet-open { overflow: hidden; }
   padding-bottom: env(safe-area-inset-bottom); animation: sheet-up 0.18s ease-out;
 }
 /* A sheet with tabs keeps one height, so switching tabs doesn't move its top edge. */
-.sheet:has(.sheet-tabs) { height: 75vh; }
+.sheet:has(.sheet-tabs, .pick-tabs) { height: 75vh; }
 @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
 @media (min-width: 641px) {
   .sheet { left: 50%; right: auto; bottom: auto; top: 50%; width: min(480px, 92vw); max-height: 80vh; transform: translate(-50%, -50%); border-radius: 10px; animation: none; }
   .sheet .grip { display: none; }
-  .sheet:has(.sheet-tabs) { height: 70vh; }
+  .sheet:has(.sheet-tabs, .pick-tabs) { height: 70vh; }
 }
 .sheet-head { position: relative; display: flex; align-items: center; padding: 14px 8px 8px 16px; }
 .sheet-head h3 { margin: 0; font-size: 16px; flex: 1; }
 .sheet .grip { position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line); }
 .sheet .x { width: 40px; height: 40px; font-size: 16px; background: none; border: 0; color: var(--muted); cursor: pointer; }
 /* Every tab shows at once, wrapping onto a second or third line, so nothing hides off the edge. */
+.pick-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 0 16px 10px; flex: none; }
+.pick-tabs button { min-height: 38px; font: inherit; font-size: 14px; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.pick-tabs button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.pick-tabs .dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--bar-2); vertical-align: middle; }
 .sheet-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 10px; border-bottom: 1px solid var(--line); flex: none; }
 .sheet-tabs::-webkit-scrollbar { display: none; }
 .sheet-tabs button {
@@ -982,3 +986,22 @@ button.need { cursor: pointer; }
 .dots i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--muted); }
 .dots i.read { background: var(--accent); border-color: var(--accent); }
 .dots i.now { border: 2px solid var(--accent); width: 10px; height: 10px; }
+
+/* Cooking: a column of fish and a column of crops (2026-12-14). */
+.cook-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: start; }
+.cook-cols > div { display: grid; gap: 6px; }
+.cook-pick { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 6px 10px; font: inherit; text-align: left; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.cook-pick > span { display: grid; min-width: 0; }
+.cook-pick b { font-size: 14px; font-weight: 600; }
+.cook-pick small { color: var(--muted); font-size: 12px; }
+.cook-pick small.short { color: var(--bad); }
+.cook-pick.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.cook-pick:disabled { opacity: 0.5; cursor: default; }
+/* The cooking fire's fuel. */
+.row.fire-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.fire-bar { height: 8px; margin: 0; }
+.fire-bar i { background: var(--bar-2); }
+/* Potions: the time left sits beside the name, and the two switches stack. */
+.potion-left { margin-left: 6px; font-weight: 400; font-size: 13px; color: var(--muted); }
+.row.potion-row > .job-btns { flex: none; width: 118px; flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+.row.potion-row > .job-btns > button { width: 100%; padding-inline: 4px; white-space: nowrap; }

@@ -31,7 +31,7 @@ describe('XP rates make sense next to each other', () => {
     expect(recipeRate('tan-leather')).toBeCloseTo(1.2, 9);
     expect(recipeRate('tan-leather')).toBeLessThan(recipeRate('silver-jewelry'));
     expect(recipeRate('cut-diamond')).toBeGreaterThan(recipeRate('cut-sapphire'));
-    expect(recipeRate('brew-glimmerleaf-fang')).toBeGreaterThan(recipeRate('brew-glimmerleaf'));
+    expect(recipeRate('potion-learning-glimmerleaf')).toBeGreaterThan(recipeRate('brew-glimmerleaf'));
     expect(recipeRate('gear-iron-body')).toBeGreaterThan(recipeRate('forge-nails'));
   });
 

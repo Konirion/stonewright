@@ -211,33 +211,30 @@ describe('Signature drops', () => {
     expect(packCapacity(s)).toBe(Math.floor(80 * 1.2));
   });
 
-  it('a wolf fang fortifies five brews (+25% doses); Fury needs goblin ears and burns one every 5 minutes', async () => {
-    const { setBuff } = await import('../src/core/engine');
+  it('a drop goes into five potions, with 25% more doses than a plain brew; Fury uses its own (2026-12-14)', async () => {
+    const { setBuff, buffEffect } = await import('../src/core/engine');
     const s = newGame(0);
     s.buildings = { still: true };
-    s.projects = [...s.projects, 'yard'] as typeof s.projects; // town projects since 2026-12-02
-    s.xp.herblore = xpForLevel(10);
+    s.xp.herblore = xpForLevel(15);
     s.bank = { glimmerleaf: 10, wolfFang: 1 };
-    expect(recipeLock(s, recipeById('brew-glimmerleaf-fang'))).toBe('Not found yet');
+    expect(recipeLock(s, recipeById('potion-haste-glimmerleaf'))).toBe('Not found yet');
     s.found = ['wolfFang'];
-    setJob(s, { kind: 'craft', recipe: 'brew-glimmerleaf-fang', t: 0 });
+    setJob(s, { kind: 'craft', recipe: 'potion-haste-glimmerleaf', t: 0 });
     tick(s, 3600);
     expect(have(s, 'wolfFang')).toBeCloseTo(0, 9);
-    expect(have(s, 'doses')).toBeCloseTo(5 * (0.5 + 0.01 * 10) * 1.2 * 1.25, 6);
-    expect(setBuff(s, 'fury', 0)).toBe('Not found yet');
+    expect(have(s, 'doses')).toBe(0); // it's a potion, not plain doses
+    expect(s.potions!.haste![0]).toBeCloseTo(5 * (0.5 + 0.01 * 15) * 1.2 * 1.25, 6);
+    expect(setBuff(s, 'fury', true)).toBe('Not found yet');
     s.found.push('goblinEar');
-    expect(setBuff(s, 'fury', 0)).toBe('Needs Herblore 30'); // Fury opens at Herblore 30 (2026-12-02)
+    expect(setBuff(s, 'fury', true)).toBe('Needs Herblore 30'); // Fury opens at Herblore 30 (2026-12-02)
     s.xp.herblore = xpForLevel(30);
-    expect(setBuff(s, 'fury', 0)).toMatch(/goblin ears/);
-    s.bank.goblinEar = 2;
-    s.bank.doses = 100;
-    expect(setBuff(s, 'fury', 0)).toBeNull();
-    const f = fighter(6);
-    const base = maxHit(f);
-    f.buffs.fury = 4; f.bank.doses = 100; f.bank.goblinEar = 1; f.xp.herblore = xpForLevel(30);
-    expect(maxHit(f)).toBeGreaterThanOrEqual(base);
-    tick(f, 301);
-    expect(f.buffs.fury).toBeUndefined();
+    expect(setBuff(s, 'fury', true)).toBe('None brewed');
+    s.potions!.fury = [0, 0, 0, 1];
+    s.bank.goblinEar = 5;
+    expect(setBuff(s, 'fury', true)).toBeNull();
+    expect(buffEffect(s, 'fury')).toBe(0.05);
+    tick(s, 600);
+    expect(have(s, 'goblinEar')).toBe(5); // the ears went into the brew
   });
 });
 

@@ -54,7 +54,7 @@ export const COMBAT_GEM = { minArea: 3, chance: 1 / 200, pity: 400 };
 const FIRST_FIND: Partial<Record<ItemId, string>> = {
   bones: 'The rat leaves some bones. Farmers grind these into bonemeal.',
   boarHide: 'You skin the boar. Crafters tan hides into leather.',
-  wolfFang: 'You pull a fang from the wolf. Herbalists use these in brews.',
+  wolfFang: 'You pull a fang from the wolf. Herbalists put these in Haste potions.',
   goblinEar: "You take the goblin's ear. Brewers have a use for these.",
   lurkerScale: 'You take a pale scale from the lurker. Enchanters pay attention to these.',
   bearPelt: 'You skin the bear. A pelt that thick would keep a tent warm.',

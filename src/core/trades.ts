@@ -1,7 +1,11 @@
 // Hireling trades (docs/PLAN_CREW_TRADES.md, 2026-12-14): a hireling takes a bundle of skills and keeps everything in it
 // stocked, instead of one job. Every item has an amount to keep and a priority; the trade works with nothing set.
-import { BED_YIELD, CROPS, FOOD_CROP_PER_PICK, DISHES, ITEMS, itemName, METALS, NODES, PARTS, RECIPES, type ChainId, type ItemId, type RecipeDef, type SkillId } from './data';
-import { bestNode, cookInputs, cookLock, craftStep, crewLock, cropFound, cropById, gatherStep, have, hoeShort, inputsOf, itemCap, level, nodeLock, recipeLock, recipeShort, type Step } from './engine';
+import { BUFFS, ENEMIES, POTION_EXTRA, POTION_FULL_H, POTION_HERBS_KEPT, POTION_LOW_H, type BuffId, BED_YIELD, CROPS, FOOD_CROP_PER_PICK, DISHES, ITEMS, itemName, METALS, NODES, PARTS, RECIPES, type ChainId, type ItemId, type RecipeDef, type SkillId } from './data';
+import { buffOpen, found, potionSeconds, bestNode, cookInputs, cookLock, craftStep, crewLock, cropFound, cropById, gatherStep, have, hoeShort, inputsOf, itemCap, level, nodeLock, recipeLock, recipeShort, type Step } from './engine';
+import { hirelingRateFor, stepDuration, TRADE_SPEED } from './engine';
+import { knownAreas } from './explore';
+import { researchAmount } from './journal';
+import { REFRESH_S, tradeCat, tradeFill, tradersOnDuty } from './town';
 import type { GameState, Hireling, StockPick } from './state';
 
 export type TradeId = 'metal' | 'wood' | 'food' | 'craft' | 'herb' | 'gather';
@@ -30,6 +34,7 @@ const covers = new Map<TradeId, ItemId[]>();
 function load(): void {
   if (covers.size) return;
   for (const r of RECIPES) {
+    if (r.potion) continue; // a herbalist keeps plain doses; potions with a second ingredient are yours to ask for
     const item = Object.keys(r.outputs)[0] as ItemId;
     // The rough-gem recipe is a fallback for when there are no cut gems, never a first choice.
     makers.set(item, [...(makers.get(item) ?? []), r].sort((a, b) => Number(a.id.endsWith('-rough')) - Number(b.id.endsWith('-rough'))));
@@ -58,7 +63,7 @@ const recipeFor = (s: GameState, k: ItemId): RecipeDef | null => {
   if (k === 'doses') { // the strongest herb they have, else the strongest they can grow. Fangs and ears are left to you.
     const open = (makers.get(k) ?? []).filter((r) => !r.needsFound && !recipeLock(s, r)).sort((a, b) => b.brewTier! - a.brewTier!);
     const herb = (r: RecipeDef) => Object.keys(r.inputs)[0] as ItemId;
-    return open.find((r) => have(s, herb(r)) >= 1) ?? open.find((r) => canGrow(s, herb(r))) ?? open[0] ?? null;
+    return open.find((r) => have(s, herb(r)) - reserveOf(s, herb(r)) >= 1) ?? open.find((r) => canGrow(s, herb(r))) ?? open[0] ?? null;
   }
   return (makers.get(k) ?? []).find((r) => !recipeLock(s, r)) ?? null;
 };
@@ -128,13 +133,64 @@ export const shareOf = (s: GameState, k: ItemId): number => { const g = goalOf(s
  * How much of an item the crew leaves alone when making something else: half its amount. (Half, as raw stores are kept
  * full: leaving all of it would mean no bars at all.) Crops and drops are there to be used, so none of those.
  */
-export const reserveOf = (s: GameState, k: ItemId): number => (isCrop(k) || !tradeOf(k) ? 0 : goalOf(s, k) / 2);
+export const reserveOf = (s: GameState, k: ItemId): number => (isCrop(k) ? (potionHerbs(s).includes(k) ? POTION_HERBS_KEPT : 0) : !tradeOf(k) ? 0 : goalOf(s, k) / 2);
+
+/** The same, for something being made: the fuel you picked for the cooking fire is there to burn, so a cook can use it all. */
+const leaves = (s: GameState, k: ItemId, cooking: boolean): number => (cooking && k === s.fuelFrom ? 0 : reserveOf(s, k));
 
 /** A trade's items that have an amount, what's needed first on top: by priority, then the lowest share of its amount. */
 export function tradeQueue(s: GameState, t: TradeId): ItemId[] {
   return tradeItems(s, t).filter((k) => keepOf(s, k) > 0 && !stockLock(s, k))
     .map((k) => ({ k, p: priorityOf(s, k), sh: shareOf(s, k) })).sort((a, b) => b.p - a.p || a.sh - b.sh).map((x) => x.k);
 }
+
+// ---------- Potions kept stocked ----------
+
+/** Potions marked Keep stocked that are open to you. */
+const keptPotions = (s: GameState): BuffId[] => (s.keepPotions ?? []).filter((id) => buffOpen(s, id));
+/** The brews for a potion you could make now, strongest first. */
+const potionBrews = (s: GameState, id: BuffId): RecipeDef[] =>
+  RECIPES.filter((r) => r.potion === id && !recipeLock(s, r)).sort((a, b) => b.brewTier! - a.brewTier!);
+const herbOf = (r: RecipeDef): ItemId => Object.keys(r.inputs)[0] as ItemId;
+/** The herb each of those potions should be brewed from: the strongest you can grow. */
+function potionHerbs(s: GameState): ItemId[] {
+  if (!s.keepPotions?.length) return [];
+  return [...new Set(keptPotions(s).flatMap((id) => { const r = potionBrews(s, id).find((x) => canGrow(s, herbOf(x))); return r ? [herbOf(r)] : []; }))];
+}
+/** Where a herbalist would look for a potion's second ingredient, or null: only for what you've found yourself, somewhere you can reach. */
+export function scavengeArea(s: GameState, k: ItemId): number | null {
+  const area = k === 'berries' ? 1 : ENEMIES.find((e) => e.drop === k)?.area;
+  const seen = k === 'berries' ? have(s, k) > 0 || (s.tally.berries ?? 0) > 0 : found(s, k);
+  return area && seen && knownAreas(s).includes(area) ? area : null;
+}
+/**
+ * A herbalist's first work (2026-12-14): a potion you marked that's running low, from POTION_LOW_H hours up to POTION_FULL_H.
+ * They use the herbs and drops in the Storehouse, and go out for a drop when there's none. Without a herb they wait for a crop.
+ */
+function potionStep(s: GameState, h: Hireling): Step | null {
+  const was = h.potion;
+  h.potion = undefined;
+  const others = new Set(s.hirelings.filter((o) => o !== h && !o.unpaid && o.job?.kind === 'chain' && o.potion).map((o) => o.potion!));
+  const low = keptPotions(s).filter((id) => !others.has(id) && potionSeconds(s, id) < (id === was ? POTION_FULL_H : POTION_LOW_H) * 3600)
+    .sort((a, b) => Number(b === was) - Number(a === was) || potionSeconds(s, a) - potionSeconds(s, b));
+  for (const id of low) {
+    const r = potionBrews(s, id).find((x) => have(s, herbOf(x)) >= 1);
+    if (!r) continue;
+    const x = POTION_EXTRA[id];
+    const area = have(s, x.item) >= x.n - 1e-9 ? null : scavengeArea(s, x.item);
+    if (have(s, x.item) < x.n - 1e-9 && area === null) continue;
+    h.potion = id;
+    return { job: area === null ? { kind: 'craft', recipe: r.id, t: 0 } : { kind: 'scavenge', item: x.item, area, t: 0 }, goal: null };
+  }
+  return null;
+}
+/** Mark a potion to be kept stocked, or not. */
+export function keepPotion(s: GameState, id: BuffId, on: boolean): void {
+  const rest = (s.keepPotions ?? []).filter((x) => x !== id);
+  s.keepPotions = on ? BUFFS.map((b) => b.id).filter((x) => x === id || rest.includes(x)) : rest;
+}
+/** Is anyone working as a herbalist? */
+export const hasHerbalist = (s: GameState): boolean => s.hirelings.some((h) => !h.unpaid && h.job?.kind === 'chain' && h.job.chain === 'herb');
 
 // ---------- Choosing work ----------
 
@@ -166,8 +222,9 @@ export function stockStep(s: GameState, t: TradeId, k: ItemId, target: number, d
   const out = (x: ItemId): number => (s.hirelings.some((o) => !o.unpaid && o.job?.kind === 'chain' && o.job.chain === 'gather' && o.aim === x) ? 1 : 0);
   const inputs = (Object.entries(dish ? cookInputs(s, dish) : inputsOf(s, r!)) as [ItemId, number][]).sort((a, b) => out(a[0]) - out(b[0]));
   for (const [x, v] of inputs) {
-    const spare = Math.floor((have(s, x) - reserveOf(s, x) + 1e-9) / v);
-    if (spare < 1) return fetch(x, reserveOf(s, x) + v * 10);
+    const keep = leaves(s, x, !!dish);
+    const spare = Math.floor((have(s, x) - keep + 1e-9) / v);
+    if (spare < 1) return fetch(x, keep + v * 10);
     times = Math.min(times, spare);
   }
   if (r && recipeShort(s, r)) return null;
@@ -181,15 +238,56 @@ export function stockWait(s: GameState, t: TradeId, k: ItemId): string | null {
   const dish = DISHES.find((d) => d.id === k);
   const r = dish ? null : recipeFor(s, k);
   const need = Object.entries(dish ? cookInputs(s, dish) : r ? inputsOf(s, r) : {}) as [ItemId, number][];
-  const names = need.filter(([x, v]) => have(s, x) - reserveOf(s, x) < v - 1e-9).map(([x]) => itemName(x, 2).toLowerCase());
+  const names = need.filter(([x, v]) => have(s, x) - leaves(s, x, !!dish) < v - 1e-9).map(([x]) => itemName(x, 2).toLowerCase());
   return names.length ? names.join(' and ') : null;
+}
+
+/** Whether the crew makes goods for orders now: the Order Book is read, it's switched on, and a trader is working. */
+export const makingOrders = (s: GameState): boolean => !!s.makeOrders && researchAmount(s, 'orders') > 0 && tradersOnDuty(s).length > 0;
+
+/**
+ * Goods for an order on the Board (the Order Book, 2026-12-14), soonest to come down first. Only what their trade makes, in
+ * the categories the trader fills, from what's in the Storehouse above the half the crew leaves alone. Nobody gathers for
+ * an order, and anything left to you (no amount set: the newest metal's bars, silver, gold, cut gems) is never used. They
+ * start only if they can finish before it comes down. Bounties and special orders are yours.
+ */
+export function orderStep(s: GameState, h: Hireling, t: TradeId, taken: Set<ItemId>): { k: ItemId; want: number; step: Step } | null {
+  if (!makingOrders(s)) return null;
+  load();
+  const cats = tradeFill(s);
+  const list = s.board.list.filter((c) => !c.bounty && !c.special).sort((a, b) => (a.until ?? 0) - (b.until ?? 0));
+  const want: Partial<Record<ItemId, number>> = {};
+  for (const c of list) {
+    const k = c.item;
+    want[k] = (want[k] ?? 0) + c.qty; // two orders for the same thing need both amounts
+    const need = want[k]! - have(s, k);
+    if (need <= 0 || taken.has(k) || !covers.get(t)!.includes(k) || isRaw(k) || isCrop(k) || !cats.includes(tradeCat(k))) continue;
+    const dish = DISHES.find((d) => d.id === k);
+    const r = dish ? null : recipeFor(s, k);
+    if (dish ? cookLock(s, dish) : !r || recipeLock(s, r) || recipeShort(s, r)) continue;
+    const per = dish ? 1 : r!.outputs[k] ?? 1;
+    const times = Math.ceil(need / per - 1e-9);
+    const inputs = Object.entries(dish ? cookInputs(s, dish) : inputsOf(s, r!)) as [ItemId, number][];
+    if (inputs.some(([x, v]) => (tradeOf(x) && !isCrop(x) && keepOf(s, x) <= 0) || have(s, x) - leaves(s, x, !!dish) < v * times - 1e-9)) continue;
+    const job = dish ? { kind: 'cook' as const, dish: k, t: 0 } : { kind: 'craft' as const, recipe: r!.id, t: 0 };
+    const takes = (times * stepDuration(s, job, false)) / (hirelingRateFor(s, h) * TRADE_SPEED);
+    if (s.time + takes > (c.until ?? Math.floor(s.time / REFRESH_S) + 1) * REFRESH_S) continue;
+    return { k, want: want[k]!, step: { job, goal: { item: k, qty: want[k]! } } };
+  }
+  return null;
 }
 
 /** What a hireling in a trade does next. Sets their `aim`, the item they're stocking. Null: nothing they can do. */
 export function tradeStep(s: GameState, h: Hireling, t: TradeId): Step | null {
+  const potion = t === 'herb' ? potionStep(s, h) : null;
+  if (potion) { h.aim = undefined; h.order = undefined; return potion; }
   const taken = new Set(s.hirelings.filter((o) => o !== h && !o.unpaid && o.job?.kind === 'chain' && isTrade(o.job.chain) && o.aim).map((o) => o.aim!));
   const queue = tradeQueue(s, t).filter((k) => !taken.has(k));
+  h.order = undefined;
   const top = (k: ItemId): number => (ITEMS[k].pool ? Math.max(1, goalOf(s, k) - 1) : goalOf(s, k));
+  // Orders come before ordinary stock, and after anything you've marked high that's short.
+  const order1 = queue.some((k) => priorityOf(s, k) > 0 && shareOf(s, k) < SHORT_AT && stockStep(s, t, k, top(k))) ? null : orderStep(s, h, t, taken);
+  if (order1) { h.aim = order1.k; h.order = order1.want; return order1.step; }
   // Everything short gets a turn before anything gets a second one, highest priority first, then lowest share.
   const had = new Set(h.turn?.had);
   const low = queue.filter((k) => shareOf(s, k) < SHORT_AT && stockStep(s, t, k, top(k))); // what can't be made now doesn't hold up a round
@@ -253,7 +351,7 @@ export function tradeCrop(s: GameState, t: TradeId): ItemId | null {
     if (h.job?.kind !== 'chain') return [];
     if (isTrade(h.job.chain)) return cropsFor(s, h.job.chain);
     return h.job.item ? cropsIn(s, h.job.item) : [];
-  })) : new Set(cropsFor(s, t));
+  })) : new Set(t === 'herb' ? [...cropsFor(s, t), ...potionHerbs(s)] : cropsFor(s, t));
   const own = t === 'food' || t === 'herb' ? tradeItems(s, t).filter((k) => isCrop(k) && keepOf(s, k) > 0) : [];
   const wanted = [...new Set([...own, ...used])];
   const use = (k: ItemId): number => (used.has(k) && cropShare(s, k) < SHORT_AT ? 1 : 0); // once those are stocked, the others get a turn

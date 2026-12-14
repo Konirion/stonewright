@@ -263,3 +263,62 @@ describe('Turns: one busy item never holds up the rest', () => {
     expect(ms).toBeLessThan(3000);
   });
 });
+
+describe('The Order Book: goods for orders (2026-12-14)', () => {
+  const DAY = 2 * 3600;
+  function withOrder(item: string, qty: number, extra: object = {}): GameState {
+    const s = base(true, ['bronze', 'iron', 'steel']);
+    hire(s);
+    s.hirelings[0].job = { kind: 'chain', chain: 'metal', t: 0 } as never;
+    s.hirelings[1].job = { kind: 'trade', t: 0 } as never;
+    s.research = ['ledgers', 'orderBook'];
+    s.makeOrders = true;
+    s.bank = { ironBar: 100, bronzeBar: 100, rivets: 100, nails: 100, leather: 100, cord: 100, planks: 100 };
+    s.board = { ...s.board, unlocked: true, refreshIdx: 0, list: [{ id: 1, item, qty, reward: 100, until: Math.ceil(DAY), ...extra }] } as never;
+    return s;
+  }
+  const next = (s: GameState) => { const st = tradeStep(s, s.hirelings[0], 'metal'); return { aim: s.hirelings[0].aim, order: s.hirelings[0].order, st }; };
+  it('a smith makes iron helms from bars in stock, only as many as ordered', () => {
+    const s = withOrder('ironHelm', 3);
+    const r = next(s);
+    expect(r.aim).toBe('ironHelm');
+    expect(r.order).toBe(3);
+    expect(r.st!.goal).toEqual({ item: 'ironHelm', qty: 3 });
+    s.bank.ironHelm = 3;
+    expect(next(s).aim).not.toBe('ironHelm');
+    expect(s.hirelings[0].order).toBeUndefined();
+  });
+  it('needs the research, the switch, a working trader and the category', () => {
+    const tries: ((s: GameState) => void)[] = [
+      (s) => { s.research = ['ledgers']; }, (s) => { s.makeOrders = undefined; }, (s) => { s.hirelings[1].job = null; },
+      (s) => { s.hirelings[1].unpaid = true; }, (s) => { s.tradeFill = ['food']; },
+    ];
+    for (const f of tries) { const s = withOrder('ironHelm', 3); f(s); expect(next(s).aim).not.toBe('ironHelm'); }
+  });
+  it("leaves half of what you keep, never fetches for an order, and leaves the newest metal and bounties to you", () => {
+    const s = withOrder('ironHelm', 3);
+    s.bank.ironBar = 50; // half of the 100 kept
+    expect(next(s).aim).not.toBe('ironHelm');
+    expect(next(withOrder('titaniumHelm', 1)).aim).not.toBe('titaniumHelm');
+    expect(next(withOrder('ironHelm', 3, { special: true })).aim).not.toBe('ironHelm');
+    expect(next(withOrder('ironHelm', 3, { bounty: { area: 1, kills: 1, start: 0 } })).aim).not.toBe('ironHelm');
+  });
+  it("does not start an order it can't finish in time, or take one another trade makes", () => {
+    const s = withOrder('ironHelm', 3);
+    s.board.list[0].until = 0; // down now
+    expect(next(s).aim).not.toBe('ironHelm');
+    expect(next(withOrder('rope', 2)).aim).not.toBe('rope');
+  });
+  it('high priority items that are short come first', () => {
+    const s = withOrder('ironHelm', 3);
+    s.bank.bronzeOre = 500; s.bank.charcoal = 500; s.bank.bronzeBar = 5;
+    setPriority(s, 'bronzeBar', 1);
+    expect(next(s).aim).toBe('bronzeBar');
+  });
+  it('works through time: the smith makes them, the trader hands them in while away', () => {
+    const s = withOrder('ironHelm', 3);
+    s.job = null;
+    advance(s, 1800);
+    expect(have(s, 'ironHelm')).toBe(3);
+  });
+});

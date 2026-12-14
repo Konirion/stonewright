@@ -7,15 +7,17 @@ import { goalOf, isTrade, tradeDef } from '../core/trades';
 import { hasNew } from './reveals';
 import { choice } from './choice';
 import { ic, gi } from './icons';
-import { hirelingOutput } from '../core/skillinfo';
-import { GEAR_TARGET, CHAINS, DISHES, ITEMS, itemName, ItemId, NODES, RECIPES, SKILLS } from '../core/data';
-import { TRADE_SPEED, WORKSHOP_STEP, have, crewLock, nodeLock, freeCarts, hirelingGrowth, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, hirelingCarryNow, packCount, nodeById, recipeById } from '../core/engine';
+import { crewEtas, hirelingOutput } from '../core/skillinfo';
+import { areaPlace } from '../core/explore';
+import { BUFFS, POTION_FULL_H, GEAR_TARGET, CHAINS, DISHES, ITEMS, itemName, ItemId, NODES, RECIPES, SKILLS } from '../core/data';
+import { potionSeconds, withArticle, TRADE_SPEED, WORKSHOP_STEP, have, crewLock, nodeLock, freeCarts, hirelingGrowth, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, hirelingCarryNow, packCount, nodeById, recipeById } from '../core/engine';
 import { SLOTS, dailyWage, wageTier, mealFor, hireLock, applicantShown, hirelingJobs, jobId, queuedJob, slotGates, type Gate } from '../core/hirelings';
 import { GameState } from '../core/state';
-import { btn, fmt, hrs, tabGrid } from './helpers';
+import { btn, fmt, hrs, lcFirst, tabGrid } from './helpers';
 import { CREW_REST_NUDGE_S, nudgesOn } from '../core/nudges';
 import { rareGems } from '../core/skillinfo';
 import { state, ui } from './store';
+import { researchAmount } from '../core/journal';
 import { TRADE_CATS, tradeFill } from '../core/town';
 /** One clear status for a hireling: what they're doing, or why they aren't. */
 export function crewStatus(h: GameState['hirelings'][number]): { text: string; tone: string } {
@@ -37,9 +39,14 @@ export function crewStatus(h: GameState['hirelings'][number]): { text: string; t
   if (h.job.kind === 'chain') {
     const cj = h.job;
     if (isTrade(cj.chain)) {
+      if (h.potion && h.step && h.step.kind !== 'farm') {
+        const def = BUFFS.find((b) => b.id === h.potion)!;
+        const had = `${def.name} potion (${hrs(potionSeconds(state, h.potion))} of ${POTION_FULL_H} h)`;
+        return { text: h.step.kind === 'scavenge' ? `${had}: ${stepLabel(h.step)}` : had, tone: 'good' };
+      }
       if (!h.step) return { text: cj.chain === 'food' && state.beds.some((b) => b.plantedAt !== null) ? 'Resting until the next crop is ready' : 'Resting: stocked, or waiting for materials', tone: 'meta' };
       if (h.step.kind === 'farm') return { text: 'Tending the farm', tone: 'good' };
-      const of = h.aim ? ` (${fmt(have(state, h.aim))} of ${fmt(goalOf(state, h.aim))})` : '';
+      const of = h.aim ? ` (${fmt(have(state, h.aim))} of ${fmt(h.order ?? goalOf(state, h.aim))}${h.order ? ', for an order' : ''})` : '';
       const what = h.aim ? ITEMS[h.aim].name : 'Working';
       // On the way to it: name the step too ("Bronze rivets: smelt bronze bar").
       const made = h.step.kind === 'craft' ? Object.keys(recipeById(h.step.recipe).outputs)[0] : h.step.kind === 'cook' ? h.step.dish : h.step.kind === 'gather' ? nodeById(h.step.node).item : '';
@@ -67,9 +74,10 @@ export function packLine(h: GameState['hirelings'][number]): string {
 
 export function stepLabel(j: NonNullable<GameState['job']>): string {
   if (j.kind === 'gather') return `gathering ${ITEMS[nodeById(j.node).item].name.toLowerCase()}`;
-  if (j.kind === 'craft') return recipeById(j.recipe).name.toLowerCase();
+  if (j.kind === 'craft') return lcFirst(recipeById(j.recipe).name);
   if (j.kind === 'cook') return `cooking ${ITEMS[j.dish].name.toLowerCase()}`;
   if (j.kind === 'farm') return 'tending the farm';
+  if (j.kind === 'scavenge') return `looking for ${j.item === 'berries' ? 'wild berries' : withArticle(itemName(j.item, 1).toLowerCase())} ${areaPlace(j.area)}`;
   return j.kind;
 }
 
@@ -86,6 +94,18 @@ export function crewOutput(h: GameState['hirelings'][number]): string {
   const text = out.length ? `About ${out.map(rate).join(' and ')}${rareGems(state, h.id) ? ', and a gem now and then' : ''}` : '';
   crewOut.set(h.id, { key, at: now, text });
   return text;
+}
+
+/** Time left on what each hireling is stocking (2026-12-14), worked out for the whole crew at once, every 30 seconds or when someone moves on. */
+let etas = { key: '', at: 0, map: new Map<number, { s: number; next: boolean }>() };
+export function etaLine(h: GameState['hirelings'][number]): string {
+  const now = performance.now();
+  const key = state.hirelings.map((x) => `${x.id}:${jobId(x.job)}:${x.aim ?? ''}:${x.order ?? ''}:${x.potion ?? ''}:${x.chainTarget ?? ''}:${!x.step}`).join('|');
+  if (key !== etas.key || now - etas.at > 30_000) etas = { key, at: now, map: crewEtas(state) };
+  const e = etas.map.get(h.id);
+  if (!e) return '';
+  const left = hrs(Math.max(60, e.s - (now - etas.at) / 1000));
+  return `<div class="meta">${e.next ? `Moves on to something else in about ${left}` : `Stocked in about ${left}`}</div>`;
 }
 
 /** A hireling's plots: how many of the Farm's plots are theirs to grow what their job needs. */
@@ -105,7 +125,7 @@ export function plotsPicker(h: GameState['hirelings'][number]): string {
 export function jobTitleFor(j: NonNullable<GameState['job']>): string {
   if (j.kind === 'chain') return j.chain === 'kitchen' ? 'the kitchen' : j.item ? itemName(j.item, 2).toLowerCase() : 'their job';
   if (j.kind === 'cook') return itemName(j.dish, 2).toLowerCase();
-  if (j.kind === 'craft') return recipeById(j.recipe).name.toLowerCase();
+  if (j.kind === 'craft') return lcFirst(recipeById(j.recipe).name);
   return 'their job';
 }
 
@@ -123,7 +143,9 @@ function stopPicker(h: GameState['hirelings'][number], item: ItemId): string {
 function tradeCats(): string {
   const on = tradeFill(state);
   const chips = TRADE_CATS.map(([c, l]) => `<button class="chip${on.includes(c) ? ' on' : ''}" data-act="tradecat:${c}" aria-pressed="${on.includes(c)}">${on.includes(c) ? '✓ ' : ''}${l}</button>`).join('');
-  return `<div class="meta">Fills orders for:</div><div class="sell-list">${chips}</div>`;
+  const make = researchAmount(state, 'orders') > 0
+    ? `<div class="meta">Your other hirelings can make these too, from what's in the Storehouse:</div><div class="sell-list"><button class="chip${state.makeOrders ? ' on' : ''}" data-act="makeorders" aria-pressed="${!!state.makeOrders}">${state.makeOrders ? '✓ ' : ''}Make goods for orders</button></div>` : '';
+  return `<div class="meta">Fills orders for:</div><div class="sell-list">${chips}</div>${make}`;
 }
 
 /** The Crew tab: Hirelings and Works as two pages (2026-12-14), or just the hirelings until the first Works opens. */
@@ -164,7 +186,7 @@ export function renderHirelings(): string {
       <div class="cr-head"><span class="cr-ic">${gi('hireling')}</span><div class="cr-who"><div class="name" title="${h.name.split(' ')[0]} ${h.story}.">${h.name}</div>
         <div class="meta">${hirelingTitle(h, g)}</div></div><span class="cr-lv">Level ${lv}</span></div>
       <div class="bar cr-bar" title="Progress to level ${lv + 1}"><i style="width:${Math.round(hirelingLevelProgress(h, g) * 100)}%"></i></div>
-      <div class="crew-status">${status}${pay}</div>${packLine(h)}${out ? `<div class="cr-out">${out}</div>` : ''}${trade ? tradeLines(h, trade) : ''}${perkLine(h)}
+      <div class="crew-status">${status}${pay}</div>${etaLine(h)}${packLine(h)}${out ? `<div class="cr-out">${out}</div>` : ''}${trade ? tradeLines(h, trade) : ''}${perkLine(h)}
       ${tiles}${fed ? `<div class="meta">Fed: ${fed}.</div>` : ''}
       <div class="crew-assign"><div class="assign">${trade ? 'Trade' : 'Job'} ${pick}</div>${plotsPicker(h)}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}${cartBtn ? `<div class="cr-cart">${cartBtn}</div>` : ''}</div>${h.job?.kind === 'trade' ? tradeCats() : ''}</div>`;
   }).join('');
@@ -281,14 +303,19 @@ export function renderPicker(): string {
     groups.get(g)!.push(o);
   }
   const group = groups.has(p.group) ? p.group : [...groups.keys()][0] ?? '';
-  const tabs = [...groups.keys()].map((g) =>
-    `<button class="${g === group ? 'on' : ''}" data-act="pickgroup:${g}" aria-pressed="${g === group}">${g}${groups.get(g)!.some((o) => o.id === current) ? '<i class="dot" title="Current job"></i>' : ''}</button>`).join('');
+  // Two tabs (2026-12-14): Trades, which suit most hirelings, and Tasks, with a chip for each skill.
+  const dot = (g: string) => (groups.get(g)!.some((o) => o.id === current) ? '<i class="dot" title="Current job"></i>' : '');
+  const tab = (g: string, label: string, on: boolean, mark: string) => `<button class="${on ? 'on' : ''}" data-act="pickgroup:${g}" aria-pressed="${on}">${label}${mark}</button>`;
+  const single = [...groups.keys()].filter((g) => g !== 'Trades');
+  const trades = group === 'Trades';
+  const tabs = `<div class="pick-tabs">${tab('Trades', 'Trades', trades, dot('Trades'))}${single.length ? tab(trades ? single.find((g) => dot(g)) ?? single[0] : group, 'Tasks', !trades, single.some((g) => dot(g)) ? dot(single.find((g) => dot(g))!) : '') : ''}</div>`
+    + (trades ? '' : `<div class="sheet-tabs">${single.map((g) => tab(g, g, g === group, dot(g))).join('')}</div>`);
   const rows = (groups.get(group) ?? []).map((o) =>
     `<button class="pick-row${o.id === current ? ' on' : ''}" data-act="pickjob:${h.id}:${o.id}"><span class="pic">${jobIcon(o.job)}</span><span class="txt"><b>${o.label.replace(/^Chain: /, '')}</b><small${perkJob({ job: o.job } as typeof h) ? ' class="wrap"' : ''}>${jobNote(o.job)}</small>${passive(o.job)}</span>${o.id === current ? '<span class="now">Current</span>' : ''}</button>`).join('');
   return `<button class="sheet-back" data-act="pickclose" aria-label="Close" tabindex="-1"></button>
     <div class="sheet" role="dialog" aria-modal="true" aria-label="Job for ${h.name}">
       <div class="sheet-head"><span class="grip" aria-hidden="true"></span><h3>Job for ${h.name}</h3><button class="x" data-act="pickclose" aria-label="Close">✕</button></div>
-      <div class="sheet-tabs">${tabs}</div>
+      ${tabs}
       <div class="sheet-list">${rows || '<p class="empty">No jobs here yet.</p>'}${bossNote(group)}</div>
       <div class="sheet-foot"><button data-act="pickjob:${h.id}:"${current === '' ? ' class="on"' : ''}>Set idle</button></div>
     </div>`;
@@ -303,9 +330,8 @@ function bossNote(group: string): string {
 export function openPicker(id: number, group?: string): void {
   const h = state.hirelings.find((x) => x.id === id);
   if (!h) return;
-  const cur = hirelingJobs(state).find((o) => o.id === jobId(queuedJob(h.job)));
   ui.skillSheet = null;
-  ui.picker = { hireling: id, group: group || (cur ? jobGroup(cur.job) : '') };
+  ui.picker = { hireling: id, group: group || 'Trades' }; // always opens on Trades (2026-12-14)
   history.pushState({ picker: true }, ''); // so Android's Back closes the sheet, not the game
   document.body.classList.add('sheet-open');
 }

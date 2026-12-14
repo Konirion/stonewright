@@ -129,7 +129,7 @@ export const goodSoil = (s: GameState): number => (heirloomLevel(s, 'extraBed') 
 /** Research tiers set the price of keeping a book for good, tripling each tier: 2, 6, 18, 54 points. */
 export const RESEARCH_TIER: Record<string, number> = {
   almanac: 1, whetstones: 1, bellows: 1, ledgers: 2, tideTables: 2, kitchenNotes: 2, herbal: 2,
-  surveying: 3, drills: 3, foreman: 3, shelving: 4, deepCharts: 4,
+  surveying: 3, drills: 3, foreman: 3, orderBook: 3, shelving: 4, deepCharts: 4,
   smelt1: 2, smelt2: 3, smelt3: 4, saw1: 2, saw2: 3, saw3: 4, spin1: 2, spin2: 3, spin3: 4, // craft efficiency (2026-12-06)
   boneBeds: 2, aprons: 2, fangTinctures: 2, warPaint: 3, scaleNets: 3, peltPacks: 4, crystalFurnace: 4, seasonedRange: 4, guardianCogs: 4,
 };

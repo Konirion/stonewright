@@ -33,7 +33,7 @@ export function renderSettings(): string {
     row('Show tips again', "Bring back every tip you've dismissed.", '<button data-act="tipsreset">Show again</button>'),
     row('XP numbers', 'Rising XP numbers while you work, and a card when a skill levels up.', `<button data-act="fx">${fxOn() ? 'On' : 'Off'}</button>`),
     pushSupported()
-      ? row('Away alerts', 'Your phone tells you when the Storehouse fills, someone stops working, or time away stops counting.', `<button data-act="notify">${notifyOn() ? 'On' : 'Off'}</button>`)
+      ? row('Away alerts', 'Your phone tells you when you or a hireling stop working, a store you were filling is full, plots are ready, your purse is full, an order you can fill is about to come down, or time away stops counting.', `<button data-act="notify">${notifyOn() ? 'On' : 'Off'}</button>`)
       : '',
     `<div class="section-label">Stats</div>`,
     row('Share progress', 'Sends milestones, like reaching an age, with hours played and the game version, to help balance the game. A random id from this device, no account, nothing personal.', `<button data-act="stats">${statsOn() ? 'On' : 'Off'}</button>`),

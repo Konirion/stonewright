@@ -133,7 +133,7 @@ function ledgerHtml(): string {
   const r = (x: number) => Math.round(x);
   const lines: [string, number][] = ([
     ['Taproom', r(l.taproom)], ['Orders filled by traders', r(l.traderOrders ?? 0)], ['Sold from full stores', r(l.overflow ?? 0)], ['Town events', r(l.other)],
-    ['Hireling wages', -r(l.wages)], ['Outpost crews', -r(l.crews)],
+    ['Hireling wages', -r(l.wages)], ['Outpost crews', -r(l.crews)], ['Rite', -r(l.rites ?? 0)],
   ] as [string, number][]).filter(([, v]) => v !== 0);
   if (!lines.length) return '';
   const net = lines.reduce((a, [, v]) => a + v, 0);

@@ -2,7 +2,7 @@
 // groups the game uses (design doc: Bonuses). Gear multiplies, the town and what you've earned add together, and
 // Legacy multiplies on top. Haste, a potion, shortens every step, trips too.
 import { BUILDINGS, BUILDING_WORK, type BuildingId, MAGMA, SkillId, TOOL_TIERS } from '../core/data';
-import { buffEffect, buildingLevel, enchantBonus, speedParts, toolRung } from '../core/engine';
+import { riteEffect, buffEffect, buildingLevel, enchantBonus, speedParts, toolRung } from '../core/engine';
 import { tackleMult, toolPower, workbenchSpeed } from '../core/formulas';
 import { diarySmeltMult } from '../core/journal';
 import { legacyBonus, oldSmithsMult } from '../core/legacy';
@@ -51,5 +51,6 @@ export function speedBreakdown(sk: SkillId): string {
     ${sk === 'mining' || sk === 'woodcutting' || sk === 'fishing' ? '<div class="meta">An area build adds 10% at the spots in its area.</div>' : ''}
     ${legacy > 0 ? `<div class="meta">Legacy (multiplies)</div>${row('Legacy held', pct(legacy))}` : ''}
     ${haste > 0 ? `<div class="meta">Potion</div>${row('Haste (every step, trips too)', pct(haste))}` : ''}
+    ${riteEffect(state, 'maker') > 0 && ['smithing', 'construction', 'crafting', 'herblore', 'cooking'].includes(sk) ? `<div class="meta">Rite</div>${row('Rite of the Maker', pct(riteEffect(state, 'maker')))}` : ''}
     ${smelt.length ? `<div class="meta">Smelting only</div>${smelt.join('')}` : ''}`;
 }

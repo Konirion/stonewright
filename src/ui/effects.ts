@@ -1,19 +1,18 @@
 // What's affecting you right now: potion buffs, the ring you wear, and the town's event of the day.
 // The header shows them as small chips; tapping one opens this sheet with the details.
-import { BUFFS, BUFF_TIERS, RINGS, buffTier, type BuffId } from '../core/data';
-import { buffDrain, have, ringEffect } from '../core/engine';
+import { BUFFS, RINGS, RITES, STRENGTHS, buffTier, type BuffId } from '../core/data';
+import { buffEffect, buffSource, riteCost, riteSize, riteStreak, ringEffect } from '../core/engine';
 import { EVENTS, eventOn } from '../core/journal';
 import { gi } from './icons';
 import { fmt, hrs } from './helpers';
 import { state, ui } from './store';
 
-const TIER = ['I', 'II', 'III', 'IV'];
 const pct = (x: number) => `+${+(x * 100).toFixed(1)}%`;
 
 /** The buffs on, the ring worn and the event running, as short labels for the header chips. */
 export function activeEffects(): { buffs: string[]; ring: string | null; event: string | null } {
-  const on = Object.keys(state.buffs) as BuffId[];
-  const buffs = have(state, 'doses') > 0 ? on.map((b) => `${BUFFS.find((x) => x.id === b)!.name} ${TIER[Math.min(state.buffs[b]!, BUFF_TIERS.length - 1)]}`) : [];
+  const on = (Object.keys(state.buffs) as BuffId[]).filter((b) => buffEffect(state, b) > 0);
+  const buffs = on.map((b) => `${BUFFS.find((x) => x.id === b)!.name} ${STRENGTHS[buffSource(state, b)!.tier]}`);
   const r = state.ringOn ? RINGS.find((x) => x.id === state.ringOn)! : null;
   const plus = r ? state.rings[r.id]?.plus ?? 0 : 0;
   const ev = state.event && eventOn(state, state.event.id) ? EVENTS.find((e) => e.id === state.event!.id) : undefined;
@@ -30,18 +29,17 @@ export function openEffects(): void {
 export function renderEffects(): string {
   if (!ui.effects) return '';
   const rows: string[] = [];
-  const on = Object.keys(state.buffs) as BuffId[];
-  const doses = have(state, 'doses');
-  if (on.length && doses > 0) {
-    const drain = buffDrain(state);
-    for (const b of on) {
-      const def = BUFFS.find((x) => x.id === b)!;
-      const t = buffTier(state.buffs[b]!);
-      rows.push(`<div class="fx-row"><div>${gi('potion')} <b>${def.name} ${TIER[Math.min(state.buffs[b]!, BUFF_TIERS.length - 1)]}</b><div class="meta">${pct(t.effect)} ${def.effect} · ${t.perHour} dose${t.perHour > 1 ? 's' : ''} an hour</div></div></div>`);
-    }
-    rows.push(`<p class="meta">${fmt(doses)} doses left: about ${hrs((doses / drain) * 3600)} at ${fmt(drain)} an hour. Change tiers on the Herblore page.</p>`);
-  } else if (state.buildings.still) {
-    rows.push('<p class="meta">No potion buffs on. Turn them on from the Herblore page.</p>');
+  const on = (Object.keys(state.buffs) as BuffId[]).filter((b) => buffEffect(state, b) > 0);
+  for (const b of on) {
+    const def = BUFFS.find((x) => x.id === b)!;
+    const from = buffSource(state, b)!;
+    const t = buffTier(from.tier);
+    rows.push(`<div class="fx-row"><div>${gi('potion')} <b>${def.name} ${STRENGTHS[from.tier]}</b><div class="meta">${pct(t.effect)} ${def.effect} · about ${hrs((from.left / t.perHour) * 3600)} left${from.plain ? ', from plain doses' : ''}</div></div></div>`);
+  }
+  if (!on.length && state.buildings.still) rows.push('<p class="meta">No potions on. Switch them on from the Herblore page.</p>');
+  if (state.rite && state.riteOk) {
+    const x = RITES.find((y) => y.id === state.rite)!;
+    rows.push(`<div class="fx-row"><div>${gi('candle')} <b>${x.name}</b><div class="meta">${pct(riteSize(state) + riteStreak(state))} ${x.effect} · ${fmt(riteCost(state))} crowns each morning</div></div></div>`);
   }
   if (state.ringOn) {
     const r = RINGS.find((x) => x.id === state.ringOn)!;
