@@ -191,7 +191,7 @@ function act(a: string): void {
     case 'brewkind': ui.brew.potion = (x || undefined) as BuffId | undefined; break;
     case 'potion': err = setBuff(state, x as BuffId, y === '1'); break;
     case 'keeppotion': keepPotion(state, x as BuffId, y === '1'); break;
-    case 'mtab': ui.magicTab = x; break;
+    case 'magictab': ui.magicTab = x; break;
     case 'enchtarget': ui.enchTarget = a.slice(11) as EnchantTarget; break;
     case 'enchpool': ui.enchPool = x as PoolId; break;
     case 'rite': err = setRite(state, (x || null) as RiteId | null); break;

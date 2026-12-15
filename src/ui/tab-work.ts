@@ -265,7 +265,7 @@ export function renderMagic(): string {
     const lock = buildingLock(state, 'sanctum');
     return `<div class="rows"><p class="hint">Build the Sanctum to start Magic${lock ? `: ${lcFirst(lock)}` : ''}. It takes firebricks, titanium gears, a cut sapphire and a Hauler's Ring, which is set into the altar.</p></div>`;
   }
-  const tabs = tabGrid([['enchant', 'Enchanting'], ['rites', 'Rites']].map(([id, label]) => ({ id, label, act: `mtab:${id}`, on: ui.magicTab === id })));
+  const tabs = tabGrid([['enchant', 'Enchanting'], ['rites', 'Rites']].map(([id, label]) => ({ id, label, act: `magictab:${id}`, on: ui.magicTab === id })));
   return `<div class="rows">${tabs}${ui.magicTab === 'rites' ? renderRites() : renderEnchanting()}</div>`;
 }
 
