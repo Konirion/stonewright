@@ -1,18 +1,19 @@
 // The Work tab: each skill's page (gathering, smithing, farming, cooking, crafting, herblore, magic, combat) and exploring.
 import { choice } from './choice';
 import { ic, gi } from './icons';
-import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, buffTier, ENCHANT_ITEMS, POTION_FULL_H, POTION_LOW_H, RITE_STREAK_DAYS, POTION_EXTRA, POTION_HERBS, potionRecipeId, RITES, STRENGTHS, RINGS, RING_PLUS_STEP, RingId, BUILDINGS, BuildingId, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , type DishDef } from '../core/data';
-import { UNDER_TIER_PENALTY, cropFound, cropToolTier, hoeLock, hoeShort, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBedCrop, log, neededToolTier } from '../core/engine';
+import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, buffTier, ENCHANT_ITEMS, POTION_FULL_H, POTION_LOW_H, RITE_STREAK_DAYS, POTION_EXTRA, POTION_HERBS, potionRecipeId, RITES, STRENGTHS, RINGS, RING_PLUS_STEP, RingId, BUILDINGS, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , type DishDef } from '../core/data';
+import { UNDER_TIER_PENALTY, cropFound, cropToolTier, hoeLock, hoeShort, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, itemCap, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBedCrop, log, neededToolTier } from '../core/engine';
 import { MAGIC_XP_MULT, cookXp, gatherXp, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
 import { STYLES, areaMetal, armourShort, bossReadyLevel, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, theirHitChanceInSet, Style } from '../core/combat';
-import { SKILL_BUILDING, VAGUE, btn, costHtml, fmt, hrs, tabGrid, pctBonus, isActive, lcFirst, learnLast, learnLastHtml, lockTeaser, moreToLearn, teaser, exploreTeaser, ageRow, findHint, iconAmounts, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
+import { SKILL_BUILDING, VAGUE, btn, makeMissing, costHtml, fmt, hrs, tabGrid, pctBonus, isActive, lcFirst, learnLast, learnLastHtml, lockTeaser, moreToLearn, teaser, exploreTeaser, findHint, pickRecipe, iconAmounts, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
 import { nc, nt, skillOpen } from './reveals';
 import { skillHead } from './skills';
 import { POOL_NAMES, state, ui } from './store';
 import { hasHerbalist } from '../core/trades';
-import { brewOutputs, enchantGain, potionSeconds, riteStreak, stepDuration, buffSource, riteCost, riteSize, FUELS, FUEL_CAP, cookFood, dishBurn, fuelCooks, fuelIn, ringPlusCost_ } from '../core/engine';
+import { projectWants } from '../core/nudges';
+import { inputsOf, isSmelt, smeltFor, gatherRate, brewOutputs, enchantGain, potionSeconds, riteStreak, stepDuration, buffSource, riteCost, riteSize, FUELS, FUEL_CAP, cookFood, dishBurn, fuelCooks, fuelIn, ringPlusCost_ } from '../core/engine';
 import { jobTitleFor } from './tab-crew';
 export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
   if (skill === 'fishing' && !state.buildings.dock) {
@@ -25,6 +26,7 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
   const open = NODES.filter((n) => n.skill === skill && !nodeLock(state, n) && tiersShort(state, n) === 0);
   const older = (n: (typeof NODES)[number]) => !nodeLock(state, n) && !isActive('gather', n.id)
     && open.some((m) => m.item === n.item && m.rung > n.rung);
+  const wants = projectWants(state);
   const group = (list: (typeof NODES)[number][]) =>
     list.map((n) => {
       const lock = nodeLock(state, n);
@@ -45,9 +47,18 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
       // Everything that used to be hover-only is on the row (2026-12-06: phones can't hover): XP each, and yield past 100%.
       const y = gatherYield(state, n) * (t < MIN_ACTION_S ? floorMult(t) : 1);
       const meta = `Level ${n.level} · ${t < MIN_ACTION_S ? MIN_ACTION_S.toFixed(1) : t.toFixed(1)} s · ${gatherXp(n).toFixed(1)} XP${y > 1.005 ? ` · ${pctBonus(y)} yield` : ''}${bite}`;
+      // Items an hour with the walk home counted, and your store against its cap (2026-12-14), so a near spot and a far
+      // one compare fairly and a full store shows before you pick it. Dropping as you go: XP an hour instead.
+      const rate = gatherRate(state, n);
+      const about = (v: number) => fmt(v >= 100 ? Math.round(v / 10) * 10 : Math.round(v));
+      const cap = itemCap(state, n.item);
+      const got = Math.floor(have(state, n.item) + 1e-9);
+      const store = cap ? `<span class="${got >= cap - 1 ? 'store-full' : ''}">${fmt(got)} of ${fmt(cap)}</span>` : `have ${fmt(got)}`;
+      const perHour = state.dropMode ? `About ${about(rate.xp)} XP an hour` : `About ${about(rate.items)} an hour · ${store}`;
+      const need = wants?.items.has(n.item) ? ` <span class="tag-need" title="${wants.name[0].toUpperCase()}${wants.name.slice(1)} needs this, or something made from it.">Needed</span>` : '';
       const tip = `${areaName(n.rung)} · ${gatherXp(n).toFixed(1)} XP each · yield ×${gatherYield(state, n).toFixed(3)}${n.bite ? ` · bites best in the ${n.bite.toLowerCase()}` : ''}`;
-      return `<div class="row slim${active ? ' active' : ''}${nc(`node:${n.id}`)}" title="${tip}"><div><div class="name">${ic(n.item)} ${n.name}${nt(`node:${n.id}`)}</div>
-        <div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : slow}</div>
+      return `<div class="row slim${active ? ' active' : ''}${nc(`node:${n.id}`)}" title="${tip}"><div><div class="name">${ic(n.item)} ${n.name}${nt(`node:${n.id}`)}${need}</div>
+        <div class="meta gather-rate">${perHour}</div><div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : slow}</div>
         ${active ? btn('stop', 'Stop') : btn(`gather:${n.id}`, 'Gather', { disabled: !!lock, primary: !lock })}</div>`;
     }).join('');
   // Training trade-off: drop as you go (more XP, no items) or haul home. A small switch at the foot of the list.
@@ -106,7 +117,7 @@ export function renderFarming(): string {
     <div class="job-btns">${tending ? '<span class="meta">Tending the farm</span>' : btn('farm', 'Tend the farm', { primary: true })}</div>
     <div class="section-label">Plots (${state.beds.length} of ${maxBeds(fl)})</div>${beds}
     ${opts(found(state, 'bones') ? optToggle('bonemeal', state.useBonemeal, `${gi('bonemeal')} Bonemeal when planting`, 'A plot planted with bonemeal gives a little more.', `${fmt(have(state, 'bonemeal'))} left`) : '')}
-    <div class="row"><div><div class="name">Dig a new plot</div><div class="cost">${bl === 'All 12 plots dug' ? '' : costHtml(bc)}</div>${bl ? `<div class="lock">${bl}</div>` : ''}</div>
+    <div class="row"><div><div class="name">Dig a new plot</div><div class="cost">${bl === 'All 12 plots dug' ? '' : costHtml(bc)}</div>${bl ? `<div class="lock">${bl}</div>` : ''}${makeMissing('bed', 'a new plot', bc, !!bl)}</div>
       ${btn('bed', 'Dig', { disabled: !!bl || !canAfford(state, bc) })}</div>
     <div class="section-label">At the farm</div>${learnLast(RECIPES.filter((r) => r.skill === 'farming' && (!r.needsFound || found(state, r.needsFound))).sort((a, b) => a.level - b.level).map(recipeRow))}</div>`;
 }
@@ -187,34 +198,70 @@ export function renderCooking(): string {
   return `<div class="rows">${cols}${opts(fat)}</div>`;
 }
 
+/** A metal on the Smithing page (2026-12-14): its bar and everything made from it. Silver and gold have no gear. */
+type SmithMetal = { id: string; name: string; bar: ItemId };
+const outOf = (r: RecipeDef): ItemId => Object.keys(r.outputs)[0] as ItemId;
+const metalRecipes = (m: SmithMetal): RecipeDef[] => RECIPES.filter((r) => r.skill === 'smithing' && !r.id.endsWith('-rough')
+  && ((r.outputs[m.bar] ?? 0) > 0 || (r.group === 'gear' ? r.id.startsWith(`gear-${m.id}-`) : r.station === 'anvil' && (r.inputs[m.bar] ?? 0) > 0)))
+  .sort((a, b) => (isSmelt(a) ? 0 : a.group ? 2 : 1) - (isSmelt(b) ? 0 : b.group ? 2 : 1) || a.level - b.level);
+const smeltLevel = (m: SmithMetal): number => metalRecipes(m).find(isSmelt)?.level ?? 99;
+const SMITH_METALS: SmithMetal[] = [...METALS.map((m) => ({ id: m.id, name: m.name, bar: m.bar })),
+  { id: 'silver', name: 'Silver', bar: 'silverBar' as ItemId }, { id: 'gold', name: 'Gold', bar: 'goldBar' as ItemId }]
+  .sort((a, b) => smeltLevel(a) - smeltLevel(b));
+
 export function renderSmithing(): string {
   if (!state.buildings.furnace) {
     const lock = buildingLock(state, 'furnace');
     return `<div class="rows"><p class="hint">Build a Furnace to start Smithing${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
-  // The kiln (2026-12-02): charcoal and bricks get their own section at the furnace, which you can fold away; the
-  // furnace section is then just the metals, Bronze up.
+  // The kiln (2026-12-02): charcoal and bricks get their own section at the furnace, which you can fold away.
   const KILN: ItemId[] = ['charcoal', 'bricks', 'fireClay', 'firebricks'];
   const isKiln = (r: RecipeDef) => KILN.some((k) => (r.outputs[k] ?? 0) > 0);
   const kilnRows = learnLast(nextLockedOnly(RECIPES.filter((r) => r.skill === 'smithing' && isKiln(r)).sort((a, b) => a.level - b.level), (r) => !!recipeLock(state, r)).map(recipeRow));
   const kiln = kilnRows ? section('smith-kiln', 'Kiln', kilnRows) : '';
-  const at = (station: BuildingId, label: string) => {
-    const rows = nextLockedOnly(RECIPES.filter((r) => r.skill === 'smithing' && r.station === station && r.group !== 'gear' && !isKiln(r)).sort((a, b) => a.rung - b.rung || a.level - b.level), (r) => !!recipeLock(state, r));
-    // Every metal in one list, Bronze up (2026-12-03: the "Older metals" fold went; the sections do that job now).
-    return rows.length ? section(`smith-${station}`, label, learnLast(rows.map(recipeRow))) : '';
-  };
-  // Gear: finished trials fold into one line; locked metals show only the next one.
-  const metals = nextLockedOnly(METALS, (m) => !!m.level && !!recipeLock(state, RECIPES.find((r) => r.id === `gear-${m.id}-weapon`)!));
-  const gear = metals.map((m) => {
-    const recipes = RECIPES.filter((r) => r.group === 'gear' && r.id.startsWith(`gear-${m.id}-`) && !r.id.endsWith('-rough'));
-    const lock = recipeLock(state, recipes[0]);
-    if (lock && level(state, 'smithing') < recipes[0].level) return recipeRow(recipes[0]); // "More to learn"
-    if (lock && m.id !== 'bronze' && recipes[0].trial && !state.trials.includes(recipes[0].trial)) return ageRow(recipes[0].trial); // don't name the next metal (2026-12-04)
-    if (lock) return lockTeaser(lock);
-    if (trialProgress(state, m.id) >= GEAR_PIECES.length) return section(`gear-${m.id}`, `${m.name} gear · full set made`, recipes.map(recipeRow).join(''), false);
-    const n = trialProgress(state, m.id);
-    return section(`gear-${m.id}`, `${m.name} gear · ${n} of ${GEAR_PIECES.length} forged`, recipes.map(recipeRow).join(''));
-  }).join('');
+  // Pick a metal, then what to make from it (2026-12-14; it was a Furnace list, an Anvil list and a gear list per metal),
+  // like the Cooking page. Only metals you can smelt are listed; the next one shows as "More to learn" below.
+  const open = SMITH_METALS.filter((m) => metalRecipes(m).some((r) => isSmelt(r) && !recipeLock(state, r)));
+  const next = SMITH_METALS.find((m) => !open.includes(m));
+  const nextRow = next ? recipeRow(metalRecipes(next).find(isSmelt)!) : '';
+  const job = state.job?.kind === 'craft' ? state.job : null;
+  const jobRec = job ? (job.then?.kind === 'craft' ? job.then.recipe : job.recipe).replace(/-rough$/, '') : null;
+  const sel = ui.smith;
+  const metal = open.find((m) => m.id === sel?.metal) ?? open.find((m) => metalRecipes(m).some((r) => r.id === jobRec))
+    ?? [...open].reverse().find((m) => METALS.some((x) => x.id === m.id)) ?? open[0];
+  const list = metalRecipes(metal).filter((r) => !recipeLock(state, r));
+  const rec = list.find((r) => r.id === sel?.recipe) ?? list.find((r) => r.id === jobRec) ?? list[0];
+  const isNewIn = (m: SmithMetal) => metalRecipes(m).some((r) => nc(`recipe:${r.id}`));
+  const bars = (m: SmithMetal) => fmt(Math.floor(have(state, m.bar) + 1e-9));
+  const metalCol = open.map((m) => pick(`smithmetal:${m.id}`, ic(m.bar), `${m.name}${isNewIn(m) && m !== metal ? ' <span class="tag-new">New</span>' : ''}`, `${bars(m)} bars`, m === metal)).join('');
+  // The metal is picked already, so the items drop its name: "Bar", "Nails", "Helm".
+  const short = (name: string) => (name.startsWith(`${metal.name} `) ? `${name[metal.name.length + 1].toUpperCase()}${name.slice(metal.name.length + 2)}` : name);
+  const label = (r: RecipeDef) => `${short(ITEMS[outOf(r)].name)}${r.id === 'smelt-seam' ? ' (seam ore)' : ''}`;
+  const makeCol = list.map((r) => pick(`smithrec:${metal.id}:${r.id}`, ic(outOf(r)), `${label(r)}${nt(`recipe:${r.id}`)}`, `have ${fmt(Math.floor(have(state, outOf(r)) + 1e-9))}`, r === rec)).join('');
+  const gearN = METALS.some((m) => m.id === metal.id) && list.some((r) => r.group === 'gear') ? ` · ${trialProgress(state, metal.id)} of ${GEAR_PIECES.length} gear forged` : '';
+  // What's picked: its row, how many you can make, and "Smelt n, then forge" when you're short of bars.
+  let detail = '';
+  if (rec) {
+    const use = pickRecipe(rec);
+    const out = outOf(use);
+    const afford = Math.min(...(Object.entries(inputsOf(state, use)) as [ItemId, number][]).map(([k, v]) => (v > 0 ? have(state, k) / v : Infinity)));
+    const units = Math.floor(afford * (use.outputs[out] ?? 1) + 1e-9);
+    const enough = units >= 1 ? `<p class="meta smith-enough">Enough for ${fmt(units)} ${itemName(out, units).toLowerCase()}.</p>` : '';
+    const chaining = job?.then?.kind === 'craft' && job.then.recipe.replace(/-rough$/, '') === rec.id && job.until;
+    const f = !chaining && units < 1 && !isSmelt(rec) ? smeltFor(state, use) : null;
+    let plan = '';
+    if (chaining) {
+      const left = Math.max(0, Math.ceil(job!.until!.qty - have(state, job!.until!.item) - 1e-9));
+      plan = `<div class="row slim smelt-first active"><div><div class="name">Smelting ${left} more ${itemName(job!.until!.item, left).toLowerCase()}</div><div class="meta">Then forging ${lcFirst(ITEMS[out].name)}.</div></div>${btn('stop', 'Stop')}</div>`;
+    } else if (f) {
+      const ok = canAfford(state, f.cost);
+      plan = `<div class="row slim smelt-first"><div><div class="name">Short of ${f.bars} ${itemName(f.bar, f.bars).toLowerCase()}</div>
+        <div class="meta">Smelting ${f.bars === 1 ? 'it' : 'them'} takes ${iconAmounts(f.cost, f.cost)}</div></div>${btn(`smeltthen:${use.id}`, `Smelt ${f.bars}, then forge`, { disabled: !ok, primary: ok })}</div>`;
+    }
+    detail = `${recipeRow(rec)}${enough}${plan}`;
+  }
+  const cols = `<div class="cook-cols"><div><div class="section-label">Metal</div>${metalCol}</div><div><div class="section-label">Make</div>${makeCol}</div></div>
+    <div class="section-label">${metal.name}${gearN}</div>${detail}`;
   // Magma crystals (the Ashen Steps): like bonemeal, but for the furnace.
   const crystals = found(state, 'magmaCrystal')
     ? optToggle('crystals', state.useCrystals, `${ic('magmaCrystal')} Magma crystals`, `One keeps the furnace hot for ${MAGMA.smelts} smelts, 1.5× as fast.`, `${fmt(have(state, 'magmaCrystal'))} left${state.crystalHeat > 0 ? ` · ${state.crystalHeat} smelts on this one` : ''}`)
@@ -223,8 +270,7 @@ export function renderSmithing(): string {
   const coal = (state.tally.coal ?? 0) > 0 || have(state, 'coal') > 0
     ? optToggle('coalfuel', !!state.coalFuel, `${ic('coal')} Coal instead of charcoal`, 'For bronze, iron and silver bars and bricks: one coal in place of each charcoal.')
     : '';
-  return `<div class="rows">${kiln}${at('furnace', 'Furnace')}${at('anvil', 'Anvil')}
-    ${gear}${opts(coal, crystals)}</div>`;
+  return `<div class="rows">${open.length ? cols : ''}${nextRow}${kiln}${opts(coal, crystals)}</div>`;
 }
 
 export function renderCrafting(): string {

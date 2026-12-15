@@ -119,8 +119,12 @@ export const hitChance = (s: GameState, e: EnemyDef): number => {
   const a = accuracy(s);
   return a / (a + enemyDefence(e));
 };
-/** The metal whose armour an area expects (design doc: Combat, Armour for the area): the best one its tier allows. */
-export const areaMetal = (area: number): MetalDef => [...METALS].reverse().find((m) => m.rung <= area)!;
+/**
+ * The metal whose armour an area expects (design doc: Combat, Armour for the area): the best one its tier allows, except
+ * that Emberfall (area 9) expects adamantine, like area 8 (2026-12-14). Orichalcum armour from scrap is about 14 bars of
+ * 1,200 scrap each, and Emberfall's boss comes before the Last Seam's cheaper ore, so only area 10 asks for it.
+ */
+export const areaMetal = (area: number): MetalDef => [...METALS].reverse().find((m) => m.rung <= (area === 9 ? 8 : area))!;
 const metalStep = (m: MetalDef['id'] | undefined): number => Math.max(0, METALS.findIndex((x) => x.id === m)); // an empty slot counts as bronze, so first fights with rats stay easy
 /** How many metals short of the area's your armour is, by each piece's share: 0 in the full set or better, 1 in a full set one metal behind. */
 export const armourShort = (s: GameState, area: number): number => {

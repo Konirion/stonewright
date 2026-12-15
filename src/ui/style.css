@@ -1005,3 +1005,21 @@ button.need { cursor: pointer; }
 .potion-left { margin-left: 6px; font-weight: 400; font-size: 13px; color: var(--muted); }
 .row.potion-row > .job-btns { flex: none; width: 118px; flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
 .row.potion-row > .job-btns > button { width: 100%; padding-inline: 4px; white-space: nowrap; }
+/* Gathering rows (2026-12-14): items an hour, the store against its cap, and what the age project needs. */
+.gather-rate { color: var(--ink); }
+.store-full { color: var(--bad); font-weight: 600; }
+.tag-need { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 8px; font-size: 10px; font-weight: 700; line-height: 16px; vertical-align: 1px; background: var(--bar-2); color: var(--bg); text-transform: uppercase; letter-spacing: 0.04em; }
+/* Smithing (2026-12-14): how many you can make, and "Smelt n, then forge". */
+.smith-enough { margin: 2px 4px 6px; }
+.row.smelt-first { border-style: dashed; }
+.cook-pick b { overflow-wrap: anywhere; }
+.cook-pick b .tag-new { margin-left: 4px; }
+/* Commission board (2026-12-14): crowns an hour under the pay, the trader note, the ledger line, the order being made. */
+.comm-pay.stack .meta { font-weight: 400; font-size: 11px; white-space: nowrap; }
+.comm-note { font-size: 11px; }
+.ledger-line { margin: 0 0 6px; }
+.row.comm.active { border-color: var(--good, #4a8); }
+.comm-side .btn, .comm-side button { min-width: 72px; }
+/* Make what's missing (2026-12-14) under a build's cost. */
+.make-missing { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.make-missing button { min-height: 32px; font-size: 13px; }

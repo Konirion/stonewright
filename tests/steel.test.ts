@@ -22,7 +22,7 @@ describe('Steel tier', () => {
     s.trials.push('iron');
     expect(recipeLock(s, recipeById('smelt-steel'))).toBeNull();
     expect(recipeLock(s, recipeById('gear-steel-weapon'))).toBeNull();
-    expect(recipeById('gear-steel-weapon').inputs).toEqual({ steelBar: 10, ironBar: 2.5 });
+    expect(recipeById('gear-steel-weapon').inputs).toEqual({ steelBar: 8, ironBar: 2 });
   });
 
   it('Steel is iron ore and coal, matching the Tiers table: 4 slices of 1.25 iron ore + 2 coal, 17.3 s each', () => {

@@ -171,16 +171,15 @@ describe('What a hireling grows in their own plots', () => {
     assign(s, 1, 'chain:food');
     expect(new Set(sow(s)).size).toBeGreaterThan(1);
   });
-  it('grows crops the crew is using before ones nobody needs: flax only once there is a crafter', () => {
-    const s = base();
-    s.beds = plots(3);
-    assign(s, 1, 'chain:food');
-    expect(sow(s)).not.toContain('flax');
+  it('each trade grows its own crops: a cook never sows flax, even with a crafter, and a crafter does (2026-12-14)', () => {
     const c = base();
     hire(c);
     c.beds = plots(3);
     c.bank = { potato: 100, wheat: 100, tomato: 100 };
     assign(c, 1, 'chain:food'); assign(c, 2, 'chain:craft');
+    expect(sow(c)).not.toContain('flax');
+    expect(sow(c)).not.toContain('hemp');
+    c.beds = c.beds.map((b) => ({ ...b, owner: 2, plantedAt: null })) as never; // the crafter's plots now
     expect(sow(c)).toContain('flax');
   });
 });

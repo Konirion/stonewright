@@ -35,7 +35,7 @@ export const TIPS: Tip[] = [
   { id: 'tradesNew', view: 'work:', when: (s) => s.hirelings.length > 0 && !trader(s), text: 'A hireling can take a whole trade and keep everything in it stocked.', go: () => ['Show me', 'go:crew|'] },
   { id: 'trades', view: 'crew', when: (s) => s.hirelings.length > 0 && !trader(s), text: 'Pick a trade for a hireling and they keep everything in it stocked. They\'re paid each morning, and stop if you can\'t pay.', go: (s) => ['Pick one', `pick:${s.hirelings[0].id}:Trades`] },
   { id: 'stock', view: 'crew', when: (s) => !!trader(s), text: 'Choose how many of each thing your crew keeps, and what they do first.', go: (s) => ['Show me', `stocklist:${(trader(s)!.job as { chain: string }).chain}`] },
-  { id: 'plots', view: 'crew', when: (s) => (!!trader(s, 'food') || !!trader(s, 'craft') || !!trader(s, 'herb')) && s.beds.length > 0, text: 'Cooks, crafters and herbalists can be given plots on their card. A cook grows for the whole crew, the others for their own goods.' },
+  { id: 'plots', view: 'crew', when: (s) => (!!trader(s, 'food') || !!trader(s, 'craft') || !!trader(s, 'herb')) && s.beds.length > 0, text: 'Cooks, crafters and herbalists can be given plots on their card. Each grows its own crops: a cook food, a crafter flax and hemp, a herbalist herbs.' },
   { id: 'works', view: 'crew:works', when: (s) => Object.keys(s.works ?? {}).length > 0, text: 'Works make a little of everything from older ages. Switch one off to save its materials.' },
   { id: 'storage', view: 'storage', when: (s) => !!trader(s), text: 'Tap an item to choose how many your crew keeps.' },
   // Away alerts (2026-12-03): after your first time away, if the phone can do it and it's off.

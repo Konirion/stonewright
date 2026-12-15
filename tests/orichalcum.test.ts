@@ -87,7 +87,7 @@ describe('Emberfall and orichalcum', () => {
     expect(r.inputs.orichalcumOre! * slices).toBe(1200);
     expect(r.inputs.coal! * slices).toBe(1280);
     expect((actionTime(r.base, r.rung) * slices) / 3600).toBeCloseTo(3.67, 2);
-    expect(RECIPES.find((x) => x.id === 'gear-orichalcum-weapon')!.inputs).toEqual({ orichalcumBar: 10, adamantineBar: 2.5, cutDiamond: 1 });
+    expect(RECIPES.find((x) => x.id === 'gear-orichalcum-weapon')!.inputs).toEqual({ orichalcumBar: 8, adamantineBar: 2, cutDiamond: 1 });
   });
 
   it('sharks, dragonroot and their dishes', () => {

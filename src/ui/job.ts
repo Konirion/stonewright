@@ -4,19 +4,20 @@ import { gi, ic } from './icons';
 import type { GameState } from '../core/state';
 import { jobRunway, runwayKey, type Runway } from '../core/forecast';
 import { outpostAt } from '../core/outposts';
-import { ENCHANT_TARGETS, BUILDINGS, Cost, ITEMS, itemName, ItemId, SKILLS } from '../core/data';
+import { ENCHANT_TARGETS, BUILDINGS, Cost, ITEMS, itemName, ItemId, projectThing, SKILLS } from '../core/data';
 import { gatherTime, gatherYield, have, itemCap, tripFor, level, nodeById, packCapacity, packCount, recipeById, purseCap } from '../core/engine';
-import { DAY_S, calendar, catchUp, itemValueSeconds, offlineLimit } from '../core/town';
+import { DAY_S, calendar, catchUp, itemValueSeconds, offlineLimit, projectLock } from '../core/town';
 import { SEASON_TEXT, researched, season } from '../core/journal';
 import { areaPlace, areaTo, discovered, exploreParts, exploredCount, foraging } from '../core/explore';
 import { canFight, foeOf, enemyByArea, foodIn, maxHp } from '../core/combat';
 import { activeEffects } from './effects';
 import { currentTraining, trainingFor } from './skills';
-import { PHASE_ICON, POOL_ROWS, btn, goAct, dur, fmt, hrs, ordered } from './helpers';
+import { PHASE_ICON, POOL_ROWS, btn, goAct, dur, fmt, hrs, makeMissing, ordered } from './helpers';
 
 import { POOL_NAMES, setBanner, state, ui } from './store';
 import { crewStatus } from './tab-crew';
-import { nudgesOn, workNudges } from '../core/nudges';
+import { currentProject, nudgesOn, workNudges } from '../core/nudges';
+import { projectKey, stillNeeded } from '../core/funding';
 import { INN_OFFLINE_S } from '../core/data';
 import { forgeName } from '../core/legacy';
 import { runSeconds } from '../core/runlog';
@@ -161,7 +162,18 @@ export function renderTop(): string {
   return `${crowns}${chips}${fold}`;
 }
 
+/** A Make for a board order (2026-12-14), as a short line: "For the board: 5 iron helms". */
+export function orderLine(): string {
+  const o = state.order;
+  return !o ? '' : o.act ? `Making what's missing for ${o.label}` : `For the board: ${o.label.replace(/ for the board$/, '')}`;
+}
+
 export function jobTitle(): { title: string; phase: string } {
+  const t = stepTitle();
+  return state.order ? { ...t, phase: t.phase ? `${t.phase} · ${orderLine().toLowerCase()}` : orderLine() } : t;
+}
+
+function stepTitle(): { title: string; phase: string } {
   const j = state.job;
   if (!j) return { title: 'Idle', phase: 'Pick a skill, then something to do.' };
   if (j.kind === 'gather') {
@@ -206,7 +218,9 @@ export function jobTitle(): { title: string; phase: string } {
   }
   if (j.kind === 'scavenge') return { title: 'Scavenging', phase: '' }; // hirelings only
   const r = recipeById(j.recipe);
-  const at = `At the ${BUILDINGS.find((b) => b.id === r.station)!.name.toLowerCase()}`;
+  // Smelt n, then forge (2026-12-14): say what comes next.
+  const then = j.until && j.then?.kind === 'craft' ? `, then ${recipeById(j.then.recipe).name.replace(/ \(rough .*\)$/, '').toLowerCase()}` : '';
+  const at = `At the ${BUILDINGS.find((b) => b.id === r.station)!.name.toLowerCase()}${then}`;
   if (r.heats) { // the bar in the furnace: how many of its heats are done
     const bar = Object.keys(r.outputs)[0] as ItemId;
     const done = Math.round((have(state, bar) % 1) * r.heats) % r.heats;
@@ -227,7 +241,8 @@ export function currentRunway(): Runway | null {
   return runway.r;
 }
 export function runwayHtml(inline = false): string {
-  const r = currentRunway();
+  // A Make for a board order gathers what runs short itself, so "runs out" would only alarm (2026-12-14).
+  const r = state.order ? null : currentRunway();
   if (!r) return '';
   const name = r.item ? ITEMS[r.item].name : '';
   const [text, tone] = r.seconds === 0 ? [`No room for more ${name.toLowerCase()}`, 'short']
@@ -299,9 +314,21 @@ export function idleSeconds(): number {
   return (Date.now() - idleSince) / 1000;
 }
 
-/** Up to two nudges (nudges.ts), most useful first. */
+/**
+ * Make what's missing for the current age project (2026-12-14), under the nudges: one tap to gather and make what it
+ * still needs and build it. Only once materials are all that's in the way (makeMissing).
+ */
+function projectMake(): string {
+  const p = currentProject(state);
+  if (!p) return '';
+  const need = stillNeeded(state, projectKey(p.id), p.crowns, p.items);
+  const ref = projectThing(p);
+  return makeMissing(`project:${p.id}`, ref, need.items, !!projectLock(state, p.id) || state.crowns < need.crowns, `Make what's missing for ${ref}`);
+}
+
+/** Up to two nudges (nudges.ts), most useful first, then Make what's missing for the age project. */
 export function renderNudges(): string {
-  return workNudges(state, idleSeconds()).slice(0, 2).map((n) => (n.go
+  return projectMake() + workNudges(state, idleSeconds()).slice(0, 2).map((n) => (n.go
     ? `<button class="nudge" data-act="${goAct(n.go)}">${gi('book')}<p>${n.text}</p><span class="caret" aria-hidden="true">›</span></button>`
     : `<div class="nudge" role="note">${gi('book')}<p>${n.text}</p></div>`)).join('');
 }
@@ -343,7 +370,7 @@ function activityLine(): string {
     const hp = `HP ${Math.max(0, Math.round(state.hp))}/${maxHp(state)} · ${fmt(foodIn(state.pack))} food`;
     return j.phase === 'out' ? 'Walking out' : j.phase === 'back' ? 'Walking home' : j.phase === 'rest' ? 'Resting at home' : `Fighting · ${hp}`;
   }
-  return jobTitle().phase;
+  return stepTitle().phase;
 }
 
 /**
@@ -358,14 +385,14 @@ export function renderMobileTop(): string {
     return `<div class="mtop-row"><button class="mtop-job idle" data-act="mypick" aria-label="Pick a job"><span class="mtop-title">Pick a job</span><span class="caret" aria-hidden="true">▾</span></button></div>
       ${goal ? `<div class="mtop-sub"><span class="good">Next</span> ${goal}</div>` : ''}`;
   }
-  const r = currentRunway();
+  const r = state.order ? null : currentRunway(); // a Make for an order gathers what runs short itself
   const name = r?.item ? ITEMS[r.item].name.toLowerCase() : '';
   const warn = !r ? '' : r.seconds === 0 ? `No room for more ${name}` : r.kind === 'out' ? `${r.short ? `Out of ${itemName(r.short, 2).toLowerCase()}` : 'Runs out'} in ${hrs(r.seconds!)}` : '';
   const walking = (j.kind === 'gather' || j.kind === 'fight') && (j.phase === 'out' || j.phase === 'back');
   const stop = '<button class="mtop-stop" data-act="stop" aria-label="Stop working" title="Stop working"><i aria-hidden="true"></i></button>';
   return `<div class="mtop-row"><button class="mtop-job" data-act="mypick" aria-label="${title}. Change job"><span class="mtop-title">${title}</span><span class="caret" aria-hidden="true">▾</span></button>${stop}</div>
     <div class="mtop-line"><span>${activityLine()}</span><span class="mtop-time">${walking ? '<span data-leg></span>' : '<span data-step-label></span>'}</span></div>
-    <div class="mtop-line"><span class="mtop-skill">${trainingLine()}</span>${warn ? `<span class="short">${warn}</span>` : r && r.kind === 'full' ? `<span>${ITEMS[r.item!].name} full in ${hrs(r.seconds!)}</span>` : ''}</div>
+    <div class="mtop-line"><span class="mtop-skill">${state.order ? `<span class="good">${orderLine()}</span>` : trainingLine()}</span>${warn ? `<span class="short">${warn}</span>` : r && r.kind === 'full' ? `<span>${ITEMS[r.item!].name} full in ${hrs(r.seconds!)}</span>` : ''}</div>
     <span class="bar"><i data-step></i></span>`;
 }
 

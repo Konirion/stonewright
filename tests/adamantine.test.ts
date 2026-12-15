@@ -77,8 +77,8 @@ describe('Adamantine', () => {
   });
 
   it('gear takes a cut diamond a piece, or three rough diamonds', () => {
-    expect(RECIPES.find((r) => r.id === 'gear-adamantine-weapon')!.inputs).toEqual({ adamantineBar: 10, mithrilBar: 2.5, cutDiamond: 1 });
-    expect(RECIPES.find((r) => r.id === 'gear-adamantine-weapon-rough')!.inputs).toEqual({ adamantineBar: 15, mithrilBar: 2.5, diamond: 3 });
+    expect(RECIPES.find((r) => r.id === 'gear-adamantine-weapon')!.inputs).toEqual({ adamantineBar: 8, mithrilBar: 2, cutDiamond: 1 });
+    expect(RECIPES.find((r) => r.id === 'gear-adamantine-weapon-rough')!.inputs).toEqual({ adamantineBar: 12, mithrilBar: 2, diamond: 3 });
     expect(recipeById('cut-diamond').level).toBe(60);
     expect(recipeById('forge-plates').outputs).toEqual({ plates: 3 });
   });

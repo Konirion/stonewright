@@ -90,8 +90,8 @@ describe('Mithril', () => {
   it('gear takes a cut ruby a piece, or three rough rubies and a heavier setting', () => {
     const cut = RECIPES.find((r) => r.id === 'gear-mithril-weapon')!;
     const rough = RECIPES.find((r) => r.id === 'gear-mithril-weapon-rough')!;
-    expect(cut.inputs).toEqual({ mithrilBar: 10, cobaltBar: 2.5, cutRuby: 1 });
-    expect(rough.inputs).toEqual({ mithrilBar: 15, cobaltBar: 2.5, ruby: 3 });
+    expect(cut.inputs).toEqual({ mithrilBar: 8, cobaltBar: 2, cutRuby: 1 });
+    expect(rough.inputs).toEqual({ mithrilBar: 12, cobaltBar: 2, ruby: 3 });
     expect(rough.name).toBe('Forge mithril sword (rough rubies)');
     // Cobalt keeps its sapphires.
     expect(RECIPES.find((r) => r.id === 'gear-cobalt-weapon')!.inputs.cutSapphire).toBe(1);

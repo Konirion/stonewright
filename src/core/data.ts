@@ -498,14 +498,17 @@ export const BUILDINGS: BuildingDef[] = [
 ];
 
 /**
- * Gear (Smithing recipes, Gear): weapon 10 bars, body 8, shield 4, helm 2 at every tier, plus 25% of the previous
+ * Gear (Smithing recipes, Gear): weapon 8 bars, body 8, shield 5, helm 3 at every tier (2026-12-14; it was 10, 8, 4
+ * and 2: the sword cost most and mattered least once armour for the area came in), plus 25% of the previous
  * tier's bars for the same piece. Forging takes one Smithing action per bar and gives one action's XP per bar, so
  * gear is a bar sink that trains Smithing at the usual pace. Ages open with age projects, not gear sets (Tiers, Age projects).
  */
 export const GEAR_PIECES = [
-  { slot: 'Weapon', bars: 10 }, { slot: 'Body', bars: 8 }, { slot: 'Shield', bars: 4 }, { slot: 'Helm', bars: 2 },
+  { slot: 'Weapon', bars: 8 }, { slot: 'Body', bars: 8 }, { slot: 'Shield', bars: 5 }, { slot: 'Helm', bars: 3 },
 ] as const;
 export const gearItem = (metal: MetalDef['id'], slot: string) => `${metal}${slot}` as ItemId;
+/** The pieces that take a cut gem from Cobalt up (2026-12-14). */
+export const GEMMED: readonly string[] = ['Weapon', 'Body'];
 
 /** Soft gates: where a piece needs a cut gem, three rough (uncut) gems also work. */
 export const ROUGH_GEMS_PER_CUT = 3;
@@ -522,10 +525,12 @@ function gearRecipes(): RecipeDef[] {
     for (const p of GEAR_PIECES) {
       const inputs: Cost = { [m.bar]: p.bars };
       if (prev) inputs[prev.bar] = p.bars * 0.25;
-      // Tiers: from Cobalt up, one cut gem per piece: a sapphire at Cobalt, a ruby at Mithril, a diamond at Adamantine (plan, 2026-11-29).
+      // Tiers: from Cobalt up, a cut gem in the sword and the platebody: a sapphire at Cobalt, a ruby at Mithril, a diamond
+      // at Adamantine (plan, 2026-11-29; every piece took one until 2026-12-14, so a helm cost as many diamonds as a sword).
+      const gemmed = m.rung >= 5 && GEMMED.includes(p.slot);
       const gem = m.rung >= 7 ? { cut: 'cutDiamond', rough: 'diamond', name: 'diamonds' } as const
         : m.rung >= 6 ? { cut: 'cutRuby', rough: 'ruby', name: 'rubies' } as const : { cut: 'cutSapphire', rough: 'sapphire', name: 'sapphires' } as const;
-      if (m.rung >= 5) inputs[gem.cut] = 1;
+      if (gemmed) inputs[gem.cut] = 1;
       const item = gearItem(m.id, p.slot);
       out.push({
         id: `gear-${m.id}-${p.slot.toLowerCase()}`, name: `Forge ${ITEMS[item].name}`, skill: 'smithing', station: 'anvil',
@@ -533,7 +538,7 @@ function gearRecipes(): RecipeDef[] {
         trial: prev?.id, group: 'gear',
       });
       // Soft gates: a side skill never blocks the main line. Without Crafting to cut the gem, three rough ones will do.
-      if (m.rung >= 5) {
+      if (gemmed) {
         const rough: Cost = { ...inputs };
         delete rough[gem.cut];
         rough[gem.rough] = ROUGH_GEMS_PER_CUT;
@@ -807,6 +812,8 @@ export const areaBuild = (area: number): ProjectDef | undefined => PROJECTS.find
 export const ageProjectName = (metal: string): string => { const p = PROJECTS.find((x) => x.gate === metal); return p ? projectRef(p) : `the ${metal} age project`; };
 /** A project's name inside a sentence: "the smithy", "the river bridge", "the high pass stabilised". */
 export const projectRef = (p: ProjectDef): string => (p.id === 'highPass' ? 'the high pass stabilised' : p.id === 'oldWay' ? 'the old way cleared' : p.id === 'oldForge' ? 'the old forge relit' : p.id === 'masterwork' ? 'the Masterwork' : `the ${['ashRoad'].includes(p.id) ? p.name.slice(4) : lcFirstName(p.name.replace(/^The /, ''))}`);
+/** A project as a thing to make for (2026-12-14): "the high pass", not "the high pass stabilised". */
+export const projectThing = (p: ProjectDef): string => projectRef(p).replace(/ (stabilised|cleared|relit)$/, '');
 const lcFirstName = (n: string): string => n[0].toLowerCase() + n.slice(1);
 /** Displaying a set in the trophy hall costs this many crowns, plus one of each piece. */
 export const TROPHY_CROWNS = 1000;

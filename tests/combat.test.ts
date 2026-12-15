@@ -47,7 +47,7 @@ describe('Combat', () => {
   });
 
   it('each area expects armour of its own metal: every metal behind adds twice the accuracy (2026-12-14)', () => {
-    expect([1, 4, 7, 8, 9, 10].map((a) => areaMetal(a).id)).toEqual(['bronze', 'titanium', 'adamantine', 'adamantine', 'orichalcum', 'orichalcum']);
+    expect([1, 4, 7, 8, 9, 10].map((a) => areaMetal(a).id)).toEqual(['bronze', 'titanium', 'adamantine', 'adamantine', 'adamantine', 'orichalcum']);
     const goblin = ENEMIES.find((e) => e.area === 4)!;
     const s = fighter(30, 'titanium');
     expect(armourShort(s, 4)).toBe(0);

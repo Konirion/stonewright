@@ -3,7 +3,7 @@
 // the whole first run. (Until the river bridge before 2026-12-12: a player past it spent 60 hours without the training
 // yard, with nothing telling them it needs Cooking 5.) Text follows docs/WRITING_STYLE.md.
 import { BUILDINGS, ITEMS, NODES, PROJECTS, RECIPES, SKILLS, itemName, projectRef, type ItemId, type ProjectDef, type SkillId } from './data';
-import { canAfford, have, itemCap, level, nodeLock, recipeLock, storehouseCost_ } from './engine';
+import { canAfford, have, inputsOf, itemCap, level, nodeLock, recipeLock, storehouseCost_ } from './engine';
 import { projectKey, stillNeeded } from './funding';
 import { currentQuest } from './journal';
 import { itemGo, stepHint, type Go } from './stepneeds';
@@ -34,6 +34,27 @@ function whereNow(s: GameState, item: ItemId): string | null {
   if (r) return `at the ${BUILDINGS.find((b) => b.id === r.station)!.name}`;
   const n = NODES.find((x) => x.item === item && !nodeLock(s, x));
   return n ? `at the ${n.name.toLowerCase()}` : null;
+}
+
+/**
+ * What the current age project is short of, and what goes into those, up to three steps back (bars, then ore and coal).
+ * The gathering rows tag these (2026-12-14). Not only on the first run: it's a label, not a nudge.
+ */
+export function projectWants(s: GameState): { name: string; items: Set<ItemId> } | null {
+  const p = currentProject(s);
+  if (!p) return null;
+  const items = new Set<ItemId>();
+  let front = projectShort(s, p).map(([k]) => k);
+  for (let d = 0; d < 3 && front.length; d++) {
+    const next: ItemId[] = [];
+    for (const k of front) {
+      items.add(k);
+      const r = RECIPES.find((x) => (x.outputs as Record<string, number>)[k] && x.group !== 'gear' && !recipeLock(s, x));
+      if (r) next.push(...(Object.keys(inputsOf(s, r)) as ItemId[]));
+    }
+    front = next.filter((k) => !items.has(k));
+  }
+  return items.size ? { name: projectRef(p), items } : null;
 }
 
 const list = (xs: string[]): string => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0]);

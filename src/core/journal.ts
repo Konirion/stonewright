@@ -82,12 +82,12 @@ export const QUESTS: QuestDef[] = [
     outro: 'The ferry makes its first crossing to Bluewater Isle. The blue rock in the cliffs is cobalt.',
     steps: [made('Mine 100 titanium ore', ['titaniumOre'], 100), { label: 'Forge a Titanium pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 4 ? 1 : 0, 1], need: { kind: 'tool', slot: 'pickaxe', tier: 4 } }, yardStep, boss(4, 'on the Saltreach'), outpost(4, 'Saltreach outpost'), gate('ferry', 'the island ferry')] },
   { metal: 'cobalt', name: 'Into the Deep', crowns: 1200,
-    intro: 'Every piece of cobalt gear needs a cut gem set into it. Traders on the isle talk about an old track over the mountains above Valley Head. The Pale Lurker takes nets from the reef, and the fishers want it gone before they help build an outpost.',
+    intro: 'Cobalt swords and platebodies need a cut sapphire set into them. Traders on the isle talk about an old track over the mountains above Valley Head. The Pale Lurker takes nets from the reef, and the fishers want it gone before they help build an outpost.',
     outro: 'The high pass is safe for carts again. It leads up to a lake called Mistmere, but no one from the valley has been yet.',
     steps: [made('Forge 40 cobalt bearings', ['bearings'], 40), { label: 'Forge a Cobalt pickaxe', progress: (s) => [s.tools.pickaxe.tier >= 5 ? 1 : 0, 1], need: { kind: 'tool', slot: 'pickaxe', tier: 5 } }, boss(5, 'on Bluewater Isle'), outpost(5, 'Bluewater outpost'), gate('highPass', 'Stabilise the high pass')] },
   // The Mithril age (plan: Quest 6). Its project, the ash road, leads to the Adamantine age.
   { metal: 'mithril', name: 'Over the Pass', crowns: 3000,
-    intro: 'Traders from over the mountains talk about a lake called Mistmere, with a pale metal in the rocks above it. Every piece of mithril gear needs a cut ruby set into it. A huge old bear, Old Greyfoot, holds the lake shore.',
+    intro: 'Traders from over the mountains talk about a lake called Mistmere, with a pale metal in the rocks above it. Mithril swords and platebodies need a cut ruby set into them. A huge old bear, Old Greyfoot, holds the lake shore.',
     outro: 'Past Mistmere the track climbs onto black terraces of old ash. The traders call them the Ashen Steps.',
     steps: [
       { label: 'Explore Mistmere for mithril', progress: (s) => [s.discovered.includes('mithrilOre') ? 1 : 0, 1], need: { kind: 'discover', id: 'mithrilOre' } },
@@ -99,7 +99,7 @@ export const QUESTS: QuestDef[] = [
     ] },
   // The Adamantine age (plan: Quest 7): two areas, since level 70 has no new metal. The Ashen Steps, then Hollowcrown.
   { metal: 'adamantine', name: 'The Ashen Steps', crowns: 6000,
-    intro: 'Up the ash road the ground is warm and black, and the obsidian holds a hard green metal. Every piece of adamantine gear needs a cut diamond set into it. Past the gorge at the top, the traders say, is an old forest. Something large lives under the terraces, and the traders call it the Ash Wyrm.',
+    intro: 'Up the ash road the ground is warm and black, and the obsidian holds a hard green metal. Adamantine swords and platebodies need a cut diamond set into them. Past the gorge at the top, the traders say, is an old forest. Something large lives under the terraces, and the traders call it the Ash Wyrm.',
     outro: 'Under the roots of Hollowcrown the old road runs downhill for miles, to a ruined city on a dark sea. The traders call it Emberfall. The old smiths lived there.',
     steps: [
       { label: 'Explore the Ashen Steps for adamantine', progress: (s) => [s.discovered.includes('adamantineOre') ? 1 : 0, 1], need: { kind: 'discover', id: 'adamantineOre' } },

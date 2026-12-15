@@ -62,4 +62,6 @@ export const ui = {
   /** The Magic page's tab: enchant or rites. */
   magicTab: 'enchant',
   cook: null as { fish: ItemId; crop?: ItemId } | null,
+  /** The Smithing page's picks (2026-12-14): a metal and a recipe. */
+  smith: null as { metal: string; recipe: string } | null,
 };

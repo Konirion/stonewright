@@ -22,6 +22,8 @@ import { TRADE_CATS, tradeFill } from '../core/town';
 /** One clear status for a hireling: what they're doing, or why they aren't. */
 export function crewStatus(h: GameState['hirelings'][number]): { text: string; tone: string } {
   if (h.unpaid) return { text: "Unpaid, refuses to work", tone: 'lock' };
+  // A Make you handed them (2026-12-14) comes before their own job.
+  if (h.make) return { text: `Making ${h.make.act ? `what's missing for ${h.make.label}` : h.make.label}, then back to ${h.job ? 'their job' : 'idle'}`, tone: 'good' };
   if (!h.job) return { text: 'Idle', tone: 'meta' };
   // A new job waits until they're home: say so, or the pick looks ignored.
   const next = queuedJob(h.job);

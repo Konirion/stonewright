@@ -110,7 +110,7 @@ describe('Titanium tier', () => {
     expect(r.inputs.titaniumOre! * 8).toBeCloseTo(orePerBar(4), 9);
     expect(r.inputs.coal! * 8).toBe(coalPerBar(4));
     expect(smeltActionTime(4)).toBeCloseTo(20.736, 3);
-    expect(recipeById('gear-titanium-weapon').inputs).toEqual({ titaniumBar: 10, steelBar: 2.5 });
+    expect(recipeById('gear-titanium-weapon').inputs).toEqual({ titaniumBar: 8, steelBar: 2 });
   });
 
   it('clay recipes: bricks, fire clay and firebricks', () => {

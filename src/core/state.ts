@@ -9,7 +9,8 @@ export type Job =
   /** Gathering: walk out (half the round trip), gather until the pack is full, walk back and deposit. */
   | { kind: 'gather'; node: string; phase: 'out' | 'gather' | 'back'; t: number; then?: Job | null; /** This leg found a shortcut (half time); undefined until rolled. */ short?: boolean; /** Fishing: the fish were biting on the last catch. */ biting?: boolean; /** Fishing: catches left in a frenzy. */ frenzy?: number; /** Hirelings: waiting at home because the Storehouse is full of this item. */ resting?: boolean; /** You: your pack is full and there's no room at home for it, so you drop as you go until there is. */ dropping?: boolean }
   /** A repeatable action at a station (smelt, forge, saw, charcoal). */
-  | { kind: 'craft'; recipe: string; t: number }
+  | { kind: 'craft'; recipe: string; t: number;
+      /** You: "Smelt n, then forge" (2026-12-14). Stop once you have this many, then start `then`. */ until?: { item: ItemId; qty: number }; then?: Job | null }
   /** Hirelings only: sell goods from your sell list at a market stall. */
   | { kind: 'trade'; t: number }
   /** Tend the farm: harvest ready beds, then replant empty ones. */
@@ -80,6 +81,8 @@ export interface Hireling {
   dayS?: number; dayPay?: number;
   /** On a chain: the step they're doing now, and the stock it stops at. */
   step?: Job | null;
+  /** A Make you handed them (2026-12-14, engine.ts startCrewGoal): made before their own job, which waits. */
+  make?: GameState['order'];
   stepGoal?: { item: ItemId; qty: number } | null;
   /** A herbalist: the potion they're topping up, marked Keep stocked (trades.ts potionStep). */
   potion?: BuffId;
@@ -169,6 +172,11 @@ export interface GameState {
   /** Potions a herbalist keeps stocked. */
   keepPotions?: BuffId[];
   /** The rite held at the Sanctum, and whether this morning's crowns were paid. */
+  /**
+   * Make what's missing (2026-12-14): for a board order (`id`) or a build (`act`, the build's action, goals.ts): what it
+   * needs, a name for the log, the job to go back to, and the current step's goal.
+   */
+  order?: { id?: number; act?: string; label: string; need: Partial<Record<ItemId, number>>; prev: Job | null; goal: { item: ItemId; qty: number } | null; stuck?: boolean };
   rite?: RiteId;
   riteOk?: boolean;
   /** Mornings in a row you've paid for this rite: it grows a little with each. */

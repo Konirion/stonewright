@@ -30,9 +30,9 @@ describe('Item values', () => {
     // Charcoal: 5 logs at 6 s / 85% plus one 10 s burn, for 5. Bronze bar: ore + charcoal + a 12 s smelt.
     expect(itemValueSeconds('charcoal')).toBeCloseTo((5 * 6 / 0.85 + 10) / 5, 6);
     expect(itemValueSeconds('bronzeBar')).toBeCloseTo(6 / 0.85 + itemValueSeconds('charcoal') + 12, 6);
-    // Bronze sword: 10 bars plus 10 forging actions.
-    expect(itemValueSeconds('bronzeWeapon')).toBeCloseTo(10 * itemValueSeconds('bronzeBar') + 120, 6);
-    expect(Math.round(itemValueCrowns('bronzeWeapon'))).toBe(40);
+    // Bronze sword: 8 bars plus 8 forging actions (10 until 2026-12-14).
+    expect(itemValueSeconds('bronzeWeapon')).toBeCloseTo(8 * itemValueSeconds('bronzeBar') + 96, 6);
+    expect(Math.round(itemValueCrowns('bronzeWeapon'))).toBe(32);
     expect(itemValueSeconds('ironWeapon')).toBeGreaterThan(itemValueSeconds('bronzeWeapon') * 2);
   });
 });
@@ -44,7 +44,7 @@ describe('Commission board', () => {
     s.bank = { bronzeBar: 100 };
     expect(s.board.unlocked).toBe(false);
     setJob(s, { kind: 'craft', recipe: 'gear-bronze-helm', t: 0 });
-    advance(s, 24);
+    advance(s, 36); // a 3-bar helm (2026-12-14)
     expect(s.board.unlocked).toBe(true);
     expect(s.board.list).toHaveLength(1); // only one thing made: the board's two orders merge into one bigger one
     expect(s.board.list.every((c) => c.item === 'bronzeHelm')).toBe(true);
@@ -168,6 +168,8 @@ it('commissions ask for 25% more work each age (2026-12-03)', async () => {
   const work = (ages: number) => { const c = makeCommission('planks', 1, 1, ages); return c.qty * itemValueSeconds('planks'); };
   expect(work(0)).toBeCloseTo(1800, -2); // 30 minutes at the top of the roll
   expect(work(2) / work(0)).toBeCloseTo(1.5625, 1);
-  expect(makeCommission('steelWeapon', 1, 1, 2).qty).toBe(1); // 47 min: one steel sword in the Steel age
-  expect(makeCommission('steelWeapon', 1, 1, 4).qty).toBe(2); // 73 min: two in the Cobalt age
+  // A steel sword is about 30 minutes of work since swords went to 8 bars (2026-12-14): two in the Steel age, and a
+  // titanium one (about 70) goes from one in the Titanium age to two by the Adamantine age.
+  expect(makeCommission('steelWeapon', 1, 1, 2).qty).toBe(2);
+  expect(makeCommission('titaniumWeapon', 1, 1, 3).qty).toBeLessThan(makeCommission('titaniumWeapon', 1, 1, 6).qty);
 });

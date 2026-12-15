@@ -35,13 +35,13 @@ describe('Cobalt age', () => {
     expect(coal % 3).toBeCloseTo(0, 6);
   });
 
-  it('Cobalt gear takes a cut sapphire per piece, and a full set no longer opens an age', () => {
+  it('a Cobalt sword and platebody take a cut sapphire (2026-12-14: every piece did), and a full set no longer opens an age', () => {
     const s = smith();
     s.bank = { cobaltBar: 200, titaniumBar: 100, cutSapphire: 12 };
     s.tally.bearings = 40; // the Into the Deep quest's other steps
     s.tools.pickaxe = { tier: 5, plus: 0 };
     for (const p of ['weapon', 'body', 'shield', 'helm']) {
-      expect(recipeById(`gear-cobalt-${p}`).inputs.cutSapphire).toBe(1);
+      expect(recipeById(`gear-cobalt-${p}`).inputs.cutSapphire).toBe(p === 'weapon' || p === 'body' ? 1 : undefined);
       const item = `cobalt${p[0].toUpperCase()}${p.slice(1)}` as 'cobaltWeapon';
       setJob(s, { kind: 'craft', recipe: `gear-cobalt-${p}`, t: 0 });
       for (let t = 0; t < 600 && have(s, item) < 1; t += 1) tick(s, 1);
@@ -49,15 +49,15 @@ describe('Cobalt age', () => {
     }
     expect(trialProgress(s, 'cobalt')).toBe(4);
     expect(s.trials).not.toContain('cobalt'); // the high pass does that now
-    expect(have(s, 'cutSapphire')).toBe(12 - 4);
+    expect(have(s, 'cutSapphire')).toBe(12 - 2);
   });
 
-  it('soft gate: without cut sapphires, a piece takes 3 rough ones and 1.5x the Cobalt bars', () => {
+  it('soft gate: without cut sapphires, a sword or platebody takes 3 rough ones and 1.5x the Cobalt bars', () => {
     const r = recipeById('gear-cobalt-weapon-rough');
     expect(r.inputs.sapphire).toBe(3);
     expect(r.inputs.cutSapphire).toBeUndefined();
-    expect(r.inputs.cobaltBar).toBe(15);
-    expect(r.inputs.titaniumBar).toBe(2.5);
+    expect(r.inputs.cobaltBar).toBe(12);
+    expect(r.inputs.titaniumBar).toBe(2);
     const s = smith();
     s.xp.crafting = 0; // no Crafting at all
     s.bank = { cobaltBar: 100, titaniumBar: 100, sapphire: 12 };
@@ -65,12 +65,12 @@ describe('Cobalt age', () => {
     s.tools.pickaxe = { tier: 5, plus: 0 };
     for (const p of ['weapon', 'body', 'shield', 'helm']) {
       const item = `cobalt${p[0].toUpperCase()}${p.slice(1)}` as 'cobaltWeapon';
-      setJob(s, { kind: 'craft', recipe: `gear-cobalt-${p}-rough`, t: 0 });
+      setJob(s, { kind: 'craft', recipe: `gear-cobalt-${p}${p === 'weapon' || p === 'body' ? '-rough' : ''}`, t: 0 });
       for (let t = 0; t < 600 && have(s, item) < 1; t += 1) tick(s, 1);
       setJob(s, null);
     }
     expect(trialProgress(s, 'cobalt')).toBe(4);
-    expect(have(s, 'sapphire')).toBe(0);
+    expect(have(s, 'sapphire')).toBe(12 - 6);
   });
 
   it('a Cobalt pickaxe opens the black-rock seam on Bluewater Isle, where rubies turn up from Mining 47', () => {

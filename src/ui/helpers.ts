@@ -1,7 +1,9 @@
 // Small pieces every panel uses: number formats, buttons, sections, costs and recipe rows.
 import { ic, gi } from './icons';
 import { BuildingId, CROPS, Cost, ITEMS, itemName, ItemId, NODES, PoolId, PROJECTS, projectRef, RECIPES, RecipeDef, SKILLS, SkillId } from '../core/data';
-import { brewOutputs, have, inputsOf, level, recipeLock, recipeShort, recipeTime, unfoundInput } from '../core/engine';
+import { goalAct } from '../core/goals';
+import { choice } from './choice';
+import { log, makeLock, startCrewGoal, brewOutputs, canAfford, goalLock, have, inputsOf, level, recipeLock, recipeShort, recipeTime, unfoundInput } from '../core/engine';
 import { DISCOVERIES, areaTo, knownAreas } from '../core/explore';
 import { currentQuest } from '../core/journal';
 import { xpPerAction } from '../core/formulas';
@@ -66,6 +68,47 @@ export function costHtml(c: Cost): string {
     .map(([k, v]) => `<span class="${have(state, k) + 1e-9 < v ? 'short' : ''}">${fmt(v, isBar(k) ? 2 : 0)} ${itemName(k, v).toLowerCase()}</span>`)
     .join(', ');
 }
+/** What each "Make what's missing" button makes for, by its build action (filled as rows draw; main.ts reads it). */
+export const goalFor = new Map<string, { label: string; items: Cost }>();
+/**
+ * "Make what's missing" for a build (2026-12-14): gathers and makes the materials you're short of, then builds it
+ * (engine.ts startGoal). Shown only when materials are all that's in the way and every one can be made or gathered.
+ * `blocked`: something else is (a level, a lock, crowns).
+ */
+export function makeMissing(act: string, label: string, items: Cost, blocked: boolean, text = "Make what's missing"): string {
+  if (state.order?.act === act) return `<div class="make-missing"><span class="good">Making what's missing${text === "Make what's missing" ? '' : ` for ${label}`}</span>${btn('stop', 'Stop')}</div>`;
+  const crew = makingCrew({ act });
+  if (crew) return `<div class="make-missing">${crew}</div>`;
+  if (blocked || !goalAct(act) || canAfford(state, items)) return '';
+  const mine = !goalLock(state, items);
+  const hand = handTo(`hand:${act}`, !goalLock(state, items, true), (hid) => startCrewGoal(state, hid, { act, label, need: items }));
+  if (!mine && !hand) return '';
+  if (mine) goalFor.set(act, { label, items });
+  return `<div class="make-missing">${mine ? btn(`makegoal:${act}`, text) : ''}${hand}</div>`;
+}
+
+/** A hireling already making this (2026-12-14): who, and a Stop that sends them back to their own job. */
+export function makingCrew(g: { id?: number; act?: string }): string {
+  const h = state.hirelings.find((x) => x.make && (g.act ? x.make.act === g.act : x.make.id === g.id));
+  return h ? `<span class="good">${h.name.split(' ')[0]} is making it</span>${btn(`crewstop:${h.id}`, 'Stop')}` : '';
+}
+
+/**
+ * Hand a Make to a hireling (2026-12-14): a picker of the paid hirelings, each with what they're doing now (it waits
+ * until they're done). Empty with no one to hand it to, or when it can't be made by the crew (`ok`).
+ */
+export function handTo(key: string, ok: boolean, start: (hid: number) => string | null): string {
+  const crew = state.hirelings.filter((h) => !h.unpaid && !h.make);
+  if (!ok || !crew.length) return '';
+  return choice(key, 'Who makes it?', '', crew.map((h) => ({ value: String(h.id), label: h.name.split(' ')[0], note: h.job ? 'Puts their job aside until it\'s done' : 'Idle' })),
+    (v) => { const err = start(Number(v)); if (err) log(state, err); }, 'Hand to…');
+}
+
+/** Hand a board order to a hireling: like handTo, for the board's Make. */
+export const handOrder = (id: number): string => {
+  const c = state.board.list.find((x) => x.id === id);
+  return c ? handTo(`handorder:${id}`, !makeLock(state, c, true), (hid) => startCrewGoal(state, hid, { id })) : '';
+};
 /** A multiplier as a bonus, the way every bonus is shown (2026-12-06): 1.52 → "+52%", 0.8 → "−20%". */
 export const pctBonus = (x: number): string => `${x >= 1 ? '+' : '−'}${Math.round(Math.abs(x - 1) * 100)}%`;
 /** A price with crowns: always the crown icon and amount first, then the items (2026-12-06, one style everywhere). */

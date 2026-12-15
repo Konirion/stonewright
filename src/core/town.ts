@@ -2,6 +2,7 @@
 // Design doc: "Town: calendar, commissions and crowns".
 import { perk } from './perks';
 import { type Cost, PRICE_RATIO, YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost, ITEMS, PARTS } from './data';
+import { orderHooks } from './hooks';
 import { addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, hint, hirelingCarry, itemCap, leadershipLevel, level, log, pay, rand01, roomLock, tick, addCrowns, purseCap, payRite } from './engine';
 import { harbourSlots, haulOutposts, payOutposts, OUTPOSTS } from './outposts';
 import { checkAchievements, checkApplicant, payWages, remindApplicant } from './hirelings';
@@ -339,6 +340,15 @@ export function deliver(s: GameState, id: number): string | null {
   checkAchievements(s);
   return null;
 }
+
+/** Hand in every order you can right now (2026-12-14: Deliver all ready). Returns how many went in. */
+export function deliverAll(s: GameState): number {
+  let n = 0;
+  for (const c of [...s.board.list]) if (!deliverLock(s, c) && !deliver(s, c.id)) n++;
+  return n;
+}
+// A Make for a board order hands in through here (engine.ts runOrder).
+orderHooks.deliver = deliver;
 
 // ---------- Traders ----------
 

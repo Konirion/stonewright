@@ -342,17 +342,16 @@ function cropShare(s: GameState, k: ItemId): number {
 }
 
 /**
- * What a hireling sows in the plots you gave them (2026-12-14). A cook farms for the whole crew: first the crops someone
- * is using (food for the meals, flax and hemp with a crafter, herbs with a herbalist), then the rest. Anyone else with
- * plots, grows only what their own goods need. Priority comes first, then the crop that's lowest, counting what's growing.
+ * What a hireling sows in the plots you gave them (2026-12-14). Each trade grows only its own crops: a cook food crops,
+ * a crafter flax and hemp, a herbalist herbs. First the crops their goods are using, then the rest of their kind.
+ * Priority comes first, then the crop that's lowest, counting what's growing. (Until 2026-12-14 a cook farmed for the
+ * whole crew, so a cook's plots grew a crafter's flax and hemp.)
  */
 export function tradeCrop(s: GameState, t: TradeId): ItemId | null {
-  const used = t === 'food' ? new Set(s.hirelings.flatMap((h) => {
-    if (h.job?.kind !== 'chain') return [];
-    if (isTrade(h.job.chain)) return cropsFor(s, h.job.chain);
-    return h.job.item ? cropsIn(s, h.job.item) : [];
-  })) : new Set(t === 'herb' ? [...cropsFor(s, t), ...potionHerbs(s)] : cropsFor(s, t));
-  const own = t === 'food' || t === 'herb' ? tradeItems(s, t).filter((k) => isCrop(k) && keepOf(s, k) > 0) : [];
+  const used = new Set(t === 'herb' ? [...cropsFor(s, t), ...potionHerbs(s)] : cropsFor(s, t));
+  const own = t === 'food' || t === 'herb'
+    ? tradeItems(s, t).filter((k) => isCrop(k) && keepOf(s, k) > 0 && (t === 'herb' || cropById(k).use === 'Food'))
+    : [];
   const wanted = [...new Set([...own, ...used])];
   const use = (k: ItemId): number => (used.has(k) && cropShare(s, k) < SHORT_AT ? 1 : 0); // once those are stocked, the others get a turn
   return wanted.sort((a, b) => priorityOf(s, b) - priorityOf(s, a) || use(b) - use(a) || cropShare(s, a) - cropShare(s, b))[0] ?? null;

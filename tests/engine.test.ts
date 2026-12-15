@@ -36,7 +36,7 @@ describe('Bronze age bootstrap', () => {
     expect(buildProject(s, 'smithy')).toBeNull();
     expect(s.trials).toContain('bronze');
     expect(recipeLock(s, recipeById('smelt-iron'))).toBeNull();
-    expect(recipeById('gear-iron-weapon').inputs).toEqual({ ironBar: 10, bronzeBar: 2.5 });
+    expect(recipeById('gear-iron-weapon').inputs).toEqual({ ironBar: 8, bronzeBar: 2 });
   });
 
   it('building levels speed the work done there; Construction only gates building it (2026-12-06)', () => {

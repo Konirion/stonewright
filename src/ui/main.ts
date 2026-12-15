@@ -10,7 +10,8 @@ import { forecast } from '../core/forecast';
 import { OUTPOSTS, buildOutpost, upgradeBuilding, upgradeOutpost, linePelts } from '../core/outposts';
 import { type AttrId } from '../core/skillinfo';
 import { type BuffId, type RiteId, type EnchantTarget, PROJECTS, RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SkillId, ToolSlot } from '../core/data';
-import { setBuff, setRite, assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
+import '../core/goals';
+import { setBuff, setRite, smeltThen, startGoal, startOrder, stopCrewGoal, assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
 import { buildRoad, DAY_S, advance, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn, upgradeTreasury, upgradeYard, toggleTradeCat, type TradeCat } from '../core/town';
 import { assign, hire, payAll, payNow, turnAway } from '../core/hirelings';
@@ -20,7 +21,7 @@ import type { Slot } from '../core/savesafe';
 import { doResearch } from '../core/journal';
 import { buildStrongroom, buyHeirloom, keepBook, retire, retireLock, retirePoints } from '../core/legacy';
 import { autoEquip, fightJob } from '../core/combat';
-import { dur } from './helpers';
+import { dur, goalFor } from './helpers';
 import { offlineCatchUp, openMyPicker, renderClock, renderTopSub, renderJob, renderMobileTop, renderMyPicker, renderTop } from './job';
 import { markSeen, refreshNew, viewOf } from './reveals';
 import { openSkillSheet, renderSkillSheet, renderSkills } from './skills';
@@ -35,7 +36,7 @@ import { renderActions, renderBank, renderLog, renderMobileNav } from './tab-sto
 import { forgeName } from '../core/legacy';
 import { applyTheme, nextTheme } from './theme';
 import { runLogText } from '../core/runlog';
-import { giveUpChallenge } from '../core/town';
+import { deliverAll, giveUpChallenge } from '../core/town';
 import { renderTip, resetTips, tipGo, tipSeen, toggleTips } from './tips';
 import { startStats, toggleStats } from './stats';
 applyTheme(); // before the first draw, so the page never flashes the wrong colours
@@ -192,6 +193,9 @@ function act(a: string): void {
     case 'potion': err = setBuff(state, x as BuffId, y === '1'); break;
     case 'keeppotion': keepPotion(state, x as BuffId, y === '1'); break;
     case 'magictab': ui.magicTab = x; break;
+    case 'smithmetal': ui.smith = { metal: x, recipe: '' }; break;
+    case 'smithrec': ui.smith = { metal: x, recipe: y }; break;
+    case 'smeltthen': err = smeltThen(state, x); break;
     case 'enchtarget': ui.enchTarget = a.slice(11) as EnchantTarget; break;
     case 'enchpool': ui.enchPool = x as PoolId; break;
     case 'rite': err = setRite(state, (x || null) as RiteId | null); break;
@@ -275,6 +279,10 @@ function act(a: string): void {
     }
     case 'enchant': setJob(state, { kind: 'enchant', target: ui.enchTarget, pool: ui.enchPool, tier: ui.enchTier, t: 0, scale: ui.enchScale && found(state, 'lurkerScale') }); break;
     case 'deliver': err = deliver(state, Number(x)); break;
+    case 'deliverall': deliverAll(state); break;
+    case 'makeorder': err = startOrder(state, Number(x)); break;
+    case 'crewstop': stopCrewGoal(state, Number(x)); break;
+    case 'makegoal': { const act = a.slice('makegoal:'.length); const g = goalFor.get(act); err = g ? startGoal(state, act, g.label, g.items) : 'Nothing to make'; break; }
     case 'inn': err = upgradeInn(state); break;
     case 'hire': err = hire(state); break;
     case 'project': err = buildProject(state, x as ProjectId); if (!err) builtFx(PROJECTS.find((p) => p.id === x)!.name); break;

@@ -6,6 +6,20 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.4', date: '14 December 2026', title: 'Smithing, gathering and gear', lines: [
+      ['Smithing page', 'Pick a metal, then what to make from it. It says how many you can make, and if you\'re short of bars, Smelt then forge does both in one job.'],
+      ['Gathering', 'Each spot shows about how many you\'d get an hour, counting the walk home, and how full your store is. A Needed tag marks what your age project is short of.'],
+      ['Gear costs', 'Swords take 8 bars, platebodies 8, shields 5 and helms 3. A set is still 24 bars, with more of it in armour.'],
+      ['Gems', 'From Cobalt up, only swords and platebodies take a gem, so a set needs 2 instead of 4.'],
+      ['Commission board', 'Orders you can fill now sit at the top, with Deliver all ready. Each order shows about how many crowns an hour of work it pays. Make gathers and makes what an order is short of, hands it in, then goes back to your old job. A full purse now says so at the top.'],
+      ['Make what\'s missing', 'Builds and upgrades have a Make what\'s missing button. It gathers and makes the materials you\'re short of, builds it, then goes back to your old job. The age project gets one on the Work tab too.'],
+      ['Hand to a hireling', 'Make buttons have a Hand to… choice. A hireling makes it for you, hands it in or builds it, then goes back to their own job.'],
+      ['Plots', 'A cook\'s plots grow only food. Give a crafter plots for flax and hemp.'],
+      ['Emberfall', 'Its monsters expect adamantine armour now. Only the Last Seam asks for orichalcum.'],
+      ['Menus', 'Herblore and Magic have new pages, and the bottom menu works again.'],
+    ],
+  },
+  {
     version: '1.0', date: '14 December 2026', title: 'Your crew looks after itself', lines: [
       ['Trades', 'Seven to choose from: gatherer, smith, builder, cook, crafter, herbalist and trader. Each keeps everything in their trade stocked. Single jobs are still there, and nobody changes job until you say so.'],
       ['Passive bonuses', 'Each trade slowly builds a small bonus, such as faster smithing or a bigger pack. It takes a day of work to fill, and fades quickly if they change trade.'],
