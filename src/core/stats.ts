@@ -6,7 +6,8 @@
 // No DOM. The queue is sent by ui/stats.ts.
 import { PROJECTS, SKILLS, itemName, projectRef, type Cost, type ItemId } from './data';
 import { have, leadershipLevel, level } from './engine';
-import { outpostKey, projectKey, stillNeeded } from './funding';
+import { outpostKey, stillNeeded } from './funding';
+import { projectNeed } from './staged';
 import { QUESTS, currentQuest, questDone, stepDone } from './journal';
 import { OUTPOSTS, outpostDef, outpostLock } from './outposts';
 import { projectLock } from './town';
@@ -166,7 +167,7 @@ export function blockers(s: GameState): string[] {
   };
   const p = PROJECTS.find((x) => x.gate === q.metal);
   if (p && !s.projects.includes(p.id)) {
-    const need = stillNeeded(s, projectKey(p.id), p.crowns, p.items);
+    const need = projectNeed(s, p);
     const lv: string[] = [];
     if (p.smithing && level(s, 'smithing') < p.smithing) lv.push(`Smithing ${level(s, 'smithing')} of ${p.smithing}`);
     if (p.leadership && leadershipLevel(s) < p.leadership) lv.push(`Leadership ${leadershipLevel(s)} of ${p.leadership}`);

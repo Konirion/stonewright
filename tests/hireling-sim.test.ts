@@ -1,5 +1,6 @@
 // Hireling simulation: a scripted player plays the real rules (commissions, Inn, hiring, wages) and we record when
 // each hireling slot's gates are met. Run: npx vitest run tests/hireling-sim.test.ts
+import { raiseProject } from './raise';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
 // PROF=<file>: write a CPU profile of this file's runs (2026-12-06), for speeding the sims up. Node's modules are
@@ -118,7 +119,7 @@ function traceRound(s: GameState) {
  */
 const AGE_ORDER: ProjectId[] = ['smithy', 'blastFurnace', 'bridge', 'ferry', 'highPass'];
 function buildWhenReady(s: GameState) {
-  for (const id of AGE_ORDER) if (!s.projects.includes(id) && !projectLock(s, id)) buildProject(s, id); // refuses (changing nothing) if crowns or goods are short
+  for (const id of AGE_ORDER) if (!s.projects.includes(id) && !projectLock(s, id)) raiseProject(s, id, advance); // refuses (changing nothing) if crowns or goods are short
 }
 /**
  * Deliver from stock (2026-12-06): the board turns over every in-game day (20 minutes), and the main loop works it once a
@@ -335,7 +336,7 @@ function areaBuilds(s: GameState) {
     const p = PROJECTS.find((x) => x.id === id)!;
     if (!discovered(s, p.discovery!) || level(s, 'construction') < p.construction || s.crowns < p.crowns + 1500) continue;
     for (const [k, v] of Object.entries(p.items) as [ItemId, number][]) stockUp(s, k, v);
-    buildProject(s, id);
+    raiseProject(s, id, advance);
     return; // one a round
   }
 }
@@ -458,7 +459,7 @@ function buildAge(s: GameState, metal: keyof typeof AGE) {
     if (!s.outposts?.[o.area]) return;
   }
   for (const [k, v] of Object.entries(p.items) as [ItemId, number][]) if (k !== bar) { makeRoom(s, k, v); stockUp(s, k, v); }
-  note(`build: ${buildProject(s, id) ?? 'built'}`);
+  note(`build: ${raiseProject(s, id, advance) ?? 'built'}`);
 }
 
 function forgeSet(s: GameState, metal: 'bronze' | 'iron' | 'steel' | 'titanium' | 'cobalt', toWear = false) {

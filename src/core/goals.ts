@@ -8,7 +8,7 @@ import { buildOutpost, upgradeBuilding, upgradeOutpost } from './outposts';
 import type { GameState } from './state';
 import { buildMonument, buildProject, buildRoad, upgradeInn, upgradeTreasury, upgradeYard } from './town';
 
-type Run = (s: GameState, x: string, y: string) => string | null;
+type Run = (s: GameState, x: string, y: string, who?: string | null) => string | null;
 const ACTS: Record<string, Run> = {
   build: (s, x) => build(s, x as BuildingId),
   blvl: (s, x) => upgradeBuildingLevel(s, x as BuildingId),
@@ -23,7 +23,7 @@ const ACTS: Record<string, Run> = {
   oxcart: (s) => buildOxcart(s),
   bed: (s) => buyBed(s),
   altarup: (s) => upgradeAltar(s),
-  project: (s, x) => buildProject(s, x as ProjectId),
+  project: (s, x, _y, who) => buildProject(s, x as ProjectId, who === undefined ? 'you' : who === null ? 'make' : who),
   outpost: (s, x) => buildOutpost(s, Number(x)),
   outpostup: (s, x) => upgradeOutpost(s, Number(x)),
   obuild: (s, x) => upgradeBuilding(s, Number(x)),
@@ -37,8 +37,8 @@ const ACTS: Record<string, Run> = {
 /** Whether a build's action can be made for (the UI shows "Make what's missing" only on these). */
 export const goalAct = (act: string): boolean => act.split(':')[0] in ACTS;
 
-orderHooks.act = (s, act) => {
+orderHooks.act = (s, act, who) => {
   const [cmd, x = '', y = ''] = act.split(':');
   const run = ACTS[cmd];
-  return run ? run(s, x, y) : 'Nothing to build';
+  return run ? run(s, x, y, who) : 'Nothing to build';
 };

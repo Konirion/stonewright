@@ -7,6 +7,8 @@
 // If nothing moves for STALL_H hours of play, it stops and prints what's in the way (core/stats.ts blockers), so a
 // real soft-lock shows exactly where. It's slow (a whole game), so it only runs on request:
 //   FULLGAME=1 npx vitest run tests/fullgame-bot.test.ts
+import { raiseProject } from './raise';
+import { projectLeft } from '../src/core/staged';
 import { DISCS, HEART, feedHeart } from '../src/core/star';
 import { describe, expect, it } from 'vitest';
 import {
@@ -20,13 +22,13 @@ import {
 import { GameState, newGame } from '../src/core/state';
 import { QUESTS, currentQuest, stepDone, type Step } from '../src/core/journal';
 import { discovered, discoveryArea, exploreLock, expedition, foraging } from '../src/core/explore';
-import { advance, buildProject, deliver, displayTrophy, projectLock, treasuryCost, treasuryLock, trophyLock, upgradeInn, upgradeTreasury } from '../src/core/town';
+import { advance, deliver, displayTrophy, projectLock, treasuryCost, treasuryLock, trophyLock, upgradeInn, upgradeTreasury } from '../src/core/town';
 import { purseCap } from '../src/core/engine';
 import { OUTPOSTS, buildOutpost, outpostLock } from '../src/core/outposts';
 import { SLOTS, assign, hire } from '../src/core/hirelings';
 import { autoEquip, combatLevel, fightJob, fightLock, foods, strengthLevel } from '../src/core/combat';
 import { blockers } from '../src/core/stats';
-import { outpostKey, projectKey, stillNeeded } from '../src/core/funding';
+import { outpostKey, stillNeeded } from '../src/core/funding';
 import { CART_SHED, STORE_BUILDINGS, buildFitting, buildStore, fittingCost, nextFitting, storeCost, storeLock } from '../src/core/works';
 
 describe('Quest steps', () => {
@@ -592,13 +594,13 @@ class Bot {
       if (lock && !lock.startsWith('Needs') ) { this.note(`project ${id}: ${lock}`); return false; }
       // Builds are paid all at once (2026-12-06): crowns first (commissions can use up logs), then each material,
       // raw items last so they fit and aren't used up.
-      if (!this.crowns(stillNeeded(s, projectKey(id), p.crowns, p.items).crowns + 200)) return false;
+      if (!this.crowns(projectLeft(s, p).crowns + 200)) return false;
       for (const [k] of (Object.entries(p.items) as [ItemId, number][]).sort(([a], [b]) => Number(!!ITEMS[a].pool) - Number(!!ITEMS[b].pool))) {
-        const left = stillNeeded(s, projectKey(id), p.crowns, p.items).items[k] ?? 0;
+        const left = projectLeft(s, p).items[k] ?? 0;
         if (ITEMS[k].pool) this.roomFor(k, left);
         if (left > 1e-9 && !this.get(k, left)) return false;
       }
-      { const why = buildProject(s, id); if (why !== null && !s.projects.includes(id)) this.note(`buildProject ${id}: ${why}`); } // short again (one material made from another, a hiring fee): go round once more
+      { const why = raiseProject(s, id, advance); if (why !== null && !s.projects.includes(id)) this.note(`buildProject ${id}: ${why}`); } // short again (one material made from another, a hiring fee): go round once more
     }
     return s.projects.includes(id);
   }

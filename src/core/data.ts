@@ -1249,7 +1249,7 @@ export const RITE_COST_STEP = 1.3;
  * Spells (2026-12-15): each removes a wait, a waste or a walk, and casts itself while you keep it on. `daily` ones cast at
  * most once a game day (20 minutes). Costs are in mana: one raw item of overflow is one mana.
  */
-export type SpellId = 'ripen' | 'steady' | 'bounty' | 'recall' | 'shoal' | 'windfall' | 'divining' | 'banked' | 'cleancut' | 'steep' | 'wind' | 'ward';
+export type SpellId = 'raise' | 'ripen' | 'steady' | 'bounty' | 'recall' | 'shoal' | 'windfall' | 'divining' | 'banked' | 'cleancut' | 'steep' | 'wind' | 'ward';
 export const SPELLS: { id: SpellId; name: string; skill: string; magic: number; cost: number; daily?: boolean; effect: string }[] = [
   { id: 'ripen', name: 'Ripen', skill: 'Farming', magic: 1, cost: 15, effect: 'Each plot you plant starts a tenth of the way grown' },
   { id: 'steady', name: 'Steady Flame', skill: 'Cooking', magic: 5, cost: 2, effect: 'Saves a dish you would have burnt' },
@@ -1261,6 +1261,7 @@ export const SPELLS: { id: SpellId; name: string; skill: string; magic: number; 
   { id: 'banked', name: 'Banked Fire', skill: 'Smithing', magic: 35, cost: 20, daily: true, effect: 'Your first two minutes of smelting each day use no coal or charcoal' },
   { id: 'cleancut', name: 'Clean Cut', skill: 'Crafting', magic: 40, cost: 30, effect: "Every tenth gem you cut doesn't use up the rough gem" },
   { id: 'steep', name: 'Second Steep', skill: 'Herblore', magic: 45, cost: 20, daily: true, effect: 'Your first brew each day makes twice as many doses' },
+  { id: 'raise', name: 'Raise the Frame', skill: 'Construction', magic: 50, cost: 40, daily: true, effect: "Takes 30 minutes off the stage of the town project you're working on" },
   { id: 'wind', name: 'Second Wind', skill: 'Crew', magic: 55, cost: 20, daily: true, effect: 'Your hirelings work at double speed for the first minute of each day' },
   { id: 'ward', name: 'Ward', skill: 'Combat', magic: 60, cost: 30, daily: true, effect: 'The first blow that would knock you out each day leaves you at half health instead' },
 ];

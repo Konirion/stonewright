@@ -22,6 +22,8 @@ export type Job =
   /** `fuelling`: putting fuel on the fire, one piece at a time, before the next cook (2026-12-14). */
   | { kind: 'cook'; dish: ItemId; t: number; fuelling?: boolean }
   /** You only: working materials into a disc of the Masterwork (star.ts). `part`: the one in hand; `wait`: short, and waiting on the crew. */
+  /** Your work on a stage of an age project (staged.ts). `keep`: make what the next stage needs too. */
+  | { kind: 'raise'; project: ProjectId; t: number; then?: Job | null; keep?: boolean }
   | { kind: 'star'; disc: number; t: number; part?: number; wait?: boolean }
   /** Hirelings only: keep a production chain going (the Kitchen hand, or making an item from scratch). */
   | { kind: 'chain'; chain: ChainId; item?: ItemId; t: number }
@@ -186,6 +188,8 @@ export interface GameState {
    * needs, a name for the log, the job to go back to, and the current step's goal.
    */
   order?: { id?: number; act?: string; label: string; need: Partial<Record<ItemId, number>>; prev: Job | null; goal: { item: ItemId; qty: number } | null; stuck?: boolean };
+  /** Age projects under way: stages finished, and seconds worked on the one that's paid for (staged.ts). */
+  raising?: Partial<Record<ProjectId, { stage: number; t?: number }>>;
   /** Spells you keep on (spells.ts), the mana they cast from, the day each daily one was last cast, and casts so far. */
   spells?: SpellId[];
   mana?: number;

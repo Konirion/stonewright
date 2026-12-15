@@ -2,9 +2,9 @@
 // stats (a crew resting beside full stores, an age project waiting on planks and bricks nobody is making). They show for
 // the whole first run. (Until the river bridge before 2026-12-12: a player past it spent 60 hours without the training
 // yard, with nothing telling them it needs Cooking 5.) Text follows docs/WRITING_STYLE.md.
-import { BUILDINGS, ITEMS, NODES, PROJECTS, RECIPES, SKILLS, itemName, projectRef, type ItemId, type ProjectDef, type SkillId } from './data';
+import { BUILDINGS, ITEMS, NODES, PROJECTS, RECIPES, SKILLS, itemName, projectThing, type ItemId, type ProjectDef, type SkillId } from './data';
 import { canAfford, have, inputsOf, itemCap, level, nodeLock, recipeLock, storehouseCost_ } from './engine';
-import { projectKey, stillNeeded } from './funding';
+import { projectLeft, projectNeed } from './staged';
 import { currentQuest } from './journal';
 import { itemGo, stepHint, type Go } from './stepneeds';
 import type { GameState } from './state';
@@ -24,7 +24,7 @@ export function currentProject(s: GameState): ProjectDef | null {
 
 /** What the current project still needs in items, after what's been put in. */
 function projectShort(s: GameState, p: ProjectDef): [ItemId, number][] {
-  const need = stillNeeded(s, projectKey(p.id), p.crowns, p.items);
+  const need = projectNeed(s, p);
   return (Object.entries(need.items) as [ItemId, number][]).map(([k, n]) => [k, Math.ceil(n - have(s, k))] as [ItemId, number]).filter(([, n]) => n > 0);
 }
 
@@ -44,7 +44,7 @@ export function projectWants(s: GameState): { name: string; items: Set<ItemId> }
   const p = currentProject(s);
   if (!p) return null;
   const items = new Set<ItemId>();
-  let front = projectShort(s, p).map(([k]) => k);
+  let front = (Object.entries(projectLeft(s, p).items) as [ItemId, number][]).filter(([k, n]) => have(s, k) < n).map(([k]) => k);
   for (let d = 0; d < 3 && front.length; d++) {
     const next: ItemId[] = [];
     for (const k of front) {
@@ -54,7 +54,7 @@ export function projectWants(s: GameState): { name: string; items: Set<ItemId> }
     }
     front = next.filter((k) => !items.has(k));
   }
-  return items.size ? { name: projectRef(p), items } : null;
+  return items.size ? { name: projectThing(p), items } : null;
 }
 
 const list = (xs: string[]): string => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0]);
@@ -68,7 +68,7 @@ export function projectNudge(s: GameState): string | null {
   if (!short.length) return null;
   const where = short.map(([k]) => whereNow(s, k));
   if (where.some((w) => !w)) return null;
-  const name = projectRef(p);
+  const name = projectThing(p);
   const needs = list(short.map(([k, n]) => `${n} more ${itemName(k, n).toLowerCase()}`));
   const how = list(short.map(([k], i) => `${itemName(k, 2).toLowerCase()} ${where[i]}`));
   return `${name[0].toUpperCase()}${name.slice(1)} needs ${needs}. You can make ${short.length > 1 ? 'all of them' : 'it'} now: ${how}.`;
@@ -87,7 +87,7 @@ export function storeNudge(s: GameState): string | null {
     const r = RECIPES.find((x) => (x.inputs as Record<string, number>)[k] && !recipeLock(s, x) && short.some((o) => (x.outputs as Record<string, number>)[o]));
     if (!r) continue;
     const out = short.find((o) => (r.outputs as Record<string, number>)[o])!;
-    return `Your ${itemName(k, 2).toLowerCase()} store is full (${Math.floor(have(s, k))}). ${r.name} at the ${BUILDINGS.find((b) => b.id === r.station)!.name} makes room, and ${projectRef(p)} needs ${itemName(out, 2).toLowerCase()}.`;
+    return `Your ${itemName(k, 2).toLowerCase()} store is full (${Math.floor(have(s, k))}). ${r.name} at the ${BUILDINGS.find((b) => b.id === r.station)!.name} makes room, and ${projectThing(p)} needs ${itemName(out, 2).toLowerCase()}.`;
   }
   return null;
 }
@@ -116,7 +116,7 @@ export function skillNudge(s: GameState): string | null {
   if (!p) return null;
   const gaps: [SkillId, number][] = ([['smithing', p.smithing ?? 0], ['construction', p.construction]] as [SkillId, number][]).filter(([sk, n]) => level(s, sk) < n);
   if (!gaps.length) return null;
-  const name = projectRef(p);
+  const name = projectThing(p);
   const sk = (id: SkillId) => SKILLS.find((x) => x.id === id)!.name;
   return `${name[0].toUpperCase()}${name.slice(1)} needs ${list(gaps.map(([id, n]) => `${sk(id)} ${n}`))}. You're at ${list(gaps.map(([id]) => `${sk(id)} ${level(s, id)}`))}.`;
 }

@@ -1,3 +1,4 @@
+import { raiseProject } from './raise';
 import { describe, expect, it } from 'vitest';
 import { have, nodeById, nodeLock, recipeById, recipeLock, setJob, tick, toolCraftLock } from '../src/core/engine';
 import { coalPerBar, orePerBar, smeltActionTime } from '../src/core/formulas';
@@ -28,9 +29,9 @@ const rich = (): GameState => {
 describe('Town projects', () => {
   it('need Construction, crowns and materials, and are built once', () => {
     const s = newGame(0);
-    expect(buildProject(s, 'bridge')).toMatch(/blast furnace/); // an age project waits for its age
+    expect(raiseProject(s, 'bridge')).toMatch(/blast furnace/); // an age project waits for its age
     const r = rich();
-    expect(buildProject(r, 'bridge')).toBeNull();
+    expect(raiseProject(r, 'bridge')).toBeNull();
     expect(r.crowns).toBe(48_000 + 200); // the bridge finishes Coal and Fire, which pays 200
     expect(r.bank.hinges).toBe(939);
     expect(r.trials).toContain('steel'); // the bridge opens the Titanium age
@@ -43,7 +44,7 @@ describe('Town projects', () => {
     const s = rich();
     s.xp.mining = 1e7;
     expect(nodeLock(s, nodeById('titaniumOre'))).toMatch(/river bridge/);
-    buildProject(s, 'bridge');
+    raiseProject(s, 'bridge');
     s.tools.pickaxe = { tier: 3, plus: 0 };
     expect(nodeLock(s, nodeById('titaniumOre'))).toBeNull();
   });

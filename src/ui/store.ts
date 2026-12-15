@@ -2,7 +2,7 @@
 import type { BuffId, ItemId } from '../core/data';
 import type { TradeId } from '../core/trades';
 import { type AttrId, type PlayerJob } from '../core/skillinfo';
-import { EnchantTarget, PoolId, SkillId } from '../core/data';
+import { EnchantTarget, PoolId, ProjectId, SkillId } from '../core/data';
 import { GameState } from '../core/state';
 import { loadGame } from './save';
 // ---------- State and boot ----------
@@ -28,6 +28,10 @@ export const ui = {
   /** Collapsible sections the player has toggled (id → open). */
   open: {} as Record<string, boolean>,
   menuOpen: false,
+  /** The hireling whose card is open (phones show the rest as one row each). */
+  openHand: null as number | null,
+  /** A finished age project whose drawing is open in the Completed list. */
+  seeProject: null as ProjectId | null,
   /** The Work tab shows exploring instead of a skill (opened from Agility). */
   explorePage: false,
   /** The Journal's own tabs: quest, diaries, research, legacy, achievements, and (on phones) the log. */

@@ -18,7 +18,8 @@ import { outpostDef, outpostLock } from '../../src/core/outposts';
 import { SLOTS, hiddenSlotProject } from '../../src/core/hirelings';
 import { areaMetal, areaLoot, autoEquip, bossReadyLevel, combatLevel, fightJob, fightLock, foods, strengthLevel } from '../../src/core/combat';
 import { GEAR_PIECES, gearItem } from '../../src/core/data';
-import { outpostKey, projectKey, stillNeeded } from '../../src/core/funding';
+import { outpostKey, stillNeeded } from '../../src/core/funding';
+import { projectNeed, underWay } from '../../src/core/staged';
 import { orderHooks } from '../../src/core/hooks';
 import '../../src/core/goals'; // fills in orderHooks.act
 import { tradeOf } from '../../src/core/trades';
@@ -316,8 +317,15 @@ export class Planner {
       if (p.smithing && level(s, 'smithing') < p.smithing) return this.train('smithing', p.smithing);
       if (level(s, 'construction') < p.construction) return this.train('construction', p.construction);
       if (p.leadership && leadershipLevel(s) < p.leadership) return this.earn('leadership');
-      const left = stillNeeded(s, projectKey(id), p.crowns, p.items);
+      const left = projectNeed(s, p);
       const lock = projectLock(s, id);
+      if (underWay(s, id)) { // work on it, with a hireling on what the next stage takes
+        this.hold = { ...this.hold, ...left.items };
+        const short = entries(left.items).filter(([k, v]) => have(s, k) + 1e-9 < v);
+        if (short.length) this.crewMake(Object.fromEntries(short), p.name);
+        const r = orderHooks.act(s, `project:${id}`);
+        return r === null || this.no(`${id}: ${r}`);
+      }
       if (lock && !/bigger Storehouse|crowns|material/i.test(lock)) return this.no(`${id}: ${lock}`);
       return this.pay(left, p.name, `project:${id}`);
     });

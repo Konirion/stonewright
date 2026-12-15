@@ -8,6 +8,7 @@ import { chainLock, have, itemCap, level, nodeById, purseCap } from '../../src/c
 import { GEAR_PIECES, ITEMS, METALS, gearItem, type Cost, type ItemId, type SkillId } from '../../src/core/data';
 import { buyHeirloom, retire, retirePoints } from '../../src/core/legacy';
 import { SPELLS } from '../../src/core/data';
+import { underWay } from '../../src/core/staged';
 import { fillMana, setSpell, spellLock, spellSlots } from '../../src/core/spells';
 import { QUESTS, currentQuest, stepDone } from '../../src/core/journal';
 import { autoEquip, combatLevel } from '../../src/core/combat';
@@ -196,7 +197,7 @@ const filled = (s: GameState): boolean => { const n = s.job?.kind === 'gather' &
 /** "Ready to build": the age's project can go up now. */
 function canFinish(s: GameState): boolean {
   const need = currentQuest(s)?.steps.find((x) => x.gate)?.need;
-  return need?.kind === 'project' && !projectLock(s, need.id);
+  return need?.kind === 'project' && !underWay(s, need.id) && !projectLock(s, need.id);
 }
 /** Tell the crew to stock what the build in hand needs (the amount to keep, on the Crew tab). */
 function stockFor(s: GameState, need: Cost): void {
@@ -210,7 +211,7 @@ function stockFor(s: GameState, need: Cost): void {
 
 /** With the Sanctum built (a save that has it: these players don't build one), keep on the spells
  * that cast whatever they're doing, then the rest. */
-const LIKED = ['wind', 'ripen', 'bounty', 'divining', 'windfall', 'steady', 'banked', 'cleancut', 'shoal', 'recall', 'steep', 'ward'];
+const LIKED = ['wind', 'ripen', 'bounty', 'divining', 'windfall', 'steady', 'banked', 'raise', 'cleancut', 'shoal', 'recall', 'steep', 'ward'];
 function keepSpells(s: GameState): void {
   if (!s.buildings.sanctum || NO_SPELLS) return;
   const open = SPELLS.filter((x) => !spellLock(s, x.id)).sort((a, c) => LIKED.indexOf(a.id) - LIKED.indexOf(c.id));

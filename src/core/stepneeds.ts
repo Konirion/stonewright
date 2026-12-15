@@ -7,7 +7,8 @@ import { BUILDINGS, CROPS, DISHES, GEAR_PIECES, ITEMS, METALS, NODES, PROJECTS, 
 import { buildingLock, have, level, nodeLock, recipeLock, toolCraftCost, toolCraftLock } from './engine';
 import { areaLoot, areaMetal, armourShort, bossReadyLevel, enemyByArea, fightLock } from './combat';
 import { areaPlace, areaTo, exploreLock } from './explore';
-import { outpostKey, projectKey, stillNeeded } from './funding';
+import { outpostKey, stillNeeded } from './funding';
+import { projectNeed, stageNow, underWay, workShare, workWords } from './staged';
 import { leadershipLevel } from './engine';
 import { currentQuest, stepDone, type Step } from './journal';
 import { outpostDef, outpostLock } from './outposts';
@@ -156,7 +157,14 @@ export function stepNeeds(s: GameState, st: Step): Need[] {
   if (st.gate && !currentQuest(s)?.steps.every((x) => x.gate || stepDone(s, x))) return out;
   const lock = projectLock(s, p.id);
   if (lock) add(lockNeed(s, lock));
-  const left = stillNeeded(s, projectKey(p.id), p.crowns, p.items);
+  const go = { view: 'town:projects', act: `project:${p.id}` };
+  const now = underWay(s, p.id) ? stageNow(s, p.id) : undefined;
+  if (now) {
+    const pct = Math.floor(workShare(s, p.id) * 100);
+    return [s.job?.kind === 'raise' && s.job.project === p.id ? { kind: 'do', text: `You're working on it: ${now.name}, ${pct}% ${workWords(p.id)[1]}.`, go: { view: 'town:projects' } }
+      : { kind: 'do', text: `Carry on with its next part: ${now.name}. It's ${pct}% ${workWords(p.id)[1]}.`, go }];
+  }
+  const left = projectNeed(s, p);
   add(costNeeds(s, left.crowns, left.items));
   return out.length ? out : [{ kind: 'do', text: 'You have everything to build it.', go: { view: 'town:projects', act: `project:${p.id}` } }];
 }

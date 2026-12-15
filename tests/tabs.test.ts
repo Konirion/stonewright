@@ -1,7 +1,7 @@
 // Balanced tab rows (2026-12-02): at most N a row, spread as evenly as the rows allow, so every row fills the width.
 import { expect, it, vi } from 'vitest';
 vi.mock('../src/ui/store', () => ({ state: {}, ui: {} }));
-vi.mock('../src/ui/icons', () => ({ gi: () => '', ic: () => '' }));
+vi.mock('../src/ui/icons', () => ({ gi: () => '', ic: () => '', METAL_TINT: {}, itemGlyph: () => ['', ''], uiGlyph: () => ['', ''] }));
 
 it('balances tabs into rows of at most four (or six for skill tiles)', async () => {
   const { balancedRows } = await import('../src/ui/helpers');

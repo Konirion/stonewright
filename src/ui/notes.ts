@@ -6,6 +6,13 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.10', date: '15 December 2026', title: 'Town projects in stages', lines: [
+      ['Age projects', 'The nine projects that open the way ahead, from the smithy to the old forge, are now built in five stages, and you can watch each one go up. The total cost is the same. Each stage takes its materials at once, then needs your own work, from 26 minutes for the whole smithy to 5 h 37 min for the old forge. Work carries on while you\'re away, and goes straight on to the next stage if you have what it takes. Projects you\'ve finished stay finished.'],
+      ['Raise the Frame', 'A new Construction spell at Magic 50. Once a day it takes 30 minutes off the stage you\'re working on.'],
+      ['Hirelings on a phone', 'Each hireling is now one row showing what they\'re making and how far along it is. Tap one for their job, wage and the rest.'],
+    ],
+  },
+  {
     version: '1.0.9', date: '15 December 2026', title: 'A bigger ending, slower late metals and a new look', lines: [
       ['The ending', 'It\'s now much longer, and takes more than one run. Finish the Orichalcum quest to see what\'s there.'],
       ['Late metals', 'Mining, smelting and forging from Mithril on is slower, until you\'ve earned enough Legacy by retiring. The Mining and Smithing pages say how much.'],

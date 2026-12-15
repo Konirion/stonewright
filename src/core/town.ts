@@ -1,9 +1,9 @@
 // Calendar, item values, the commission board and the Inn. No DOM.
 // Design doc: "Town: calendar, commissions and crowns".
 import { perk } from './perks';
-import { type Cost, MONUMENT, MONUMENTS_MAX, monumentBonus, ageProjectName, monumentCost, monumentMetal, PRICE_RATIO, YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost, ITEMS, PARTS } from './data';
+import { type Cost, MONUMENT, MONUMENTS_MAX, monumentBonus, ageProjectName, monumentCost, monumentMetal, PRICE_RATIO, YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, projectThing, RECIPES, TROPHY_CROWNS, gearItem, innCost, ITEMS, PARTS } from './data';
 import { orderHooks } from './hooks';
-import { addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, hint, hirelingCarry, itemCap, leadershipLevel, level, log, pay, rand01, roomLock, tick, addCrowns, purseCap, payRite } from './engine';
+import { headedFor, beforeRaise, addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, hint, hirelingCarry, itemCap, leadershipLevel, level, log, pay, rand01, roomLock, setWorkerJob, tick, addCrowns, purseCap, payRite } from './engine';
 import { harbourSlots, haulOutposts, payOutposts, OUTPOSTS } from './outposts';
 import { checkAchievements, checkApplicant, payWages, remindApplicant } from './hirelings';
 import { tally, QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmount, rollMorning, season, stepDone } from './journal';
@@ -14,7 +14,8 @@ import { Commission, GameState } from './state';
 import { areaLoot, enemyByArea, fightLock, hitChance, maxHit, RESPAWN, SWING } from './combat';
 import { ENEMIES } from './data';
 import { areaName } from './explore';
-import { clearFund, projectKey, savingFor, stillNeeded } from './funding';
+import { clearFund, projectKey, savingFor } from './funding';
+import { STAGES, costWords, projectLeft, projectNeed, raisedOf, stageNow, underWay, workShare, workWords } from './staged';
 import { noteMilestone } from './runlog';
 import { CHALLENGE_REWARD, HARDCORE, challengeDef, challengeDone, challengeOn } from './challenges';
 import { runSeconds } from './runlog';
@@ -176,7 +177,7 @@ export function refreshBoard(s: GameState, idx: number): void {
   // order's worth and orders come back, so early planks still sell.
   const age = PROJECTS.find((p) => p.gate === currentQuest(s)?.metal && !s.projects.includes(p.id));
   if (age) {
-    for (const [k, n] of Object.entries(stillNeeded(s, projectKey(age.id), age.crowns, age.items).items) as [ItemId, number][]) {
+    for (const [k, n] of Object.entries(projectLeft(s, age).items) as [ItemId, number][]) {
       if (!s.made.includes(k)) continue; // never asked for anyway, and drops (guardian cores, heartstones) have no price (2026-12-15: the Orichalcum age threw here)
       if (have(s, k) < n + makeCommission(k, 0.5, 0, s.trials.length).qty) saving.add(k);
     }
@@ -465,31 +466,81 @@ export function projectLock(s: GameState, id: ProjectId): string | null {
   if (p.leadership && leadershipLevel(s) < p.leadership) return `Needs Leadership ${p.leadership}`;
   if (level(s, 'construction') < p.construction) return `Needs Construction ${p.construction}`;
   // Raw items go in all at once (2026-12-06): say so if the Storehouse can't hold what's still needed.
-  return roomLock(s, stillNeeded(s, projectKey(id), 0, p.items).items);
+  return underWay(s, id) ? null : roomLock(s, projectNeed(s, p).items);
 }
 
 /** The project that opens the age after `metal`. */
 export const ageProject = (metal: string): ProjectDef => PROJECTS.find((p) => p.gate === metal)!;
 
-export function buildProject(s: GameState, id: ProjectId): string | null {
+/**
+ * Build a project, or put in what its next stage takes and get to work on it (staged.ts). `by`: you, the end of your
+ * Make ('make'), or the name of the hireling who made the materials: they go in, and the work waits for you.
+ */
+export function buildProject(s: GameState, id: ProjectId, by: 'you' | 'make' | (string & {}) = 'you'): string | null {
   const lock = projectLock(s, id);
   if (lock) return lock;
   const p = projectById(id);
-  // Pay only what hasn't been put in already (funding.ts).
-  const need = stillNeeded(s, projectKey(id), p.crowns, p.items);
+  if (STAGES[id]) {
+    if (!underWay(s, id)) {
+      const why = payStage(s, p);
+      if (why) return why;
+    }
+    if (by === 'you' || by === 'make') workOn(s, id, by === 'make');
+    else log(s, `${by} brought what ${projectThing(p)} needs for its next stage: ${stageNow(s, id)!.name}. It's ready for you to work on.`);
+    return null;
+  }
+  const need = projectNeed(s, p);
   if (s.crowns < need.crowns || !canAfford(s, need.items)) return 'Not enough crowns or materials';
   s.crowns -= need.crowns;
   pay(s, need.items);
+  finishProject(s, id);
+  // Town projects are the biggest builds: 50 actions' Construction XP at the project's level.
+  addXp(s, 'construction', PROJECT_XP * xpPerAction(rungForLevel(p.construction)));
+  return null;
+}
+const PROJECT_XP = 50;
+
+/** Put in everything the next stage needs (staged.ts). */
+function payStage(s: GameState, p: ProjectDef): string | null {
+  const need = projectNeed(s, p);
+  if (s.crowns < need.crowns || !canAfford(s, need.items)) return 'Not enough crowns or materials';
+  s.crowns -= need.crowns;
+  pay(s, need.items);
+  (s.raising ??= {})[p.id] = { stage: raisedOf(s, p.id).stage, t: 0 };
+  return null;
+}
+/** Get to work on the stage that's paid for, then go back to what you were doing. */
+function workOn(s: GameState, id: ProjectId, making: boolean): void {
+  const queued = headedFor(s);
+  if (queued?.kind === 'raise' && queued.project === id) return; // on it, or on your way to it
+  const then = beforeRaise(s.order ? s.order.prev : queued);
+  if (!making) s.order = undefined; // your own pick ends a Make (a Make's end clears it in the engine)
+  setWorkerJob(s, { kind: 'raise', project: id, t: 0, then });
+}
+orderHooks.stageDone = (s, id) => {
+  const p = projectById(id);
+  const all = STAGES[id]!, r = raisedOf(s, id), x = all[r.stage];
+  addXp(s, 'construction', (PROJECT_XP * xpPerAction(rungForLevel(p.construction)) * x.secs) / all.reduce((a, y) => a + y.secs, 0));
+  if (r.stage + 1 >= all.length) { finishProject(s, id); return 'done'; }
+  s.raising![id] = { stage: r.stage + 1 };
+  const name = projectThing(p), next = all[r.stage + 1].name;
+  const line = `${x.name} finished. ${name[0].toUpperCase()}${name.slice(1)} is ${Math.round(workShare(s, id) * 100)}% ${workWords(id)[1]}.`;
+  if (!projectLock(s, id) && !payStage(s, p)) { log(s, `${line} You had what the next stage takes, so work has started on it: ${next}.`); return 'next'; }
+  log(s, `${line} Next is ${next}: ${costWords(projectNeed(s, p).items)}.`);
+  return 'short';
+};
+
+/** The project stands: what it opens, quests, the log. */
+function finishProject(s: GameState, id: ProjectId): void {
+  const p = projectById(id);
   clearFund(s, projectKey(id));
+  if (s.raising) delete s.raising[id];
   s.projects.push(id);
   noteMilestone(s, `Built ${projectRef(p)}`); // "Built the river bridge", the same wording as the rest of the game
   checkChallenge(s, id);
-  // Town projects are the biggest builds: 50 actions' Construction XP at the project's level.
-  addXp(s, 'construction', 50 * xpPerAction(rungForLevel(p.construction)));
   log(s, `The town finished ${projectRef(p)}. ${p.desc}`);
   if (p.gate) checkQuests(s); // finishes the quest and opens the next age
   checkAchievements(s);
-  return null;
 }
 
 /** Roads: a levelled town build (Cobalt age), -1% trip time per level for you and your hirelings. */
@@ -709,6 +760,7 @@ function jobBucket(s: GameState): string {
   if (j.kind === 'cook') return 'cooking';
   if (j.kind === 'farm') return 'farming';
   if (j.kind === 'enchant') return 'magic';
+  if (j.kind === 'raise') return 'construction';
   return j.kind; // explore, fight, chain, trade
 }
 

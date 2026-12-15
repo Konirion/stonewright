@@ -4,14 +4,13 @@ import { DISCS, HEART, STAR_LAYERS, discDone, discLayer, discLeft, discLock, dis
 import { METALS, itemName } from '../core/data';
 import { have } from '../core/engine';
 import { METAL_TINT, itemGlyph, uiGlyph } from './icons';
-import { btn, fmt } from './helpers';
+import { btn, fmt, hm } from './helpers';
 import { WAVE, matRow, mix, molten, shine } from './medal';
 import { state, ui } from './store';
 
 const R = 139, r = 32;
 const at = (i: number, d: number): [string, string] => { const a = ((i * 45 - 90) * Math.PI) / 180; return [(Math.cos(a) * d).toFixed(1), (Math.sin(a) * d).toFixed(1)]; };
 const tint = (d: number): string => (DISCS[d].metal === 'iron' ? '#9a9ca2' : METAL_TINT[DISCS[d].metal as 'bronze']);
-const hm = (s: number): string => { const m = Math.round(s / 60); return s < 60 ? `${Math.round(s)} s` : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 && m < 600 ? ` ${m % 60} min` : ''}`; };
 /** Whole percents, so the drawing only changes when you could see it. */
 const share = (d: number): number => { const p = discShare(state, d); return p >= 1 ? 1 : Math.floor(p * 100) / 100; };
 const ring = (rad: number, p: number, stroke: string, w: number): string => {

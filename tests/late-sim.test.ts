@@ -2,6 +2,7 @@
 // Adamantine ages, on the real engine, until the old way opens Orichalcum. The 200-hour sim (hireling-sim.test.ts)
 // covers Bronze to Cobalt; this one starts from a state like the end of that run (about hour 220), so it measures
 // the new ages on their own. Run it with LATE_SIM=1 (it takes a minute or two).
+import { raiseProject } from './raise';
 import { expect, it } from 'vitest';
 import { ItemId, NODES, PROJECTS, ProjectId, RECIPES } from '../src/core/data';
 import { craftTool, have, itemCap, level, nodeById, nodeLock, recipeById, recipeLock, recipeShort, setJob, upgradeStorehouse } from '../src/core/engine';
@@ -205,7 +206,7 @@ function playLate(seed: number, maxExtraHours = 2200) {
       if (s.tools.axe.tier < 6 && s.tools.pickaxe.tier >= 6) { bars(s, 'mithril', 4); craftTool(s, 'axe', 6); }
       gatherTo(s, 'mithrilOre', 1e9, 2400);
       if (!s.outposts[6]) buildWith(s, outpostDef(6)!.items, outpostDef(6)!.crowns, () => buildOutpost(s, 6));
-      else { const p = PROJECTS.find((x) => x.id === 'ashRoad')!; buildWith(s, p.items, p.crowns, () => buildProject(s, 'ashRoad')); }
+      else { const p = PROJECTS.find((x) => x.id === 'ashRoad')!; buildWith(s, p.items, p.crowns, () => raiseProject(s, 'ashRoad')); }
     } else if (s.trials.includes('adamantine')) {
       // The Orichalcum age: Emberfall, scrap, the Emberfall outpost, then the old forge.
       explore(s, 9);
@@ -215,7 +216,7 @@ function playLate(seed: number, maxExtraHours = 2200) {
       // Guardian cores come from fighting ruin guardians, which this player doesn't do: assume the fights happen alongside.
       if (s.outposts[9] && have(s, 'guardianCore') < 20) s.bank.guardianCore = 20;
       if (!s.outposts[9]) buildWith(s, outpostDef(9)!.items, outpostDef(9)!.crowns, () => buildOutpost(s, 9));
-      else { const p = PROJECTS.find((x) => x.id === 'oldForge')!; buildWith(s, p.items, p.crowns, () => buildProject(s, 'oldForge')); }
+      else { const p = PROJECTS.find((x) => x.id === 'oldForge')!; buildWith(s, p.items, p.crowns, () => raiseProject(s, 'oldForge')); }
     } else {
       explore(s, 7);
       train(s, 'mining', 60); train(s, 'smithing', 65); train(s, 'construction', 55);

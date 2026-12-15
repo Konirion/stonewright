@@ -1,6 +1,7 @@
 // Hollowcrown (area 8) and the Orichalcum age (Emberfall, area 9): ironwood and troll fat, the tool ladder past
 // rung 7, orichalcum scrap from the old smiths' ruins, sharks, dragonroot, ruin guardians, the old forge, and the
 // Ox cart, Bunkhouse yew wing and retirement changes that came with them.
+import { raiseProject } from './raise';
 import { describe, expect, it } from 'vitest';
 import { DISHES, ItemId, METALS, NODES, OXCART, RECIPES, SELLABLE } from '../src/core/data';
 import { buildOxcart, cookInputs, gatherTime, have, neededToolTier, nodeLock, packCapacity, recipeById, setJob, tick, tiersShort, toolRung, vehicleTripMult } from '../src/core/engine';
@@ -11,7 +12,7 @@ import { currentQuest } from '../src/core/journal';
 import { AGE_LEGACY, retireLock, retirePoints } from '../src/core/legacy';
 import { buildOutpost, outpostDef } from '../src/core/outposts';
 import { newGame } from '../src/core/state';
-import { buildProject, itemValueSeconds, projectLock } from '../src/core/town';
+import { itemValueSeconds, projectLock } from '../src/core/town';
 import { dishHeal, enemyByArea } from '../src/core/combat';
 
 /** Down the old way: every age to Adamantine open, high skills, and the buildings. */
@@ -111,7 +112,7 @@ describe('Emberfall and orichalcum', () => {
     for (const [k, v] of Object.entries({ orichalcumBar: 8, sigils: 40, guardianCore: 20, ironwoodPlanks: 400, firebricks: 400, plates: 200 })) s.bank[k as ItemId] = v;
     expect(projectLock(s, 'oldForge')).toBe('Needs the Emberfall outpost');
     expect(buildOutpost(s, 9)).toBeNull();
-    expect(buildProject(s, 'oldForge')).toBeNull();
+    expect(raiseProject(s, 'oldForge')).toBeNull();
     expect(s.trials).toContain('orichalcum');
     expect(currentQuest(s)?.metal).toBe('lastSeam');
     expect(s.log.some((l) => /^Quest complete: The Old Smiths\. .*never reached\.$/.test(l.msg))).toBe(true);
@@ -203,7 +204,7 @@ describe('Trophy research and the Legacy of the Old Smiths', () => {
     s.discovered.push('orichalcumOre'); s.tally.orichalcumOre = 500; s.tools.pickaxe = { tier: 8, plus: 0 }; s.crowns = 1e7;
     for (const [k, v] of Object.entries({ orichalcumBar: 8, sigils: 40, guardianCore: 20, ironwoodPlanks: 400, firebricks: 400, plates: 200 })) s.bank[k as ItemId] = v;
     expect(buildOutpost(s, 9)).toBeNull();
-    expect(buildProject(s, 'oldForge')).toBeNull();
+    expect(raiseProject(s, 'oldForge')).toBeNull();
     expect(s.legacy.oldSmiths).toBe(true);
     expect(recipeTime(s, r)).toBeCloseTo(before / 1.05, 6);
     expect(retire(s, 0).legacy.oldSmiths).toBe(true);

@@ -281,3 +281,6 @@ export interface TabDef { id: string; label: string; act: string; on: boolean; d
 export const tabGrid = (tabs: TabDef[], max = 4): string =>
   `<div class="tab-grid">${balancedRows(tabs, max).map((row) => `<div class="tab-row">${row.map((x) =>
     `<button class="${x.on ? 'on' : ''}" data-act="${x.act}" aria-pressed="${x.on}">${x.label}${x.dot ? '<span class="tab-dot" aria-hidden="true"></span>' : ''}</button>`).join('')}</div>`).join('')}</div>`;
+
+/** A length of work: "45 min", "5 h 37 min". */
+export const hm = (s: number): string => { const m = Math.round(s / 60); return s < 60 ? `${Math.round(s)} s` : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 && m < 600 ? ` ${m % 60} min` : ''}`; };

@@ -81,6 +81,6 @@ export function matRow(glyph: [string, string], name: string, have: number, need
 }
 /** Keep the endless animations (waves, the star's rim) in step across a redraw, so they don't jump back to the start. */
 export function steadyAnimations(el: HTMLElement): void {
-  if (!el.querySelector('.md-wave, .mw-wheel')) return;
+  if (!el.querySelector('.md-wave, .mw-wheel, .plan')) return;
   for (const a of el.getAnimations?.({ subtree: true }) ?? []) if (a.effect?.getTiming().iterations === Infinity) a.startTime = 0;
 }

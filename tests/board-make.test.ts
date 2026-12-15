@@ -108,6 +108,7 @@ describe("Make what's missing for the age project (2026-12-14)", () => {
     expect(startGoal(s, 'project:smithy', 'the smithy', need)).toBeNull();
     run(s, 40);
     expect(s.order).toBeUndefined();
+    tick(s, 1600); // 26 minutes of work on it, in five stages (staged.ts)
     expect(s.projects).toContain('smithy');
   });
 });

@@ -4,7 +4,7 @@ import { gi, ic } from './icons';
 import type { GameState } from '../core/state';
 import { jobRunway, runwayKey, type Runway } from '../core/forecast';
 import { outpostAt } from '../core/outposts';
-import { METALS, ENCHANT_TARGETS, BUILDINGS, Cost, ITEMS, itemName, ItemId, projectThing, SKILLS } from '../core/data';
+import { METALS, ENCHANT_TARGETS, BUILDINGS, Cost, ITEMS, itemName, ItemId, PROJECTS, projectThing, SKILLS } from '../core/data';
 import { gatherTime, gatherYield, have, itemCap, tripFor, level, nodeById, packCapacity, packCount, recipeById, purseCap } from '../core/engine';
 import { DAY_S, calendar, catchUp, itemValueSeconds, offlineLimit, projectLock } from '../core/town';
 import { SEASON_TEXT, researched, season } from '../core/journal';
@@ -17,7 +17,7 @@ import { PHASE_ICON, POOL_ROWS, btn, goAct, dur, fmt, hrs, makeMissing, ordered 
 import { POOL_NAMES, setBanner, state, ui } from './store';
 import { crewStatus } from './tab-crew';
 import { currentProject, nudgesOn, workNudges } from '../core/nudges';
-import { projectKey, stillNeeded } from '../core/funding';
+import { projectNeed, stageNow, workShare, workWords } from '../core/staged';
 import { INN_OFFLINE_S } from '../core/data';
 import { forgeName } from '../core/legacy';
 import { DISCS, discLayer, discShare } from '../core/star';
@@ -227,6 +227,10 @@ function stepTitle(): { title: string; phase: string } {
     const d = DISCS[j.disc];
     return { title: `The Masterwork: ${d.name.toLowerCase()}`, phase: j.wait ? 'Waiting for your hirelings to bring more' : `${workingIn(j.disc, j.part)} · layer ${discLayer(state, j.disc) + 1} of 10` };
   }
+  if (j.kind === 'raise') {
+    const p = PROJECTS.find((x) => x.id === j.project)!, [verb, built] = workWords(p.id);
+    return { title: `${verb} ${projectThing(p)}`, phase: `${stageNow(state, p.id)?.name ?? ''} · ${Math.floor(workShare(state, p.id) * 100)}% ${built}` };
+  }
   const r = recipeById(j.recipe);
   // Smelt n, then forge (2026-12-14): say what comes next.
   const then = j.until && j.then?.kind === 'craft' ? `, then ${recipeById(j.then.recipe).name.replace(/ \(rough .*\)$/, '').toLowerCase()}` : '';
@@ -252,7 +256,8 @@ export function currentRunway(): Runway | null {
 }
 export function runwayHtml(inline = false): string {
   // A Make for a board order gathers what runs short itself, so "runs out" would only alarm (2026-12-14).
-  const r = state.order ? null : currentRunway();
+  // Nor while building: a stage's materials are in already.
+  const r = state.order || state.job?.kind === 'raise' ? null : currentRunway();
   if (!r) return '';
   const name = r.item ? ITEMS[r.item].name : '';
   const [text, tone] = r.seconds === 0 ? [`No room for more ${name.toLowerCase()}`, 'short']
@@ -277,6 +282,7 @@ function jobMedal(): string {
     case 'cook': return itemMedal(j.dish, { segs: order ?? skillRing() });
     case 'fight': return uiMedal('combat', { segs: [Math.max(0, state.hp / maxHp(state))] });
     case 'explore': { const [f, t] = exploredCount(state, j.area); return uiMedal('compass', { segs: [t ? f / t : 1] }); }
+    case 'raise': return uiMedal('skConstruction', { segs: [workShare(state, j.project)] });
     case 'star': return medal(AREA_STAR(j.disc), { segs: [discShare(state, j.disc)] });
     case 'enchant': return uiMedal('skMagic', { segs: skillRing() });
     case 'farm': return uiMedal('skFarming', { segs: skillRing() });
@@ -365,7 +371,7 @@ export function idleSeconds(): number {
 function projectMake(): string {
   const p = currentProject(state);
   if (!p) return '';
-  const need = stillNeeded(state, projectKey(p.id), p.crowns, p.items);
+  const need = projectNeed(state, p);
   const ref = projectThing(p);
   return makeMissing(`project:${p.id}`, ref, need.items, !!projectLock(state, p.id) || state.crowns < need.crowns, `Make what's missing for ${ref}`);
 }
@@ -429,7 +435,8 @@ export function renderMobileTop(): string {
     return `<div class="mtop-row"><button class="mtop-job idle" data-act="mypick" aria-label="Pick a job"><span class="mtop-title">Pick a job</span><span class="caret" aria-hidden="true">▾</span></button></div>
       ${goal ? `<div class="mtop-sub"><span class="good">Next</span> ${goal}</div>` : ''}`;
   }
-  const r = state.order ? null : currentRunway(); // a Make for an order gathers what runs short itself
+  // Nor while building: a stage's materials are in already.
+  const r = state.order || state.job?.kind === 'raise' ? null : currentRunway(); // a Make for an order gathers what runs short itself
   const name = r?.item ? ITEMS[r.item].name.toLowerCase() : '';
   const warn = !r ? '' : r.seconds === 0 ? `No room for more ${name}` : r.kind === 'out' ? `${r.short ? `Out of ${itemName(r.short, 2).toLowerCase()}` : 'Runs out'} in ${hrs(r.seconds!)}` : '';
   const walking = (j.kind === 'gather' || j.kind === 'fight') && (j.phase === 'out' || j.phase === 'back');

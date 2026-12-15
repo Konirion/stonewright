@@ -1,7 +1,7 @@
 // Game rules that change state. No DOM.
 import { fadePerk, growPerk, perk } from './perks';
 import { isTrade, tradeCrop, tradeItems, tradeStep } from './trades';
-import { AREA_BUILD_SPEED, BUFFS, projectRef, PROJECTS, DIAMOND, MAGMA, OXCART, TROLL_FAT, CREW_BOSS_FROM, ENEMIES } from './data';
+import { AREA_BUILD_SPEED, BUFFS, projectRef, projectThing, PROJECTS, DIAMOND, MAGMA, OXCART, TROLL_FAT, CREW_BOSS_FROM, ENEMIES } from './data';
 import { STAT_LEVELS, queueStat } from './runlog';
 import {
   ACOLYTE, ALTAR_XP, RIPEN, BOUNTY_EXTRA, WINDFALL_S, BANKED_S, CLEANCUT_EVERY, SECOND_WIND_S, DIVINING_ODDS,
@@ -17,7 +17,7 @@ import {
 } from './formulas';
 import { Commission, GameState, Job } from './state';
 import { orderHooks } from './hooks';
-import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel, walkLeg } from './combat';
+import { addStrength, autoEquip, fightJob, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel, walkLeg } from './combat';
 import { cartShedRoom, fittingBonus, storeBonus } from './works';
 import { DISCS, STAR_XP, discLock, discMult, nextPart, oreWall, wallMult, discDone, partIn } from './star';
 import { cellarsBonus, cutCost, priceCut, goodSoil, checkMastery, heirloomLevel, yardBase, legacyBonus, legacyStorage, legacyXp, masteryXpMult, oldSmithsMult } from './legacy';
@@ -26,6 +26,8 @@ import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
 import { craftMult, SECRET_EFFECT, hasSecret, secretSeen, areaBuilt, areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
 import { CREW_REST_NUDGE_S, nudgesOn } from './nudges';
 import { acolyteItem, cast, feedMana, manaRoom, manaWants, overflowWorth } from './spells';
+import { RAISE_CUT, STAGES, projectNeed, raisedOf } from './staged';
+import type { ProjectId } from './data';
 import { CHALLENGE_REWARD, HARDCORE, LIGHT_PACK_CARRY, challengeDone, challengeOn } from './challenges';
 
 const LOG_MAX = 60;
@@ -685,7 +687,7 @@ export function stepDuration(s: GameState, job: Job, player = true): number {
 function stepDurationFor(s: GameState, job: Job, player: boolean, tripMult = 1): number {
   let d = baseStepDuration(s, job);
   if (job.kind === 'fight') return fightStep(s, job);
-  if (job.kind === 'star') return d; // the Masterwork: nothing makes it faster
+  if (job.kind === 'star' || job.kind === 'raise') return d; // the Masterwork: nothing makes it faster
   if (job.kind === 'explore' && (job.phase === 'out' || job.phase === 'back')) return walkLeg(s, job.area);
   if (job.kind === 'gather' && job.phase !== 'gather') d *= tripMult * (job.short ? 0.5 : 1) * roadMult(s) * areaTripMult(s, nodeById(job.node).rung);
   if (!player) return d / (1 + buffEffect(s, 'haste') * perk(s, 'herb')); // a herbalist shares your potions with the crew
@@ -727,6 +729,8 @@ function baseStepDuration(s: GameState, job: Job): number {
       return actionTime(BASE_ACTION.smithing, job.tier) / speedFor(s, 'magic', undefined, 'sanctum');
     case 'fight':
       return fightStep(s, job);
+    case 'raise':
+      return STAGES[job.project]![raisedOf(s, job.project).stage]?.secs ?? 1;
     case 'star':
       return DISCS[job.disc].parts[job.part ?? 0].secs;
     case 'scavenge':
@@ -740,6 +744,7 @@ function baseStepDuration(s: GameState, job: Job): number {
 export const jobRung = (job: Job): number =>
   job.kind === 'chain' ? 1
     : job.kind === 'star' ? METALS[job.disc].rung
+    : job.kind === 'raise' ? rungForLevel(PROJECTS.find((p) => p.id === job.project)!.construction)
     : job.kind === 'gather' ? nodeById(job.node).rung
     : job.kind === 'craft' ? recipeById(job.recipe).rung
       : job.kind === 'cook' ? rungForLevel(dishById(job.dish).level)
@@ -902,6 +907,25 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       addToStorehouse(s, j.item, j.item === 'berries' ? SCAVENGE_BERRIES : 1);
       w.job = null; // one trip, then they look at what's needed again
       break;
+    }
+    if (j.kind === 'raise') { // a stage of an age project (staged.ts); its materials are already in
+      const r = s.raising?.[j.project];
+      if (!rules.player || r?.t === undefined) { w.job = startJob(j.then ?? null); continue; }
+      let need = STAGES[j.project]![r.stage].secs - r.t;
+      if (need >= RAISE_CUT / 2 && cast(s, 'raise')) { const cut = Math.min(RAISE_CUT, need - 1); r.t += cut; need -= cut; }
+      if (dt < need) { r.t += dt; j.t = r.t; dt = 0; break; }
+      dt -= need;
+      j.t = 0;
+      const next = orderHooks.stageDone(s, j.project);
+      if (next === 'next') continue;
+      const then = j.then ?? null;
+      w.job = startJob(then);
+      // Begun with Make what's missing: carry on for the next stage, then go back to what you were doing.
+      if (next === 'short' && j.keep) {
+        const p = PROJECTS.find((x) => x.id === j.project)!;
+        if (!startGoal(s, `project:${p.id}`, projectThing(p), projectNeed(s, p).items) && s.order) { s.order.prev = then; return dt; }
+      }
+      continue;
     }
     if (j.kind === 'star') {
       if (!rules.player) { stop(s, w, rules, "Hirelings can't work on the Masterwork."); break; }
@@ -1334,11 +1358,14 @@ export function goalMaker(s: GameState, g: Pick<Goal, 'id' | 'act'>): string | n
   return h ? h.name.split(' ')[0] : null;
 }
 
-function beginGoal(s: GameState, o: GoalSpec): void {
+/** The job to come back to: a trip already turning for home gives its next one. A copy, so a job never holds itself. */
+export function headedFor(s: GameState): Job | null {
   const j = s.job;
-  // Where you'd been heading: a trip already turning for home keeps its next job.
-  const prev = s.order ? s.order.prev
-    : j && (j.kind === 'gather' || j.kind === 'explore' || j.kind === 'fight') && j.then !== undefined ? j.then : j ? { ...j } : null;
+  if (j && (j.kind === 'gather' || j.kind === 'explore' || j.kind === 'fight') && j.then !== undefined) return j.then && { ...j.then };
+  return j && (j.kind === 'fight' ? fightJob(j.area) : { ...j });
+}
+function beginGoal(s: GameState, o: GoalSpec): void {
+  const prev = s.order ? s.order.prev : headedFor(s);
   setWorkerJob(s, null); // out on a trip: walk home first
   s.order = { ...o, prev, goal: null };
 }
@@ -1410,17 +1437,21 @@ export function stopCrewGoal(s: GameState, hid: number): void {
   h.make = undefined; h.step = null; h.stepGoal = null;
 }
 
+/** The job to go back to after a stage: never the building job itself, or it would point back at itself and break the save. */
+export const beforeRaise = (j: Job | null | undefined): Job | null => (j?.kind === 'raise' ? beforeRaise(j.then) : j ?? null);
 function finishOrder(s: GameState, why: string | null): void {
   const o = s.order!;
   s.order = undefined;
   if (why) log(s, why);
+  if (s.job?.kind === 'raise') { s.job.then = beforeRaise(o.prev); s.job.keep = true; return; } // the stage it was for is started
   setWorkerJob(s, o.prev ? startJob(o.prev) : null);
 }
 
 /** Everything is in hand: hand the order in, or build the thing. Returns the line for the log (null: nothing to add). */
 function completeGoal(s: GameState, o: Goal, who: string | null): string | null {
   if (o.act) {
-    const r = orderHooks.act(s, o.act);
+    const r = orderHooks.act(s, o.act, who);
+    if (!r && o.act.startsWith('project:') && STAGES[o.act.slice(8) as ProjectId]) return null; // a stage logs its own start
     return r ? `${who ? `${who} has` : 'You have'} the materials for ${o.label}, but couldn't build it: ${r[0].toLowerCase()}${r.slice(1)}.` : `${who ?? 'You'} built ${o.label}.`.replace(/^You built/, 'Built');
   }
   const [item, qty] = Object.entries(o.need)[0] as [ItemId, number];
@@ -2076,6 +2107,7 @@ export function jobKind(j: Job): string {
   if (j.kind === 'scavenge') return 'herblore';
   if (j.kind === 'tend') return 'magic';
   if (j.kind === 'star') return 'smithing';
+  if (j.kind === 'raise') return 'construction';
   if (j.kind === 'explore') return 'odd jobs';
   return 'odd jobs';
 }

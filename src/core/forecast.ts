@@ -6,6 +6,7 @@ import { bedReadyAt, fullKeepGoing, growthRate, have, itemCap, nodeById, plotTen
 import { deserialize, serialize, type GameState } from './state';
 import { AWAY_ORDER_SLOWDOWN, REFRESH_S, advance, advanceAway, buildProject, deliverLock, offlineLimit, projectLock } from './town';
 import { currentQuest } from './journal';
+import { underWay } from './staged';
 import { isTrade, shareOf, stockWait, tradeQueue } from './trades';
 import { foraging } from './explore';
 import { cookInputs, dishById, inputsOf } from './engine';
@@ -49,7 +50,7 @@ function ordersLeaving(s: GameState): GameState['board']['list'] {
 function readyProject(s: GameState): string | null {
   const step = currentQuest(s)?.steps.find((st) => st.gate);
   const need = step?.need;
-  if (need?.kind !== 'project' || projectLock(s, need.id)) return null;
+  if (need?.kind !== 'project' || underWay(s, need.id) || projectLock(s, need.id)) return null; // a stage under way needs nothing from you
   return buildProject(deserialize(serialize(s))!, need.id) === null ? step!.label : null;
 }
 

@@ -1,11 +1,12 @@
 // A scripted player plays v0.0.1 from a new save to Iron tools, to catch stalls and check pacing.
+import { raiseProject } from './raise';
 import { expect, it } from 'vitest';
 import {
   build, canAfford, craftPack, upgradeWorkbench, craftTool, have, itemCap, level, nodeById, setJob, tick, upgradeStorehouse, upgradeTool,
 } from '../src/core/engine';
 import { ItemId, storehouseCost, workbenchCost } from '../src/core/data';
 import { GameState, newGame as freshGame } from '../src/core/state';
-import { buildProject } from '../src/core/town';
+
 import { ALL_DISCOVERIES } from '../src/core/explore';
 /** These tests aren't about exploring: start with every spot already found. */
 const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
@@ -91,7 +92,7 @@ it('a scripted player reaches Iron tools without stalling', () => {
         if (have(s, 'bricks') < 40) { gatherTo(s, 'clay', 80); gatherTo(s, 'softwood', 60); craftAll(s, 'charcoal', 600); craftAll(s, 'bake-bricks', 12 * 40); }
         gatherTo(s, 'stone', 110);
         if (have(s, 'planks') < 60) { gatherTo(s, 'softwood', 140); craftAll(s, 'saw-softwood', 12 * 130); }
-        if (buildProject(s, 'smithy') === null) mark('Smithy');
+        if (raiseProject(s, 'smithy') === null) mark('Smithy');
       }
       if (!s.trials.includes('bronze') || have(s, 'bronzeBar') >= 50) while (have(s, 'bronzeBar') >= 50) craftAll(s, 'gear-bronze-weapon', 12 * 10);
     }

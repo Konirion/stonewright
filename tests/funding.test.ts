@@ -23,7 +23,8 @@ describe('Paying for builds', () => {
     s.bank.stone = 599;
     expect(buildProject(s, 'bridge')).toMatch(/Not enough/);
     s.bank.stone = 600;
-    expect(buildProject(s, 'bridge')).toBeNull();
+    expect(buildProject(s, 'bridge')).toBeNull(); // its first stage (staged.ts)
+    expect(s.crowns).toBe(0);
     expect(have(s, 'stone')).toBe(0);
   });
 

@@ -19,7 +19,9 @@ function ironAge() {
 describe('Early nudges (2026-12-03)', () => {
   it('the project nudge names what is short and where to make it', () => {
     const s = ironAge();
-    expect(projectNudge(s)).toBe('The blast furnace needs 60 more softwood planks and 60 more bricks. You can make all of them now: softwood planks at the Sawpit and bricks at the Furnace.');
+    expect(projectNudge(s)).toBe('The blast furnace needs 20 more bricks. You can make it now: bricks at the Furnace.'); // its first stage
+    s.raising = { blastFurnace: { stage: 3 } }; s.bank.nails = 0; // the ramp
+    expect(projectNudge(s)).toBe('The blast furnace needs 45 more softwood planks and 80 more iron nails. You can make all of them now: softwood planks at the Sawpit and iron nails at the Anvil.');
     s.buildings.sawpit = false; // planks can't be made now: no nudge
     expect(projectNudge(s)).toBeNull();
   });

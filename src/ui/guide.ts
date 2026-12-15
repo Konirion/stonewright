@@ -29,7 +29,7 @@ const TOPICS: [string, string, string[]][] = [
   ]],
   ['ages', 'Ages and quests', [
     'There are eight metals, from Bronze to Orichalcum, then the Last Seam. Each age opens with a project in Town, such as the smithy or the river bridge.',
-    'A project shows on Town\'s Projects tab once its quest is current. You can put crowns and materials in a bit at a time, and build it when it\'s all in.',
+    'A project shows on Town\'s Projects tab once its quest is current. It\'s built in five stages. Each takes its materials at once, then some of your own work.',
     'Outside the valley, an age\'s project also needs that area\'s outpost first.',
   ]],
   ['town', 'Town and crowns', [

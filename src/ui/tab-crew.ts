@@ -16,6 +16,7 @@ import { altarReady, potionSeconds, withArticle, TRADE_SPEED, WORKSHOP_STEP, hav
 import { SLOTS, dailyWage, wageTier, mealFor, hireLock, applicantShown, hirelingJobs, jobId, queuedJob, slotGates, type Gate } from '../core/hirelings';
 import { GameState } from '../core/state';
 import { btn, fmt, hrs, lcFirst, tabGrid } from './helpers';
+import { itemMedal, uiMedal } from './medal';
 import { CREW_REST_NUDGE_S, nudgesOn } from '../core/nudges';
 import { rareGems } from '../core/skillinfo';
 import { state, ui } from './store';
@@ -66,6 +67,9 @@ export function crewStatus(h: GameState['hirelings'][number]): { text: string; t
   return { text: `Working: ${stepLabel(h.job)}`, tone: 'good' };
 }
 
+/** One line of a card: what it's about on the left, the rest beside it. */
+const fact = (label: string, body: string): string => (body ? `<div class="cr-fact"><span>${label}</span><div>${body}</div></div>` : '');
+
 /** On a gathering trip: how full their pack is, and which leg they're on (2026-12-14). */
 export function packLine(h: GameState['hirelings'][number]): string {
   const j = h.step ?? h.job;
@@ -74,7 +78,7 @@ export function packLine(h: GameState['hirelings'][number]): string {
   const max = hirelingCarryNow(state, h);
   const what = itemName(nodeById(j.node).item, 2).toLowerCase();
   const leg = j.phase === 'gather' ? '' : j.phase === 'out' ? ' · walking there' : ' · walking home';
-  return `<div class="meta">Carrying ${fmt(n)} of ${fmt(max)} ${what}${leg}</div><div class="bar cr-bar" role="img" aria-label="Pack ${Math.min(100, Math.round((n / max) * 100))}% full"><i style="width:${Math.min(100, (n / max) * 100)}%"></i></div>`;
+  return `${fmt(n)} of ${fmt(max)} ${what}${leg}<div class="bar cr-bar" role="img" aria-label="Pack ${Math.min(100, Math.round((n / max) * 100))}% full"><i style="width:${Math.min(100, (n / max) * 100)}%"></i></div>`;
 }
 
 export function stepLabel(j: NonNullable<GameState['job']>): string {
@@ -109,7 +113,7 @@ function xpLine(h: GameState['hirelings'][number]): string {
   const key = state.hirelings.map((x) => `${x.id}:${jobId(x.job)}:${x.make?.label ?? ''}:${x.unpaid}`).join('|');
   if (key !== xpNow.key || now - xpNow.at > 30_000) xpNow = { key, at: now, map: crewXpRates(state) };
   const list = (xpNow.map.get(h.id) ?? []).slice(0, 3).map((x) => `${fmt(x.perHour)} ${SKILLS.find((k) => k.id === x.skill)!.name}`);
-  return list.length ? `<div class="meta">Earns you about ${list.join(', ')} XP an hour</div>` : '';
+  return list.length ? `About ${list.join(', ')} XP an hour` : '';
 }
 
 /** Time left on what each hireling is stocking (2026-12-14), worked out for the whole crew at once, every 30 seconds or when someone moves on. */
@@ -121,7 +125,7 @@ export function etaLine(h: GameState['hirelings'][number]): string {
   const e = etas.map.get(h.id);
   if (!e) return '';
   const left = hrs(Math.max(60, e.s - (now - etas.at) / 1000));
-  return `<div class="meta">${e.next ? `Moves on to something else in about ${left}` : `Stocked in about ${left}`}</div>`;
+  return e.next ? `Moves on to something else in about ${left}` : `Stocked in about ${left}`;
 }
 
 /** A hireling's plots: how many of the Farm's plots are theirs to grow what their job needs. */
@@ -173,6 +177,18 @@ export function renderCrewPage(): string {
   return `${tabs}${ui.crewTab === 'works' ? `<div class="rows">${works}</div>` : renderHirelings()}`;
 }
 
+const TRADE_ICON = { metal: 'skSmithing', wood: 'skWoodcutting', food: 'skFarming', craft: 'skCrafting', herb: 'skHerblore', gather: 'skMining', magic: 'skMagic' } as const;
+/** What they're making or gathering, as a badge; the ring is how far along it is (stock, or their pack). */
+function handMedal(h: GameState['hirelings'][number]): string {
+  const j = h.step ?? queuedJob(h.job);
+  const made = (): ItemId | undefined => j?.kind === 'gather' ? nodeById(j.node).item : j?.kind === 'cook' ? j.dish : j?.kind === 'craft' ? Object.keys(recipeById(j.recipe).outputs)[0] as ItemId : undefined;
+  if (h.unpaid || (!h.job && !h.make)) return uiMedal('hireling', { segs: [0] });
+  const aim = !h.make ? h.aim : undefined, item = aim ?? made();
+  if (!item) return uiMedal(h.job?.kind === 'trade' ? 'crown' : h.job?.kind === 'chain' && isTrade(h.job.chain) ? TRADE_ICON[h.job.chain] : 'hireling', { segs: [1] });
+  const full = aim ? have(state, aim) / Math.max(1, h.order ?? goalOf(state, aim)) : j?.kind === 'gather' ? packCount({ job: j, pack: h.pack }) / hirelingCarryNow(state, h) : 1;
+  return itemMedal(item, { segs: [Math.max(0, Math.min(1, full))] });
+}
+
 /** Whether a hireling cooks: their card gets the fire's fuel picker. */
 const cooksNow = (h: GameState['hirelings'][number]): boolean => h.job?.kind === 'cook'
   || (h.job?.kind === 'chain' && (h.job.chain === 'food' || h.job.chain === 'kitchen' || DISHES.some((d) => h.job?.kind === 'chain' && d.id === h.job.item)));
@@ -184,7 +200,6 @@ export function renderHirelings(): string {
     const cur = jobs.find((o) => o.id === current);
     const pick = `<button class="job-pick" data-act="pick:${h.id}" aria-haspopup="dialog" aria-label="Change job for ${h.name}">${cur ? `${jobIcon(cur.job)}<span class="jp-label">${cur.label}</span>` : `<span class="jp-label">${current || 'Idle'}</span>`}<span class="caret" aria-hidden="true">▾</span></button>`;
     const st = crewStatus(h);
-    const status = `<span class="${st.tone}">${st.text}</span>`;
     const cart = hirelingHasCart(state, state.hirelings.indexOf(h));
     const fed = h.fedBonus && h.lastMeal ? `ate your ${ITEMS[h.lastMeal].name.toLowerCase()}` : state.buildings.kitchen ? 'ate at the Inn' : '';
     const wageNow = dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h));
@@ -201,13 +216,16 @@ export function renderHirelings(): string {
     const trade = h.job?.kind === 'chain' && isTrade(h.job.chain) ? h.job.chain : null;
     const out = trade ? '' : crewOutput(h); // a trade moves between things: its list says how it stands
     const pay = h.unpaid ? btn(`paynow:${h.id}`, `Pay ${dailyWage(state, !!mealFor(state), wageTier(h))}`, { disabled: state.crowns < dailyWage(state, !!mealFor(state), wageTier(h)), primary: state.crowns >= dailyWage(state, !!mealFor(state), wageTier(h)) }) : '';
-    return `<div class="cr-card">
-      <div class="cr-head"><span class="cr-ic">${gi('hireling')}</span><div class="cr-who"><div class="name" title="${h.name.split(' ')[0]} ${h.story}.">${h.name}</div>
-        <div class="meta">${hirelingTitle(h, g)}</div></div><span class="cr-lv">Level ${lv}</span></div>
-      <div class="bar cr-bar" title="Progress to level ${lv + 1}"><i style="width:${Math.round(hirelingLevelProgress(h, g) * 100)}%"></i></div>
-      <div class="crew-status">${status}${pay}</div>${etaLine(h)}${packLine(h)}${out ? `<div class="cr-out">${out}</div>` : ''}${xpLine(h)}${trade === 'magic' ? acolyteLine() : trade ? tradeLines(h, trade) : ''}${perkLine(h)}
-      ${tiles}${fed ? `<div class="meta">Fed: ${fed}.</div>` : ''}
-      <div class="crew-assign"><div class="assign">${trade ? 'Trade' : 'Job'} ${pick}</div>${plotsPicker(h)}${cooksNow(h) ? fuelPicker('Cooking fire') : ''}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}${cartBtn ? `<div class="cr-cart">${cartBtn}</div>` : ''}</div>${h.job?.kind === 'trade' ? tradeCats() : ''}</div>`;
+    const open = ui.openHand === h.id;
+    const facts = fact('Next', etaLine(h)) + fact('Pack', packLine(h)) + fact('Brings in', out) + fact('You earn', xpLine(h)) + fact('Passive', perkLine(h)) + fact('Fed', fed ? `${fed[0].toUpperCase()}${fed.slice(1)}` : '');
+    const cooks = cooksNow(h) ? fuelPicker('Cooking fire') : '';
+    // On a phone the card is one row you tap to open (2026-12-15): five hirelings fit on a screen. Wider screens show it all.
+    return `<div class="cr-card${open ? ' open' : ''}">
+      <button class="cr-head" data-act="hand:${h.id}" aria-expanded="${open}" title="${h.name.split(' ')[0]} ${h.story}.">${handMedal(h)}<span class="cr-who"><span class="name">${h.name}</span><span class="cr-now ${st.tone}">${st.text}</span></span><span class="cr-lv">Lv ${lv}</span><span class="caret" aria-hidden="true">▾</span></button>
+      ${pay ? `<div class="cr-pay">${pay}</div>` : ''}${!h.job && !h.unpaid && !h.make ? `<div class="cr-pay cr-idle">${btn(`pick:${h.id}`, 'Pick a job', { primary: true })}</div>` : ''}
+      <div class="cr-more"><div class="meta">${hirelingTitle(h, g)}</div><div class="bar cr-bar" title="Progress to level ${lv + 1}"><i style="width:${Math.round(hirelingLevelProgress(h, g) * 100)}%"></i></div>
+      <div class="crew-assign"><div class="assign">${trade ? 'Trade' : 'Job'} ${pick}</div>${plotsPicker(h)}${cooks}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}</div>
+      ${tiles}${cartBtn ? `<div class="cr-cart">${cartBtn}</div>` : ''}${trade === 'magic' ? acolyteLine() : trade ? tradeLines(h, trade) : ''}${facts}${h.job?.kind === 'trade' ? tradeCats() : ''}</div></div>`;
   }).join('');
   // Pay all (2026-12-01): with two or more waiting on their wage, one button pays everyone you can afford.
   const unpaid = state.hirelings.filter((h) => h.unpaid);
@@ -233,7 +251,7 @@ export function renderHirelings(): string {
     return `<div class="row"><div><div class="name">Slot ${i + 1}</div><ul class="gates">${list}</ul></div></div>`;
   }).join('');
   // No intro line (2026-12-02; the Guide explains hirelings). The Workshop's upgrades for the crew are here.
-  return `<div class="rows">${applicant}${crew ? `<div class="section-label">Your hirelings</div>${payAll}${crew}` : ''}${renderWorkshop()}${slots ? `<div class="section-label">Next hireling</div>${slots}` : ''}</div>`;
+  return `<div class="rows">${applicant}${crew ? `<div class="section-label">Your hirelings</div><div class="cr-sum">${state.hirelings.length} hired, ${fmt(state.hirelings.reduce((n, h) => n + dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h)), 0))} crowns in wages today</div>${payAll}${crew}` : ''}${renderWorkshop()}${slots ? `<div class="section-label">Next hireling</div>${slots}` : ''}</div>`;
 }
 
 /** The heading a hireling job sits under in the Job dropdown. */
@@ -286,7 +304,8 @@ function perkLine(h: GameState['hirelings'][number]): string {
   };
   const built = h.perk?.t === t ? h.perk.h : 0;
   const left = Math.ceil(PERK_HOURS - built);
-  return `<div class="meta">Passive: ${n >= 0.001 ? now[t] : PERK_TEXT[t]}${built >= PERK_HOURS ? '' : h.perk && h.perk.t !== t ? '. Starts once they settle in' : `. Full after ${left} more hour${left === 1 ? '' : 's'} of work`}</div>`;
+  const line = `${n >= 0.001 ? now[t] : PERK_TEXT[t]}${built >= PERK_HOURS ? '' : h.perk && h.perk.t !== t ? '. Starts once they settle in' : `. Full after ${left} more hour${left === 1 ? '' : 's'} of work`}`;
+  return line[0].toUpperCase() + line.slice(1);
 }
 
 /** What an acolyte's work goes into, and what to set when it has nowhere to go. */

@@ -20,6 +20,8 @@ import { matRow, medal } from './medal';
 import { projectNudge } from '../core/nudges';
 import { currentQuest } from '../core/journal';
 import { outpostKey, projectKey, stillNeeded } from '../core/funding';
+import { STAGES, projectNeed, underWay } from '../core/staged';
+import { projectArt, stagedCard } from './tab-project';
 /** Lining an outpost's tents with fell bear pelts: shown once you've had a pelt. */
 function peltRow(o: (typeof OUTPOSTS)[number]): string {
   const lock = peltLock(state, o.area);
@@ -259,7 +261,7 @@ const projectGlyph = (p: (typeof PROJECTS)[number]): [string, string] => [AGE_PI
 export function renderTown(): { projects: string; outposts: string; strong: string; yard: string; roads: string } {
   const shownProjects = townProjects();
   const builtRows = shownProjects.filter((p) => state.projects.includes(p.id))
-    .map((p) => `<div class="row done"><div><div class="name">${gi('built')} ${p.name}</div><div class="meta">${p.desc}</div></div><span class="good">Built</span></div>`).join('');
+    .map((p) => `<div class="row done"><div><div class="name">${gi('built')} ${p.name}</div><div class="meta">${p.desc}</div></div>${STAGES[p.id] ? btn(`seeproj:${p.id}`, ui.seeProject === p.id ? 'Hide' : 'See it') : '<span class="good">Built</span>'}${STAGES[p.id] && ui.seeProject === p.id ? projectArt(p.id, `${p.name}, finished`) : ''}</div>`).join('');
   // The project that opens the next age gets the big badge (2026-12-15): a ring piece for each thing it takes, filling
   // with molten metal as you gather them. The rest are rows with a small one.
   const gate = currentQuest(state)?.steps.find((x) => x.gate)?.need;
@@ -267,10 +269,12 @@ export function renderTown(): { projects: string; outposts: string; strong: stri
   const projects = shownProjects.filter((p) => !state.projects.includes(p.id)).sort((a, b) => Number(b.id === age?.id) - Number(a.id === age?.id)).map((p) => {
     const lock = projectLock(state, p.id);
     const key = projectKey(p.id);
-    const need = stillNeeded(state, key, p.crowns, p.items);
+    const need = projectNeed(state, p);
     const items = ordered(need.items);
     const segs = [...(need.crowns ? [state.crowns / need.crowns] : []), ...items.map(([k, v]) => have(state, k) / v)].map((x) => Math.min(1, x));
     const ready = segs.length ? segs.reduce((a, b) => a + b, 0) / segs.length : 1;
+    const extra = `${age?.id === p.id && projectNudge(state) ? `<div class="meta nudge-line">${projectNudge(state)}</div>` : ''}${makeMissing(`project:${p.id}`, projectThing(p), need.items, !!lock || state.crowns < need.crowns)}`;
+    if (STAGES[p.id]) return stagedCard(p, `${p.name}${nt(`proj:${p.id}`)}`, lock, `${nc(`proj:${p.id}`)}${!lock && !underWay(state, p.id) && state.crowns >= need.crowns && canAfford(state, need.items) ? ' ready' : ''}`, extra);
     const foot = `${lock ? `<div class="lock">${lock}</div>` : ''}${age?.id === p.id && projectNudge(state) ? `<div class="meta nudge-line">${projectNudge(state)}</div>` : ''}${makeFor(key, p.crowns, p.items, lock, `project:${p.id}`, projectThing(p))}`;
     const cls = `${nc(`proj:${p.id}`)}${readyClass(key, p.crowns, p.items, lock)}`;
     const look = projectGlyph(p);

@@ -55,7 +55,7 @@ describe('Quest step needs', () => {
     const ferry = step('Build the island ferry');
     expect(stepNeeds(s, ferry).map((n) => n.text)).toEqual(['Smithing 38']);
     s.projects.push('yard'); s.bosses[4] = 1; s.outposts = { 4: { stock: {} } };
-    expect(stepNeeds(s, ferry).some((n) => / more titanium gears$/.test(n.text))).toBe(true);
+    expect(stepNeeds(s, ferry).some((n) => / more hardwood logs$/.test(n.text))).toBe(true);
     expect(stepHint(s)).toBeNull(); // the project's own hints take over
   });
 

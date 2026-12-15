@@ -23,7 +23,7 @@ import type { Slot } from '../core/savesafe';
 import { doResearch } from '../core/journal';
 import { buildStrongroom, buyHeirloom, keepBook, retire, retireLock, retirePoints } from '../core/legacy';
 import { autoEquip, fightJob } from '../core/combat';
-import { dur, goalFor } from './helpers';
+import { dur, goalFor, hm } from './helpers';
 import { offlineCatchUp, openMyPicker, renderClock, renderTopSub, renderJob, renderMobileTop, renderMyPicker, renderTop } from './job';
 import { markSeen, refreshNew, viewOf } from './reveals';
 import { steadyAnimations } from './medal';
@@ -153,12 +153,14 @@ function renderLive(): void {
     const d = stepDuration(state, state.job);
     steps.forEach((el) => { el.style.width = `${Math.min(100, (state.job!.t / d) * 100)}%`; });
     const stepLeft = d - state.job.t; // nothing to count down (waiting on a fight): show no timer rather than "0.0 s left"
-    document.querySelectorAll<HTMLElement>('[data-step-label]').forEach((lbl) => { lbl.textContent = stepLeft > 0.05 ? `${stepLeft.toFixed(1)} s left` : ''; });
+    document.querySelectorAll<HTMLElement>('[data-step-label]').forEach((lbl) => { lbl.textContent = stepLeft > 600 ? `${hm(stepLeft)} left` : stepLeft > 0.05 ? `${stepLeft.toFixed(1)} s left` : ''; });
     const left = Math.ceil(Math.max(0, d - state.job.t)); // the phone bar's walking leg, as m:ss
     document.querySelectorAll<HTMLElement>('[data-leg]').forEach((leg) => { leg.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; });
   }
 }
 
+/** The age project you were working on last frame. */
+let raising: ProjectId | null = null;
 let last = performance.now();
 /** Panels are rebuilt at most this often while nothing is clicked (5 times a second); a click redraws at once. */
 const PANEL_MS = 200;
@@ -169,6 +171,10 @@ function frame(now: number): void {
   advance(state, dt);
   state.lastTick = Date.now();
   trackFx(state, dt);
+  // An age project's last stage ends on its own: show it finished.
+  const up = raising && state.projects.includes(raising) ? raising : null;
+  raising = state.job?.kind === 'raise' ? state.job.project : null;
+  if (up) { builtFx(PROJECTS.find((p) => p.id === up)!.name); ui.seeProject = up; ui.open['built-projects'] = true; }
   if (now - lastPanels >= PANEL_MS) { lastPanels = now; render(); } else renderLive();
   requestAnimationFrame(frame);
 }
@@ -293,7 +299,9 @@ function act(a: string): void {
     case 'makegoal': { const act = a.slice('makegoal:'.length); const g = goalFor.get(act); err = g ? startGoal(state, act, g.label, g.items) : 'Nothing to make'; break; }
     case 'inn': err = upgradeInn(state); break;
     case 'hire': err = hire(state); break;
-    case 'project': err = buildProject(state, x as ProjectId); if (!err) builtFx(PROJECTS.find((p) => p.id === x)!.name); break;
+    case 'project': err = buildProject(state, x as ProjectId); if (!err && state.projects.includes(x as ProjectId)) builtFx(PROJECTS.find((p) => p.id === x)!.name); break;
+    case 'hand': ui.openHand = ui.openHand === Number(x) ? null : Number(x); break;
+    case 'seeproj': ui.seeProject = ui.seeProject === x ? null : x as ProjectId; break;
     case 'outpost': err = buildOutpost(state, Number(x)); if (!err) builtFx(OUTPOSTS.find((o) => o.area === Number(x))!.name); break;
     case 'outpostup': err = upgradeOutpost(state, Number(x)); break;
     case 'obuild': err = upgradeBuilding(state, Number(x)); break;

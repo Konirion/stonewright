@@ -1,6 +1,7 @@
 // The Adamantine age (docs/PLAN_TRAVEL_AND_MITHRIL.md): the Ashen Steps up the ash road, adamantine and diamonds,
 // crayfish and starfennel, magma elementals and their crystals, the Ash Wyrm, salamanders, ashfall, the Bathhouse,
 // and the Gorge Bridge, the last age project in this version.
+import { raiseProject } from './raise';
 import { describe, expect, it } from 'vitest';
 import { DISHES, ENEMIES, ITEMS, ItemId, MAGMA, NODES, RECIPES, SELLABLE } from '../src/core/data';
 import { cookLock, gatherTime, have, nodeLock, recipeById, recipeLock, recipeTime, setJob, tick } from '../src/core/engine';
@@ -10,7 +11,7 @@ import { ACHIEVEMENTS } from '../src/core/hirelings';
 import { areaTripMult, currentQuest, EVENTS } from '../src/core/journal';
 import { buildOutpost, outpostDef, upgradeBuilding } from '../src/core/outposts';
 import { newGame } from '../src/core/state';
-import { buildProject, itemValueSeconds, projectLock } from '../src/core/town';
+import { itemValueSeconds, projectLock } from '../src/core/town';
 import { dishHeal, enemyByArea, fightLock } from '../src/core/combat';
 
 /** Up the ash road: every age to Mithril open, the skills for the Steps, and the buildings to use them. */
@@ -179,13 +180,13 @@ describe('The Ashen Steps quest, outpost and the Gorge Bridge', () => {
     const o = outpostDef(7)!;
     for (const [k, v] of Object.entries(o.items)) s.bank[k as ItemId] = (s.bank[k as ItemId] ?? 0) + v!;
     expect(buildOutpost(s, 7)).toBeNull();
-    expect(buildProject(s, 'gorgeBridge')).toBeNull();
+    expect(raiseProject(s, 'gorgeBridge')).toBeNull();
     expect(s.trials).not.toContain('adamantine'); // the bridge is a step, not the age's project
     expect(exploreLock(s, 8)).not.toMatch(/gorge bridge/);
     s.tally.ironwood = 200;
     expect(projectLock(s, 'oldWay')).toBe('Needs the Hollowcrown outpost');
     expect(buildOutpost(s, 8)).toBeNull();
-    expect(buildProject(s, 'oldWay')).toBeNull();
+    expect(raiseProject(s, 'oldWay')).toBeNull();
     expect(s.trials).toContain('adamantine');
     expect(currentQuest(s)?.metal).toBe('orichalcum');
     expect(s.log.some((l) => /^Quest complete: The Ashen Steps\. .*old smiths lived there\. Orichalcum is unlocked\.$/.test(l.msg))).toBe(true);

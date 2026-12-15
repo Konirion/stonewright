@@ -1,7 +1,8 @@
+import { raiseProject } from './raise';
 import { describe, expect, it } from 'vitest';
 import { UNDER_TIER_PENALTY, upgradeBuildingLevel, recipeTime, recipeById, recipeLock, toolCraftLock, build, craftTool, gatherTime, have, level, nodeById, nodeLock, setJob, tick, upgradeStorehouse } from '../src/core/engine';
 import { newGame as freshGame } from '../src/core/state';
-import { buildProject, catchUp } from '../src/core/town';
+import { catchUp } from '../src/core/town';
 import { ALL_DISCOVERIES } from '../src/core/explore';
 /** These tests aren't about exploring: start with every spot already found. */
 const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
@@ -33,7 +34,7 @@ describe('Bronze age bootstrap', () => {
     expect(s.trials).not.toContain('bronze'); // a set is just gear now
     s.discovered.push('bronzeOre');
     s.bank = { bronzeBar: 30, rivets: 40, planks: 60, bricks: 40, stone: 100 };
-    expect(buildProject(s, 'smithy')).toBeNull();
+    expect(raiseProject(s, 'smithy')).toBeNull();
     expect(s.trials).toContain('bronze');
     expect(recipeLock(s, recipeById('smelt-iron'))).toBeNull();
     expect(recipeById('gear-iron-weapon').inputs).toEqual({ ironBar: 8, bronzeBar: 2 });

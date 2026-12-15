@@ -1,3 +1,4 @@
+import { raiseProject } from './raise';
 import { describe, expect, it } from 'vitest';
 import { setJob, tick, have, packCount, gatherTime, gatherYield, nodeById, itemCap } from '../src/core/engine';
 import { DIARIES, QUESTS, checkDiaries, checkQuests, currentQuest, doResearch, openResearch, RESEARCH, RESEARCH_BRANCHES, rollMorning, season } from '../src/core/journal';
@@ -10,7 +11,7 @@ const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_
 
 describe('Journal', () => {
   it('each age is a quest that ends with its age project, which opens the next metal', async () => {
-    const { buildProject, projectLock } = await import('../src/core/town');
+    const { projectLock } = await import('../src/core/town');
     const s = newGame(0);
     expect(currentQuest(s)?.name).toBe('First Forge');
     s.buildings = { furnace: true, anvil: true };
@@ -21,7 +22,7 @@ describe('Journal', () => {
     s.tools.pickaxe = { tier: 1, plus: 0 };
     checkQuests(s);
     expect(s.trials).not.toContain('bronze'); // the other steps alone don't open the age
-    expect(buildProject(s, 'smithy')).toBeNull();
+    expect(raiseProject(s, 'smithy')).toBeNull();
     expect(s.trials).toContain('bronze');
     expect(s.crowns).toBe(QUESTS[0].crowns);
     expect(currentQuest(s)?.name).toBe('Down the Vein');

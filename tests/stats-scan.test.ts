@@ -69,7 +69,7 @@ describe('What\'s in the way (2026-12-02)', () => {
     const lines = blockers(s);
     expect(lines[0]).toBe('Quest: First Forge');
     expect(lines.some((l) => /^Build a Furnace and an Anvil/.test(l))).toBe(true);
-    expect(lines.some((l) => /^the smithy short: .*bronze bars/.test(l))).toBe(true);
+    expect(lines.some((l) => /^the smithy short: .*stone/.test(l))).toBe(true);
     expect(lines.length).toBeLessThanOrEqual(10);
   });
 

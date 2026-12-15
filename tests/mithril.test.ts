@@ -1,5 +1,6 @@
 // The Mithril age (docs/PLAN_TRAVEL_AND_MITHRIL.md): Mistmere over the high pass, mithril and its gear, yew,
 // lake char and cloudberries, the fell bear, the last quest in this version, the Mistmere diary and outpost.
+import { raiseProject } from './raise';
 import { describe, expect, it } from 'vitest';
 import { DISHES, ITEMS, ItemId, NODES, RECIPES, SELLABLE } from '../src/core/data';
 import { cookLock, have, nodeLock, recipeById, recipeLock, setJob, tick } from '../src/core/engine';
@@ -136,7 +137,7 @@ describe('The fell bear', () => {
 
 describe('Over the Pass', () => {
   it('ends with the ash road, which only appears once the Mistmere outpost is built', async () => {
-    const { buildProject, projectLock } = await import('../src/core/town');
+    const { projectLock } = await import('../src/core/town');
     const s = overThePass();
     expect(currentQuest(s)?.metal).toBe('mithril');
     s.discovered.push('mithrilOre');
@@ -150,7 +151,7 @@ describe('Over the Pass', () => {
     for (const [k, v] of Object.entries(o.items)) s.bank[k as ItemId] = (s.bank[k as ItemId] ?? 0) + v!;
     expect(buildOutpost(s, 6)).toBeNull();
     expect(projectLock(s, 'ashRoad')).toBeNull();
-    expect(buildProject(s, 'ashRoad')).toBeNull();
+    expect(raiseProject(s, 'ashRoad')).toBeNull();
     expect(s.trials).toContain('mithril');
     expect(s.log.some((l) => /^Quest complete: Over the Pass\. .*Ashen Steps\. Adamantine is unlocked\.$/.test(l.msg))).toBe(true);
     expect(currentQuest(s)?.metal).toBe('adamantine');
