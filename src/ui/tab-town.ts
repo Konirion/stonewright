@@ -108,8 +108,8 @@ export function renderCommissions(): string {
       const left = `<span title="Up until ${c.rush ? 'evening' : commissionUntil(state, c)}">${hrs(Math.max(0, end - state.time))} left</span>`;
       if (c.bounty) { // A bounty: what to beat, how far you've got, and what it pays on top of the crowns
         const [done, need] = bountyProgress(state, c);
-        return `<div class="row comm tagged"><div class="comm-main"><div class="name"><span class="nm">${gi('combat')} ${bountyTask(c)}</span><span class="badge">Bounty</span></div>
-          <div class="meta"><span class="${done >= need ? 'good' : ''}">${fmt(done)} of ${need}</span> · ${left}</div></div>
+        return `<div class="row comm tagged"><div class="comm-main"><div class="name"><span class="nm">${gi('combat')} ${bountyTask(c)}</span></div>
+          <div class="meta"><span class="badge">Bounty</span> <span class="${done >= need ? 'good' : ''}">${fmt(done)} of ${need}</span> · ${left}</div></div>
           <div class="comm-side"><span class="comm-pay stack"><span>${gi('crown')} ${fmt(c.reward)}</span><span class="meta" title="Also pays ${c.qty} ${ITEMS[c.item].name.toLowerCase()}">+${fmt(c.qty)} ${ic(c.item)}</span></span>${btn(`deliver:${c.id}`, 'Hand in', { disabled: !!lock, primary: !lock })}</div></div>`;
       }
       // Tags read the same on every order (2026-12-02): a small pill after the order's name; the second line is how far
@@ -117,7 +117,7 @@ export function renderCommissions(): string {
       const tag = c.rush ? '<span class="badge">Rush</span>' : c.special ? '<span class="badge">Special</span>' : '';
       // Crowns an hour (2026-12-14): the pay over the work that goes into the items from scratch (town.ts itemValueSeconds).
       const perHour = c.reward / Math.max(1 / 60, (itemValueSeconds(c.item) * c.qty) / 3600);
-      const rate = `<span class="meta" title="The pay over the work that goes into ${c.qty} ${itemName(c.item, c.qty).toLowerCase()} from scratch">about ${fmt(perHour >= 100 ? Math.round(perHour / 10) * 10 : Math.round(perHour))} an hour</span>`;
+      const rate = `<span class="meta" title="About this many crowns an hour: the pay over the work that goes into ${c.qty} ${itemName(c.item, c.qty).toLowerCase()} from scratch">${fmt(perHour >= 100 ? Math.round(perHour / 10) * 10 : Math.round(perHour))}/h</span>`;
       const short = Math.max(0, Math.ceil(c.qty - n - 1e-9));
       // A trader hands an order in while you're away (town.ts runTraders): say so, so you don't make it twice.
       const trader = traders && !c.special && tradeFill(state).includes(tradeCat(c.item))
@@ -132,28 +132,29 @@ export function renderCommissions(): string {
       const action = making ? btn('stop', 'Stop')
         : crew ? '' : short > 0 && !ml ? btn(`makeorder:${c.id}`, 'Make')
           : btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock });
-      const status = making ? '<span class="good">Making</span>' : short > 0 ? `<span>${fmt(n)} of ${c.qty} · ${short} short</span>` : `<span class="good">${fmt(n)} of ${c.qty}</span>`;
-      return `<div class="row comm${tag ? ' tagged' : ''}${making ? ' active' : ''}"><div class="comm-main"><div class="name"><span class="nm">${ic(c.item)} ${c.qty} ${shortItemName(c.item, c.qty).toLowerCase()}</span>${tag}</div>
-        <div class="meta">${status} · ${left}</div>${trader}${crew || hand ? `<div class="make-missing">${crew}${hand}</div>` : ''}</div>
-        <div class="comm-side"><span class="comm-pay stack"><span>${gi('crown')} ${fmt(c.reward)}</span>${rate}</span>${action}</div></div>`;
+      const status = making ? '<span class="good">Making</span>' : short > 0 ? `<span class="short" title="${short} short">${fmt(n)} of ${c.qty}</span>` : `<span class="good">${fmt(n)} of ${c.qty}</span>`;
+      return `<div class="row comm${tag ? ' tagged' : ''}${making ? ' active' : ''}"><div class="comm-main"><div class="name"><span class="nm">${ic(c.item)} ${c.qty} ${shortItemName(c.item, c.qty).toLowerCase()}</span></div>
+        <div class="meta">${tag ? `${tag} ` : ''}${status} · ${left}</div>${trader}${crew ? `<div class="make-missing">${crew}</div>` : ''}</div>
+        <div class="comm-side"><span class="comm-pay stack"><span>${gi('crown')} ${fmt(c.reward)}</span>${rate}</span>${hand ? `<span class="comm-act">${action}${hand}</span>` : action}</div></div>`;
     }).join('')
     : '<p class="empty">The board is empty. New commissions are posted every morning and evening.</p>';
   // Your purse (2026-12-14): a full purse greys out every Deliver, so say why at the top.
   const cap = purseCap(state);
   const purse = state.crowns >= cap ? `<p class="lock">Your purse is full (${fmt(state.crowns)} of ${fmt(cap)}), so nothing can be handed in. Build up the Treasury on the Upgrades tab.</p>` : '';
   const nReady = ordered.filter(ready).length;
-  const all = nReady >= 2 ? btn('deliverall', `Deliver all ready (${nReady})`, { primary: true }) : '';
+  const all = nReady >= 2 ? btn('deliverall', `Deliver all (${nReady})`, { primary: true }) : '';
+  // One strip (2026-12-14 streamline): the next posting, slots and the day's net, with Deliver all beside it.
   return `<div class="rows"><div class="board-head">
-      <span class="meta">New commissions at ${nextPhase.toLowerCase()}, in <span data-refresh-left></span> · ${boardSlots(state)} slots</span>${all}</div>
-    ${purse}${ledgerLine()}
+      <span class="meta" title="New commissions at ${nextPhase.toLowerCase()}">New in <span data-refresh-left></span> · ${boardSlots(state)} slots${ledgerLine()}</span>${all}</div>
+    ${purse}
     ${list}
     ${ledgerHtml()}</div>`;
 }
 
-/** The morning's net, as one line at the top of the board (2026-12-14); the full ledger is folded at the foot. */
+/** The morning's net, in the board's top strip (2026-12-14); the full ledger is folded at the foot. */
 function ledgerLine(): string {
   const net = ledgerNet();
-  return net === null ? '' : `<p class="meta ledger-line">Each day: <span class="${net < 0 ? 'short' : 'good'}">${net < 0 ? '−' : '+'}${fmt(Math.abs(net))} crowns</span> before commissions</p>`;
+  return net === null ? '' : ` · <span class="${net < 0 ? 'short' : 'good'}" title="Crowns in and out each morning, before commissions">${net < 0 ? '−' : '+'}${fmt(Math.abs(net))} a day</span>`;
 }
 
 /** The last morning's lines: the taproom, the market stall and town events in; wages, crews and the rite out. */

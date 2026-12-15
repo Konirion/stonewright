@@ -1023,3 +1023,24 @@ button.need { cursor: pointer; }
 /* Make what's missing (2026-12-14) under a build's cost. */
 .make-missing { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 .make-missing button { min-height: 32px; font-size: 13px; }
+/* Board streamline (2026-12-14): one slim top strip, tags on the name line, small Deliver all and Hand to. */
+.board-head { font-weight: 400; align-items: center; flex-wrap: nowrap; margin-bottom: 6px; }
+.board-head .meta { min-width: 0; }
+.board-head button, .row.comm .make-missing .choice { min-height: 30px !important; padding: 2px 10px; font-size: 13px; flex: none; }
+.row.comm .make-missing { margin-top: 3px; }
+.row.comm .make-missing .choice { min-height: 26px !important; font-size: 12px; padding: 1px 8px; }
+.row.comm .name .badge { order: 0; }
+.row.comm .name { flex-wrap: nowrap; }
+.row.comm .name .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row.comm { padding-top: 6px; padding-bottom: 6px; }
+.rows > p.lock { margin: 0 0 6px; font-size: 13px; }
+.board-head > .meta { font-size: 13px; }
+.row.comm .name { flex-wrap: wrap; }
+.row.comm .name .nm { white-space: normal; overflow: visible; }
+.row.comm .meta .badge { font-size: 10px; padding: 0 5px; vertical-align: 1px; }
+/* Hand to… as a small link at the end of the second line */
+.row.comm .meta .choice { display: inline-flex; min-height: 0 !important; padding: 0; border: 0; background: none; color: var(--accent); font-size: inherit; gap: 2px; vertical-align: baseline; }
+.row.comm .meta .choice .caret { font-size: 10px; }
+.comm-act { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
+.comm-act .choice { display: inline-flex; justify-content: center; min-height: 0 !important; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; gap: 2px; }
+.comm-act .choice .caret { font-size: 9px; }
