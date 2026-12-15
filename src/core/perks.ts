@@ -8,8 +8,8 @@ export type PerkId = TradeId | 'trade';
 /** Hours of work in a trade for its whole perk, and how many times faster it goes. */
 export const PERK_HOURS = 24;
 export const PERK_FADE = 10;
-/** Each perk when full. The herbalist's is a share of your Haste and Harvest potions. */
-export const PERK_MAX: Record<PerkId, number> = { metal: 0.05, wood: 0.05, food: 0.1, craft: 0.05, herb: 0.5, gather: 0.05, trade: 0.05 };
+/** Each perk when full. The herbalist's is a share of your Haste and Harvest potions; the acolyte's is on what overflow is worth. */
+export const PERK_MAX: Record<PerkId, number> = { metal: 0.05, wood: 0.05, food: 0.1, craft: 0.05, herb: 0.5, gather: 0.05, trade: 0.05, magic: 0.5 };
 
 /** The trade a hireling is in, or null (a single job has no perk). */
 export const perkJob = (h: Hireling): PerkId | null =>

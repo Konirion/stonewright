@@ -16,8 +16,10 @@ interface Tip { id: string; text: string; /** The screen it shows on (a view, or
 /** Raw items whose Storehouse is full. */
 const fullStores = (s: GameState): ItemId[] => (Object.keys(ITEMS) as ItemId[]).filter((k) => ITEMS[k].pool && (itemCap(s, k) ?? Infinity) > 0 && have(s, k) >= (itemCap(s, k) ?? Infinity) - 1e-9);
 
-const TRADE_IDS = ['metal', 'wood', 'food', 'craft', 'herb', 'gather'];
+const TRADE_IDS = ['metal', 'wood', 'food', 'craft', 'herb', 'gather', 'magic'];
 const trader = (s: GameState, id?: string) => s.hirelings.find((h) => h.job?.kind === 'chain' && (id ? h.job.chain === id : TRADE_IDS.includes(h.job.chain)));
+/** Someone whose trade keeps things stocked: an acolyte doesn't. */
+const stocker = (s: GameState) => s.hirelings.find((h) => h.job?.kind === 'chain' && h.job.chain !== 'magic' && TRADE_IDS.includes(h.job.chain));
 
 /** In order: where several could show, the first unseen one wins. */
 export const TIPS: Tip[] = [
@@ -34,7 +36,7 @@ export const TIPS: Tip[] = [
   // Hireling trades and Works (2026-12-14): pointers, one step at a time. New ids, so long-running saves see them too.
   { id: 'tradesNew', view: 'work:', when: (s) => s.hirelings.length > 0 && !trader(s), text: 'A hireling can take a whole trade and keep everything in it stocked.', go: () => ['Show me', 'go:crew|'] },
   { id: 'trades', view: 'crew', when: (s) => s.hirelings.length > 0 && !trader(s), text: 'Pick a trade for a hireling and they keep everything in it stocked. They\'re paid each morning, and stop if you can\'t pay.', go: (s) => ['Pick one', `pick:${s.hirelings[0].id}:Trades`] },
-  { id: 'stock', view: 'crew', when: (s) => !!trader(s), text: 'Choose how many of each thing your crew keeps, and what they do first.', go: (s) => ['Show me', `stocklist:${(trader(s)!.job as { chain: string }).chain}`] },
+  { id: 'stock', view: 'crew', when: (s) => !!stocker(s), text: 'Choose how many of each thing your crew keeps, and what they do first.', go: (s) => ['Show me', `stocklist:${(stocker(s)!.job as { chain: string }).chain}`] },
   { id: 'plots', view: 'crew', when: (s) => (!!trader(s, 'food') || !!trader(s, 'craft') || !!trader(s, 'herb')) && s.beds.length > 0, text: 'Cooks, crafters and herbalists can be given plots on their card. Each grows its own crops: a cook food, a crafter flax and hemp, a herbalist herbs.' },
   { id: 'works', view: 'crew:works', when: (s) => Object.keys(s.works ?? {}).length > 0, text: 'Works make a little of everything from older ages. Switch one off to save its materials.' },
   { id: 'storage', view: 'storage', when: (s) => !!trader(s), text: 'Tap an item to choose how many your crew keeps.' },

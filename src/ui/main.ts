@@ -4,6 +4,8 @@ import { openHelp, renderHelp } from './help';
 import { openEffects, renderEffects } from './effects';
 import { openSecret, renderSecretSheet } from './secret-sheet';
 import { installIconSprite } from './icons';
+import { fillMana, setSpell } from '../core/spells';
+import type { SpellId } from '../core/data';
 import { openChoice, pickChoice, renderChoice } from './choice';
 import { notifyOn, enableNotify, disableNotify, loadPush, scheduleAway } from './push';
 import { forecast } from '../core/forecast';
@@ -24,6 +26,8 @@ import { autoEquip, fightJob } from '../core/combat';
 import { dur, goalFor } from './helpers';
 import { offlineCatchUp, openMyPicker, renderClock, renderTopSub, renderJob, renderMobileTop, renderMyPicker, renderTop } from './job';
 import { markSeen, refreshNew, viewOf } from './reveals';
+import { steadyAnimations } from './medal';
+import { feedHeart } from '../core/star';
 import { openSkillSheet, renderSkillSheet, renderSkills } from './skills';
 import { banner, setBanner, setState, setUpdateReady, state, ui, updateReady, bootLoad } from './store';
 import { builtFx, toggleFx, trackFx } from './fx';
@@ -87,6 +91,7 @@ function put(id: string, html: string): void {
   const wasOpen = !!el.querySelector('.sheet');
   cache[id] = html;
   el.innerHTML = html;
+  steadyAnimations(el);
   // An open sheet redrawn by something in the background keeps still: only a newly opened one slides in.
   if (wasOpen) el.querySelectorAll('.sheet').forEach((x) => x.classList.add('steady'));
   if (!kept.length) return;
@@ -198,6 +203,8 @@ function act(a: string): void {
     case 'smeltthen': err = smeltThen(state, x); break;
     case 'enchtarget': ui.enchTarget = a.slice(11) as EnchantTarget; break;
     case 'enchpool': ui.enchPool = x as PoolId; break;
+    case 'spell': err = setSpell(state, x as SpellId, y === '1'); break;
+    case 'manafill': err = fillMana(state); break;
     case 'rite': err = setRite(state, (x || null) as RiteId | null); break;
     case 'cookfish': ui.cook = { fish: x as ItemId, crop: ui.cook ? ui.cook.crop : cookPick(cookFishes()).crop }; break;
     case 'cookcrop': ui.cook = { fish: cookPick(cookFishes()).fish, crop: (x || undefined) as ItemId | undefined }; break;
@@ -311,6 +318,9 @@ function act(a: string): void {
     case 'fertile': err = upgradeFertile(state); break; // Fertilised beds (2026-12-03)
     case 'yardup': err = upgradeYard(state); break;
     case 'treasury': err = upgradeTreasury(state); break; // the Treasury (2026-12-06) // Training yard levels (2026-12-03)
+    case 'disc': ui.disc = Number(x); break; // the Masterwork (tab-star.ts)
+    case 'disc-work': ui.disc = Number(x); setJob(state, { kind: 'star', disc: Number(x), t: 0 }); break;
+    case 'heart': err = feedHeart(state, x as 'stones' | 'crowns'); break;
     case 'stop': setJob(state, null); break;
     case 'pickstop': closePicker(); setJob(state, null); break;
     case 'home': headHome(state); break;
@@ -330,6 +340,7 @@ function act(a: string): void {
         if (screen === 'work') { ui.explorePage = false; ui.skill = sub as SkillId; }
         if (screen === 'build') ui.campTab = sub;
         if (screen === 'town') ui.townTab = sub;
+        if (screen === 'journal' && sub) ui.journalTab = sub;
         if (screen === 'crew') ui.crewTab = sub ?? 'hirelings';
       }
       scrollToAct = target;
@@ -445,12 +456,13 @@ function importSave(): void {
 
 // Act on pointerdown so a re-render between press and release can't eat the click.
 let pointerAt = 0;
+const TAPS = 'button[data-act], g[data-act]';
 document.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   // Mouse clicks act on press, so a button that re-renders under the cursor still registers. Touch and pen wait
   // for the click event below, which the browser only fires for a tap, not a scroll or a drag.
   if (e.pointerType !== 'mouse') return;
-  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]');
+  const b = (e.target as Element).closest<HTMLButtonElement>(TAPS);
   if (!b || b.disabled) return;
   pointerAt = performance.now();
   e.preventDefault();
@@ -458,8 +470,17 @@ document.addEventListener('pointerdown', (e) => {
 });
 document.addEventListener('click', (e) => {
   if (performance.now() - pointerAt < 800) return;
-  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]');
+  const b = (e.target as Element).closest<HTMLButtonElement>(TAPS);
   if (b && !b.disabled) act(b.dataset.act!); // taps on a phone, and keyboard activation
+});
+// The star's discs are drawings, not buttons, so Enter and Space are handled here.
+document.addEventListener('keydown', (e) => {
+  const g = (e.key === 'Enter' || e.key === ' ') && (e.target as Element).closest<SVGElement>('g[data-act]');
+  if (!g) return;
+  e.preventDefault();
+  const a = g.dataset.act!;
+  act(a);
+  document.querySelector<SVGElement>(`g[data-act="${a}"]`)?.focus();
 });
 
 document.getElementById('ver')!.textContent = `v${__APP_VERSION__}`;

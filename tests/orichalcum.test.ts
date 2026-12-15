@@ -208,4 +208,13 @@ describe('Trophy research and the Legacy of the Old Smiths', () => {
     expect(recipeTime(s, r)).toBeCloseTo(before / 1.05, 6);
     expect(retire(s, 0).legacy.oldSmiths).toBe(true);
   });
+
+  it('the board keeps posting orders while the old forge needs guardian cores, which have no price (2026-12-15)', async () => {
+    const { advance } = await import('../src/core/town');
+    const s = atEmberfall();
+    s.board.unlocked = true;
+    s.made = ['planks', 'nails'];
+    expect(() => advance(s, 3600)).not.toThrow();
+    expect(s.board.list.length).toBeGreaterThan(0);
+  });
 });

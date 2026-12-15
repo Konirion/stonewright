@@ -30,7 +30,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     progress: (s: GameState): [number, number] => [s.trials.includes(m.id) ? 1 : 0, 1],
   })),
   // The ending (plan: The Last Seam).
-  { id: 'stonewright', name: 'Stonewright', desc: 'Forge the Masterwork', xp: 100000, progress: (s) => [s.trials.includes('lastSeam') ? 1 : 0, 1] },
+  { id: 'stonewright', name: 'Stonewright', desc: 'Finish the Last Seam quest and the Masterwork', xp: 100000, progress: (s) => [s.trials.includes('lastSeam') ? 1 : 0, 1] },
   { id: 'builder', name: 'Builder', desc: 'Build the Inn', xp: 50, progress: (s) => [Math.min(1, s.inn), 1] },
   { id: 'sawyer', name: 'Sawyer', desc: 'Saw 1,000 planks', xp: 200, progress: (s) => [s.stats.planks, 1000] },
   { id: 'longHaul', name: 'Long Haul', desc: 'Walk 1,000 trips', xp: 300, progress: (s) => [s.stats.trips, 1000] },
@@ -115,11 +115,14 @@ export function hiddenSlotProject(s: GameState): { id: 'bunkhouse' | 'bunkhouse2
   return missing.length ? { id, missing } : null;
 }
 
+/** An age's project has to be built in this run: achievements are kept through retirement, and used to leave the slot's gate met (2026-12-15). */
+const gateMet = (s: GameState, d: SlotDef): boolean => (d.achievement.startsWith('trial-') ? s.trials.includes(d.achievement.slice(6)) : s.achievements.includes(d.achievement));
+
 /** The gates for slot i (0-based), excluding the fee. */
 export function slotGates(s: GameState, i: number): Gate[] {
   const d = SLOTS[i];
   const gates: Gate[] = [
-    { label: d.achievementName, met: s.achievements.includes(d.achievement) },
+    { label: d.achievementName, met: gateMet(s, d) },
     { label: `Leadership ${d.leadership}`, met: leadershipLevel(s) >= d.leadership },
   ];
   if (d.inn) gates.push({ label: `Inn level ${d.inn}`, met: s.inn >= d.inn });

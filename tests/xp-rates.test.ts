@@ -22,7 +22,7 @@ describe('XP rates make sense next to each other', () => {
 
   it('nothing made pays less than half of plain gathering or more than about twice it', () => {
     for (const r of RECIPES) { expect(recipeRate(r.id), r.id).toBeGreaterThanOrEqual(0.5 - 1e-9); expect(recipeRate(r.id), r.id).toBeLessThan(2.15); }
-    for (const d of DISHES) { expect(dishRate(d), d.id).toBeGreaterThan(0.7); expect(dishRate(d), d.id).toBeLessThan(1.3); }
+    for (const d of DISHES) { expect(dishRate(d), d.id).toBeGreaterThan(0.7); expect(dishRate(d), d.id).toBeLessThan(1.55); } // 1.3 until Cooking XP went up (2026-12-15)
     for (const c of CROPS) { expect(c.xpMult ?? 1).toBeGreaterThanOrEqual(0.9); expect(c.xpMult ?? 1).toBeLessThanOrEqual(1.2); }
   });
 

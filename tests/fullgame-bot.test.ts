@@ -7,6 +7,7 @@
 // If nothing moves for STALL_H hours of play, it stops and prints what's in the way (core/stats.ts blockers), so a
 // real soft-lock shows exactly where. It's slow (a whole game), so it only runs on request:
 //   FULLGAME=1 npx vitest run tests/fullgame-bot.test.ts
+import { DISCS, HEART, feedHeart } from '../src/core/star';
 import { describe, expect, it } from 'vitest';
 import {
   build, buildingLock, buyBed, canAfford, craftPack, packLock, craftFishTool, craftTool, have, inputsOf, itemCap, leadershipLevel, level, neededToolTier, nodeLock,
@@ -645,7 +646,16 @@ class Bot {
     }
     if (!s.diaries.includes(10)) { this.note('waiting on the Last Seam diary'); this.get('seamOre', have(s, 'seamOre') + 200); this.get('heartstone', 10); }
     if (level(s, 'crafting') < 90 && !this.train('crafting', 90)) return false;
-    return this.project('masterwork');
+    return this.star();
+  }
+
+  /** The star (star.ts): it comes home at a retirement and takes hundreds of hours over later runs, so here it's handed the work. */
+  star(): boolean {
+    const s = this.s;
+    expect(s.legacy.star, 'the star is found when the forge is relit').toBeDefined();
+    s.legacy.star = { ...s.legacy.star!, home: true, in: DISCS.map((d) => d.parts.map((p) => p.qty)) };
+    s.bank.heartstone = HEART.stones; s.crowns = HEART.crowns;
+    return feedHeart(s, 'stones') === null && feedHeart(s, 'crowns') === null;
   }
 
   // ---------- The quest ----------
@@ -663,8 +673,9 @@ class Bot {
         return this.get(item, have(s, item) + (g - c));
       }
       case 'outpost': return this.outpost(n.area);
-      case 'project': return n.id === 'masterwork' ? this.masterwork() : (n.id !== 'yard' || this.building('kitchen')) && this.project(n.id); // the Yard needs the Kitchen
+      case 'project': return (n.id !== 'yard' || this.building('kitchen')) && this.project(n.id); // the Yard needs the Kitchen
       case 'boss': return this.boss(n.area);
+      case 'star': return this.masterwork();
     }
   }
 

@@ -23,6 +23,7 @@ import { stepNeeds } from '../core/stepneeds';
 import type { ChallengeId } from '../core/challenges';
 import { renderTrophyHall } from './tab-town';
 import { renderGuide } from './guide';
+import { AREA_GLYPH, medal } from './medal';
 export const stepRow = (st: Step): string => {
   const [cur, goal] = st.progress(state);
   const done = cur >= goal;
@@ -57,10 +58,15 @@ export function renderJournal(): string {
   const huntSection = hunts ? section('hunts', 'Hunting grounds', hunts, false) : '';
   // Diaries: only for areas you've reached (you can gather there).
   const reached = Math.max(1, ...NODES.filter((n) => !nodeLock(state, n)).map((n) => n.rung));
-  const diaries = DIARIES.filter((d) => d.area <= reached).map((d) => {
+  // A badge per diary (2026-12-15): one ring piece a task, and only the tasks you have left are written out.
+  const shown = DIARIES.filter((d) => d.area <= reached);
+  const diaries = `<div class="board-head"><span>${gi('map')} ${shown.filter((d) => diaryDone(state, d.area)).length} of ${shown.length} finished</span></div>
+    <p class="hint">Finishing one gives a small bonus everywhere.${retirementKnown() ? ' You keep it when you retire.' : ''}</p>` + shown.map((d) => {
     const fin = diaryDone(state, d.area);
-    return `<div class="row${fin ? ' done' : ''}"><div><div class="name">${gi('map')} ${d.name}</div>
-      ${fin ? `<div class="meta good">${d.reward}</div>` : `${d.tasks.map(stepRow).join('')}<div class="meta">Finishing it gives a small bonus everywhere.${retirementKnown() ? ' You keep it when you retire.' : ''}</div>`}</div>${fin ? '<span class="good">Done</span>' : ''}</div>`;
+    const segs = d.tasks.map((t) => { const [c, g] = t.progress(state); return fin ? 1 : Math.min(1, c / g); });
+    const left = d.tasks.filter((_, i) => segs[i] < 1);
+    return `<div class="row md-line${fin ? ' done' : ''}">${medal(AREA_GLYPH[d.area], { segs, done: fin })}<div><div class="name">${d.name}</div>
+      ${fin ? `<div class="meta good">${d.reward}</div>` : `${left.map(stepRow).join('')}<div class="meta">${d.tasks.length - left.length} of ${d.tasks.length} done</div>`}</div></div>`;
   }).join('');
   // Secrets (their own tab since 2026-12-01): what you've found, in the order you found it. How many there are in
   // all is never shown.

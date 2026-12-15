@@ -1,17 +1,17 @@
 // Hireling trades (docs/PLAN_CREW_TRADES.md, 2026-12-14): a hireling takes a bundle of skills and keeps everything in it
 // stocked, instead of one job. Every item has an amount to keep and a priority; the trade works with nothing set.
 import { BUFFS, ENEMIES, POTION_EXTRA, POTION_FULL_H, POTION_HERBS_KEPT, POTION_LOW_H, type BuffId, BED_YIELD, CROPS, FOOD_CROP_PER_PICK, DISHES, ITEMS, itemName, METALS, NODES, PARTS, RECIPES, type ChainId, type ItemId, type RecipeDef, type SkillId } from './data';
-import { buffOpen, found, potionSeconds, bestNode, cookInputs, cookLock, craftStep, crewLock, cropFound, cropById, gatherStep, have, hoeShort, inputsOf, itemCap, level, nodeLock, recipeLock, recipeShort, type Step } from './engine';
+import { buffOpen, found, potionSeconds, bestNode, cookInputs, cookLock, craftStep, crewLock, cropFound, cropById, gatherStep, have, makeOrder, hoeShort, inputsOf, itemCap, level, nodeLock, recipeLock, recipeShort, type Step } from './engine';
 import { hirelingRateFor, stepDuration, TRADE_SPEED } from './engine';
 import { knownAreas } from './explore';
 import { researchAmount } from './journal';
 import { REFRESH_S, tradeCat, tradeFill, tradersOnDuty } from './town';
 import type { GameState, Hireling, StockPick } from './state';
 
-export type TradeId = 'metal' | 'wood' | 'food' | 'craft' | 'herb' | 'gather';
+export type TradeId = 'metal' | 'wood' | 'food' | 'craft' | 'herb' | 'gather' | 'magic';
 export interface TradeDef { id: TradeId; name: string; role: string; desc: string }
 /**
- * Seven ways to use a slot, with the trader (2026-12-14), for five slots: what to go without is the choice. Makers (the
+ * Eight ways to use a slot, with the trader and the acolyte (2026-12-15), for five slots: what to go without is the choice. Makers (the
  * smith, builder and crafter) use your materials first and fetch only what their next batch needs. A gatherer is the one
  * who keeps the raw stores full. A cook and a herbalist look after their own crops.
  */
@@ -22,6 +22,7 @@ export const TRADES: TradeDef[] = [
   { id: 'food', name: 'Cook', role: 'cook', desc: 'Grows crops, catches fish and cooks meals.' },
   { id: 'craft', name: 'Crafter', role: 'crafter', desc: 'Makes cord, rope and leather. Set an amount for lures or jewellery and they make those too.' },
   { id: 'herb', name: 'Herbalist', role: 'herbalist', desc: 'Grows herbs and brews potions.' },
+  { id: 'magic', name: 'Acolyte', role: 'acolyte', desc: 'Tends the altar, and brings it raw items from stores over half full for mana and enchantment.' },
 ];
 export const isTrade = (c: ChainId): c is TradeId => TRADES.some((t) => t.id === c);
 export const tradeDef = (c: ChainId): TradeDef => TRADES.find((t) => t.id === c)!;
@@ -37,7 +38,7 @@ function load(): void {
     if (r.potion) continue; // a herbalist keeps plain doses; potions with a second ingredient are yours to ask for
     const item = Object.keys(r.outputs)[0] as ItemId;
     // The rough-gem recipe is a fallback for when there are no cut gems, never a first choice.
-    makers.set(item, [...(makers.get(item) ?? []), r].sort((a, b) => Number(a.id.endsWith('-rough')) - Number(b.id.endsWith('-rough'))));
+    makers.set(item, [...(makers.get(item) ?? []), r].sort((a, b) => makeOrder(a) - makeOrder(b)));
   }
   const nodes = (...skills: SkillId[]) => NODES.filter((n) => skills.includes(n.skill)).map((n) => n.item);
   const made = (...skills: SkillId[]) => RECIPES.filter((r) => skills.includes(r.skill)).map((r) => Object.keys(r.outputs)[0] as ItemId);
@@ -49,6 +50,7 @@ function load(): void {
     food: [...crops(false), ...nodes('fishing'), 'bonemeal', ...DISHES.filter((d) => d.station !== 'firepit').map((d) => d.id)], // grilled fish isn't a meal
     craft: made('crafting'),
     herb: [...crops(true), ...made('herblore')],
+    magic: [], // keeps nothing stocked: see engine.ts 'tend'
   };
   for (const t of TRADES) covers.set(t.id, [...new Set(own[t.id])]);
 }
@@ -279,6 +281,7 @@ export function orderStep(s: GameState, h: Hireling, t: TradeId, taken: Set<Item
 
 /** What a hireling in a trade does next. Sets their `aim`, the item they're stocking. Null: nothing they can do. */
 export function tradeStep(s: GameState, h: Hireling, t: TradeId): Step | null {
+  if (t === 'magic') { h.aim = undefined; h.order = undefined; return { job: { kind: 'tend', t: 0 }, goal: null }; }
   const potion = t === 'herb' ? potionStep(s, h) : null;
   if (potion) { h.aim = undefined; h.order = undefined; return potion; }
   const taken = new Set(s.hirelings.filter((o) => o !== h && !o.unpaid && o.job?.kind === 'chain' && isTrade(o.job.chain) && o.aim).map((o) => o.aim!));

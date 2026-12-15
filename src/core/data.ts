@@ -515,7 +515,7 @@ export const BUILDINGS: BuildingDef[] = [
   // Still (iron pipes, Farming 10). Opens Herblore.
   { id: 'still', name: 'Still', desc: 'Opens Herblore: brew herbs into potions.', cost: { pipes: 20, planks: 30, stone: 30 }, skills: { farming: 10 }, requires: 'plot' },
   // Titanium age: the Sanctum (firebricks, titanium gears and a cut sapphire; you need a Hauler's Ring, and keep it since 2026-12-05). Opens Magic.
-  { id: 'sanctum', name: 'Sanctum', desc: "Opens Magic: enchant rings, tools and packs with surplus raw materials. Needs a Hauler's Ring (you keep it).", cost: { firebricks: 30, gears: 20, cutSapphire: 1 }, skills: { crafting: 30, construction: 20 } },
+  { id: 'sanctum', name: 'Sanctum', desc: "Opens Magic: enchant tools, tackle, packs, combat gear and rings with surplus raw materials. Needs a Hauler's Ring (you keep it).", cost: { firebricks: 30, gears: 20, cutSapphire: 1 }, skills: { crafting: 30, construction: 20 } },
   // Titanium age (Skills and unlocks): the Training Yard (titanium bars, firebricks, Cooking 10, a weapon). Opens combat.
   // Mason's yard (2026-12-01): cuts quarry stone into blocks, the stone for the area builds and the later projects.
   { id: 'masons', name: "Mason's yard", desc: 'Cut quarry stone into square blocks. Slow work, but the blocks keep, and the later builds need them.', cost: { stone: 60, planks: 30, bronzeBar: 4 }, skills: { construction: 12 }, requires: 'sawpit' },
@@ -743,7 +743,7 @@ for (const r of RECIPES) {
  * stopping when one job's inputs run out. They work 10% slower (walking between stations, swapping tools) and
  * only work toward a stock target, so a hand-managed specialist is still best when you're watching.
  */
-export type ChainId = 'kitchen' | 'make' | 'metal' | 'wood' | 'food' | 'craft' | 'herb' | 'gather'; // the last six are trades (trades.ts)
+export type ChainId = 'kitchen' | 'make' | 'metal' | 'wood' | 'food' | 'craft' | 'herb' | 'gather' | 'magic'; // the last seven are trades (trades.ts)
 export interface ChainDef { id: ChainId; name: string; desc: string; station?: BuildingId }
 export const CHAINS: ChainDef[] = [
   { id: 'kitchen', name: 'Kitchen hand', desc: 'Tends the farm, fishes and cooks to keep about a day of meals for the crew.', station: 'kitchen' },
@@ -770,7 +770,7 @@ export const SELLABLE: ItemId[] = [
 ];
 
 /** Town projects: one-time builds paid in crowns and materials (Town: town projects). */
-export type ProjectId = 'masterwork' | 'foreman' | 'yard' | 'workshop' | 'trophyHall' | 'marketHall' | 'smithy' | 'blastFurnace' | 'bridge' | 'bunkhouse' | 'bunkhouse2' | 'ferry' | 'highPass' | 'ashRoad' | 'gorgeBridge' | 'bunkhouse3' | 'oldWay' | 'oldForge'
+export type ProjectId = 'foreman' | 'yard' | 'workshop' | 'trophyHall' | 'marketHall' | 'smithy' | 'blastFurnace' | 'bridge' | 'bunkhouse' | 'bunkhouse2' | 'ferry' | 'highPass' | 'ashRoad' | 'gorgeBridge' | 'bunkhouse3' | 'oldWay' | 'oldForge'
   | 'quarrySteps' | 'hillTrack' | 'coalChute' | 'cliffHoist' | 'slipway' | 'lakeJetty' | 'ventCovers' | 'ropeWalks' | 'harbourCrane' | 'shaftProps';
 export interface ProjectDef { id: ProjectId; name: string; desc: string; crowns: number; items: Cost; construction: number; /** Another project that must come first. */ requires?: ProjectId; /** A tier trial that must be done first. */ trial?: MetalDef['id']; /** Something you must find by exploring first. */ discovery?: string; /** Leadership needed. */ leadership?: number; /** An age gate: building it finishes that metal's quest and opens the next age (design doc: Tiers, Age projects). */ gate?: MetalDef['id'] | 'lastSeam'; /** Smithing needed. */ smithing?: number; /** Outside the valley, an age project appears only once this area's outpost is built (2026-11-29). */ outpost?: number;
   /** An area build (2026-12-01): gathering in this area is AREA_BUILD_SPEED faster and trips there AREA_BUILD_TRIP shorter. */ area?: number }
@@ -801,12 +801,7 @@ export const PROJECTS: ProjectDef[] = [
   { id: 'oldWay', name: 'Clear the old way', desc: 'Dig out the old paved road under the roots of Hollowcrown, down to the ruins of Emberfall by the sea, where the old smiths mined a brassy gold ore.', crowns: 30000, items: { adamantineBar: 30, plates: 80, ironwoodPlanks: 120, firebricks: 120 }, construction: 65, smithing: 70, gate: 'adamantine', outpost: 8 },
   // Orichalcum age: its project. The old smiths' great forge, lit again.
   { id: 'oldForge', name: 'Relight the old forge', desc: 'Clear the great forge hall at Emberfall and light its furnace for the first time in a thousand years.', crowns: 45000, items: { orichalcumBar: 8, sigils: 40, guardianCore: 20, ironwoodPlanks: 200, firebricks: 200 }, construction: 75, smithing: 80, gate: 'orichalcum', outpost: 9 },
-  // The Last Seam (plan: docs/PLAN_LAST_SEAM.md): the ending. A bit of every age, the top of three skills, and every
-  // gear set in the Trophy Hall and the Last Seam diary first (projectLock). Building it finishes the last quest.
-  { id: 'masterwork', name: 'The Masterwork', desc: 'Forge the thing the old smiths never finished, from every metal there is.', crowns: 100000,
-    items: { bronzeBar: 50, ironBar: 50, steelBar: 50, titaniumBar: 50, cobaltBar: 50, mithrilBar: 50, adamantineBar: 50, orichalcumBar: 20,
-      cutDiamond: 25, cutRuby: 25, cutSapphire: 25, ironwoodPlanks: 200, yewPlanks: 200, heartstone: 25 },
-    construction: 95, smithing: 99, gate: 'lastSeam', outpost: 10 },
+  // The Last Seam's ending was a project here, the Masterwork, until 2026-12-15: it's the star now (star.ts).
   // Mithril age: the bunkhouse's yew wing opens hireling slot 5 (with the Adamantine age and Leadership 70).
   { id: 'bunkhouse3', name: 'Bunkhouse yew wing', desc: 'A long wing of yew bunks with a stove at each end. Opens hireling slot 5.', crowns: 12000, items: { yewPlanks: 60, springs: 30, firebricks: 60, exoticPlanks: 40 }, construction: 45, requires: 'bunkhouse2', trial: 'cobalt' },
   { id: 'bunkhouse2', name: 'Bunkhouse extension', desc: 'More bunks, built from teak. Opens hireling slot 4.', crowns: 6000, items: { exoticPlanks: 30, bearings: 30, firebricks: 40, hardPlanks: 60 }, construction: 25, requires: 'bunkhouse', trial: 'titanium' },
@@ -836,7 +831,7 @@ export const areaBuild = (area: number): ProjectDef | undefined => PROJECTS.find
 /** The age project that opens the age after `metal` (its "trial"), for lock text: "Needs the blast furnace". */
 export const ageProjectName = (metal: string): string => { const p = PROJECTS.find((x) => x.gate === metal); return p ? projectRef(p) : `the ${metal} age project`; };
 /** A project's name inside a sentence: "the smithy", "the river bridge", "the high pass stabilised". */
-export const projectRef = (p: ProjectDef): string => (p.id === 'highPass' ? 'the high pass stabilised' : p.id === 'oldWay' ? 'the old way cleared' : p.id === 'oldForge' ? 'the old forge relit' : p.id === 'masterwork' ? 'the Masterwork' : `the ${['ashRoad'].includes(p.id) ? p.name.slice(4) : lcFirstName(p.name.replace(/^The /, ''))}`);
+export const projectRef = (p: ProjectDef): string => (p.id === 'highPass' ? 'the high pass stabilised' : p.id === 'oldWay' ? 'the old way cleared' : p.id === 'oldForge' ? 'the old forge relit' : `the ${['ashRoad'].includes(p.id) ? p.name.slice(4) : lcFirstName(p.name.replace(/^The /, ''))}`);
 /** A project as a thing to make for (2026-12-14): "the high pass", not "the high pass stabilised". */
 export const projectThing = (p: ProjectDef): string => projectRef(p).replace(/ (stabilised|cleared|relit)$/, '');
 const lcFirstName = (n: string): string => n[0].toLowerCase() + n.slice(1);
@@ -992,22 +987,27 @@ export const SHORTCUT_PER_LEVEL = 0.5 / 99; // a 50% chance at level 99 exactly 
 
 /**
  * Magic: an Enchant action spends 20 raw items of one tier from one raw pool and adds enchantment E = 1.2^(tier−1) to
- * one target. The tier you can spend is one per 10 Magic levels. bonus = cap × (1 − 0.99^E).
+ * one target. The tier you can spend is one per 10 Magic levels. bonus = cap × enchantReach(Magic) × enchantShare(E)
+ * (formulas.ts; slower since 2026-12-15).
  */
 export const ENCHANT_ITEMS = 20;
-/** Overflow altar (review #46): raw items the Storehouse can't hold feed the altar at half the rate of enchanting by hand, with no Magic XP. */
+/** Overflow altar (review #46): raw items the Storehouse can't hold feed the altar at half the rate of enchanting by hand, with a quarter of its XP (ALTAR_XP). */
 export const ALTAR_ITEMS = 2 * ENCHANT_ITEMS;
 /** Altar upgrades: each adds 5% of the hand rate (50% → 75% at level 5). Level n needs Magic 10n. */
 export const ALTAR_MAX = 5;
 export const altarEfficiency = (lv: number): number => 0.5 + 0.05 * lv;
 /** Cost of going from level n to n + 1: cut sapphires and titanium bars. */
 export const altarCost = (n: number): Partial<Record<ItemId, number>> => ({ cutSapphire: n + 1, titaniumBar: 10 * (n + 1) });
-export type EnchantTarget = 'ring:hauler' | 'ring:wayfarer' | 'ring:prospector' | 'ring:warrior' | 'ring:scholar' | 'tool:pickaxe' | 'tool:axe' | 'pack' | 'gear';
+export type EnchantTarget = 'ring:hauler' | 'ring:wayfarer' | 'ring:prospector' | 'ring:warrior' | 'ring:scholar' | 'tool:pickaxe' | 'tool:axe' | 'tool:hoe' | 'tackle' | 'pack' | 'weapon' | 'armour';
+/** What can be enchanted, and the most it can give at Magic 99. The hoe and tackle joined on 2026-12-15, when combat gear split in two. */
 export const ENCHANT_TARGETS: { id: EnchantTarget; name: string; cap: number; effect: string }[] = [
-  { id: 'tool:pickaxe', name: 'Pickaxe', cap: 0.25, effect: 'tool power' },
-  { id: 'tool:axe', name: 'Axe', cap: 0.25, effect: 'tool power' },
+  { id: 'tool:pickaxe', name: 'Pickaxe', cap: 0.25, effect: 'mining speed' },
+  { id: 'tool:axe', name: 'Axe', cap: 0.25, effect: 'woodcutting speed' },
+  { id: 'tool:hoe', name: 'Hoe', cap: 0.25, effect: 'planting and harvesting speed' },
+  { id: 'tackle', name: 'Tackle', cap: 0.25, effect: 'fishing speed' },
   { id: 'pack', name: 'Pack', cap: 0.25, effect: 'carry' },
-  { id: 'gear', name: 'Combat gear', cap: 0.25, effect: 'weapon and armour power' },
+  { id: 'weapon', name: 'Weapon', cap: 0.25, effect: 'weapon power' },
+  { id: 'armour', name: 'Armour', cap: 0.25, effect: 'armour power' },
   { id: 'ring:hauler', name: "Hauler's Ring", cap: 0.5, effect: "of the ring's base effect" },
   { id: 'ring:wayfarer', name: "Wayfarer's Ring", cap: 0.5, effect: "of the ring's base effect" },
   { id: 'ring:prospector', name: "Prospector's Ring", cap: 0.5, effect: "of the ring's base effect" },
@@ -1244,3 +1244,41 @@ export const RITE_STREAK = 0.001;
 export const RITE_STREAK_DAYS = 10;
 export const RITE_COST = 40;
 export const RITE_COST_STEP = 1.3;
+
+/**
+ * Spells (2026-12-15): each removes a wait, a waste or a walk, and casts itself while you keep it on. `daily` ones cast at
+ * most once a game day (20 minutes). Costs are in mana: one raw item of overflow is one mana.
+ */
+export type SpellId = 'ripen' | 'steady' | 'bounty' | 'recall' | 'shoal' | 'windfall' | 'divining' | 'banked' | 'cleancut' | 'steep' | 'wind' | 'ward';
+export const SPELLS: { id: SpellId; name: string; skill: string; magic: number; cost: number; daily?: boolean; effect: string }[] = [
+  { id: 'ripen', name: 'Ripen', skill: 'Farming', magic: 1, cost: 15, effect: 'Each plot you plant starts a tenth of the way grown' },
+  { id: 'steady', name: 'Steady Flame', skill: 'Cooking', magic: 5, cost: 2, effect: 'Saves a dish you would have burnt' },
+  { id: 'bounty', name: 'Bounty', skill: 'Farming', magic: 10, cost: 20, effect: 'Each plot you plant gives 2 extra crops' },
+  { id: 'recall', name: 'Recall', skill: 'Travel', magic: 15, cost: 10, effect: 'Skips your walk home from gathering in areas past the valley that have no outpost' },
+  { id: 'shoal', name: 'Call the Shoal', skill: 'Fishing', magic: 20, cost: 20, daily: true, effect: 'Starts a frenzy with your first catch while the fish are biting each day' },
+  { id: 'windfall', name: 'Windfall', skill: 'Woodcutting', magic: 25, cost: 20, daily: true, effect: "Your first tree each day also gives two minutes' worth of logs" },
+  { id: 'divining', name: 'Divining', skill: 'Mining', magic: 30, cost: 40, daily: true, effect: 'Your first ore each day comes with a gem, if the rock can hold one' },
+  { id: 'banked', name: 'Banked Fire', skill: 'Smithing', magic: 35, cost: 20, daily: true, effect: 'Your first two minutes of smelting each day use no coal or charcoal' },
+  { id: 'cleancut', name: 'Clean Cut', skill: 'Crafting', magic: 40, cost: 30, effect: "Every tenth gem you cut doesn't use up the rough gem" },
+  { id: 'steep', name: 'Second Steep', skill: 'Herblore', magic: 45, cost: 20, daily: true, effect: 'Your first brew each day makes twice as many doses' },
+  { id: 'wind', name: 'Second Wind', skill: 'Crew', magic: 55, cost: 20, daily: true, effect: 'Your hirelings work at double speed for the first minute of each day' },
+  { id: 'ward', name: 'Ward', skill: 'Combat', magic: 60, cost: 30, daily: true, effect: 'The first blow that would knock you out each day leaves you at half health instead' },
+];
+/** Magic levels that let you keep one more spell on. */
+export const SPELL_SLOTS = [1, 25, 50, 75];
+export const MANA_BASE = 100;
+export const MANA_PER_LEVEL = 1;
+/** Magic XP for mana spent, against enchanting by hand with as many items of your best tier (2026-12-15: at 0.5 a whole simulated game only reached Magic 5). */
+export const SPELL_XP = 1.5;
+/** The altar's Magic XP an item, against enchanting by hand: the same share hirelings' work gives you. */
+export const ALTAR_XP = 0.25;
+/** The acolyte (a hireling trade): opens at this Magic level, and carries this many spare raw items to the Sanctum at a time. */
+export const ACOLYTE = { magic: 40, lot: 10, secs: 90 };
+export const RIPEN = 0.1;
+export const BOUNTY_EXTRA = 2;
+export const WINDFALL_S = 120;
+export const BANKED_S = 120;
+export const CLEANCUT_EVERY = 10;
+export const SECOND_WIND_S = 60;
+/** Which gem Divining finds, among those your level and the rock allow: mostly the common ones. */
+export const DIVINING_ODDS = { sapphire: 60, emerald: 25, ruby: 10, diamond: 5 };

@@ -1,7 +1,7 @@
 // Retirement and Legacy (design doc: Ascension, draft 2). No DOM.
 // You hand the forge to an apprentice and start again. Legacy points you HOLD speed up every run; points you SPEND
 // buy heirlooms (a better start), which lowers the bonus. Masteries, diaries, secrets and achievements are kept.
-import { ITEMS, ItemId, SKILLS, SkillId } from './data';
+import { ITEMS, ItemId, PACKS, SKILLS, SkillId } from './data';
 import { GameState, Hireling, newGame } from './state';
 import { RESEARCH, researched } from './journal';
 import { canAfford, hint, log, pay } from './engine';
@@ -146,6 +146,7 @@ export function buyHeirloom(s: GameState, id: string): string | null {
   s.legacy.held -= cost;
   s.legacy.heirloomLevels = { ...(s.legacy.heirloomLevels ?? {}), [id]: lv + 1 };
   if (!s.legacy.heirlooms.includes(id)) s.legacy.heirlooms.push(id);
+  if (heirloomLevel(s, id) > lv) giveStart(s, id, lv, lv + 1);
   log(s, `Heirloom: ${h.name}${h.costs.length > 1 ? ` (level ${lv + 1})` : ''}. ${h.levels[lv]}`);
   return null;
 }
@@ -211,6 +212,7 @@ export function strongroomKeeps(s: GameState): Partial<Record<ItemId, number>> {
   }
   return out;
 }
+const packDef = (id: string) => PACKS.find((p) => p.id === id)!;
 const have = (s: GameState, k: ItemId): number => s.bank[k] ?? 0;
 const safeValue = (k: ItemId): number => { try { return itemValueSeconds(k); } catch { return 0; } };
 
@@ -226,6 +228,33 @@ export function retireLock(s: GameState): string | null {
   return null;
 }
 
+/**
+ * What an heirloom hands you at the start of a run, for its levels past `from` up to `to`. Bought during a run, it hands
+ * them over there and then (2026-12-15): before, the Legacy from one retirement bought nothing until the next.
+ */
+const INHERITANCE = [0, 500, 2000, 6000];
+function giveStart(s: GameState, id: string, from: number, to: number): void {
+  if (to <= from) return;
+  if (id === 'satchel') { // a Satchel, Backpack or Pack Frame, and from level 4 a Handcart too
+    const bag = (['satchel', 'backpack', 'packFrame', 'packFrame'] as const)[to - 1];
+    if (packDef(bag).carry > packDef(s.packId).carry) s.packId = bag;
+    if (to >= 4 && from < 4 && !challengeOn(s, 'light')) { s.carts += 1; if (!s.cartHolders.includes('you')) s.cartHolders.push('you'); }
+  }
+  if (id === 'familyMap') { // the valley (and at level 2 the coast) explored, with the Agility that exploring gives
+    const areas = to >= 2 ? [1, 2, 3, 4, 5] : [1, 2, 3];
+    const found = areas.flatMap((a) => (DISCOVERIES[a] ?? []).map((d) => ({ a, id: d.id }))).filter((d) => !s.discovered.includes(d.id));
+    s.discovered.push(...found.map((d) => d.id));
+    for (const d of found) s.agility += EXPLORE.agilityActions * xpPerAction(Math.max(1, d.a));
+  }
+  if (id === 'inheritance') s.crowns += INHERITANCE[to] - INHERITANCE[from];
+  if (id === 'keepHireling' && !challengeOn(s, 'lone')) { // your best hireling (two at level 2) stays, level and all
+    for (const b of (s.legacy.lastCrew ?? []).slice(from, to)) {
+      if (s.hirelings.length >= 5) break;
+      s.hirelings.push({ ...b, pack: {}, id: s.nextHirelingId++ });
+    }
+  }
+}
+
 /** Retire: a new run starts, carrying Legacy and everything account-wide. Returns the new game. */
 export function retire(s: GameState, now = Date.now()): GameState {
   const pts = retirePoints(s);
@@ -239,6 +268,7 @@ export function retire(s: GameState, now = Date.now()): GameState {
     diariesCounted: s.diaries.length,
     achievementsCounted: Math.floor(s.achievements.length / 5),
     masterworkPaid: s.legacy.masterworkPaid || s.trials.includes('lastSeam'),
+    star: s.legacy.star && { ...s.legacy.star, home: true }, // the town brings the star home (star.ts)
     runs: [finishedRun(s), ...(s.legacy.runs ?? [])].slice(0, RUNS_KEPT),
   };
   next.achievements = [...s.achievements];
@@ -261,27 +291,9 @@ export function retire(s: GameState, now = Date.now()): GameState {
   next.tally = Object.fromEntries(Object.entries(s.tally).filter(([k]) => k.startsWith('secret:') || k.startsWith('secretAt:') || k.startsWith('goblinLetter:')));
   // Heirlooms.
   next.research = [...s.legacy.keptResearch];
-  // A good bag: a Satchel, Backpack or Pack Frame to start, and from level 4 a Handcart too.
-  const bag = heirloomLevel(next, 'satchel');
-  if (bag) next.packId = (['satchel', 'backpack', 'packFrame', 'packFrame'] as const)[bag - 1];
-  if (bag >= 4 && !challengeOn(next, 'light')) { next.carts = 1; next.cartHolders = ['you']; }
-  // The family map: start with the valley (and at level 2 the coast) explored, with the Agility that exploring gives.
-  const map = heirloomLevel(next, 'familyMap');
-  if (map) {
-    const areas = map >= 2 ? [1, 2, 3, 4, 5] : [1, 2, 3];
-    const found = areas.flatMap((a) => (DISCOVERIES[a] ?? []).map((d) => ({ a, id: d.id }))).filter((d) => !next.discovered.includes(d.id));
-    next.discovered.push(...found.map((d) => d.id));
-    for (const d of found) next.agility += EXPLORE.agilityActions * xpPerAction(Math.max(1, d.a));
-  }
-  // An inheritance: crowns to start.
-  next.crowns += [0, 500, 2000, 6000][heirloomLevel(next, 'inheritance')] ?? 6000;
-  // A loyal hand: your best hireling (two at level 2) stays, level and all.
-  const loyal = heirloomLevel(next, 'keepHireling');
-  if (loyal && s.hirelings.length && !challengeOn(next, 'lone')) {
-    const best = [...s.hirelings].sort((a, b) => (b.workHours ?? 0) - (a.workHours ?? 0)).slice(0, loyal);
-    next.hirelings = best.map((b, i): Hireling => ({ id: i + 1, name: b.name, story: b.story, job: null, pack: {}, unpaid: false, workHours: b.workHours, jobHours: b.jobHours }));
-    next.nextHirelingId = next.hirelings.length + 1;
-  }
+  const best = [...s.hirelings].sort((a, b) => (b.workHours ?? 0) - (a.workHours ?? 0)).slice(0, 2);
+  next.legacy.lastCrew = best.map((b): Hireling => ({ id: 0, name: b.name, story: b.story, job: null, pack: {}, unpaid: false, workHours: b.workHours, jobHours: b.jobHours }));
+  for (const id of ['satchel', 'familyMap', 'inheritance', 'keepHireling']) giveStart(next, id, 0, heirloomLevel(next, id));
   // The Strongroom stands through retirement (the building and its size); only what's inside changes hands.
   next.strongroom = s.strongroom;
   if (s.strongroom > 0) {

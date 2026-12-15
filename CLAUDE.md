@@ -46,6 +46,7 @@ Run sims with `python3 -I`.
 
 - The UI lives in `src/ui/`: `main.ts` (boot, render loop, input), `store.ts` (the game and UI state; change the game with `setState`, the banner with `setBanner`), `helpers.ts`, `reveals.ts`, `skills.ts`, `job.ts`, and one file per tab (`tab-work.ts`, `tab-camp.ts`, `tab-town.ts`, `tab-crew.ts`, `tab-journal.ts`, `tab-store.ts`).
 - All player-facing text follows `docs/WRITING_STYLE.md` (plain, concrete, no personified objects or sayings).
+- Pace questions: use `npm run sim` (whole games by simulated players, profiles in `tests/sim/profiles.ts`; options at the top of `tests/sim/run.mjs`), not a new script.
 - Keep formulas in one place and reference the doc's section names in comments.
 - Do not add resource types beyond the doc's list.
 - Prefer small, verified steps. Report numbers that differ from the doc.

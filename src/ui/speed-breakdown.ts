@@ -6,6 +6,9 @@ import { riteEffect, buffEffect, buildingLevel, enchantBonus, speedParts, toolRu
 import { tackleMult, toolPower, workbenchSpeed } from '../core/formulas';
 import { diarySmeltMult } from '../core/journal';
 import { legacyBonus, oldSmithsMult } from '../core/legacy';
+import { METALS } from '../core/data';
+import { WALL, wallMult } from '../core/star';
+import { fmt } from './helpers';
 import { state } from './store';
 
 const pct = (x: number) => `${x >= 0 ? '+' : '−'}${+(Math.abs(x) * 100).toFixed(1)}%`;
@@ -18,6 +21,14 @@ const SKILL_OF_WORK: Partial<Record<BuildingId, SkillId>> = {
   still: 'herblore', plot: 'farming', dock: 'fishing', sanctum: 'magic',
 };
 
+/** The late metals' slowness (star.ts WALL), for the ones you can work now; '' when none is slow. */
+export function wallNote(): string {
+  const slow = METALS.filter((m, i) => WALL[m.rung] && state.trials.includes(METALS[i - 1].id)).map((m) => ({ name: m.name, rung: m.rung }));
+  if (state.trials.includes('orichalcum')) slow.push({ name: 'Seam ore', rung: 10 });
+  const rows = slow.filter((m) => wallMult(state, m.rung) > 1.005).map((m) => `${m.name} ${+wallMult(state, m.rung).toFixed(1)} times as long, until you've earned ${WALL[m.rung].need} Legacy`);
+  return rows.length ? `<p class="hint wall-note">The late metals take longer to mine, smelt and forge: ${rows.join('; ')}. You've earned ${fmt(state.legacy.earned)} so far, and earn more by retiring.</p>` : '';
+}
+
 export function speedBreakdown(sk: SkillId): string {
   // Gear (gathering only): the tool's tier and +n, and enchanting; fishing has tackle.
   const gear: string[] = [];
@@ -25,10 +36,11 @@ export function speedBreakdown(sk: SkillId): string {
   if (tool) {
     const t = state.tools[tool];
     gear.push(row(`${TOOL_TIERS[t.tier]} ${tool}${t.plus ? ` +${t.plus}` : ''}`, times(toolPower(toolRung(t.tier), t.plus))));
-    const e = tool === 'hoe' ? 0 : enchantBonus(state, `tool:${tool}` as 'tool:pickaxe');
+    const e = enchantBonus(state, `tool:${tool}` as 'tool:pickaxe');
     if (e > 0) gear.push(row('Enchanting', pct(e)));
   }
   if (sk === 'fishing' && state.tackle > 0) gear.push(row(`Tackle level ${state.tackle}`, times(tackleMult(state.tackle))));
+  if (sk === 'fishing' && enchantBonus(state, 'tackle') > 0) gear.push(row('Enchanting', pct(enchantBonus(state, 'tackle'))));
   const parts = speedParts(state, sk);
   const town = parts.map((p) => row(p.label, pct(p.value)));
   // Buildings (2026-12-02): each one speeds only the work done there, on top of the rest.
@@ -45,6 +57,7 @@ export function speedBreakdown(sk: SkillId): string {
     if (oldSmithsMult(state) > 1) smelt.push(row('Legacy of the Old Smiths', times(oldSmithsMult(state))));
   }
   return `<h4>Where your speed comes from</h4>
+    ${sk === 'mining' || sk === 'smithing' ? wallNote() : ''}
     ${gear.length ? `<div class="meta">Gear (multiplies)</div>${gear.join('')}` : ''}
     ${bld.length ? `<div class="meta">Buildings (each adds to the work done there)</div>${bld.join('')}` : ''}
     <div class="meta">Town and earned (adds up: ${pct(sum)} in all)</div>${town.join('') || row('Nothing yet', '+0%')}

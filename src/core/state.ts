@@ -2,8 +2,9 @@ import type { PerkId } from './perks';
 import { refundFunding } from './funding';
 import { STARTING_DISCOVERIES, migrateDiscoveries } from './explore';
 import { TOOL_MAX_PLUS, TOOL_PER_METAL, TOOL_STEP, levelFromXp } from './formulas';
-import { BUFFS, BUFF_TIERS, RiteId, BuffId, BuildingId, EnchantTarget, MetalDef, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId, RECIPES, SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
+import { BUFFS, BUFF_TIERS, RiteId, SpellId, BuffId, BuildingId, EnchantTarget, MetalDef, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId, RECIPES, SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
 import type { ChallengeId } from './challenges';
+import { newStar, type Star } from './star';
 
 export type Job =
   /** Gathering: walk out (half the round trip), gather until the pack is full, walk back and deposit. */
@@ -20,10 +21,14 @@ export type Job =
   /** Cook one dish over and over at the Kitchen. */
   /** `fuelling`: putting fuel on the fire, one piece at a time, before the next cook (2026-12-14). */
   | { kind: 'cook'; dish: ItemId; t: number; fuelling?: boolean }
+  /** You only: working materials into a disc of the Masterwork (star.ts). `part`: the one in hand; `wait`: short, and waiting on the crew. */
+  | { kind: 'star'; disc: number; t: number; part?: number; wait?: boolean }
   /** Hirelings only: keep a production chain going (the Kitchen hand, or making an item from scratch). */
   | { kind: 'chain'; chain: ChainId; item?: ItemId; t: number }
   /** Hirelings only: a herbalist out looking for one drop (or some berries) a potion needs (2026-12-14). */
   | { kind: 'scavenge'; item: ItemId; area: number; t: number }
+  /** An acolyte at the Sanctum (hirelings only). */
+  | { kind: 'tend'; t: number }
   /** Exploring an area: each stretch may turn up the next thing there (explore.ts). */
   | { kind: 'explore'; area: number; t: number; /** Parts of this stretch done (2026-12-04): a stretch runs in 1-minute parts, like heats. */ part?: number;
       /** Walking out and home (2026-12-04), like a fight. Missing (old saves) means exploring. */ phase?: 'out' | 'explore' | 'back'; then?: Job | null }
@@ -181,6 +186,15 @@ export interface GameState {
    * needs, a name for the log, the job to go back to, and the current step's goal.
    */
   order?: { id?: number; act?: string; label: string; need: Partial<Record<ItemId, number>>; prev: Job | null; goal: { item: ItemId; qty: number } | null; stuck?: boolean };
+  /** Spells you keep on (spells.ts), the mana they cast from, the day each daily one was last cast, and casts so far. */
+  spells?: SpellId[];
+  mana?: number;
+  spellDay?: Partial<Record<SpellId, number>>;
+  spellCasts?: Partial<Record<SpellId, number>>;
+  /** Seconds left today of free smelting fuel (Banked Fire) and of double crew speed (Second Wind); gems cut towards Clean Cut. */
+  bankedLeft?: number;
+  windLeft?: number;
+  gemsCut?: number;
   rite?: RiteId;
   riteOk?: boolean;
   /** Mornings in a row you've paid for this rite: it grows a little with each. */
@@ -352,6 +366,10 @@ export interface GameState {
     oldSmiths?: boolean; achievementsCounted: number;
     /** The Masterwork's 30 Legacy has been paid (once ever). */
     masterworkPaid?: boolean;
+    /** The Masterwork (star.ts): found at Emberfall, brought home at the next retirement, filled over later runs. */
+    star?: Star;
+    /** Your two best hirelings when you last retired, for A loyal hand bought after it (legacy.ts). */
+    lastCrew?: Hireling[];
     /** Past runs' logs (runlog.ts), newest first. */
     runs?: { n: number; start?: number; t: number; off: number; lv: number; log: RunEntry[] }[];
     /** Challenge runs (challenges.ts): the one picked for the next run, and every one ever finished. */
@@ -528,7 +546,7 @@ export function deserialize(raw: string): GameState | null {
       tally: data.tally ?? Object.fromEntries(Object.entries(migrateBank(data.bank ?? {})).map(([k, v]) => [k, Math.floor(v as number)])),
     };
     // Saves with a chain running from before the foreman's office: they keep it, so the office counts as built.
-    if ((data.hirelings ?? []).some((h: any) => h.job?.kind === 'chain' && !['metal', 'wood', 'food', 'craft', 'herb', 'gather'].includes(h.job.chain)) && !out.projects.includes('foreman')) out.projects = [...out.projects, 'foreman'];
+    if ((data.hirelings ?? []).some((h: any) => h.job?.kind === 'chain' && !['metal', 'wood', 'food', 'craft', 'herb', 'gather', 'magic'].includes(h.job.chain)) && !out.projects.includes('foreman')) out.projects = [...out.projects, 'foreman'];
     // Saves from before potions had a second ingredient (2026-12-14): the doses go to the buffs that were on, at the
     // strength each ran at, shared by how fast each used them, so nobody's buff gets weaker for what they'd brewed.
     if (data.potions === undefined) {
@@ -570,6 +588,14 @@ export function deserialize(raw: string): GameState | null {
       out.rings = { ...out.rings, hauler: { plus } };
       out.log = [{ at: out.lastTick, msg: `The Sanctum no longer keeps your Hauler's Ring. It's back${plus ? ` at +${plus}` : ''}.` }, ...out.log];
     }
+    // Combat gear's enchantment split into weapon and armour (2026-12-15): both start with the points it had.
+    const oldGear = (out.enchant as Record<string, number>).gear;
+    if (oldGear !== undefined) {
+      const { gear: _gone, ...rest } = out.enchant as Record<string, number>;
+      out.enchant = { weapon: oldGear, armour: oldGear, ...rest };
+    }
+    if ((out.altar as string | null) === 'gear') out.altar = 'weapon';
+    if (out.job?.kind === 'enchant' && (out.job.target as string) === 'gear') out.job = { ...out.job, target: 'weapon' };
     // Saves from before tool levels (2026-12-10): the old +n (about 2.75% each, up to +40) becomes the level that is at
     // least as fast, up to what the tool's metal takes (four levels a metal).
     if (data.toolsV === undefined) {
@@ -601,6 +627,12 @@ export function deserialize(raw: string): GameState | null {
       out.effV = 1;
     }
     if (data.convV === undefined) convertSave(out);
+    // The star (2026-12-15): anyone who relit the old forge before it was there has found it, and it's home already if
+    // that was in an earlier run.
+    out.projects = out.projects.filter((p) => (p as string) !== 'masterwork');
+    if (out.order?.act === 'project:masterwork') out.order = undefined;
+    if (!out.legacy.star && (out.legacy.oldSmiths || out.trials.includes('orichalcum')))
+      out.legacy = { ...out.legacy, star: newStar(!out.trials.includes('orichalcum') || !!out.legacy.masterworkPaid) };
     // Saves from before the run log (2026-12-01): a later run's clock starts now (the first run's started at 0).
     if (data.runStart === undefined && out.legacy.retirements > 0) out.runStart = out.time;
     return out;

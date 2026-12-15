@@ -13,6 +13,7 @@ const METAL = {
   bronze: '#c8803c', iron: '#8d8f94', steel: '#6d90ad', titanium: '#a796c4',
   cobalt: '#3d6fd6', mithril: '#a8c4e6', adamantine: '#3f9a5a', orichalcum: '#cfa94a', silver: '#dfe4ea', gold: '#e2b22e',
 };
+export const METAL_TINT = METAL;
 const WOOD = { soft: '#d6b071', hard: '#8c5a33', teak: '#b8692f', yew: '#a0453a', iron: '#5e5246' };
 const COOKED = '#d9a35a';
 
@@ -117,8 +118,14 @@ export type UiIcon = keyof typeof UI;
 const svg = (glyph: string, tint: string): string =>
   `<svg class="gi${tint !== INK && isDark(tint) ? ' dk' : ''}${tint === INK ? ' ink' : ''}"${tint === INK ? '' : ` style="color:${tint}"`} aria-hidden="true"><use href="#g-${glyph}"/></svg>`;
 
+/** An icon from a glyph and colour. */
+export const glyphIcon = ([glyph, tint]: [string, string]): string => svg(glyph, tint);
 /** An interface icon by name (tools, places, clock, tabs). */
 export const gi = (name: UiIcon): string => svg(...UI[name]);
+
+/** An interface icon's or item's glyph and colour, for drawing it inside something else (medal.ts). */
+export const uiGlyph = (name: UiIcon): [string, string] => UI[name] as [string, string];
+export const itemGlyph = (id: ItemId): [string, string] => ICON[id] ?? ['uncertainty', '#8fa3ac'];
 
 /** Dark tints (coal, charcoal) get a light edge on the dark theme so they don't vanish. */
 const isDark = (hex: string): boolean => {

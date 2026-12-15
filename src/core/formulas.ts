@@ -56,6 +56,13 @@ export const cookBaseTime = (d: { level: number; time?: number }): number => act
 export const gatherXp = (n: { rung: number; xpMult?: number }): number => xpPerAction(n.rung) * (n.xpMult ?? 1);
 /** Enchanting gives half as much again as the plain curve: each action uses up 20 raw items. */
 export const MAGIC_XP_MULT = 1.5;
+/**
+ * Magic and enchanting (2026-12-15: 209 enchants, about 40 minutes, gave +22% of the pickaxe's +25% at Magic 7). Your
+ * Magic level sets how much of a target's cap you can reach: a fifth at level 1, rising evenly to all of it at 99.
+ */
+export const enchantReach = (magic: number): number => 0.2 + (0.8 * (Math.min(magic, MAX_LEVEL) - 1)) / (MAX_LEVEL - 1);
+/** How much of that limit E enchantment points give (0.99^E until 2026-12-15, so half as fast now). */
+export const enchantShare = (E: number): number => 1 - 0.995 ** E;
 
 /**
  * Early levels (Levels and XP: early boost): skill XP is doubled at level 1, fading evenly to normal at level 20,
@@ -131,9 +138,11 @@ export const growthHours = (t: number): number => 2 * 1.25 ** (t - 1);
 export const foodPerFish = (rung: number): number => (rung <= 2 ? 1 : 0.8 ** (rung - 2));
 
 /** Cooking: burn = clamp(0.5 − 0.012 × (cookingLevel − dishLevel), 0.01, 0.5). */
-/** Cooking XP is 1.2× the level curve's (2026-12-04: players found Cooking slow next to the other skills). */
-export const COOK_XP_MULT = 1.2;
-/** XP for one cook of a dish (a burnt one gives 10% of it): levelCost(dish level) / 80, × the dish's own bonus, × 1.2. */
+/** Cooking XP is 1.4× the level curve's (2026-12-04: players found Cooking slow next to the other skills). */
+export const COOK_XP_MULT = 1.4; // 1.2 until 2026-12-15: a level still took about twice as long as a Smithing one
+/** A burnt dish gives half the XP (2026-12-15; it was a tenth, so a dish at its own level paid little over half). */
+export const BURNT_XP = 0.5;
+/** XP for one cook of a dish (a burnt one gives BURNT_XP of it): levelCost(dish level) / 80, × the dish's own bonus, × COOK_XP_MULT. */
 export const cookXp = (dishLevel: number, xpMult = 1): number => (levelCost(dishLevel) / 80) * xpMult * COOK_XP_MULT;
 
 /** Levels above a dish at which it stops burning (2026-12-04; it used to fall 1.2 points a level to a 1% floor at +41). */

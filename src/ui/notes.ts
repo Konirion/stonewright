@@ -6,6 +6,27 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.9', date: '15 December 2026', title: 'A bigger ending, slower late metals and a new look', lines: [
+      ['The ending', 'It\'s now much longer, and takes more than one run. Finish the Orichalcum quest to see what\'s there.'],
+      ['Late metals', 'Mining, smelting and forging from Mithril on is slower, until you\'ve earned enough Legacy by retiring. The Mining and Smithing pages say how much.'],
+      ['Cooking XP', 'Each dish pays about a sixth more, and a burnt one pays half its XP instead of a tenth.'],
+      ['Enchanting', 'It was giving nearly its full bonus by Magic 10. The most it can give now rises with your Magic level, from a fifth at level 1 to all of it at 99, and each enchant adds less. Points you\'ve put in are kept, so bonuses you have now will be lower and grow back as you level.'],
+      ['Spells', 'A new tab on the Magic page. Switch a spell on and it casts itself when it has something to do: crops planted partly grown, dishes saved from burning, no walk home from far areas. There are twelve, from Magic 1 to 60, and you can keep one on at first and four by Magic 75. Each cast gives Magic XP.'],
+      ['Mana', 'Spells cast from a mana bar, filled by raw items your full stores can\'t hold. Hirelings facing a full store keep gathering while the bar has room. The altar takes what\'s left, and now gives some Magic XP too.'],
+      ['Acolyte', 'A new hireling trade from Magic 40. They bring raw items from stores over half full to the mana bar, then to the altar, and leave what your project needs. Over a day of work, overflow grows to be worth half as much again.'],
+      ['More to enchant', 'Your hoe and tackle can be enchanted, and combat gear is now weapon and armour, each with the points it had. The Enchanting page has a new picker.'],
+      ['New badges', 'Skills, diaries, the Trophy hall, projects and your current job have round badges that fill up as you go.'],
+      ['Heirlooms', 'A good bag, The family map, An inheritance or A loyal hand bought during a run now works at once.'],
+      ['Hireling slots', 'Slots 2 to 5 need their project built again in each run. Building it in an earlier run used to count. Anyone you\'ve already hired stays.'],
+      ['The Last Seam', 'Heartstones now count toward the area\'s diary. Before this they never did, so it couldn\'t be finished.'],
+      ['Orichalcum age', 'The game no longer stops with an error when the commission board changes in this age.'],
+      ['Orichalcum bars', 'Make and your hirelings smelt seam ore first when you can mine it. It takes 200 ore a bar, where scrap takes 1,200.'],
+      ['Make with gems', 'Swords and platebodies that need a cut gem now cut a rough one, or use it as it is if you can\'t cut it yet. Make used to stop at that point.'],
+      ['Make and Drop as you go', 'Make now keeps what it gathers even if Drop as you go is on.'],
+      ['Tuna dishes', 'Make and your cook no longer get stuck chopping firewood when there\'s only one tuna left.'],
+    ],
+  },
+  {
     version: '1.0.8', date: '15 December 2026', title: 'Monuments, irrigation and rarer secrets', lines: [
       ['Town monuments', 'Build them on Town\'s Upgrades tab from old bars, planks and bricks. Each makes all work 0.2% faster, gives 0.2% more XP and makes commissions pay 0.2% more. Bronze ones open in the Steel age.'],
       ['Irrigation', 'A new Farm upgrade made from iron pipes and bricks. Crops grow 1% faster a level, added to Fertilised beds.'],

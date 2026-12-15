@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   assignCart, wearRing, build, buildCart, buildingLock, freeCarts, craftRing, hirelingHasCart, stepDuration, enchantBonus, enchantLock, gatherTime, have, nodeById, packCapacity, ringEffect,
-  setJob, tick,
+  level, setJob, tick,
 } from '../src/core/engine';
 import { MAGIC_XP_MULT, xpPerAction } from '../src/core/formulas';
-import { GameState, deserialize, newGame as freshGame, serialize } from '../src/core/state';
+import { NODES } from '../src/core/data';
+import { GameState, Job, deserialize, newGame as freshGame, serialize } from '../src/core/state';
 import { buildProject, upgradeInn } from '../src/core/town';
 import { ALL_DISCOVERIES } from '../src/core/explore';
 /** These tests aren't about exploring: start with every spot already found. */
@@ -50,7 +51,7 @@ describe('Magic', () => {
     expect(s.enchant['tool:pickaxe']).toBeCloseTo(5, 9);
     expect(have(s, 'stone') + have(s, 'clay')).toBe(400 - 5 * 20);
     expect(s.xp.magic).toBeCloseTo(5 * xpPerAction(1) * MAGIC_XP_MULT * 2, 9); // level 1: the early boost doubles it
-    expect(enchantBonus(s, 'tool:pickaxe')).toBeCloseTo(0.25 * (1 - 0.99 ** 5), 9);
+    expect(enchantBonus(s, 'tool:pickaxe')).toBeCloseTo(0.25 * 0.2 * (1 - 0.995 ** 5), 9); // Magic 1: a fifth of the cap
     expect(gatherTime(s, nodeById('stone'))).toBeCloseTo(before / (1 + enchantBonus(s, 'tool:pickaxe')), 9);
   });
 
@@ -64,11 +65,55 @@ describe('Magic', () => {
     s.ringOn = null; // the Hauler's Ring stays after the Sanctum (2026-12-05): take it off to measure the pack alone
     s.enchant.pack = 300;
     s.packId = 'satchel';
-    expect(packCapacity(s)).toBe(Math.floor(20 * (1 + 0.25 * (1 - 0.99 ** 300))));
+    expect(packCapacity(s)).toBe(Math.floor(20 * (1 + enchantBonus(s, 'pack'))));
     s.ringOn = 'wayfarer';
     s.enchant['ring:wayfarer'] = 100;
     s.xp.magic = 1e6; // Magic well past 1
-    expect(ringEffect(s, 'trip time')).toBeGreaterThan(0.02 * (1 + 0.5 * (1 - 0.99 ** 100)));
+    expect(ringEffect(s, 'trip time')).toBeGreaterThan(0.02 * (1 + enchantBonus(s, 'ring:wayfarer')));
+  });
+});
+
+describe('Slower enchanting and more to enchant (2026-12-15)', () => {
+  const xpFor = (lv: number) => { const s = newGame(0); let x = 0; while (((s.xp.magic = x), level(s, 'magic')) < lv) x += 50; return x; };
+  it('your Magic level sets the limit: a fifth of the cap at 1, all of it at 99', () => {
+    const s = mage();
+    s.enchant['tool:pickaxe'] = 1e5;
+    expect(enchantBonus(s, 'tool:pickaxe')).toBeCloseTo(0.05, 6);
+    s.xp.magic = 1e12;
+    expect(enchantBonus(s, 'tool:pickaxe')).toBeCloseTo(0.25, 6);
+    // The 209 enchants that reach Magic 7 gave +22% before; about +4% now.
+    s.xp.magic = xpFor(7);
+    s.enchant['tool:pickaxe'] = 209;
+    expect(enchantBonus(s, 'tool:pickaxe')).toBeGreaterThan(0.035);
+    expect(enchantBonus(s, 'tool:pickaxe')).toBeLessThan(0.045);
+  });
+
+  it('the hoe speeds planting and harvesting, and tackle speeds fishing', () => {
+    const s = mage();
+    s.buildings.sanctum = true;
+    expect(enchantLock(s, 'tool:hoe', 'ore', 1)).toMatch(/Farm/);
+    expect(enchantLock(s, 'tackle', 'ore', 1)).toMatch(/fishing tool/);
+    s.buildings.plot = true;
+    s.fishTools = ['net'];
+    expect(enchantLock(s, 'tool:hoe', 'ore', 1)).toBeNull();
+    expect(enchantLock(s, 'tackle', 'ore', 1)).toBeNull();
+    const plant = { kind: 'farm' as const, task: 'plant' as const, t: 0 } as unknown as Job;
+    const shrimp = NODES.find((n) => n.tool === 'net')!;
+    const [p, f] = [stepDuration(s, plant), gatherTime(s, shrimp)];
+    s.enchant = { 'tool:hoe': 300, tackle: 300 };
+    expect(stepDuration(s, plant)).toBeCloseTo(p / (1 + enchantBonus(s, 'tool:hoe')), 9);
+    expect(gatherTime(s, shrimp)).toBeCloseTo(f / (1 + enchantBonus(s, 'tackle')), 9);
+  });
+
+  it("a save's combat gear enchantment goes to both weapon and armour", () => {
+    const s = mage();
+    s.enchant = { gear: 40 } as never;
+    s.altar = 'gear' as never;
+    s.job = { kind: 'enchant', target: 'gear' as never, pool: 'ore', tier: 1, t: 0 };
+    const back = deserialize(serialize(s))!;
+    expect(back.enchant).toEqual({ weapon: 40, armour: 40 });
+    expect(back.altar).toBe('weapon');
+    expect(back.job).toMatchObject({ kind: 'enchant', target: 'weapon' });
   });
 });
 

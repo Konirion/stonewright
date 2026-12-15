@@ -6,7 +6,7 @@ import { orderHooks } from './hooks';
 import { addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, hint, hirelingCarry, itemCap, leadershipLevel, level, log, pay, rand01, roomLock, tick, addCrowns, purseCap, payRite } from './engine';
 import { harbourSlots, haulOutposts, payOutposts, OUTPOSTS } from './outposts';
 import { checkAchievements, checkApplicant, payWages, remindApplicant } from './hirelings';
-import { QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmount, rollMorning, season, stepDone } from './journal';
+import { tally, QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmount, rollMorning, season, stepDone } from './journal';
 import { cutCost, cutCrowns, legacyOffline } from './legacy';
 import { runWorks } from './works';
 import { BASE_ACTION, OFFLINE_LIMIT_S, actionTime, cookBaseTime, foodPerFish, gatherBaseTime, rungForLevel, xpPerAction } from './formulas';
@@ -177,6 +177,7 @@ export function refreshBoard(s: GameState, idx: number): void {
   const age = PROJECTS.find((p) => p.gate === currentQuest(s)?.metal && !s.projects.includes(p.id));
   if (age) {
     for (const [k, n] of Object.entries(stillNeeded(s, projectKey(age.id), age.crowns, age.items).items) as [ItemId, number][]) {
+      if (!s.made.includes(k)) continue; // never asked for anyway, and drops (guardian cores, heartstones) have no price (2026-12-15: the Orichalcum age threw here)
       if (have(s, k) < n + makeCommission(k, 0.5, 0, s.trials.length).qty) saving.add(k);
     }
   }
@@ -313,6 +314,7 @@ function settle(s: GameState, c: Commission, share: number): number {
   pay(s, { [c.item]: c.qty });
   addCrowns(s, paid);
   s.stats.commissions += 1;
+  tally(s, 'order');
   s.stats.crownsEarned += paid;
   s.board.list = s.board.list.filter((x) => x.id !== c.id);
   addLeadership(s, paid * LEADERSHIP_PER_CROWN);
@@ -328,6 +330,7 @@ export function deliver(s: GameState, id: number): string | null {
     const paid = Math.round(c.reward * purseMult(s) * (1 + researchAmount(s, 'commissions') + purseBonus(s)));
     addCrowns(s, paid);
     s.stats.commissions += 1;
+    tally(s, 'order');
     s.stats.crownsEarned += paid;
     s.board.list = s.board.list.filter((x) => x.id !== c.id);
     addLeadership(s, paid * LEADERSHIP_PER_CROWN);
@@ -452,11 +455,6 @@ export function projectLock(s: GameState, id: ProjectId): string | null {
     if (currentQuest(s) !== q) return `Needs ${projectRef(ageProject(QUESTS[QUESTS.indexOf(q) - 1].metal))}`;
     const left = q.steps.filter((st) => !st.gate && !stepDone(s, st)).length;
     if (left) return `Finish ${q.name} first (${left} step${left === 1 ? '' : 's'} left)`;
-  }
-  if (id === 'masterwork') {
-    if (s.trophies.length < METALS.length) return `Needs every gear set in the trophy hall (${s.trophies.length} of ${METALS.length})`;
-    if (!s.diaries.includes(10)) return 'Needs the Last Seam diary';
-    if (level(s, 'crafting') < 90) return 'Needs Crafting 90';
   }
   if (id === 'yard') { // what the Training Yard needed as a building
     if (!s.buildings.kitchen) return 'Needs the Kitchen';
@@ -597,7 +595,7 @@ export const innCost_ = (s: GameState): ReturnType<typeof innCost> => { const c 
 /**
  * The Treasury (2026-12-06): each level lets the purse hold 25% more crowns (engine.ts purseCap). It opens in the Iron
  * age; Construction 10 to build, none to level. Each level is the same recipe, ×1.15 a level, with stone that has to fit.
- * The Masterwork's 100,000 crowns need about level 16.
+ * The star's heart (star.ts) takes its crowns a little at a time, so no purse level is needed for it.
  */
 export const TREASURY = { name: 'Treasury', trial: 'bronze', construction: 10, cost: { stone: 40, ironBar: 5, planks: 20 } as Cost };
 export const treasuryLevel = (s: GameState): number => s.stores?.treasury ?? 0;

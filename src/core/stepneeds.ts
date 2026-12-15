@@ -2,6 +2,7 @@
 // you get it, for the Journal's quest steps and the Work screen's hints (nudges.ts). Found from the anonymous stats: a
 // player sat at "Build the training yard" with nothing saying it needs Cooking 5. No DOM: screens are named the way
 // the UI's viewOf names them ('work:cooking', 'town:projects'). Text follows docs/WRITING_STYLE.md.
+import { DISCS, HEART, discsDone, heartLock } from './star';
 import { BUILDINGS, CROPS, DISHES, GEAR_PIECES, ITEMS, METALS, NODES, PROJECTS, RECIPES, SKILLS, gearItem, itemName, projectRef, type Cost, type ItemId, type SkillId } from './data';
 import { buildingLock, have, level, nodeLock, recipeLock, toolCraftCost, toolCraftLock } from './engine';
 import { areaLoot, areaMetal, armourShort, bossReadyLevel, enemyByArea, fightLock } from './combat';
@@ -130,6 +131,16 @@ export function stepNeeds(s: GameState, st: Step): Need[] {
     if (!short && !lock && Math.min(a, d) >= want) out.push({ kind: 'do', text: `Fight ${e.name.toLowerCase()}s ${areaPlace(n.area)} until ${e.boss.replace(/^The /, 'the ')} turns up. Bring food.`, go: { view: 'work:attack', act: `fight:${n.area}` } });
     return out;
   }
+  if (n.kind === 'star') {
+    const go = { view: 'town:star' };
+    if (!s.legacy.star) return [{ kind: 'do', text: 'Relight the old forge at Emberfall.', go: null }];
+    if (!s.legacy.star.home) return [{ kind: 'do', text: 'The star is too heavy to carry. The town brings it home when you retire.', go: { view: 'journal:legacy' } }];
+    const left = DISCS.length - discsDone(s);
+    if (left) return [{ kind: 'do', text: left === 1 ? 'Fill the last disc.' : `Fill its discs: ${left} of ${DISCS.length} to go.`, go }];
+    const lock = heartLock(s);
+    if (lock) return [{ kind: 'do', text: `${lock}.`, go }];
+    return [{ kind: 'do', text: `Put ${HEART.stones} heartstones and ${HEART.crowns.toLocaleString('en-US')} crowns into its heart.`, go }];
+  }
   // A town project.
   const p = PROJECTS.find((x) => x.id === n.id)!;
   const out: Need[] = [];
@@ -155,6 +166,7 @@ const YARD_COOKING = 5;
 /** A step's thing, to start a sentence with: "The training yard", "A Titanium pickaxe". */
 function subject(st: Step): string {
   const n = st.need!;
+  if (n.kind === 'star') return 'The Masterwork';
   if (n.kind === 'project') return cap(projectRef(PROJECTS.find((p) => p.id === n.id)!));
   if (n.kind === 'outpost') return `The ${outpostDef(n.area)!.name}`;
   return st.label.replace(/^(Forge|Build) /, '').replace(/^(an?) /, (m) => cap(m));

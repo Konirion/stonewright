@@ -105,7 +105,7 @@ function reserveFor(s: GameState, p: Persona): number {
   return proj ? proj.crowns * p.reserve : 0;
 }
 
-export interface Shopper { bought: Record<string, number>; goal: Buy | null; goalSince: number }
+export interface Shopper { bought: Record<string, number>; goal: Buy | null; goalSince: number; /** Materials put aside for a build: not spent on anything else. */ hold?: Cost; /** Crowns being saved for a build or a hireling. */ keep?: number }
 
 /** Pick one from a list, weighted. */
 function pick<T>(xs: T[], w: (x: T) => number, rnd: () => number): T | null {
@@ -124,7 +124,8 @@ function pick<T>(xs: T[], w: (x: T) => number, rnd: () => number): T | null {
  */
 export function shop(s: GameState, p: Persona, rnd: () => number, me: Shopper, stockUp: (item: ItemId, n: number) => void): void {
   const keep = reserveFor(s, p);
-  const fits = (b: Buy) => !b.lock && s.crowns - b.crowns >= keep && canAfford(s, b.items);
+  const spare = (b: Buy) => !me.hold || (Object.entries(b.items) as [ItemId, number][]).every(([k, v]) => !me.hold![k] || have(s, k) - v >= me.hold![k]!);
+  const fits = (b: Buy) => !b.lock && (me.keep ? b.crowns === 0 || s.crowns - b.crowns >= Math.max(keep, me.keep) : s.crowns - b.crowns >= keep) && canAfford(s, b.items) && spare(b);
   const done = (b: Buy) => { if (b.buy() === null) me.bought[b.kind] = (me.bought[b.kind] ?? 0) + 1; };
   if (rnd() < p.impulse) {
     const now = candidates(s).filter(fits);

@@ -1045,3 +1045,91 @@ button.need { cursor: pointer; }
 .comm-act { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
 .comm-act .choice { display: inline-flex; justify-content: center; min-height: 0 !important; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; gap: 2px; }
 .comm-act .choice .caret { font-size: 9px; }
+
+/* Round badges (medal.ts, 2026-12-15): the Masterwork's rings, molten metal and struck medals. */
+:root { --md-well: #d9e3e6; --md-off: #8fa3ac; --md-edge: rgba(22, 36, 43, 0.5); }
+:root[data-theme='dark'] { --md-well: #101c22; --md-off: #4a626d; --md-edge: transparent; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --md-well: #101c22; --md-off: #4a626d; --md-edge: transparent; } }
+svg.medal use, .mw-wheel use { fill: currentColor; }
+.mw-card .meta, .mat .meta, .md-cell .meta { color: var(--muted); font-size: 13px; }
+svg.medal { display: block; width: 100%; height: auto; overflow: visible; }
+.md-well { fill: var(--md-well); stroke: var(--line); }
+.md-track, .md-ring { fill: none; stroke-width: 4.4; }
+.md-track { stroke: var(--bar-bg); }
+.md-pic { stroke: var(--md-edge); stroke-width: 9; paint-order: stroke; }
+.md-wave { animation: md-wave 5s linear infinite; }
+.md-wave.back { animation-duration: 8s; animation-direction: reverse; }
+@keyframes md-wave { to { transform: translateX(-34px); } }
+
+/* Material lines with a thin bar (medal.ts matRow). */
+.mat { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; margin-top: 9px; font-size: 14px; }
+.mat > .gi { width: 20px; height: 20px; }
+.mat > .bar, .mat > .mat-each { grid-column: 2 / -1; }
+.mat > .mat-each { font-size: 12px; }
+
+/* The Masterwork's page (tab-star.ts). The star's stage is dark in both themes. */
+.mw { display: grid; gap: 12px; }
+.mw-card { padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.mw-card h3 { margin: 0; font-family: 'Alegreya SC', Georgia, serif; font-size: 18px; letter-spacing: 0.02em; color: var(--ink); }
+.mw-card h4 { margin: 14px 0 0; font-size: 14px; }
+.mw-card p { margin: 8px 0; }
+.mw-stage { margin-top: 8px; border-radius: 6px; overflow: hidden; touch-action: manipulation; background: radial-gradient(circle at 50% 50%, #24343c 0, #13212a 46%, #0a1217 100%); }
+.mw-wheel { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; }
+.mw-title { display: flex; gap: 10px; align-items: center; }
+.mw-title .gi { width: 34px; height: 34px; flex: none; }
+.mw-now { margin: 10px 0 0; }
+.mw-boon { margin: 14px 0; padding: 2px 0 2px 10px; border-left: 3px solid var(--accent); }
+.mw-go { display: flex; gap: 8px; margin-top: 10px; }
+.mw-go button { flex: 1; min-height: 44px; }
+.mw-tap[data-act] { cursor: pointer; }
+.mw-tap { outline: none; }
+.mw-sel { fill: none; stroke: #f3f8fa; stroke-width: 1.6; stroke-dasharray: 3 4; opacity: 0; }
+.mw-tap.on .mw-sel, .mw-tap:focus-visible .mw-sel { opacity: 0.95; }
+.mw-tap use { pointer-events: none; }
+.mw-rim { animation: mw-spin 240s linear infinite; }
+.mw-wheel.fin .mw-rim { animation-duration: 70s; }
+.mw-pulse { animation: mw-pulse 3.2s ease-in-out infinite; }
+.mw-flow { stroke-dasharray: 3 9; animation: mw-flow 1.6s linear infinite; }
+.mw-tw { animation: mw-tw 4s ease-in-out infinite; }
+.mw-bm { animation: mw-bm 5s ease-in-out infinite; }
+@keyframes mw-spin { to { transform: rotate(360deg); } }
+@keyframes mw-pulse { 50% { transform: scale(1.07); } }
+@keyframes mw-flow { to { stroke-dashoffset: -24; } }
+@keyframes mw-tw { 50% { opacity: 0.15; } }
+@keyframes mw-bm { 50% { opacity: 0.35; } }
+@media (min-width: 1100px) { .mw { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; } }
+
+/* Badges on the skills list, diaries, trophies, projects and the current job. */
+.md-grid { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 6px 4px; }
+.md-cell { display: grid; justify-items: center; align-content: start; min-width: 0; padding: 4px 0; background: none; border: 1px solid transparent; border-radius: var(--radius); font: inherit; color: var(--ink); cursor: pointer; }
+.md-cell:hover:not(:disabled), .md-cell.on { background: var(--panel-2); }
+.md-cell.on { border-color: var(--accent); }
+.md-cell.untrained { opacity: 0.5; }
+.md-cell svg.medal { width: calc(100% - 6px); max-width: 72px; }
+.md-cell b { font-size: 16px; line-height: 1.15; }
+.md-cell .md-name { max-width: 100%; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-cell small { font-size: 11px; color: var(--good); }
+.md-line { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.md-line > svg.medal { width: 64px; }
+.md-line.small { grid-template-columns: 46px minmax(0, 1fr) auto; }
+.md-line.small > svg.medal { width: 46px; align-self: start; }
+.ench-group { margin-bottom: 4px; }
+.ench-grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+.ench-grid .md-cell b { font-size: 14px; }
+@media (max-width: 480px) { .ench-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ench-card { grid-template-columns: 52px minmax(0, 1fr); } .ench-card > svg.medal { width: 52px; align-self: start; } .ench-card > button { grid-column: 1 / -1; } }
+.md-big { width: 190px; max-width: 60%; margin: 6px auto 10px; }
+.job-top { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 12px; align-items: center; }
+.mtop-medal { flex: none; width: 36px; }
+.age-proj { display: block; }
+.age-proj .name { font-size: 16px; }
+@media (max-width: 640px) {
+  .tile-row button { padding: 4px 2px 3px; gap: 0; }
+  .tile-row button svg.medal { width: 100%; max-width: 46px; }
+}
+.md-big ~ .bad, .md-big ~ .meta { margin-top: 8px; }
+@media (min-width: 981px) { #skills .md-grid { grid-template-columns: repeat(var(--d, 3), minmax(0, 1fr)); } } /* a narrow column: three a row, so names fit */
+
+/* The mana bar on the Spells tab (2026-12-15) */
+.mana { flex: 1; min-width: 0; }
+.mana-bar { margin: 6px 0; }
+.mana-bar > i { background: #5b8fe0; }

@@ -15,6 +15,7 @@ A slow idle game with RuneScape-style tiers. This build covers the Bronze, Iron,
 npm install
 npm run dev      # http://localhost:5173
 npm test         # formula tests (checked against sim/sim2.py), rules, and the playthrough and hireling simulations
+npm run sim      # plays whole games the way the logs say people play (tests/sim/run.mjs lists the options)
 npm run build    # static site in dist/, can be hosted anywhere
 ```
 

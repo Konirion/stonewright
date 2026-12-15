@@ -60,6 +60,7 @@ export function liveKeys(): [string, string][] {
   for (const w of worksShown(state)) out.push([`works:${w.id}`, 'crew:works']);
   if (state.trials.includes('bronze')) out.push(['treasury', 'town:inn']); // the Treasury (2026-12-06)
   if (monumentShown(state)) out.push(['monument', 'town:inn']); // 2026-12-15
+  if (state.legacy.star) out.push([state.legacy.star.home ? 'star' : 'star:found', 'town:star']); // the Masterwork
   if (campCart()) out.push(['cart', 'build:tools']);
   if (state.board.unlocked) for (const p of townProjects()) out.push([`proj:${p.id}`, 'town:projects']);
   if (state.achievements.includes('regularSupplier')) out.push(['stall', 'crew']);

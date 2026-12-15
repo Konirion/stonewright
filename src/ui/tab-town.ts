@@ -4,17 +4,21 @@ import { OUTPOSTS, outpostWaiting, PELT_MAX, PELT_STEP, buildingCost, buildingLe
 import { type Cost, itemName, projectThing, INN_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, METALS } from '../core/data';
 import { PURSE_STEP, canAfford, have, makeLock, purseCap, roadMult, trialProgress } from '../core/engine';
 import { itemValueSeconds, tradeCat, tradeFill, tradersOnDuty } from '../core/town';
-import { MONUMENT, monumentBonus, monumentMetal, GEAR_PIECES, PROJECTS, YARD_DROP_STEP, YARD_REST_STEP, yardCost } from '../core/data';
+import { gearItem, type ProjectId, MONUMENT, monumentBonus, monumentMetal, GEAR_PIECES, PROJECTS, YARD_DROP_STEP, YARD_REST_STEP, yardCost } from '../core/data';
 import { hiddenSlotProject, missingList } from '../core/hirelings';
 import { monumentCost_, monumentLock, monumentShown, TREASURY, treasuryCost, treasuryLevel, treasuryLock, innCost_, roadCost_, bountyProgress, bountyTask, roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, refreshIndex, REFRESH_S, trophyLock, calendar, deliverLock, innLock, yardLevelLock, offlineLimit, secondsToRefresh } from '../core/town';
 
 import { areaPlace } from '../core/explore';
 import { forgeName, hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
-import { hrs, btn, handOrder, makingCrew, makeMissing, costHtml, dur, fmt, priceHtml, section, tabGrid } from './helpers';
+import { hrs, ordered, btn, handOrder, makingCrew, makeMissing, costHtml, dur, fmt, priceHtml, section, tabGrid } from './helpers';
 import { hasNew, nc, nt, townProjects } from './reveals';
 import { state, ui } from './store';
 import { renderResearch } from './tab-journal';
-import { currentProject, projectNudge } from '../core/nudges';
+import { renderStar } from './tab-star';
+import { METAL_TINT, itemGlyph, uiGlyph } from './icons';
+import { matRow, medal } from './medal';
+import { projectNudge } from '../core/nudges';
+import { currentQuest } from '../core/journal';
 import { outpostKey, projectKey, stillNeeded } from '../core/funding';
 /** Lining an outpost's tents with fell bear pelts: shown once you've had a pelt. */
 function peltRow(o: (typeof OUTPOSTS)[number]): string {
@@ -247,16 +251,34 @@ const makeFor = (key: string, crowns: number, items: Cost, lock: string | null, 
 const fundButtons = (key: string, crowns: number, items: Cost, lock: string | null, buildAct: string): string =>
   btn(buildAct, 'Build', { disabled: !!lock || !funded(key, crowns, items), primary: !lock && funded(key, crowns, items) });
 
+/** A project's picture: the place it opens for the ones that end an age, what it's for on the rest. In the metal of its age. */
+const AGE_PIC: Partial<Record<ProjectId, string>> = { smithy: 'metal-bar', blastFurnace: 'coal-pile', bridge: 'stone-path', ferry: 'double-fish', highPass: 'treasure-map', ashRoad: 'crystal-growth', gorgeBridge: 'stone-path', oldWay: 'rune-stone', oldForge: 'candle-flame' };
+const TOWN_PIC: Partial<Record<ProjectId, string>> = { foreman: 'scroll-unfurled', yard: 'crossed-swords', workshop: 'cog', trophyHall: 'trophy', marketHall: 'crown', bunkhouse: 'camping-tent', bunkhouse2: 'camping-tent', bunkhouse3: 'camping-tent' };
+const projectGlyph = (p: (typeof PROJECTS)[number]): [string, string] => [AGE_PIC[p.id] ?? TOWN_PIC[p.id] ?? 'crane', AGE_PIC[p.id] ? METAL_TINT[METALS[Math.min(METALS.length - 1, state.trials.length)].id] : '#e0a43a'];
+
 export function renderTown(): { projects: string; outposts: string; strong: string; yard: string; roads: string } {
   const shownProjects = townProjects();
   const builtRows = shownProjects.filter((p) => state.projects.includes(p.id))
     .map((p) => `<div class="row done"><div><div class="name">${gi('built')} ${p.name}</div><div class="meta">${p.desc}</div></div><span class="good">Built</span></div>`).join('');
-  const projects = shownProjects.filter((p) => !state.projects.includes(p.id)).map((p) => {
+  // The project that opens the next age gets the big badge (2026-12-15): a ring piece for each thing it takes, filling
+  // with molten metal as you gather them. The rest are rows with a small one.
+  const gate = currentQuest(state)?.steps.find((x) => x.gate)?.need;
+  const age = gate?.kind === 'project' ? PROJECTS.find((x) => x.id === gate.id) : undefined;
+  const projects = shownProjects.filter((p) => !state.projects.includes(p.id)).sort((a, b) => Number(b.id === age?.id) - Number(a.id === age?.id)).map((p) => {
     const lock = projectLock(state, p.id);
     const key = projectKey(p.id);
-    return `<div class="row${nc(`proj:${p.id}`)}${readyClass(key, p.crowns, p.items, lock)}"><div><div class="name">${gi('project')} ${p.name}${nt(`proj:${p.id}`)}</div><div class="meta">${p.desc}</div>
-      <div class="cost">${fundedCost(key, p.crowns, p.items)}</div>
-      ${lock ? `<div class="lock">${lock}</div>` : ''}${currentProject(state)?.id === p.id && projectNudge(state) ? `<div class="meta nudge-line">${projectNudge(state)}</div>` : ''}${makeFor(key, p.crowns, p.items, lock, `project:${p.id}`, projectThing(p))}</div>${fundButtons(key, p.crowns, p.items, lock, `project:${p.id}`)}</div>`;
+    const need = stillNeeded(state, key, p.crowns, p.items);
+    const items = ordered(need.items);
+    const segs = [...(need.crowns ? [state.crowns / need.crowns] : []), ...items.map(([k, v]) => have(state, k) / v)].map((x) => Math.min(1, x));
+    const ready = segs.length ? segs.reduce((a, b) => a + b, 0) / segs.length : 1;
+    const foot = `${lock ? `<div class="lock">${lock}</div>` : ''}${age?.id === p.id && projectNudge(state) ? `<div class="meta nudge-line">${projectNudge(state)}</div>` : ''}${makeFor(key, p.crowns, p.items, lock, `project:${p.id}`, projectThing(p))}`;
+    const cls = `${nc(`proj:${p.id}`)}${readyClass(key, p.crowns, p.items, lock)}`;
+    const look = projectGlyph(p);
+    if (p.id !== age?.id) return `<div class="row md-line small${cls}">${medal(look, { segs })}<div><div class="name">${p.name}${nt(`proj:${p.id}`)}</div><div class="meta">${p.desc}</div>
+      <div class="cost">${fundedCost(key, p.crowns, p.items)}</div>${foot}</div>${fundButtons(key, p.crowns, p.items, lock, `project:${p.id}`)}</div>`;
+    return `<div class="row age-proj${cls}"><div><div class="board-head"><div class="name">${p.name}${nt(`proj:${p.id}`)}</div><span class="meta">${Math.floor(ready * 100)}% ready</span></div><div class="meta">${p.desc}</div>
+      <div class="md-big">${medal(look, { segs, fill: ready })}</div>${items.map(([k, v]) => matRow(itemGlyph(k), itemName(k, 2), have(state, k), v)).join('')}${need.crowns ? matRow(uiGlyph('crown'), 'Crowns', state.crowns, need.crowns) : ''}
+      ${foot}<div class="mw-go">${fundButtons(key, p.crowns, p.items, lock, `project:${p.id}`)}</div></div></div>`;
   }).join('');
   // The bunkhouse the next hireling needs, still hidden (2026-12-03): a placeholder that says what to make first.
   const hidden = hiddenSlotProject(state);
@@ -322,6 +344,7 @@ export function renderTownPage(): string {
   const pages: [string, string, string][] = [
     ['board', 'Board', renderCommissions()],
     ['projects', 'Projects', `<div class="rows">${parts.projects}</div>`],
+    ['star', 'Masterwork', renderStar()], // hidden until you find it
     ['outposts', 'Outposts', parts.outposts ? `<div class="rows">${parts.outposts}</div>` : ''],
     ['research', 'Research', research ? `<div class="rows">${research}</div>` : ''],
     // 'Upgrades' (2026-12-06; was 'Inn'): every built town thing you level, the Inn among them.
@@ -333,16 +356,25 @@ export function renderTownPage(): string {
   return tabGrid(shown.map(([id, label]) => ({ id, label, act: `ttab:${id}`, on: id === cur, dot: id !== cur && dot(id) }))) + (shown.find(([id]) => id === cur)?.[2] ?? '');
 }
 
-/** The Trophy hall (its own Journal tab since 2026-12-01): sets you've fully forged, to put on display. */
+/**
+ * The Trophy hall (its own Journal tab since 2026-12-01): a badge for every metal you can work (2026-12-15), one ring
+ * piece for each part of the set you've forged. Put on display, the set is a struck medal.
+ */
 export function renderTrophyHall(): string {
-  // Only sets you've forged every piece of (or already put on display), 2026-12-01.
-  const sets = METALS.filter((m) => state.trophies.includes(m.id) || trialProgress(state, m.id) === GEAR_PIECES.length);
-  const rows = sets.map((m) => {
-    if (state.trophies.includes(m.id)) return `<div class="row done"><div><div class="name">${gi('trophy')} ${m.name} set</div><div class="meta">On display.</div></div></div>`;
+  const piece = (m: (typeof METALS)[number]) => GEAR_PIECES.map((p) => (state.trophies.includes(m.id) || state.made.includes(gearItem(m.id, p.slot)) || have(state, gearItem(m.id, p.slot)) >= 1 ? 1 : 0));
+  const open = (i: number) => i === 0 || state.trials.includes(METALS[i - 1].id) || state.trophies.includes(METALS[i].id);
+  const cells = METALS.map((m, i) => {
+    const up = state.trophies.includes(m.id), off = !open(i);
+    const n = piece(m).reduce((a: number, b) => a + b, 0);
+    const label = off ? '???' : m.name;
+    return `<div class="md-cell" style="cursor:default" title="${off ? 'Not found yet' : up ? `${m.name} set, on display` : `${m.name} set: ${n} of ${GEAR_PIECES.length} pieces forged`}">${medal(['breastplate', METAL_TINT[m.id]], { segs: off ? [0, 0, 0, 0] : piece(m), done: up, off })}
+      <span class="md-name">${label}</span><small class="${up ? '' : 'meta'}">${off ? '' : up ? 'On display' : `${n} of ${GEAR_PIECES.length}`}</small></div>`;
+  }).join('');
+  const rows = METALS.filter((m) => !state.trophies.includes(m.id) && trialProgress(state, m.id) === GEAR_PIECES.length).map((m) => {
     const lock = trophyLock(state, m.id);
-    return `<div class="row"><div><div class="name">${m.name} set</div><div class="meta">${fmt(TROPHY_CROWNS)} crowns and one of each ${m.name} piece</div>
+    return `<div class="row md-line">${medal(['breastplate', METAL_TINT[m.id]], { segs: [1, 1, 1, 1] })}<div><div class="name">${m.name} set</div><div class="meta">${fmt(TROPHY_CROWNS)} crowns and one of each ${m.name} piece</div>
       ${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn(`trophy:${m.id}`, 'Display', { disabled: !!lock, primary: !lock })}</div>`;
   }).join('');
   return `<div class="board-head"><span>${gi('trophy')} ${state.trophies.length} set${state.trophies.length === 1 ? '' : 's'} on display</span></div>
-    ${sets.length ? '' : '<p class="hint">Forge all four pieces of one metal, and the set can go on display here.</p>'}${rows}`;
+    <div class="md-grid" style="--n:4">${cells}</div>${rows || '<p class="hint">Forge all four pieces of one metal, and the set can go on display here.</p>'}`;
 }

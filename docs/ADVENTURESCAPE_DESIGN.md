@@ -82,7 +82,7 @@ Rungs 8 and 10 (levels 70 and 90) have no new metal; treat them as rows that reu
 | (a step of the Adamantine age) | The Gorge Bridge, to Hollowcrown | 18,000 crowns, 30 adamantine bars, 60 adamantine plates, 160 yew planks, 100 firebricks | Smithing 65, Construction 55, the Ashen Steps outpost, the Mithril age |
 | Orichalcum | Clear the Old Way, to Emberfall | 30,000 crowns, 30 adamantine bars, 80 plates, 120 ironwood planks, 120 firebricks | Smithing 70, Construction 65, the Hollowcrown outpost |
 | The Last Seam | Relight the Old Forge | 45,000 crowns, 8 orichalcum bars, 40 sigils, 20 guardian cores, 200 ironwood planks, 200 firebricks | Smithing 80, Construction 75, the Emberfall outpost |
-| (the ending) | The Masterwork | See The Last Seam | Smithing 99, Construction 95, Crafting 90, the Seam Camp |
+| (the ending) | The Masterwork | See The Last Seam | Eight discs filled over several runs, then the heart |
 
 - **Outposts first (2026-11-29).** Outside the valley, an age's project appears only once that area's outpost is built, and the quest has a step for it just before the project: the Saltreach outpost before the Island Ferry, the Bluewater outpost before the High Pass, the Mistmere outpost before the Ash Road. To fit inside their ages, the Saltreach outpost now needs Construction 20 and costs 1,500 crowns, and the Bluewater outpost needs Construction 30, costs 3,500 crowns and uses 120 hardwood planks instead of teak (teak needs Woodcutting 45). **Sim check (200 hours, 9 runs):** the Ferry now lands at hour 95 to 141 (86 to 104 before), and the High Pass no longer arrives inside 200 hours (it used to, in three of nine runs, at about hour 200).
 - Each age's quest ends with its project. The project shows on the Town tab once its quest is current, and can be built once the quest's other steps are done. Building it finishes the quest (its crowns and story) and opens the next age.
@@ -393,8 +393,24 @@ The last age, past Orichalcum (full plan: docs/PLAN_LAST_SEAM.md). Relighting th
 - **Seam crawlers** (level 95, drop **heartstones**) and their boss, **the Heart of the Mountain**.
 - **Seam Camp outpost:** 45,000 crowns, 8 orichalcum bars, 20 sigils, 200 ironwood planks and 200 firebricks at Construction 85, with a crew at 100 crowns a day. Its building, **the Lift**, sends 40 seam ore up each Morning from level 3 (20 more a level).
 - **The Last Seam diary:** 1,000 seam ore, 10 heartstones, the Heart of the Mountain, and mining the seam during an ashfall. Boon: 3% faster learning in every skill.
-- **The quest, *The Last Seam*:** explore the shaft, mine 500 seam ore, build the Seam Camp, beat the Heart of the Mountain, then **forge the Masterwork**.
-- **The Masterwork (the ending):** needs every metal's gear set in the Trophy Hall, the Last Seam diary, Smithing 99, Construction 95 and Crafting 90. It costs 100,000 crowns, 50 bars of every metal but Orichalcum (20), 25 each of cut diamonds, rubies and sapphires, 200 ironwood and 200 yew planks, and 25 heartstones. Finishing it gives the *Stonewright* achievement, a closing banner, and 30 Legacy toward the next retirement, paid once ever. The game keeps running afterwards.
+- **The quest, *The Last Seam*:** explore the shaft, mine 500 seam ore, build the Seam Camp, beat the Heart of the Mountain, then **finish the Masterwork**.
+- **The Masterwork (the ending, rebuilt 2026-12-15; `src/core/star.ts`):** no longer a project you buy. The old smiths' unfinished star is found behind the relit forge when *The Old Smiths* is finished, too heavy to carry. The town brings it home at the next retirement, and everything put into it stays through every later one.
+  - **Eight discs, one a metal,** each in ten layers. Working materials in is your own job, one lot at a time; nothing speeds it up, hirelings can't do it, and it carries on while you're away. It pays 75% of the usual Smithing, Construction or Crafting XP. A disc's last layer also waits on a deed:
+
+| Disc | Goes in | Deed before the last layer |
+|---|---|---|
+| Bronze | 10,000 bars, 10,000 rivets, 4,000 softwood planks | Catch 2,000 shrimp in frenzies |
+| Iron | 6,000 bars, 6,000 nails, 3,000 bricks | Beat Ironbristle 50 times |
+| Steel | 3,500 bars, 3,000 hinges, 3,000 hardwood planks | Fill 500 orders from the Board |
+| Titanium | 2,400 bars, 1,500 gears, 100 cut sapphires | Win a fight on the Saltreach in 5 storms |
+| Cobalt | 1,200 bars, 800 bearings, 1,500 teak planks | Catch 5,000 tuna |
+| Mithril | 750 bars, 500 springs, 1,000 yew planks | Catch char in 3 fogs on Mistmere |
+| Adamantine | 400 bars, 400 plates, 50 cut diamonds | Beat the Ash Wyrm 25 times |
+| Orichalcum | 300 bars, 250 sigils, 1,500 ironwood planks | Beat the Last Warden 50 times |
+
+  - Deeds count only once the star is home. A finished disc makes smelting and forging its metal 5% faster, in every run.
+  - **The heart** takes 100 heartstones and 500,000 crowns, once all eight discs are done, all eight sets are in the Trophy Hall, the Last Seam diary is finished and Crafting is 90. Setting it gives the *Stonewright* achievement, the closing banner and 30 Legacy, once ever. The game keeps running afterwards.
+- **The late metals are slower (2026-12-15; `WALL` in `star.ts`).** Mining, smelting and forging take this many times as long, easing in a straight line to normal as you earn Legacy (earned in all, not held): Mithril 3 until 60, Adamantine 5 until 120, Orichalcum 7 until 200, seam ore 10 until 300. Coal and gems aren't slowed. Hirelings and the Works are slowed too. The Mining and Smithing pages say so in a line.
 - Woodcutting, Fishing and Farming have no rung-10 resource: their top items carry them from 90 to 99.
 - **Balance (estimate on paper, 2026-11-30):** the draft asked for 60 orichalcum bars and 80 sigils for the Seam Camp and 50 bars for the Masterwork, with seam bars at 256 heats. That's about 400 hours of furnace time on paper, against about 100 for the whole Old Forge. Cut to 8 bars and 20 sigils (about half the Old Forge) and 20 bars, with seam bars four times faster. The Masterwork's length now comes mostly from its levels: on paper, Smithing 80 to 99 is about 31 hours of smithing, Construction 85 to 95 about 27, and Crafting 80 to 90 about 24 (the doc's bonuses and hirelings cut paper time to roughly a fifth). Not yet checked by a full simulated run.
 
@@ -422,6 +438,10 @@ The last age, past Orichalcum (full plan: docs/PLAN_LAST_SEAM.md). Relighting th
 - **Town:** Board (commissions and the ledger), Projects (town projects, including the Training Yard and the Workshop since 2026-12-02, area builds, roads and the statue), Outposts, Research (moved from the Journal, so it's next to the other spending) and Inn (the Inn and the Strongroom).
 - **Smithing page (2026-12-14):** pick a metal, then what to make from it (bar, parts, the four gear pieces), in two columns like Cooking. Silver and gold are metals with no gear. Below: the recipe, "Enough for n" and, when you're short of bars you can smelt, "Smelt n, then forge": you smelt until you have the bars, then the job switches to forging by itself. The kiln keeps its own fold, and the next metal shows as More to learn.
 - **Gathering rows (2026-12-14):** each spot shows items an hour with the walk home counted (no shortcuts, bites or frenzies), and your store against its cap, in red when full. Dropping as you go shows XP an hour instead. A Needed tag marks raw items the current age project is short of, directly or up to three recipes back (bars, then ore and coal).
+
+**Badges (2026-12-15; `src/ui/medal.ts`, docs/mockups/ui-style.html).** Round badges in the Masterwork's style: a ring in pieces that fills, round a picture in its own colour, and a solid metal face when it's finished. Used for skills (the ring is the way to the next level), diaries (a piece a task), the Trophy Hall (a piece for each part of the set), town projects (a piece for each material, and a large one for the project that opens the next age) and the current job.
+
+**Planned: next-age projects built in stages (mockup only, docs/mockups/age-projects.html, 2026-12-15).** All nine, the smithy to the old forge, five stages each, with today's costs split between the stages and building times from 26 minutes to 5 h 37 min (drafts). The old forge starts as a ruin: a broken hearth, a fallen chimney, cracked pillars, a broken anvil and empty tool rack, the old crest on the floor and dead cores. Each stage repairs some of it. The old way starts blocked by a rockfall and roots, and the high pass with its old track snapped off. The ash road starts as two cliffs with a lava river and a crevasse between, passable only by ladder; its arches carry carts over both. A stage needs all its materials in store before it can start, takes them all at once, then needs building time, so a big pool amount still asks for the Storehouse room.
 
 ## Help: the Guide and first-run tips (added 2026-12-02)
 
@@ -459,6 +479,7 @@ The fifth tier, unlocked by the Titanium trial at level 40, on Bluewater Isle (a
 - **Rubies:** 1 in 400 actions at tier-5 mining nodes from Mining 47, guaranteed by the 800th. They're cut at Crafting 50 and set into the **Warrior's Ring** (Crafting 52: 3 gold bars and a cut ruby, +4% melee damage). Combat area 5 drops rubies instead of sapphires.
 - **Combat area 5:** the Reef lurker (level 45, 70 HP, hits up to 7). Its boss is The Pale Lurker. Its signature drop, the **lurker scale**, can be set into an enchant to make it 50% stronger. The Magic tab shows that switch once you've found a scale. A **moonpearl** can be set in too (2026-12-15): that enchant counts as five. Only one goes in at a time, and pearls go before scales.
 - **Roads:** a levelled town build from the Titanium trial and Construction 25. Each level cuts every trip leg by 1% of what's left for you and your hirelings (since 2026-12-06; it was a flat 1% a level up to 25): 25 levels is −22%, 50 is −39%, 100 is −63%. There's no cap: the crowns, ×1.1 a level, and the purse are the wall. Level n + 1 costs 300 × 1.1^n crowns, 5 + n bearings and 50 stone, about 29,500 crowns for all 25. This is the late crown sink.
+- **Slots start over each run (2026-12-15).** Slots 2 to 5 need their age's project built in the current run. They used to check the achievement, which is kept through retirement, so a new run showed the high pass as done. Hirelings you already have stay.
 - **Bunkhouse extension:** a town project after the Bunkhouse and the Titanium trial. It costs 6,000 crowns, 30 teak planks, 30 bearings, 40 firebricks and 60 hardwood planks, at Construction 25, and opens hireling slot 4. Slot 4 used to need Journeyman (five skills at 50) and "Bunkhouse level 2", which never existed, so it could never open. It now needs the Cobalt trial, Leadership 50, the extension and the 12,000-crown fee. In the sim, Leadership 50 lands around hours 105–115 but teak (Woodcutting 45) only at hours 199–208, so slot 4 comes just after hour 200.
 - **The Ox cart (built 2026-11-29):** Construction 40, 6 bearings, 12 hinges and 20 teak planks. It carries 250 and makes trips 25% shorter, and is used instead of a Handcart. Like the Handcart it goes to you first, then your hirelings in order.
 
@@ -486,28 +507,32 @@ Magic is the tenth skill and it levels by Enchanting. The Sanctum (Titanium, lev
 An Enchant action spends 20 raw items of one tier from one raw pool (Ore and Stone, Timber, Fish, or Crops and Herbs) and adds enchantment points E to one target. The tier you can spend is set by your Magic level, one tier per 10 levels, and XP per action follows the usual curve for that tier.
 
 ```latex
-E \text{ per action} = 1.2^{tier-1}, \qquad bonus = cap \times (1 - 0.99^{E})
+E \text{ per action} = 1.2^{tier-1}, \qquad bonus = cap \times \left(0.2 + 0.8 \times \frac{Magic - 1}{98}\right) \times (1 - 0.995^{E})
 ```
 
-Bonuses have diminishing returns, shown here as a share of the cap:
+**Slower since 2026-12-15.** It was `cap × (1 − 0.99^E)`, so the 209 enchants that reach Magic 7 (about 40 minutes) gave a pickaxe +22% of its +25%, and Magic 10 gave +24.4%. Now your Magic level sets how much of the cap you can reach, from a fifth at level 1 to all of it at 99, and each point counts half as much. The same 209 enchants give about +4%. With all points on one tool, its bonus is about +3% at Magic 5, +6% at 10, +9% at 20, +11% at 30 and +15% at 50. Spread evenly over eight targets it is about +1%, +4% and +13% at 10, 20 and 50. Points are kept, so a bonus grows as Magic rises.
+
+Bonuses have diminishing returns, shown here as a share of the limit at your Magic level:
 
 | Enchantment E | Share of cap | Tier 1 raw items |
 |---|---|---|
-| 50 | 39% | 1,000 |
-| 100 | 63% | 2,000 |
-| 200 | 87% | 4,000 |
-| 300 | 95% | 6,000 |
+| 50 | 22% | 1,000 |
+| 100 | 39% | 2,000 |
+| 200 | 63% | 4,000 |
+| 300 | 78% | 6,000 |
+| 600 | 95% | 12,000 |
 
-| Target | Cap | Notes |
+| Target | Cap at Magic 99 | Notes |
 |---|---|---|
 | Rings | +50% of the ring's base effect | Each ring has its own E, and your Magic level also adds +0.25% of base per level to every ring |
-| Tools | +25% tool power | Adds to +n upgrades |
+| Pickaxe, axe, hoe | +25% speed each | Multiplies the tool's own speed. The hoe's covers planting and harvesting (added 2026-12-15) |
+| Tackle | +25% fishing speed | Every fishing tool (added 2026-12-15) |
 | Packs | +25% carry | Adds to Strength |
-| Gear | +25% weapon and armor power | Matters once Combat exists |
+| Weapon, armour | +25% power each | One target, Combat gear, until 2026-12-15. A save's points went to both |
 
 The Sanctum (30 firebricks, 20 titanium gears, a cut sapphire, Crafting 30, Construction 20) needs a Hauler's Ring but no longer takes it (changed 2026-12-05: it took the ring, which meant losing every + you'd put on it; saves that lost one get it back at the + their log last showed). Magic's +0.25% of base per level applies to rings only once the Sanctum is built, and the Gear target waits for Combat. Tools, packs and the three rings can be enchanted. The design intent is that enchanting spends raw materials, so it is where surplus goes when a pool is capped or you are away and the offline limit has filled the Storehouse. Gathering time per item and E per action both grow 1.2× per tier, so effort per point of E stays the same at every tier. Old tiers stay useful for E, and higher tiers are needed to level Magic at the usual pace. Hirelings cannot enchant.
 
-**Overflow altar.** Once the Sanctum is built you can point its altar at one target. Raw items that would be lost at a full Storehouse (from your trips, hirelings' trips, the farm, and offline time) are drawn into the altar instead, at half the rate of enchanting by hand: 40 items per 1.2^(tier−1) E, with no Magic XP. Only tiers your Magic level can channel are drawn in; anything else is still lost. The altar is the away-from-keyboard sink for surplus, not the main way to enchant: about 70 items an hour overflow late in the sim, about 2 E an hour, while enchanting by hand runs about 300 actions an hour and levels Magic. In-game it says only that the altar is "weaker than enchanting by hand and teaches you nothing".
+**Overflow altar.** Once the Sanctum is built you can point its altar at one target. Raw items that would be lost at a full Storehouse (from your trips, hirelings' trips, the farm, and offline time) are drawn into the altar instead, at half the rate of enchanting by hand: 40 items per 1.2^(tier−1) E. (2026-12-15: each item gives a quarter of the Magic XP it would by hand, where it used to give none, and the mana bar fills first.) Only tiers your Magic level can channel are drawn in; anything else is still lost. The altar is the away-from-keyboard sink for surplus, not the main way to enchant: about 70 items an hour overflow late in the sim, about 2 E an hour, while enchanting by hand runs about 300 actions an hour and levels Magic. In-game it says only that the altar is "weaker than enchanting by hand and teaches you nothing".
 
 **Rites (2026-12-14).** A use for spare crowns. At the Sanctum you hold one rite at a time. It costs crowns when you start it and again each morning after wages. If you can't pay, it stops working that day and starts again the next morning you can. The cost shows in the morning's ledger.
 
@@ -525,7 +550,34 @@ A rite you hold grows by 0.1% each morning you pay for it, up to 1% after 10 mor
 
 Measured before that growth was added, over 6 seeds and about 405 hours, with a trader on the Order Book and the Sanctum built at 142 to 173 hours: crowns lost to a full purse fell from 78,604 to 60,146, about a quarter less. The Titanium trial came at 205.3 hours without and 206.5 with. So a rite doesn't use up the whole surplus. Run it with `RITES_COMPARE=1 npx vitest run tests/hireling-sim.test.ts -t "Rites"` (about 2 minutes).
 
-**The Magic page (2026-12-14).** Two tabs, Enchanting and Rites. Enchanting has two columns: what to enchant, with its bonus now and its limit, and what to spend, with how many you have of the tier you pick. Below is what one enchant gives, such as Pickaxe +4.6% → +4.8%. The separate list of enchantments is gone, as the left column shows it.
+**Spells (2026-12-15).** Each spell removes a wait, a waste or a walk. You switch it on once and it casts itself whenever it has something to do. Potions and rites are the steady percentages; spells are not. You can keep one on at first and one more at Magic 25, 50 and 75.
+
+| Spell | Skill | Magic | Mana | What it does |
+|---|---|---|---|---|
+| Ripen | Farming | 1 | 15 | Each plot planted starts a tenth of the way grown |
+| Steady Flame | Cooking | 5 | 2 | Saves a dish you would have burnt |
+| Bounty | Farming | 10 | 20 | Each plot planted gives 2 extra crops |
+| Recall | Travel | 15 | 10 | Skips your walk home from gathering past the valley, where there's no outpost |
+| Call the Shoal | Fishing | 20 | 20, daily | A frenzy with your first catch while they're biting |
+| Windfall | Woodcutting | 25 | 20, daily | Two minutes' worth of logs with your first tree |
+| Divining | Mining | 30 | 40, daily | A gem with your first ore, where the rock holds them (60% sapphire, 25% emerald, 10% ruby, 5% diamond) |
+| Banked Fire | Smithing | 35 | 20, daily | Your first two minutes of smelting use no fuel |
+| Clean Cut | Crafting | 40 | 30 | Every tenth gem cut leaves the rough one |
+| Second Steep | Herblore | 45 | 20, daily | Your first brew makes twice the doses |
+| Second Wind | Crew | 55 | 20, daily | Hirelings work at double speed for the day's first minute |
+| Ward | Combat | 60 | 30, daily | The first knockout leaves you at half health instead |
+
+Daily means once a game day (20 minutes). The farm and crew spells count whoever does the planting or the work; the rest are yours only.
+
+**Mana.** The bar holds 100, plus 1 a Magic level. Raw items a full store can't hold fill it first, one mana each whatever the tier, and the altar gets what's left. Hirelings who would rest because a store is full gather for the bar instead once it's half empty. The Fill button tops it up from stores over half full. With no spell on, nothing fills. A cast gives 1.5 times the Magic XP of enchanting with as many items of your best tier.
+
+Measured with `npm run sim` (Regular, 3 games each way, the Sanctum given at the Titanium age; these players never enchant by hand). With one slot and only the farm spells, spells alone took Magic from 1 to 19–28 by the end of the run, and the bar was mostly full. Starting the Mithril age at Magic 60 with three slots, spells took it to 92–99, and the bar was often near empty. At half the XP they reached only 5 in a whole run. The ages came at about the same hours with and without spells: the differences were smaller than those between games.
+
+**The acolyte (2026-12-15).** A hireling trade, from Magic 40. They don't gather. Every 90 seconds of their own work they bring 10 raw items from the fullest store that's over half full: to the mana bar first, and when that's full to the altar, if it has a target and your Magic level allows the tier. They never take a store below half, and never take anything the current age project needs. Their passive makes overflow worth up to half as much again, as mana and as enchantment (not as Magic XP), and builds up over a day of work like the other trades'.
+
+Measured with `ACOLYTE=1 npm run sim` against `ALTAR=1` (Regular, 3 games each from the Mithril age at Magic 40, the altar feeding the pickaxe, the acolyte in the herbalist's slot): Magic ended at 87 to 99 with the acolyte and 55 to 66 without. Into the Ashen Steps and the Old Smiths the two were within the spread between games.
+
+**The Magic page (2026-12-14).** Two tabs, Enchanting and Rites (2026-12-15: three, with Spells between them). Enchanting has two columns: what to enchant, with its bonus now and its limit, and what to spend, with how many you have of the tier you pick. (2026-12-15: the targets are badges, in groups of tools, pack and combat, and rings. Each ring shows how close that one is to its limit at your Magic level, and the card below names the limit now and at 99.) Below is what one enchant gives, such as Pickaxe +4.6% → +4.8%. The separate list of enchantments is gone, as the left column shows it.
 
 **Attuning the altar.** The altar has five attunement levels. Each adds 5% of the hand rate, so overflow goes from 50% to 75% of enchanting by hand and never matches it. Level n needs Magic 10n and costs n cut sapphires and 10n titanium bars (15 sapphires and 150 bars in all). Tying it to Magic keeps hand enchanting the way forward, and sapphires keep it slow.
 
@@ -907,6 +959,7 @@ Hirelings are the game's parallel income: you still do one job at a time, and ea
 | **Cook** | Crops, fish and meals | Meals last the crew 10% longer |
 | **Crafter** | Cord, rope and leather, then lures and jewellery if you ask | Your pack holds 5% more |
 | **Herbalist** | Herbs and potion doses | The crew gets half of your Haste and Harvest potions |
+| **Acolyte** (2026-12-15) | Nothing: tends the altar | Overflow is worth half as much again, as mana and enchantment |
 | **Trader** | Fills orders while you're away and sells from full stores | They sell for 5% more |
 
 - **Perks** start at nothing, take 24 hours of work in the trade to fill, and fade ten times faster in any other job. They count only while the hireling is in the trade and paid, and two hirelings in one trade don't add up.
@@ -1125,6 +1178,8 @@ Food heals a whole number of HP (2026-11-29): the formula is rounded up, so a be
 
 **Burning.** Every cook can burn and lose the dish. Burn chance starts at 50% at the dish's level and falls in a straight line to **none at 20 levels above it** (changed 2026-12-04; it used to fall 1.2 points a level to a 1% floor at 41 above, so an old dish never stopped burning). The Firepit starts 15 points higher (capped at 60%) and also reaches none at 20 above. Research, winter and the salamanders take points off, never below 1% while a dish can still burn. A burnt dish gives 10% XP and is discarded, with its ingredients lost.
 
+**Cooking XP raised (2026-12-15).** A cook pays 1.4 times the level curve's XP (was 1.2) and a burnt one pays half of it (was a tenth). With the food already in store, a Cooking level took about twice as long as a Smithing one, mostly because of the burns: 0.49 h against 0.21 at level 20, and 1.12 against 0.46 at 60. It's now 0.29 at 20, 0.55 at 60 and 1.57 at 90 (0.93 for Smithing).
+
 ```latex
 burn = 0.5 \times clamp\left(1 - \frac{cookingLevel - dishLevel}{20},\ 0,\ 1\right)
 ight)
@@ -1281,7 +1336,7 @@ A Journal tab replaces the Achievements tab. Its tabs: the quest you're on, area
 | Over the Pass | Explore Mistmere for mithril; mine 300 mithril ore; forge a Mithril pickaxe; beat Old Greyfoot at Mistmere; build the Mistmere outpost; build the ash road | 3,000 | Adamantine |
 | The Ashen Steps | Explore the Ashen Steps for adamantine; mine 300 adamantine ore; forge an Adamantine pickaxe; beat the Ash Wyrm on the Ashen Steps; build the Ashen Steps outpost; build the gorge bridge; chop 200 ironwood logs; build the Hollowcrown outpost; clear the old way | 6,000 | Orichalcum |
 | The Old Smiths | Explore Emberfall for orichalcum; dig 500 scrap; forge an Orichalcum pickaxe; beat the Last Warden at Emberfall; build the Emberfall outpost; relight the old forge | 10,000 | The Last Seam |
-| The Last Seam | Explore the Last Seam; mine 500 seam ore; build the Seam Camp; beat the Heart of the Mountain; forge the Masterwork | 0 | The ending |
+| The Last Seam | Explore the Last Seam; mine 500 seam ore; build the Seam Camp; beat the Heart of the Mountain; finish the Masterwork | 0 | The ending |
 
 From Titanium on, each age's quest asks for the boss of **its own area**, just before its outpost (2026-12-07): Chief Skabble in the Titanium age (after a step to build the Training Yard), the Pale Lurker in the Cobalt age, Old Greyfoot in the Mithril age, the Ash Wyrm in the Adamantine age and the Last Warden in the Orichalcum age. With the crew rule below, hirelings can't gather an age's newest resources until its boss is beaten. Each boss is beaten with that age's own gear at about its level: Skabble at Attack and Defence 30 with titanium (58 to 98% a trip with 30 meals, by dish), the Pale Lurker at 40 with cobalt. A loss means the food ran out first: the boss gets away and is back within 100 fights. **Sim check (9 runs, 200 hours):** the Titanium trial lands at hour 163 to 179 for players who hadn't fought since Ironbristle (105 to 139 before), mostly about 40 hours of cooking and training Attack and Defence from 10 to 30; the runs that also farm and cook beat Skabble at hour 145 to 159 but don't finish the ferry inside 200 hours. Day runs: Titanium on day 11.4 to 15.4 (was 11 to 14). (Tried and dropped the same day: the boss one area back, Greymaw in the Titanium age, which put the trial at 139 to 161.)
 
@@ -1505,6 +1560,43 @@ A full first run makes the second about 25% faster to Titanium. An early retirem
 - Should the Strongroom also keep crowns, capped at, say, 1,000? Not built: it keeps raw items, bars and parts only (see above).
 
 ## Simulation results and tuning notes
+
+**Whole games, start to Masterwork (tests/sim, 2026-12-15).** `npm run sim` plays full games with players built from the play logs: how often they open the game, how long they stay, whether they come back on an alert, and how often they leave no job running. Regular and Casual are measured; Active is a guess at someone who sits down with the game for an evening. Hirelings gather, smith, cook and fill board orders throughout, and nobody retires. Median hour of game time each age's quests were finished (fastest to slowest of 12 games each):
+
+| Quest chapter | Regular | Casual | Active |
+|---|---|---|---|
+| First Forge | 10 (6–13) | 14 (10–20) | 7 (5–10) |
+| Down the Vein | 29 (23–34) | 41 (31–52) | 26 (24–32) |
+| Coal and Fire | 106 (92–143) | 139 (122–207) | 95 (79–143) |
+| Out to Sea | 196 (167–227) | 236 (204–285) | 176 (160–216) |
+| Into the Deep | 274 (244–312) | 332 (318–409) | 252 (227–284) |
+| Over the Pass | 458 (378–589) | 575 (532–692) | 426 (376–467) |
+| The Ashen Steps | 769 (694–876) | 953 (860–1,080) | 705 (617–765) |
+| The Old Smiths | 1,063 (996–1,191) | 1,271 (1,146–1,424) | 1,000 (897–1,075) |
+| The Last Seam (Masterwork) | 1,473 (1,217–1,762) | 1,626 (1,463–1,805) | 1,537 (1,280–1,696) |
+
+In real time that's about 67 days for Regular and 80 for Casual. Ten times the time at the screen (Active against Casual) saves about a fifth of the hours to the last age. From Over the Pass on, each age takes about 180 to 540 hours, against under 100 before it. Against the logs, over the same hours: Regular has no job 15% of the time (the real player 12%) and has delivered about 113 orders by hour 192 (124 by 188); Casual has no job 38% of the time (50%), loses 71 hours past the offline limit (58) and has delivered about 133 orders by hour 288 (139 by 287). Real play is quicker than Regular to some builds: the bridge at hour 78 against 106, and the high pass at 187 in another run against 274. Read the hours as good to about a third, more likely too slow than too fast. No real player has reached Over the Pass's end yet, so the late ages are untested against real play.
+
+**After the late metals slowed (2026-12-15, the same day).** The table above is from before. Regular, 4 games, never retiring: Over the Pass 628 h, The Ashen Steps 1,450, The Old Smiths 2,732, and everything but the Masterwork by about 3,280 (it was 1,473). Retiring six times on the way (at the end of Cobalt, Mithril twice, Adamantine twice and Orichalcum), the whole thing takes about 4,700 h, but each run gets shorter: the seventh run goes from the start to the Last Seam in about 950 h. Simulated players don't fill the Masterwork, so its own hours aren't in these numbers. They keep one of each gear piece for the Trophy Hall; before that they handed every Orichalcum sword to the Board and never finished.
+
+**Is retiring worth it? (2026-12-15)** Not for reaching the ending. Regular, 8 games a row, hours to the Masterwork counted from the very first start, against the same seeds played straight through (median about 1,440):
+
+| Retire | Legacy held | Last run alone | Against never retiring |
+|---|---|---|---|
+| At Out to Sea's end (hour 195) | 19 | 1,308 | +135 h |
+| At Into the Deep's end (272) | 28 | 1,255 | +147 h |
+| ...and then spend 20 on heirlooms | 8 | 1,430 | +321 h |
+| ...and again at the same point | 56 | 1,281 | +432 h |
+| At Over the Pass's end (455) | 61 | 1,289 | +372 h |
+| At The Ashen Steps' end (768) | 100 | 1,212 | +651 h |
+| At The Old Smiths' end (1,062) | 185 | 1,210 | +902 h |
+| After the Masterwork (1,442) | 264 | 1,054 | a second game, 27% shorter |
+
+Single games vary by some hundreds of hours, so differences under about 100 hours between rows mean little. Held Legacy speeds up gathering, making, cooking and farming, but not fighting, exploring, walking or crowns. With 300 points (+55% speed) the hours spent on bosses barely move and the wait for hirelings goes from 127 to 120. A start with 1,000 points (+101%) still takes about 1,000 hours. This goes against the 2026-12-01 decision that retiring is the way through the late ages. Some heirlooms (the bag, the map, the inheritance, the loyal hand) are only handed out at the moment of retiring, so points from a first retirement can't buy them for the run that follows.
+
+**What the small bonuses add up to (2026-12-15).** At each age's end, the same player's rate with the bonuses against without (Regular, 12 games): gathering ore +32% after Out to Sea, +42% after Into the Deep, +62% after The Ashen Steps, +86% at the end; smelting speed +17%, +19%, +50%, +62%; materials saved by research +25% to +43%; stores +9% to +55%. Nearly all of it is tool levels (+69% at the end), building levels and fittings (+57% on smelting) and research's material savings. Secrets and diaries together give about 1%, eight monuments 1 to 2%, and Strength and Agility 2 to 3%. The simulated player doesn't use rings, enchants, potions, rites or the Workshop: at middling levels the first four would add about 27% more gathering, and Workshop 20 would raise hirelings' work rate by 22 to 45%, so real pace can beat the tables. A player who buys no optional upgrades at all takes 605 hours to finish Over the Pass, not 455, and none of 8 had built the Masterwork by hour 4,500.
+
+**What it found, fixed the same day:** monster drops were never counted, so the Last Seam diary couldn't be finished and the Masterwork couldn't be built; the Orichalcum age threw an error at the next board posting (guardian cores have no price); a Make always smelted orichalcum from scrap (1,200 a bar) over seam ore (200); a Make for gem-set gear stopped for want of a cut gem; a Make with Drop as you go on threw its own goods away; and one leftover tuna kept Makes and cooks chopping wood.
 
 **Late-game pacing (late-sim, fixed 2026-12-01).** One seed from hour 220 (just after the Cobalt age): Mistmere outpost at hour 306, the ash road (Adamantine age) at 320, the Ashen Steps outpost at 424, the gorge bridge at 623, the Hollowcrown outpost at 833, and no old way by hour 1,121. The Adamantine age's builds need about 150 adamantine bars (30,000 ore, about 100 hours of smelting). **Decided 2026-12-01:** the game should ramp up from the Mithril age, through Adamantine and Orichalcum, so a first run slows there and retiring to build bonuses is the way through. A long Adamantine age is intended. The simulated player is clumsier than a real one, so treat these hours as an upper bound.
 

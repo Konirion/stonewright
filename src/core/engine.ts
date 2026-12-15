@@ -4,6 +4,7 @@ import { isTrade, tradeCrop, tradeItems, tradeStep } from './trades';
 import { AREA_BUILD_SPEED, BUFFS, projectRef, PROJECTS, DIAMOND, MAGMA, OXCART, TROLL_FAT, CREW_BOSS_FROM, ENEMIES } from './data';
 import { STAT_LEVELS, queueStat } from './runlog';
 import {
+  ACOLYTE, ALTAR_XP, RIPEN, BOUNTY_EXTRA, WINDFALL_S, BANKED_S, CLEANCUT_EVERY, SECOND_WIND_S, DIVINING_ODDS,
   ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, buffTier, RITES, RITE_BASE, RITE_COST, RITE_COST_STEP, RITE_TOP, RITE_STREAK, RITE_STREAK_DAYS, SCAVENGE_S, SCAVENGE_BERRIES, POTION_FULL_H, type RiteId, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RING_PLUS_STEP, RingId,
   BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, EMERALD, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
   WorkshopTrack, monumentBonus, PEARL_ENCHANT_MULT, IRRIGATION_MAX, IRRIGATION_STEP, IRRIGATION_FARMING, irrigationCost, FERTILE_MAX, FERTILE_STEP, FERTILE_FARMING, fertileCost, ringPlusCost, workshopCost, Cost, MetalDef, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
@@ -11,18 +12,20 @@ import {
   itemName,
 } from './data';
 import {
-  BASE_ACTION, earlyXpBoost, TOOL_MAX_PLUS, TOOL_PER_METAL, TACKLE_PER_METAL, tackleMult, actionTime, burnLeft, cookBaseTime, cookXp, gatherBaseTime, gatherXp, MAGIC_XP_MULT, foodPerFish, growthHours, levelFromXp, rungForLevel, storageCap, toolPower, toolUpgradeCost,
+  BASE_ACTION, earlyXpBoost, enchantReach, enchantShare, TOOL_MAX_PLUS, TOOL_PER_METAL, TACKLE_PER_METAL, tackleMult, actionTime, BURNT_XP, burnLeft, cookBaseTime, cookXp, gatherBaseTime, gatherXp, MAGIC_XP_MULT, foodPerFish, growthHours, levelFromXp, rungForLevel, storageCap, toolPower, toolUpgradeCost,
   tripTime, VALLEY_AREAS, FIREPIT_BURN, FIREPIT_BURN_CAP, workbenchSpeed, xpPerAction, yieldBonus,
 } from './formulas';
 import { Commission, GameState, Job } from './state';
 import { orderHooks } from './hooks';
 import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel, walkLeg } from './combat';
 import { cartShedRoom, fittingBonus, storeBonus } from './works';
+import { DISCS, STAR_XP, discLock, discMult, nextPart, oreWall, wallMult, discDone, partIn } from './star';
 import { cellarsBonus, cutCost, priceCut, goodSoil, checkMastery, heirloomLevel, yardBase, legacyBonus, legacyStorage, legacyXp, masteryXpMult, oldSmithsMult } from './legacy';
 import { areaPlace, areaTo, eatRation, expedition, exploreLock, exploreParts, exploreSeconds, exploredCount, finishStretch } from './explore';
 import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
 import { craftMult, SECRET_EFFECT, hasSecret, secretSeen, areaBuilt, areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
 import { CREW_REST_NUDGE_S, nudgesOn } from './nudges';
+import { acolyteItem, cast, feedMana, manaRoom, manaWants, overflowWorth } from './spells';
 import { CHALLENGE_REWARD, HARDCORE, LIGHT_PACK_CARRY, challengeDone, challengeOn } from './challenges';
 
 const LOG_MAX = 60;
@@ -124,16 +127,27 @@ export function ringEffect(s: GameState, effect: string): number {
   if (!id) return 0;
   const def = RINGS.find((r) => r.id === id)!;
   if (def.effect !== effect) return 0;
-  // effect = base × (1 + 0.15n + 0.0025 × (magicLevel − 1) + 0.5 × (1 − 0.99^E)); Magic only counts once you have the Sanctum.
+  // effect = base × (1 + 0.15n + 0.0025 × (magicLevel − 1) + the enchantment); Magic only counts once you have the Sanctum.
   const magic = s.buildings.sanctum ? 0.0025 * (level(s, 'magic') - 1) : 0;
   return def.base * (1 + RING_PLUS_STEP * (s.rings[id]?.plus ?? 0) + magic + enchantBonus(s, `ring:${id}` as EnchantTarget));
 }
 
-/** Enchantment bonus for a target: cap × (1 − 0.99^E). */
-export function enchantBonus(s: GameState, target: EnchantTarget): number {
-  const E = s.enchant[target] ?? 0;
-  const cap = ENCHANT_TARGETS.find((t) => t.id === target)!.cap;
-  return cap * (1 - 0.99 ** E);
+/** The most a target's enchantment can give at your Magic level. */
+export const enchantLimit = (s: GameState, target: EnchantTarget): number =>
+  ENCHANT_TARGETS.find((t) => t.id === target)!.cap * enchantReach(level(s, 'magic'));
+/** Enchantment bonus for a target: its limit now × the share its points give. `more`: with this many points added. */
+export function enchantBonus(s: GameState, target: EnchantTarget, more = 0): number {
+  const E = (s.enchant[target] ?? 0) + more;
+  return E > 0 ? enchantLimit(s, target) * enchantShare(E) : 0;
+}
+/** Why you can't enchant this yet: you don't have it. */
+export function enchantMissing(s: GameState, target: EnchantTarget): string | null {
+  if (target.startsWith('ring:')) return s.rings[target.slice(5) as RingId] ? null : 'Make that ring first';
+  if (target === 'tool:hoe') return s.buildings.plot ? null : 'Build the Farm first';
+  if (target === 'tackle') return s.fishTools.length ? null : 'Make a fishing tool first';
+  if (target === 'weapon') return s.equip.Weapon ? null : 'Make a weapon first';
+  if (target === 'armour') return s.equip.Body || s.equip.Shield || s.equip.Helm ? null : 'Make some armour first';
+  return null;
 }
 
 /** Is this buff open to you (its Herblore level)? A buff left on from before it was locked does nothing. */
@@ -260,6 +274,18 @@ export const dayPhase = (s: GameState): 'Morning' | 'Day' | 'Evening' | 'Night' 
 /** Fishing: is this fish biting right now? */
 export const biting = (s: GameState, n: NodeDef): boolean => !!n.bite && dayPhase(s) === n.bite;
 
+/** Divining: the day's first ore comes with a gem your level and the rock allow, mostly the common ones. */
+function divine(s: GameState, n: NodeDef): void {
+  const mining = level(s, 'mining');
+  const can = ([['sapphire', SAPPHIRE], ['emerald', EMERALD], ['ruby', RUBY], ['diamond', DIAMOND]] as const).filter(([, g]) => n.rung >= g.minRung && mining >= g.mining);
+  if (!can.length || !cast(s, 'divining')) return;
+  let roll = rand01(s) * can.reduce((a, [id]) => a + DIVINING_ODDS[id], 0);
+  const [gem] = can.find(([id]) => (roll -= DIVINING_ODDS[id]) < 0) ?? can[0];
+  s.bank[gem] = have(s, gem) + 1;
+  tally(s, `gem:${gem}:${n.rung}`);
+  log(s, `Divining found ${withArticle(gem)}.`);
+}
+
 /** Secrets you can come across while gathering (2026-12-01). */
 function gatherSecrets(s: GameState, n: NodeDef): void {
   const ph = dayPhase(s);
@@ -282,13 +308,14 @@ export const brewOutputs = (s: GameState, r: RecipeDef): Cost => (r.brewTier
 export function gatherTime(s: GameState, n: NodeDef): number {
   if (isFishTool(n.tool)) {
     const ft = FISH_TOOLS.find((t) => t.id === n.tool)!;
-    return gatherBaseTime(n) / (toolPower(ft.tier, 0) * tackleMult(s.tackle)) / speedFor(s, n.skill, n.rung, n.building) / (biting(s, n) ? BITE_SPEED : 1);
+    return gatherBaseTime(n) / (toolPower(ft.tier, 0) * tackleMult(s.tackle) * (1 + enchantBonus(s, 'tackle'))) / speedFor(s, n.skill, n.rung, n.building) / (biting(s, n) ? BITE_SPEED : 1);
   }
   const tool = s.tools[n.tool];
   const penalty = tiersShort(s, n) === 1 ? UNDER_TIER_PENALTY : 1;
   const enchanted = 1 + enchantBonus(s, `tool:${n.tool}` as EnchantTarget);
   const ash = n.rung === 7 && n.skill === 'mining' && eventOn(s, 'ashfall') ? 1.1 : 1; // ashfall loosens the seams on the Steps
-  return (gatherBaseTime(n) * penalty) / (toolPower(toolRung(tool.tier), tool.plus) * enchanted * ash) / speedFor(s, n.skill, n.rung);
+  const wall = oreWall(s, n); // the late metals (star.ts WALL)
+  return (gatherBaseTime(n) * penalty * wall) / (toolPower(toolRung(tool.tier), tool.plus) * enchanted * ash) / speedFor(s, n.skill, n.rung);
 }
 
 export const gatherYield = (s: GameState, n: NodeDef): number =>
@@ -384,8 +411,18 @@ export function recipeTime(s: GameState, r: RecipeDef): number {
   // Smelting: a magma crystal in the furnace (1.5x), and the Ashen Steps diary's boon.
   const smelt = isSmelt(r) ? SMELT_SPEED * (s.crystalHeat > 0 ? MAGMA.speed : 1) * diarySmeltMult(s) * oldSmithsMult(s) : 1;
   const anvil = r.skill === 'smithing' && r.station === 'anvil' ? ANVIL_SPEED : 1;
-  return actionTime(r.base, r.rung) / speedFor(s, r.skill, undefined, r.station) / smelt / anvil;
+  return (actionTime(r.base, r.rung) * recipeWall(s, r)) / speedFor(s, r.skill, undefined, r.station) / smelt / anvil / recipeDisc(s, r);
 }
+/** The rung of the metal a recipe works (smelting it, or forging from its bars), or 0: silver, gold and the rest aren't metals of an age. */
+const METAL_RUNG = new Map<string, number>();
+export function metalRung(r: RecipeDef): number {
+  let v = METAL_RUNG.get(r.id);
+  if (v === undefined) METAL_RUNG.set(r.id, v = r.skill === 'smithing' ? METALS.find((m) => r.outputs[m.bar] || r.inputs[m.bar])?.rung ?? 0 : 0);
+  return v;
+}
+/** The wall on a late metal's recipes, and a finished disc's 5% (star.ts). Seam ore is harder than scrap: rung 10. */
+export const recipeWall = (s: GameState, r: RecipeDef): number => (metalRung(r) ? wallMult(s, Math.max(metalRung(r), r.rung)) : 1);
+const recipeDisc = (s: GameState, r: RecipeDef): number => (metalRung(r) ? discMult(s, metalRung(r)) : 1);
 
 /**
  * What a recipe takes right now: with the coal toggle on, coal stands in for charcoal one for one (Fuel by era:
@@ -541,8 +578,7 @@ export const packCount = (w: Worker): number => Object.values(w.pack).reduce((a,
 /** Where the altar's overflow can go: the Sanctum is built and the target exists. */
 export function altarReady(s: GameState): EnchantTarget | null {
   const t = s.altar;
-  if (!t || !s.buildings.sanctum) return null;
-  if (t.startsWith('ring:') && !s.rings[t.slice(5) as RingId]) return null;
+  if (!t || !s.buildings.sanctum || enchantMissing(s, t)) return null;
   return t;
 }
 
@@ -572,9 +608,12 @@ export function upgradeAltar(s: GameState): string | null {
 
 /**
  * Overflow (review #46): items past a raw pool's cap feed the altar if it's set and you can channel their tier,
- * at half the rate of enchanting by hand (1.2^(tier−1) E per 40 items) and with no Magic XP. Returns what was lost.
+ * at half the rate of enchanting by hand (1.2^(tier−1) E per 40 items) and a quarter of its Magic XP. The mana bar fills
+ * first (spells.ts). Returns what was lost.
  */
 function overflow(s: GameState, item: ItemId, n: number): number {
+  n -= feedMana(s, n);
+  if (n <= 1e-9) return 0;
   const target = altarReady(s);
   const tier = rawRung(item);
   if (!target || tier < 1 || tier > magicTier(s)) {
@@ -583,8 +622,9 @@ function overflow(s: GameState, item: ItemId, n: number): number {
     (s.stats.lostByItem ??= {})[item] = (s.stats.lostByItem[item] ?? 0) + n;
     return n;
   }
-  s.enchant[target] = (s.enchant[target] ?? 0) + (n * altarEfficiency(s.altarLevel) / ENCHANT_ITEMS) * 1.2 ** (tier - 1);
+  s.enchant[target] = (s.enchant[target] ?? 0) + (n * overflowWorth(s) * altarEfficiency(s.altarLevel) / ENCHANT_ITEMS) * 1.2 ** (tier - 1);
   s.altarItems += n;
+  addXp(s, 'magic', (n / ENCHANT_ITEMS) * xpPerAction(tier) * MAGIC_XP_MULT * ALTAR_XP);
   return 0;
 }
 
@@ -611,7 +651,10 @@ export function deposit(s: GameState, w: Worker, rules: WorkerRules, area?: numb
     const cap = itemCap(s, k) ?? Infinity;
     const next = have(s, k) + v;
     if (next > cap) {
-      if (k === gathering && !(altarOn && rawRung(k) >= 1 && rawRung(k) <= magicTier(s))) keep[k] = next - cap;
+      if (k === gathering && !(altarOn && rawRung(k) >= 1 && rawRung(k) <= magicTier(s))) {
+        const over = next - cap - feedMana(s, next - cap);
+        if (over > 1e-9) keep[k] = over;
+      }
       else {
         const l = overflow(s, k, next - cap);
         lost += l;
@@ -629,7 +672,7 @@ export function deposit(s: GameState, w: Worker, rules: WorkerRules, area?: numb
     const names = left.map((k) => itemName(k, 2).toLowerCase());
     const what = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? 'that';
     log(s, `The Storehouse has no room for more ${what}. You leave the rest on the ground.`);
-  } else if (drawn >= 1) {
+  } else if (drawn >= 1 && altarOn) {
     hint(s, "The altar takes what the Storehouse can't hold.");
   }
 }
@@ -642,6 +685,7 @@ export function stepDuration(s: GameState, job: Job, player = true): number {
 function stepDurationFor(s: GameState, job: Job, player: boolean, tripMult = 1): number {
   let d = baseStepDuration(s, job);
   if (job.kind === 'fight') return fightStep(s, job);
+  if (job.kind === 'star') return d; // the Masterwork: nothing makes it faster
   if (job.kind === 'explore' && (job.phase === 'out' || job.phase === 'back')) return walkLeg(s, job.area);
   if (job.kind === 'gather' && job.phase !== 'gather') d *= tripMult * (job.short ? 0.5 : 1) * roadMult(s) * areaTripMult(s, nodeById(job.node).rung);
   if (!player) return d / (1 + buffEffect(s, 'haste') * perk(s, 'herb')); // a herbalist shares your potions with the crew
@@ -666,9 +710,11 @@ function baseStepDuration(s: GameState, job: Job): number {
     case 'trade':
     case 'chain':
       return DAY_SECONDS;
+    case 'tend':
+      return ACOLYTE.secs;
     case 'farm': {
       // The hoe (2026-12-10) speeds planting and harvesting like a pickaxe; one tier low, harvesting is ×4.
-      const hoe = toolPower(toolRung(s.tools.hoe.tier), s.tools.hoe.plus) * speedFor(s, 'farming', undefined, 'plot');
+      const hoe = toolPower(toolRung(s.tools.hoe.tier), s.tools.hoe.plus) * (1 + enchantBonus(s, 'tool:hoe')) * speedFor(s, 'farming', undefined, 'plot');
       if (job.task === 'harvest' && job.bed !== undefined) {
         const crop = s.beds[job.bed].crop;
         return (actionTime(BASE_ACTION.gather, cropById(crop).rung) * (hoeShort(s, crop) === 1 ? UNDER_TIER_PENALTY : 1)) / hoe;
@@ -681,6 +727,8 @@ function baseStepDuration(s: GameState, job: Job): number {
       return actionTime(BASE_ACTION.smithing, job.tier) / speedFor(s, 'magic', undefined, 'sanctum');
     case 'fight':
       return fightStep(s, job);
+    case 'star':
+      return DISCS[job.disc].parts[job.part ?? 0].secs;
     case 'scavenge':
       return SCAVENGE_S;
     case 'explore':
@@ -691,6 +739,7 @@ function baseStepDuration(s: GameState, job: Job): number {
 /** The tier a job works at (for Leadership XP). */
 export const jobRung = (job: Job): number =>
   job.kind === 'chain' ? 1
+    : job.kind === 'star' ? METALS[job.disc].rung
     : job.kind === 'gather' ? nodeById(job.node).rung
     : job.kind === 'craft' ? recipeById(job.recipe).rung
       : job.kind === 'cook' ? rungForLevel(dishById(job.dish).level)
@@ -797,6 +846,8 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         let extra = (season(s) === 'Spring' ? 1 : 0) + goodSoil(s) + (fairyBed(s, j.bed) ? 1 : 0);
         if (season(s) === 'Spring') bed.plantedAt! -= 0.1 * growthSeconds(crop.id); // ...and grow 10% faster
         if (s.useBonemeal && have(s, 'bonemeal') >= 1) { s.bank.bonemeal = have(s, 'bonemeal') - 1; extra += BONEMEAL_EXTRA; }
+        if (cast(s, 'ripen')) bed.plantedAt! -= RIPEN * growthSeconds(crop.id);
+        if (cast(s, 'bounty')) extra += BOUNTY_EXTRA;
         bed.left = BED_YIELD;
         if (extra) bed.per = (BED_YIELD + extra) / BED_YIELD; else delete bed.per;
         workXp(s, rules, 'farming', 12 * gatherXp(crop));
@@ -834,6 +885,16 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       if (finishStretch(s, j.area, () => rand01(s), addAgility)) { w.job = { ...j, phase: 'back', t: 0, part: 0, then: null }; continue; } // found the last thing: walk home
       continue;
     }
+    if (j.kind === 'tend') { // an acolyte: spare raw items to the mana bar, then to the altar
+      const need = stepDuration(s, j) - j.t;
+      if (dt < need) { j.t += dt; dt = 0; break; }
+      dt -= need;
+      j.t = 0;
+      const item = manaRoom(s) >= ACOLYTE.lot * overflowWorth(s) ? acolyteItem(s, () => true)
+        : altarReady(s) ? acolyteItem(s, (k) => rawRung(k) >= 1 && rawRung(k) <= magicTier(s)) : null;
+      if (item) { pay(s, { [item]: ACOLYTE.lot }); overflow(s, item, ACOLYTE.lot); }
+      continue;
+    }
     if (j.kind === 'scavenge') {
       const need = stepDuration(s, j) - j.t;
       if (dt < need) { j.t += dt; dt = 0; break; }
@@ -841,6 +902,39 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       addToStorehouse(s, j.item, j.item === 'berries' ? SCAVENGE_BERRIES : 1);
       w.job = null; // one trip, then they look at what's needed again
       break;
+    }
+    if (j.kind === 'star') {
+      if (!rules.player) { stop(s, w, rules, "Hirelings can't work on the Masterwork."); break; }
+      const d = DISCS[j.disc];
+      const why = discLock(s, j.disc);
+      if (why) { stop(s, w, rules, why === 'Finished' ? `${d.name} is finished.` : `Stopped work on the Masterwork. ${why}.`); break; }
+      if (j.t === 0 || j.part === undefined || have(s, d.parts[j.part].item) < d.parts[j.part].lot - 1e-6) {
+        const n = nextPart(s, j.disc);
+        if ('short' in n) {
+          j.t = 0; j.part = undefined;
+          // With a crew, you wait for them to bring more; alone, the job ends like any other that runs out.
+          if (s.hirelings.some((h) => h.job && !h.unpaid)) { j.wait = true; dt = 0; break; }
+          stop(s, w, rules, `Stopped work on the Masterwork: out of ${n.short.map((k) => itemName(k, 2).toLowerCase()).join(' and ')}.`);
+          break;
+        }
+        if (j.part !== n.part) { j.part = n.part; j.t = 0; }
+      }
+      j.wait = undefined;
+      const need = stepDuration(s, j) - j.t;
+      if (dt < need) { j.t += dt; dt = 0; break; }
+      dt -= need;
+      j.t = 0;
+      const p = d.parts[j.part!];
+      pay(s, { [p.item]: p.lot });
+      s.legacy.star!.in[j.disc][j.part!] = Math.min(p.qty, partIn(s, j.disc, j.part!) + p.lot);
+      const rung = METALS[j.disc].rung;
+      workXp(s, rules, p.skill, (xpPerAction(rung) * STAR_XP * p.secs) / actionTime(BASE_ACTION.smithing, rung));
+      if (discDone(s, j.disc)) {
+        log(s, `${d.name}, the ${METALS[j.disc].name} disc of the Masterwork, is finished. Smelting and forging ${METALS[j.disc].name.toLowerCase()} is 5% faster, in this run and every later one.`);
+        w.job = null;
+        break;
+      }
+      continue;
     }
     if (j.kind === 'enchant') {
       const why = enchantLock(s, j.target, j.pool, j.tier);
@@ -880,15 +974,15 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       if (s.fatLeft <= 0 && s.useFat && have(s, 'trollFat') >= 1) { s.bank.trollFat = have(s, 'trollFat') - 1; s.fatLeft = TROLL_FAT.cooks; }
       const greased = s.fatLeft > 0;
       if (greased) s.fatLeft -= 1;
-      const burnt = !greased && rollUnder(s, dishBurn(s, d));
+      const burnt = !greased && rollUnder(s, dishBurn(s, d)) && !(rules.player && cast(s, 'steady'));
       if (!burnt) {
         s.bank[d.id] = have(s, d.id) + 1;
         tally(s, d.id);
         s.stats.dishes += 1;
         if (!s.made.includes(d.id)) s.made.push(d.id);
       }
-      // XP per attempt: formulas.ts cookXp; a burnt dish gives 10%.
-      workXp(s, rules, 'cooking', cookXp(d.level, d.xpMult) * (burnt ? 0.1 : 1));
+      // XP per attempt: formulas.ts cookXp; a burnt dish gives half.
+      workXp(s, rules, 'cooking', cookXp(d.level, d.xpMult) * (burnt ? BURNT_XP : 1));
       continue;
     }
     if (j.kind === 'gather') {
@@ -899,6 +993,13 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       if (j.phase === 'gather') {
         const lock = nodeLock(s, n);
         if (lock) { stop(s, w, rules, `Stopped: ${lock}.`); break; }
+      }
+      // Recall: your pack goes home and you walk straight back out. Past the valley only, where there's no outpost.
+      if (rules.player && j.phase === 'back' && j.t === 0 && n.rung > VALLEY_AREAS && packCount(w) >= 1 && !outpostAt(s, n.rung) && cast(s, 'recall')) {
+        deposit(s, w, rules, n.rung);
+        if (j.then !== undefined) w.job = startJob(j.then);
+        else { j.phase = 'out'; j.short = undefined; }
+        continue;
       }
       if (j.phase !== 'gather' && j.short === undefined) {
         // Agility: each leg may find a shortcut (you only; hirelings have no levels).
@@ -920,8 +1021,16 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         const extra = floorMult(gatherRaw(s, n, j)); // past the 2 s floor, speed becomes yield
         const got = (rules.player ? gatherYield(s, n) : 1 + buffEffect(s, 'harvest') * perk(s, 'herb')) * extra * (n.perSwing ?? 1);
         // Drop as you go (you only): no hauling, so no trips home, just XP. A full pack waiting for room drops the rest too.
-        if (!(rules.player && (s.dropMode || (j.dropping && packCount(w) >= rules.carry)))) w.pack[n.item] = (w.pack[n.item] ?? 0) + got;
+        if (!(rules.player && ((s.dropMode && !s.order) || (j.dropping && packCount(w) >= rules.carry)))) w.pack[n.item] = (w.pack[n.item] ?? 0) + got;
         tally(s, n.item, got);
+        if (rules.player && n.skill === 'woodcutting' && !s.dropMode && !j.dropping) { // Windfall: two minutes' worth, as far as the pack has room
+          const more = Math.min(rules.carry - packCount(w), Math.floor((WINDFALL_S / need) * got));
+          if (more >= 1 && cast(s, 'windfall')) {
+            w.pack[n.item] = (w.pack[n.item] ?? 0) + more;
+            tally(s, n.item, more);
+            hint(s, `A bough comes down with ${Math.floor(more)} more ${itemName(n.item, 2).toLowerCase()}.`);
+          }
+        }
         if (n.skill === 'mining' && n.rung === 2 && eventOn(s, 'tinker')) tally(s, 'tinker:hills');
         if (n.id === 'lakeChar' && eventOn(s, 'fog')) tally(s, 'fog:lakeChar'); // the Mistmere diary
         if (n.id === 'ironwood' && eventOn(s, 'warmRain')) tally(s, 'rain:ironwood'); // the Hollowcrown diary
@@ -946,10 +1055,16 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
             secretSeen(s, 'riverBottle', 'A bottle comes up in your net with a note inside. It says where to dig, and you find two cut sapphires.', 'Another bottle at the river mouth: two more cut sapphires.');
             s.bank.cutSapphire = have(s, 'cutSapphire') + SECRET_EFFECT.bottleSapphires;
           }
+          if (rules.player && j.frenzy) tally(s, `frenzied:${n.item}`, got); // a deed of the Masterwork
           // Frenzies happen only while they're biting.
           if (j.frenzy && (!b || --j.frenzy <= 0)) {
             j.frenzy = undefined;
             if (rules.player) hint(s, 'The frenzy dies down.');
+          } else if (rules.player && b && !j.frenzy && cast(s, 'shoal')) {
+            j.frenzy = FRENZY.catches;
+            tally(s, `frenzy:${n.id}`);
+            s.stats.frenzies = (s.stats.frenzies ?? 0) + 1;
+            hint(s, `The ${fish} are rising in a frenzy.`);
           } else if (b && !j.frenzy && rollUnder(s, (luring(s) ? FRENZY.lureChance : FRENZY.chance) * frenzyMult(s, n))) {
             // A lure is used only when a frenzy starts (this roll never happens during one), and its frenzy runs longer.
             const lured = luring(s);
@@ -996,12 +1111,13 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
             log(s, `${rules.name ? `${rules.name} found` : 'You found'} a diamond!`);
           }
         }
+        if (rules.player && n.skill === 'mining') divine(s, n);
         if (rules.player) gatherSecrets(s, n);
         workXp(s, rules, n.skill, gatherXp(n) * extra);
         if (rules.player) addStrength(s, 0.1 * gatherXp(n) * extra); // Strength: 10% of every gathering action's XP
         // Some room at home, but less than a full pack: once the pack holds all of it, take it home and fill the
         // Storehouse rather than carry more than fits.
-        const room = rules.player ? (itemCap(s, n.item) ?? Infinity) - have(s, n.item) : Infinity;
+        const room = rules.player ? (itemCap(s, n.item) ?? Infinity) - have(s, n.item) + manaWants(s) : Infinity;
         const altarTakes = !!altarReady(s) && rawRung(n.item) >= 1 && rawRung(n.item) <= magicTier(s);
         const mine = w.pack[n.item] ?? 0;
         if (rules.player && !altarTakes && !j.dropping && room > 1e-9 && mine >= room - 1e-9 && packCount(w) < rules.carry) {
@@ -1041,8 +1157,23 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       const paid = Object.fromEntries((Object.entries(inputsOf(s, r)) as [ItemId, number][]).map(([k, v]) => [k, v * batch])) as Cost;
       pay(s, paid);
       // Smithing levels: sometimes a smelt burns no fuel (it's given back).
-      if (isSmelt(r) && rand01(s) < fuelSaveChance(s)) for (const k of ['coal', 'charcoal'] as const) if (paid[k]) s.bank[k] = have(s, k) + paid[k]!;
+      const refuel = () => { for (const k of ['coal', 'charcoal'] as const) if (paid[k]) s.bank[k] = have(s, k) + paid[k]!; };
+      if (isSmelt(r) && rand01(s) < fuelSaveChance(s)) refuel();
+      else if (isSmelt(r) && rules.player && (paid.coal || paid.charcoal)) { // Banked Fire: two minutes of smelting a day
+        if (cast(s, 'banked')) s.bankedLeft = BANKED_S;
+        if ((s.bankedLeft ?? 0) > 0) {
+          s.bankedLeft = s.bankedLeft! - need;
+          refuel();
+        }
+      }
+      // Clean Cut: every tenth gem you cut leaves the rough one. With no mana for it, the tenth waits.
+      const rough = rules.player && r.id.startsWith('cut-') ? (['sapphire', 'emerald', 'ruby', 'diamond'] as const).find((k) => paid[k]) : undefined;
+      if (rough) {
+        s.gemsCut = Math.min(CLEANCUT_EVERY, (s.gemsCut ?? 0) + batch);
+        if (s.gemsCut >= CLEANCUT_EVERY && cast(s, 'cleancut')) { s.gemsCut = 0; s.bank[rough] = have(s, rough) + 1; }
+      }
       const one = brewOutputs(s, r);
+      if (rules.player && r.brewTier && cast(s, 'steep')) for (const k of Object.keys(one) as ItemId[]) one[k] = one[k]! * 2;
       const planks = r.id.startsWith('saw-') ? diaryPlankMult(s) : 1; // the Hollowcrown diary's boon
       // Research (2026-12-02): the Crystal-Lined Furnace gives more bars; Leather Aprons sometimes a second craft.
       const bars = isSmelt(r) ? 1 + researchAmount(s, 'bars') : 1;
@@ -1138,7 +1269,8 @@ export const magicTier = (s: GameState): number => rungForLevel(level(s, 'magic'
 export function enchantLock(s: GameState, target: EnchantTarget, pool: PoolId, tier: number): string | null {
   if (!s.buildings.sanctum) return 'Needs the Sanctum';
   if (tier > magicTier(s)) return `Tier ${tier} needs Magic ${(tier - 1) * 10}`;
-  if (target.startsWith('ring:') && !s.rings[target.slice(5) as RingId]) return 'Make that ring first';
+  const missing = enchantMissing(s, target);
+  if (missing) return missing;
   const total = rawOfTier(s, pool, tier).reduce((a, x) => a + x.have, 0);
   if (total < ENCHANT_ITEMS) return `Needs ${ENCHANT_ITEMS} of these to spend`;
   return null;
@@ -1179,7 +1311,7 @@ export function goalLock(s: GameState, need: Cost, crew = false): string | null 
   for (const [k, v] of short) {
     const cap = itemCap(s, k);
     if (cap !== null && v > cap + 1e-9) return `Needs more ${itemName(k, 2).toLowerCase()} than your Storehouse holds`;
-    if (!planMake(s, k, v, 0, undefined, !crew)) return `You can't make ${itemName(k, 2).toLowerCase()} from scratch yet`;
+    if (!planMake(s, k, v, 0, undefined, !crew) || !makeable(s, k, v, !crew)) return `You can't make ${itemName(k, 2).toLowerCase()} from scratch yet`;
   }
   return null;
 }
@@ -1188,7 +1320,7 @@ export function goalLock(s: GameState, need: Cost, crew = false): string | null 
 export function makeLock(s: GameState, c: Commission, crew = false): string | null {
   if (c.bounty) return 'A bounty is beaten, not made';
   if (have(s, c.item) >= c.qty - 1e-9) return 'You have enough';
-  return planMake(s, c.item, c.qty, 0, undefined, !crew) ? null : `You can't make ${itemName(c.item, 2).toLowerCase()} from scratch yet`;
+  return planMake(s, c.item, c.qty, 0, undefined, !crew) && makeable(s, c.item, c.qty, !crew) ? null : `You can't make ${itemName(c.item, 2).toLowerCase()} from scratch yet`;
 }
 
 type Goal = NonNullable<GameState['order']>;
@@ -1352,6 +1484,7 @@ function runCrewGoal(s: GameState, h: GameState['hirelings'][number], dt: number
 
 /** Chains need the foreman's office (a Leadership 10 project); the Kitchen hand also needs the Kitchen. */
 export function chainLock(s: GameState, chain: ChainId): string | null {
+  if (chain === 'magic') return !s.buildings.sanctum ? 'Needs the Sanctum' : level(s, 'magic') < ACOLYTE.magic ? `Needs Magic ${ACOLYTE.magic}` : null;
   if (isTrade(chain)) return tradeItems(s, chain).length ? null : 'Nothing in this trade yet';
   const c = CHAINS.find((x) => x.id === chain)!;
   if (!s.projects.includes('foreman')) return "Needs the foreman's office";
@@ -1367,9 +1500,39 @@ export function makeTarget(item: ItemId): number {
   return BAR_TARGET;
 }
 
-/** The recipe a hireling would use to make `item`: the plain one (not the rough-gem fallback) you have unlocked. */
-const makerRecipe = (s: GameState, item: ItemId): RecipeDef | null =>
-  RECIPES.filter((r) => (r.outputs[item] ?? 0) > 0 && !recipeLock(s, r)).sort((a, b) => Number(a.id.endsWith('-rough')) - Number(b.id.endsWith('-rough')))[0] ?? null;
+/**
+ * Which of an item's recipes to try first: seam ore before scrap (a sixth of the digging for an Orichalcum bar;
+ * 2026-12-15: a Make always dug the scrap), and rough gems only when there's nothing else.
+ */
+export const makeOrder = (r: RecipeDef): number => (r.id === 'smelt-seam' ? -1 : r.id.endsWith('-rough') ? 1 : 0);
+
+/**
+ * The recipe a Make or a hireling uses for `item`: the plain one you have unlocked, or the rough-gem one when the cut
+ * gem can't be had (2026-12-15: a Make for a cobalt sword got the bars, then stopped for want of a cut sapphire, with
+ * rough ones in the Storehouse).
+ */
+const makerRecipe = (s: GameState, item: ItemId, qty = 1, you = false): RecipeDef | null => {
+  const rs = RECIPES.filter((r) => (r.outputs[item] ?? 0) > 0 && !recipeLock(s, r)).sort((a, b) => makeOrder(a) - makeOrder(b));
+  return (rs.length > 1 ? rs.find((r) => inputsMakeable(s, r, item, qty, you, 0)) : undefined) ?? rs[0] ?? null;
+};
+
+/**
+ * Whether everything that goes into `qty` of an item is in hand or within reach (2026-12-15). planMake only finds the
+ * first step, so a Make could set off for something it could never finish. Crops count even while they're growing.
+ */
+function makeable(s: GameState, item: ItemId, qty: number, you: boolean, depth = 0): boolean {
+  if (have(s, item) + 1e-9 >= qty) return true;
+  if (depth > 6) return false;
+  if (CROPS.some((c) => c.id === item)) return !!s.buildings.plot && cropFound(s, item) && level(s, 'farming') >= cropById(item).level;
+  const dish = DISHES.find((d) => d.id === item);
+  if (dish) return !cookLock(s, dish) && makeable(s, dish.fish, 1, you, depth + 1) && (!dish.crop || makeable(s, dish.crop, 1, you, depth + 1));
+  if (nodeFor(s, item, you)) return true;
+  return RECIPES.some((r) => (r.outputs[item] ?? 0) > 0 && !recipeLock(s, r) && inputsMakeable(s, r, item, qty, you, depth));
+}
+function inputsMakeable(s: GameState, r: RecipeDef, item: ItemId, qty: number, you: boolean, depth: number): boolean {
+  const runs = Math.max(1, Math.ceil((qty - have(s, item)) / (r.outputs[item] ?? 1) - 1e-9));
+  return (Object.entries(inputsOf(s, r)) as [ItemId, number][]).every(([k, v]) => makeable(s, k, v * runs, you, depth + 1));
+}
 
 /** How much of an input to make before going back up the chain: about 10 actions' worth, within its cap. */
 const MAKE_BATCH = 10;
@@ -1388,12 +1551,16 @@ export function planMake(s: GameState, item: ItemId, target: number, depth = 0, 
   const dish = DISHES.find((d) => d.id === item);
   if (dish) {
     if (cookLock(s, dish)) return null;
-    if (have(s, dish.fish) < 1) { const n = bestNode(s, dish.fish); return n ? gatherStep(n) : null; }
-    if (dish.crop && have(s, dish.crop) < 1) { const f = pickFarmTask(s, owner, true); return f ? { job: { kind: 'farm', t: 0 }, goal: null } : null; }
+    // What one dish takes: more than one fish from salmon up (2026-12-15: with one tuna left this read as out of fuel, and
+    // whoever was making the meal chopped wood for good).
+    const food = cookFood(s, dish);
+    const lacks = (k: ItemId) => have(s, k) + 1e-9 < (food[k] ?? 0);
+    if (lacks(dish.fish)) { const n = bestNode(s, dish.fish); return n ? gatherStep(n) : null; }
+    if (dish.crop && lacks(dish.crop)) { const f = pickFarmTask(s, owner, true); return f ? { job: { kind: 'farm', t: 0 }, goal: null } : null; }
     if (cookShort(s, dish)) { const n = bestNode(s, fuelToCut(s)); return n ? gatherStep(n) : null; }
     return { job: { kind: 'cook', dish: dish.id, t: 0 }, goal: { item, qty: target } };
   }
-  const r = makerRecipe(s, item);
+  const r = makerRecipe(s, item, you ? target : have(s, item) + 1, you);
   if (r) {
     for (const [k, v] of Object.entries(inputsOf(s, r)) as [ItemId, number][]) {
       if (have(s, k) + 1e-9 >= v) continue;
@@ -1907,13 +2074,15 @@ export function jobKind(j: Job): string {
   if (j.kind === 'cook') return 'cooking';
   if (j.kind === 'trade') return 'trading';
   if (j.kind === 'scavenge') return 'herblore';
+  if (j.kind === 'tend') return 'magic';
+  if (j.kind === 'star') return 'smithing';
   if (j.kind === 'explore') return 'odd jobs';
   return 'odd jobs';
 }
 const TITLE_RANKS: [number, string][] = [[1, 'Green'], [5, 'Steady'], [10, 'Seasoned'], [15, 'Veteran'], [20, 'Master']];
 const TITLE_ROLES: Record<string, string> = {
   mining: 'miner', woodcutting: 'woodcutter', fishing: 'angler', farming: 'farmhand', smithing: 'smith', construction: 'sawyer',
-  crafting: 'crafter', herblore: 'brewer', cooking: 'cook', trading: 'trader', metal: 'smith', wood: 'builder', food: 'cook', craft: 'crafter', herb: 'herbalist', gather: 'gatherer', 'odd jobs': 'hand',
+  crafting: 'crafter', herblore: 'brewer', cooking: 'cook', trading: 'trader', metal: 'smith', wood: 'builder', food: 'cook', craft: 'crafter', herb: 'herbalist', gather: 'gatherer', magic: 'acolyte', 'odd jobs': 'hand',
 };
 /** The kind of work a job is for a title. A make job counts as what it makes (planks: sawyer), not the step it's on. */
 function titleKind(j: Job): string {
@@ -1973,8 +2142,8 @@ function checkResting(s: GameState, w: Worker, name: string | null): boolean {
   if (j.phase !== 'out' || j.t !== 0) { j.resting = undefined; return false; }
   const n = nodeById(j.node);
   const cap = itemCap(s, n.item);
-  if (cap !== null && have(s, n.item) >= cap - 1) {
-    if (!j.resting) hint(s, `${name ?? 'A hireling'} sits down: the Storehouse has no room for more ${ITEMS[n.item].name.toLowerCase()}.`);
+  if (cap !== null && have(s, n.item) >= cap - 1 && !manaWants(s)) { // with room in the mana bar, they gather for that
+    if (!j.resting && !s.spells?.length) hint(s, `${name ?? 'A hireling'} sits down: the Storehouse has no room for more ${ITEMS[n.item].name.toLowerCase()}.`);
     j.resting = true;
     return true;
   }
@@ -2017,7 +2186,11 @@ export function tick(s: GameState, dt: number): void {
   else runWorker(s, s, playerRules(s), dt);
   // Away from a fight you heal slowly (resting); switching jobs doesn't skip it.
   if (s.job?.kind !== 'fight') s.hp = Math.min(maxHp(s), s.hp + dt * restRate(s));
-  const racks = 1 + WORKSHOP_STEP * s.workshop.racks;
+  // Second Wind: the crew's first working minute of the day goes twice as fast.
+  if (s.hirelings.some((h) => !h.unpaid && (h.job || h.make)) && cast(s, 'wind')) s.windLeft = SECOND_WIND_S;
+  const windy = Math.min(dt, s.windLeft ?? 0);
+  if (windy > 0) s.windLeft = s.windLeft! - windy;
+  const racks = (1 + WORKSHOP_STEP * s.workshop.racks) * (dt > 0 ? 1 + windy / dt : 1);
   for (const h of s.hirelings) {
     fadePerk(h, dt);
     if (h.unpaid || (!h.job && !h.make)) { // anonymous stats: crew time by state

@@ -11,6 +11,7 @@ import { buildingLevel, outpostAt } from './outposts';
 /** The Bathhouse's extra: from level 3, fighting on the Ashen Steps, you're whole again after every trip. */
 const bathheals = (s: GameState, area: number): boolean => area === 7 && outpostAt(s, 7) && !s.outposts[7]?.unpaid && buildingLevel(s, 7) >= 3;
 import { xpPerAction } from './formulas';
+import { cast } from './spells';
 import { challengeOn } from './challenges';
 import { noteMilestone } from './runlog';
 
@@ -101,15 +102,14 @@ export function addStrength(s: GameState, xp: number): void {
 export const combatLevel = (s: GameState): number => Math.floor((level(s, 'attack') + strengthLevel(s) + level(s, 'defence')) / 3);
 export const maxHp = (s: GameState): number => 10 + Math.floor(0.9 * (combatLevel(s) - 1));
 
-const gearMult = (s: GameState): number => 1 + enchantBonus(s, 'gear');
-export const weaponPower = (s: GameState): number => (s.equip.Weapon ? power(metal(s.equip.Weapon).rung) * gearMult(s) : 0);
+export const weaponPower = (s: GameState): number => (s.equip.Weapon ? power(metal(s.equip.Weapon).rung) * (1 + enchantBonus(s, 'weapon')) : 0);
 export function armour(s: GameState): number {
   let a = 0;
   for (const [slot, share] of Object.entries(ARMOUR_SHARE) as [Exclude<GearSlot, 'Weapon'>, number][]) {
     const m = s.equip[slot];
     if (m) a += share * power(metal(m).rung);
   }
-  return a * gearMult(s);
+  return a * (1 + enchantBonus(s, 'armour'));
 }
 export const accuracy = (s: GameState): number => (level(s, 'attack') + 8) * weaponPower(s) * (1 + buffEffect(s, 'fury') + researchAmount(s, 'accuracy'));
 export const defenceRating = (s: GameState): number => (level(s, 'defence') + 8) * (1 + 0.25 * armour(s));
@@ -314,7 +314,9 @@ const combatGem = (area: number): ItemId => (area >= 7 ? 'diamond' : area >= 5 ?
 function killBoss(s: GameState, j: FightJob, e: EnemyDef): void {
   const base = enemyByArea(j.area);
   s.bosses[j.area] = (s.bosses[j.area] ?? 0) + 1;
+  tally(s, `boss:${j.area}`);
   s.bank[base.drop] = have(s, base.drop) + BOSS.drops;
+  tally(s, base.drop, BOSS.drops);
   if (!s.found.includes(base.drop)) {
     s.found.push(base.drop);
     hint(s, FIRST_FIND[base.drop] ?? `${e.name} dropped something new.`);
@@ -371,6 +373,7 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
   if (s.dropPity[j.area] >= SIGNATURE_DROP.pity || rand01(s) < SIGNATURE_DROP.chance * (1 + YARD_DROP_STEP * (s.yardLevel ?? 0))) { // Training yard levels
     s.dropPity[j.area] = 0;
     s.bank[e.drop] = have(s, e.drop) + 1;
+    tally(s, e.drop); // the Last Seam diary counts heartstones (2026-12-15: it never could, so the Masterwork couldn't be built)
     if (!s.found.includes(e.drop)) {
       s.found.push(e.drop);
       hint(s, FIRST_FIND[e.drop] ?? `The ${e.name.toLowerCase()} dropped something new.`);
@@ -453,6 +456,10 @@ export function runFight(s: GameState, dt: number): number {
       }
     }
     if (rand01(s) < theirHitChance(s, e)) s.hp -= 1 + Math.floor(rand01(s) * e.maxHit);
+    if (s.hp <= 0 && cast(s, 'ward')) {
+      s.hp = Math.ceil(maxHp(s) / 2);
+      hint(s, "Ward stops the blow. You're still standing.");
+    }
     if (s.hp <= 0) {
       s.hp = 0;
       s.stats.knockouts = (s.stats.knockouts ?? 0) + 1;

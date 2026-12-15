@@ -7,14 +7,16 @@ import { xpPerAction } from './formulas';
 import { noteMilestone } from './runlog';
 import { areaPlace } from './explore';
 import { CHALLENGE_REWARD, challengeDone, challengeOn } from './challenges';
+import { countDeeds, newStar } from './star';
 
-const DAY_S = 1200;
+export const DAY_S = 1200;
 
 // ---------- Tally: what you've made and gathered ----------
 
 /** Count something you did (gathered, made, cooked, killed). Quests and diaries read these. */
 export function tally(s: GameState, key: string, n = 1): void {
   s.tally[key] = (s.tally[key] ?? 0) + n;
+  countDeeds(s, key, n); // the Masterwork's deeds (star.ts)
 }
 export const tallied = (s: GameState, ...keys: string[]): number => keys.reduce((a, k) => a + (s.tally[k] ?? 0), 0);
 
@@ -30,7 +32,8 @@ export type StepNeed =
   | { kind: 'tally'; keys: string[]; goal: number }
   | { kind: 'outpost'; area: number }
   | { kind: 'project'; id: ProjectId }
-  | { kind: 'boss'; area: number };
+  | { kind: 'boss'; area: number }
+  | { kind: 'star' };
 export interface Step { label: string; progress: Progress; /** The age project: built last, it finishes the quest. */ gate?: boolean; need?: StepNeed }
 
 // ---------- Quests: each tier's trial is a short story ----------
@@ -133,7 +136,8 @@ export const QUESTS: QuestDef[] = [
       made('Mine 500 seam ore', ['seamOre'], 500),
       outpost(10, 'Seam Camp'),
       { label: 'Beat the Heart of the Mountain', progress: (s) => [Math.min(1, s.bosses[10] ?? 0), 1], need: { kind: 'boss', area: 10 } },
-      { ...gate('masterwork', 'the Masterwork'), label: 'Forge the Masterwork' },
+      // The star (star.ts, 2026-12-15): brought home from Emberfall at a retirement and filled over later runs.
+      { label: 'Finish the Masterwork', progress: (s) => [s.legacy.star?.done ? 1 : 0, 1], need: { kind: 'star' } },
     ] },
 ];
 
@@ -174,6 +178,10 @@ export function checkQuests(s: GameState): void {
   if (q.metal === 'orichalcum' && !s.legacy.oldSmiths) {
     s.legacy.oldSmiths = true;
     log(s, 'Legacy of the Old Smiths: smelting is 5% faster and Smithing XP 5% higher, in this run and every one after.');
+  }
+  if (q.metal === 'orichalcum' && !s.legacy.star) {
+    s.legacy.star = newStar(false);
+    log(s, 'Behind the relit forge you find a star with eight empty rings, the last thing the old smiths made. It is too heavy to carry. The town will bring it home when you retire.');
   }
   const i = METALS.findIndex((m) => m.id === q.metal);
   const next = i >= 0 ? METALS[i + 1] : undefined;

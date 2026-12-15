@@ -62,6 +62,8 @@ export const ui = {
   /** The Cooking page's picks: a fish, and a crop or none. Null: not picked yet. */
   /** The Magic page's tab: enchant or rites. */
   magicTab: 'enchant',
+  /** The Masterwork's disc you're looking at (8 is the heart); undefined picks one (tab-star.ts). */
+  disc: undefined as number | undefined,
   cook: null as { fish: ItemId; crop?: ItemId } | null,
   /** The Smithing page's picks (2026-12-14): a metal and a recipe. */
   smith: null as { metal: string; recipe: string } | null,

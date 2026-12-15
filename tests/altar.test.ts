@@ -18,14 +18,14 @@ function full(altar: boolean): GameState {
   return s;
 }
 
-it('the overflow altar turns items past the cap into enchantment at half the hand rate, with no Magic XP', () => {
+it('the overflow altar turns items past the cap into enchantment at half the hand rate, with a quarter of the Magic XP', () => {
   const s = full(true);
   setJob(s, { kind: 'gather', node: 'stone', phase: 'out', t: 0 });
   tick(s, 1800);
   expect(s.altarItems).toBeGreaterThan(0);
   expect(s.lostToCap).toBe(0);
   expect(s.enchant['tool:pickaxe']).toBeCloseTo(s.altarItems / ALTAR_ITEMS, 9); // tier 1: 1 E per 40 items (by hand: per 20)
-  expect(s.xp.magic ?? 0).toBe(0);
+  expect(s.xp.magic).toBeGreaterThan(0); // the exact share: spells.test.ts
   expect(s.log.some((l) => l.hint && l.msg.includes('The altar takes'))).toBe(true);
 });
 

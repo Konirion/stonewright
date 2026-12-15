@@ -143,4 +143,44 @@ describe('Hand a Make to a hireling (2026-12-14)', () => {
     expect(s.board.list).toHaveLength(0);
     expect(s.crowns).toBe(crowns + 50);
   });
+
+  it('carries materials home with "Drop as you go" on (2026-12-15)', () => {
+    const s = smithy();
+    s.dropMode = true;
+    expect(startOrder(s, 1)).toBeNull();
+    run(s, 4);
+    expect(s.order).toBeUndefined();
+    expect(s.board.list).toHaveLength(0);
+  });
+
+  it('a gem-set sword uses rough sapphires when you can\'t cut them, and isn\'t offered without any (2026-12-15)', async () => {
+    const { goalLock, startGoal } = await import('../src/core/engine');
+    const { xpForLevel } = await import('../src/core/formulas');
+    const s = smithy();
+    s.trials = ['bronze', 'iron', 'steel', 'titanium'] as never;
+    s.xp.smithing = xpForLevel(45);
+    s.bank = { cobaltBar: 100, titaniumBar: 10 };
+    const need = { cobaltWeapon: 1 };
+    expect(goalLock(s, need)).toMatch(/from scratch yet/); // no sapphires, and no way to cut one
+    s.bank.sapphire = 20;
+    expect(goalLock(s, need)).toBeNull();
+    expect(startGoal(s, 'sim', 'a sword', need)).toBeNull();
+    run(s, 4);
+    expect(have(s, 'cobaltWeapon')).toBe(1);
+    expect(have(s, 'sapphire')).toBeLessThan(20);
+  });
+
+  it('a dish that takes two fish goes fishing with one left, not for firewood (2026-12-15)', async () => {
+    const { planMake } = await import('../src/core/engine');
+    const { xpForLevel } = await import('../src/core/formulas');
+    const s = smithy();
+    Object.assign(s.buildings, { firepit: true, dock: true });
+    s.projects = ['bridge', 'ferry'] as never;
+    s.discovered.push('tuna');
+    s.fishTools = ['driftNet'] as never;
+    s.xp.cooking = s.xp.fishing = xpForLevel(45);
+    s.bank = { tuna: 1.6, softwood: 50 };
+    const step = planMake(s, 'grilledTuna', 60, 0, undefined, true);
+    expect(step?.job.kind === 'gather' && step.job.node).toBe('tuna');
+  });
 });

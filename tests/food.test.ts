@@ -358,11 +358,11 @@ it('nothing burns 20 levels above the dish, on the Firepit too; before that it n
   expect(dishBurn(s, dishById('grilledSalmon'))).toBeCloseTo(0.6 * 0.35, 9); // Firepit, level 12, 13 above
 });
 
-it('cooking gives 1.2x the level curve\'s XP per cook (2026-12-04)', async () => {
+it('cooking gives 1.4x the level curve\'s XP per cook (2026-12-15)', async () => {
   const { cookXp, levelCost, COOK_XP_MULT } = await import('../src/core/formulas');
-  expect(COOK_XP_MULT).toBe(1.2);
-  expect(cookXp(15)).toBeCloseTo((levelCost(15) / 80) * 1.2, 9);
-  expect(cookXp(5, 1.25)).toBeCloseTo((levelCost(5) / 80) * 1.25 * 1.2, 9);
+  expect(COOK_XP_MULT).toBe(1.4);
+  expect(cookXp(15)).toBeCloseTo((levelCost(15) / 80) * 1.4, 9);
+  expect(cookXp(5, 1.25)).toBeCloseTo((levelCost(5) / 80) * 1.25 * 1.4, 9);
 });
 
 it("a far area's crop needs that area found, not only the Farming level (2026-12-04)", async () => {

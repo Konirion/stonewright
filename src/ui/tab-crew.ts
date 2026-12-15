@@ -3,6 +3,7 @@ import { PERK_HOURS, PERK_MAX, perkBuilt, perkJob, type PerkId } from '../core/p
 import { renderWorkshop } from './tab-camp';
 import { renderWorks } from './tab-works';
 import { tradeLines } from './stock-sheet';
+import { mana, manaMax, manaRoom } from '../core/spells';
 import { goalOf, isTrade, tradeDef } from '../core/trades';
 import { hasNew } from './reveals';
 import { choice } from './choice';
@@ -10,8 +11,8 @@ import { fuelPicker } from './fire';
 import { ic, gi } from './icons';
 import { crewEtas, crewXpRates, hirelingOutput } from '../core/skillinfo';
 import { areaPlace } from '../core/explore';
-import { BUFFS, POTION_FULL_H, GEAR_TARGET, CHAINS, DISHES, ITEMS, itemName, ItemId, NODES, RECIPES, SKILLS } from '../core/data';
-import { potionSeconds, withArticle, TRADE_SPEED, WORKSHOP_STEP, have, crewLock, nodeLock, freeCarts, hirelingGrowth, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, hirelingCarryNow, packCount, nodeById, recipeById } from '../core/engine';
+import { BUFFS, ENCHANT_TARGETS, POTION_FULL_H, GEAR_TARGET, CHAINS, DISHES, ITEMS, itemName, ItemId, NODES, RECIPES, SKILLS } from '../core/data';
+import { altarReady, potionSeconds, withArticle, TRADE_SPEED, WORKSHOP_STEP, have, crewLock, nodeLock, freeCarts, hirelingGrowth, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, hirelingCarryNow, packCount, nodeById, recipeById } from '../core/engine';
 import { SLOTS, dailyWage, wageTier, mealFor, hireLock, applicantShown, hirelingJobs, jobId, queuedJob, slotGates, type Gate } from '../core/hirelings';
 import { GameState } from '../core/state';
 import { btn, fmt, hrs, lcFirst, tabGrid } from './helpers';
@@ -49,6 +50,7 @@ export function crewStatus(h: GameState['hirelings'][number]): { text: string; t
       }
       if (!h.step) return { text: cj.chain === 'food' && state.beds.some((b) => b.plantedAt !== null) ? 'Resting until the next crop is ready' : 'Resting: stocked, or waiting for materials', tone: 'meta' };
       if (h.step.kind === 'farm') return { text: 'Tending the farm', tone: 'good' };
+      if (h.step.kind === 'tend') return { text: 'Tending the altar', tone: 'good' };
       const of = h.aim ? ` (${fmt(have(state, h.aim))} of ${fmt(h.order ?? goalOf(state, h.aim))}${h.order ? ', for an order' : ''})` : '';
       const what = h.aim ? ITEMS[h.aim].name : 'Working';
       // On the way to it: name the step too ("Bronze rivets: smelt bronze bar").
@@ -80,6 +82,7 @@ export function stepLabel(j: NonNullable<GameState['job']>): string {
   if (j.kind === 'craft') return lcFirst(recipeById(j.recipe).name);
   if (j.kind === 'cook') return `cooking ${ITEMS[j.dish].name.toLowerCase()}`;
   if (j.kind === 'farm') return 'tending the farm';
+  if (j.kind === 'tend') return 'tending the altar';
   if (j.kind === 'scavenge') return `looking for ${j.item === 'berries' ? 'wild berries' : withArticle(itemName(j.item, 1).toLowerCase())} ${areaPlace(j.area)}`;
   return j.kind;
 }
@@ -202,7 +205,7 @@ export function renderHirelings(): string {
       <div class="cr-head"><span class="cr-ic">${gi('hireling')}</span><div class="cr-who"><div class="name" title="${h.name.split(' ')[0]} ${h.story}.">${h.name}</div>
         <div class="meta">${hirelingTitle(h, g)}</div></div><span class="cr-lv">Level ${lv}</span></div>
       <div class="bar cr-bar" title="Progress to level ${lv + 1}"><i style="width:${Math.round(hirelingLevelProgress(h, g) * 100)}%"></i></div>
-      <div class="crew-status">${status}${pay}</div>${etaLine(h)}${packLine(h)}${out ? `<div class="cr-out">${out}</div>` : ''}${xpLine(h)}${trade ? tradeLines(h, trade) : ''}${perkLine(h)}
+      <div class="crew-status">${status}${pay}</div>${etaLine(h)}${packLine(h)}${out ? `<div class="cr-out">${out}</div>` : ''}${xpLine(h)}${trade === 'magic' ? acolyteLine() : trade ? tradeLines(h, trade) : ''}${perkLine(h)}
       ${tiles}${fed ? `<div class="meta">Fed: ${fed}.</div>` : ''}
       <div class="crew-assign"><div class="assign">${trade ? 'Trade' : 'Job'} ${pick}</div>${plotsPicker(h)}${cooksNow(h) ? fuelPicker('Cooking fire') : ''}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}${cartBtn ? `<div class="cr-cart">${cartBtn}</div>` : ''}</div>${h.job?.kind === 'trade' ? tradeCats() : ''}</div>`;
   }).join('');
@@ -257,7 +260,7 @@ export function jobIcon(j: NonNullable<GameState['job']>): string {
   if (j.kind === 'farm') return ic('potato');
   if (j.kind === 'chain') {
     if (j.chain === 'kitchen' || j.chain === 'food') return ic('shrimpHash');
-    if (isTrade(j.chain)) return ic(({ metal: 'ironBar', wood: 'planks', craft: 'rope', herb: 'glimmerleaf', gather: 'softwood' } as const)[j.chain]);
+    if (isTrade(j.chain)) return ic(({ metal: 'ironBar', wood: 'planks', craft: 'rope', herb: 'glimmerleaf', gather: 'softwood', magic: 'moonpearl' } as const)[j.chain]);
     return ic(j.item ?? 'bronzeBar');
   }
   if (j.kind === 'trade') return gi('crown');
@@ -269,7 +272,7 @@ const upTo = (t: PerkId): string => `up to ${Math.round(PERK_MAX[t] * 100)}%`;
 /** What a trade's passive bonus grows to, for the picker and a card with none yet. */
 const PERK_TEXT: Record<PerkId, string> = {
   metal: `your smithing is ${upTo('metal')} faster`, wood: `your sawing and stone cutting are ${upTo('wood')} faster`, food: `your crew's meals last ${upTo('food')} longer`,
-  craft: `your pack holds ${upTo('craft')} more`, herb: `your crew gets ${upTo('herb')} of your Haste and Harvest potions`, gather: `your gathering trips are ${upTo('gather')} shorter`, trade: `they sell for ${upTo('trade')} more`,
+  craft: `your pack holds ${upTo('craft')} more`, herb: `your crew gets ${upTo('herb')} of your Haste and Harvest potions`, gather: `your gathering trips are ${upTo('gather')} shorter`, trade: `they sell for ${upTo('trade')} more`, magic: `overflow is worth ${upTo('magic')} more mana and enchantment`,
 };
 /** A card's perk: what it gives now, and how long until it's all there. */
 function perkLine(h: GameState['hirelings'][number]): string {
@@ -279,11 +282,19 @@ function perkLine(h: GameState['hirelings'][number]): string {
   const p = `${(n * 100).toFixed(1).replace(/\.0$/, '')}%`;
   const now: Record<PerkId, string> = {
     metal: `your smithing is ${p} faster`, wood: `your sawing and stone cutting are ${p} faster`, food: `your crew's meals last ${p} longer`,
-    craft: `your pack holds ${p} more`, herb: `your crew gets ${p} of your Haste and Harvest potions`, gather: `your gathering trips are ${p} shorter`, trade: `they sell for ${p} more`,
+    craft: `your pack holds ${p} more`, herb: `your crew gets ${p} of your Haste and Harvest potions`, gather: `your gathering trips are ${p} shorter`, trade: `they sell for ${p} more`, magic: `overflow is worth ${p} more mana and enchantment`,
   };
   const built = h.perk?.t === t ? h.perk.h : 0;
   const left = Math.ceil(PERK_HOURS - built);
   return `<div class="meta">Passive: ${n >= 0.001 ? now[t] : PERK_TEXT[t]}${built >= PERK_HOURS ? '' : h.perk && h.perk.t !== t ? '. Starts once they settle in' : `. Full after ${left} more hour${left === 1 ? '' : 's'} of work`}</div>`;
+}
+
+/** What an acolyte's work goes into, and what to set when it has nowhere to go. */
+function acolyteLine(): string {
+  const bar = manaRoom(state) > 0 || !!state.spells?.length;
+  const to = altarReady(state);
+  if (!bar && !to) return '<div class="lock">Nothing to bring items for. Turn on a spell, or pick what the altar feeds, on the Magic page.</div>';
+  return `<div class="meta">${bar ? `Mana ${fmt(Math.floor(mana(state)))} / ${fmt(manaMax(state))}` : ''}${bar && to ? ' · ' : ''}${to ? `the altar feeds ${ENCHANT_TARGETS.find((t) => t.id === to)!.name}` : ''}. Leaves anything your project needs.</div>`;
 }
 
 /** A trade's passive bonus, on its own line under the description. */

@@ -1,8 +1,10 @@
 // The Work tab: each skill's page (gathering, smithing, farming, cooking, crafting, herblore, magic, combat) and exploring.
 import { choice } from './choice';
-import { ic, gi } from './icons';
-import { altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, buffTier, ENCHANT_ITEMS, POTION_FULL_H, POTION_LOW_H, RITE_STREAK_DAYS, POTION_EXTRA, POTION_HERBS, potionRecipeId, RITES, STRENGTHS, RINGS, RING_PLUS_STEP, RingId, BUILDINGS, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , type DishDef } from '../core/data';
-import { UNDER_TIER_PENALTY, cropFound, cropToolTier, hoeLock, hoeShort, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLock, magicTier, rawOfTier, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, itemCap, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBedCrop, log, neededToolTier } from '../core/engine';
+import { ic, gi, glyphIcon, itemGlyph, METAL_TINT, uiGlyph } from './icons';
+import { medal, tenths } from './medal';
+import { castToday, mana, manaFrom, manaMax, overflowWorth, spellOn, spellSlots } from '../core/spells';
+import { SPELLS, SPELL_SLOTS, altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, buffTier, ENCHANT_ITEMS, POTION_FULL_H, POTION_LOW_H, RITE_STREAK_DAYS, POTION_EXTRA, POTION_HERBS, potionRecipeId, RITES, STRENGTHS, RINGS, RING_PLUS_STEP, RingId, BUILDINGS, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , type DishDef } from '../core/data';
+import { UNDER_TIER_PENALTY, cropFound, cropToolTier, hoeLock, hoeShort, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLimit, enchantMissing, enchantLock, magicTier, rawOfTier, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, itemCap, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBedCrop, log, neededToolTier } from '../core/engine';
 import { MAGIC_XP_MULT, cookXp, gatherXp, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
@@ -10,6 +12,7 @@ import { STYLES, areaMetal, armourShort, bossReadyLevel, combatLevel, foods, dis
 import { SKILL_BUILDING, VAGUE, btn, makeMissing, costHtml, fmt, hrs, tabGrid, pctBonus, isActive, lcFirst, learnLast, learnLastHtml, lockTeaser, moreToLearn, teaser, exploreTeaser, findHint, pickRecipe, iconAmounts, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
 import { nc, nt, skillOpen } from './reveals';
 import { skillHead } from './skills';
+import { wallNote } from './speed-breakdown';
 import { POOL_NAMES, state, ui } from './store';
 import { hasHerbalist } from '../core/trades';
 import { projectWants } from '../core/nudges';
@@ -308,23 +311,50 @@ export function renderCrafting(): string {
 export function renderMagic(): string {
   if (!state.buildings.sanctum) {
     const lock = buildingLock(state, 'sanctum');
-    return `<div class="rows"><p class="hint">Build the Sanctum to start Magic${lock ? `: ${lcFirst(lock)}` : ''}. It takes firebricks, titanium gears, a cut sapphire and a Hauler's Ring, which is set into the altar.</p></div>`;
+    return `<div class="rows"><p class="hint">Build the Sanctum to start Magic${lock ? `: ${lcFirst(lock)}` : ''}. It takes firebricks, titanium gears and a cut sapphire, and needs a Hauler's Ring, which you keep.</p></div>`;
   }
-  const tabs = tabGrid([['enchant', 'Enchanting'], ['rites', 'Rites']].map(([id, label]) => ({ id, label, act: `magictab:${id}`, on: ui.magicTab === id })));
-  return `<div class="rows">${tabs}${ui.magicTab === 'rites' ? renderRites() : renderEnchanting()}</div>`;
+  const tabs = tabGrid([['enchant', 'Enchanting'], ['spells', 'Spells'], ['rites', 'Rites']].map(([id, label]) => ({ id, label, act: `magictab:${id}`, on: ui.magicTab === id })));
+  return `<div class="rows">${tabs}${ui.magicTab === 'rites' ? renderRites() : ui.magicTab === 'spells' ? renderSpells() : renderEnchanting()}</div>`;
 }
 
-/** Enchanting (2026-12-14): what to enchant on the left, what to spend on the right, and what it gives below. */
+/** Each target's picture, in the metal, gem or leather of the one you have. */
+function enchGlyph(id: EnchantTarget): [string, string] {
+  const tint = (rung: number) => (rung > 0 ? METAL_TINT[METALS[Math.min(rung, METALS.length) - 1].id] : '#8d8f94');
+  if (id === 'tool:pickaxe') return ['mining', tint(state.tools.pickaxe.tier)];
+  if (id === 'tool:axe') return ['wood-axe', tint(state.tools.axe.tier)];
+  if (id === 'tool:hoe') return uiGlyph('skFarming');
+  if (id === 'tackle') return itemGlyph('lures');
+  if (id === 'pack') return uiGlyph('pack');
+  if (id === 'weapon') return ['broadsword', state.equip.Weapon ? METAL_TINT[state.equip.Weapon] : '#8d8f94'];
+  if (id === 'armour') { const m = state.equip.Body ?? state.equip.Shield ?? state.equip.Helm; return ['breastplate', m ? METAL_TINT[m] : '#8d8f94']; }
+  return ['ring', { hauler: METAL_TINT.silver, wayfarer: '#3d6fe0', prospector: '#2fa36b', warrior: '#d6344c', scholar: '#c3dcea' }[id.slice(5) as RingId]];
+}
+const ENCH_GROUPS: [string, EnchantTarget[]][] = [
+  ['Tools', ['tool:pickaxe', 'tool:axe', 'tool:hoe', 'tackle']],
+  ['Pack and combat', ['pack', 'weapon', 'armour']],
+  ['Rings', ['ring:hauler', 'ring:wayfarer', 'ring:prospector', 'ring:warrior', 'ring:scholar']],
+];
+
+/**
+ * Enchanting (2026-12-14): what to enchant, what to spend, and what it gives. The targets are badges since 2026-12-15:
+ * each ring shows how close that one is to the most it can have at your Magic level.
+ */
 function renderEnchanting(): string {
   const maxTier = magicTier(state);
   if (ui.enchTier > maxTier) ui.enchTier = maxTier;
-  const owned = ENCHANT_TARGETS.filter((t) => !t.id.startsWith('ring:') || !!state.rings[t.id.slice(5) as RingId] || (state.enchant[t.id] ?? 0) > 0);
+  const owned = ENCHANT_TARGETS.filter((t) => !enchantMissing(state, t.id) || (state.enchant[t.id] ?? 0) > 0);
   const target = owned.find((t) => t.id === ui.enchTarget) ?? owned[0];
   ui.enchTarget = target.id;
   const pct = (x: number) => `+${(x * 100).toFixed(1)}%`;
   const stockOf = (p: PoolId, tier: number) => rawOfTier(state, p, tier).reduce((a, x) => a + Math.floor(x.have), 0);
   const tiers = choice('ench:tier', 'Tier to spend', String(ui.enchTier), Array.from({ length: maxTier }, (_, i) => ({ value: String(i + 1), label: `Tier ${i + 1}`, note: `You have ${fmt(stockOf(ui.enchPool, i + 1))}` })), (v) => { ui.enchTier = Number(v); });
-  const left = owned.map((t) => pick(`enchtarget:${t.id}`, gi('sparkle'), t.name, `${pct(enchantBonus(state, t.id))} · up to ${t.cap * 100}%`, t === target)).join('');
+  const shown = (t: { id: EnchantTarget }) => enchantBonus(state, t.id) / enchantLimit(state, t.id);
+  const badge = (t: (typeof ENCHANT_TARGETS)[number]) => `<button class="md-cell${t === target ? ' on' : ''}" data-act="enchtarget:${t.id}" aria-pressed="${t === target}" aria-label="${t.name} ${pct(enchantBonus(state, t.id))}">
+    ${medal(enchGlyph(t.id), { segs: tenths(shown(t)) })}<b${shown(t) ? '' : ' class="meta"'}>${shown(t) ? pct(enchantBonus(state, t.id)) : 'None'}</b><span class="md-name">${t.name.replace(' Ring', '')}</span></button>`;
+  const targets = ENCH_GROUPS.map(([label, ids]) => {
+    const list = owned.filter((t) => ids.includes(t.id));
+    return list.length ? `<div class="ench-group"><div class="sk-group">${label}</div><div class="md-grid ench-grid">${list.map(badge).join('')}</div></div>` : '';
+  }).join('');
   const right = (Object.keys(POOL_NAMES) as PoolId[]).map((p) => {
     const raw = rawOfTier(state, p, ui.enchTier);
     const n = stockOf(p, ui.enchTier);
@@ -335,7 +365,8 @@ function renderEnchanting(): string {
   const scale = ui.enchScale && found(state, 'lurkerScale');
   const pearl = ui.enchPearl && found(state, 'moonpearl');
   const now = enchantBonus(state, target.id);
-  const then = target.cap * (1 - 0.99 ** ((state.enchant[target.id] ?? 0) + enchantGain(state, ui.enchTier, scale, pearl)));
+  const then = enchantBonus(state, target.id, enchantGain(state, ui.enchTier, scale, pearl));
+  const limit = enchantLimit(state, target.id);
   // Small steps late on: two decimals when one would show no change.
   const dp = (then - now) * 100 < 0.1 ? 2 : 1;
   const step = (x: number) => `+${(x * 100).toFixed(dp)}%`;
@@ -343,17 +374,19 @@ function renderEnchanting(): string {
   const j = state.job;
   const active = j?.kind === 'enchant' && j.target === job.target && j.pool === job.pool && j.tier === job.tier;
   const spend = rawOfTier(state, ui.enchPool, ui.enchTier).filter((x) => x.have >= 1).map((x) => itemName(x.item, 2).toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' or $1') || `tier ${ui.enchTier} ${POOL_NAMES[ui.enchPool].toLowerCase()}`;
-  return `<div class="cook-cols"><div><div class="section-label">Enchant</div>${left}</div><div><div class="section-label">Spend</div>${right}<div class="assign">${tiers}</div></div></div>
-    <div class="section-label">Gives</div>
-    <div class="row slim${active ? ' active' : ''}"><div><div class="name">${gi('sparkle')} ${target.name} ${step(now)} → ${step(then)}</div>
-      <div class="meta">Raises ${target.effect.replace(/^of /, '')}. Uses ${ENCHANT_ITEMS} ${spend}.</div><div class="meta">${stepDuration(state, job).toFixed(1)} s · ${(xpPerAction(ui.enchTier) * MAGIC_XP_MULT).toFixed(1)} XP</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+  return `${targets}
+    <div class="row md-line ench-card${active ? ' active' : ''}">${medal(enchGlyph(target.id), { fill: now / limit })}<div><div class="name">${target.name}</div>
+      <div><b>${step(now)} → ${step(then)}</b> ${target.effect}</div>
+      <div class="meta">Max ${pct(limit)}${limit < target.cap ? ` (+${target.cap * 100}% at Magic 99)` : ''}</div>
+      <div class="meta">Uses ${ENCHANT_ITEMS} ${spend}. ${stepDuration(state, job).toFixed(1)} s · ${(xpPerAction(ui.enchTier) * MAGIC_XP_MULT).toFixed(1)} XP</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? btn('stop', 'Stop') : btn('enchant', 'Enchant', { disabled: !!lock, primary: !lock })}</div>
+    <div class="section-label">Spend</div><div class="cook-cols">${right}</div><div class="assign">${tiers}</div>
     ${found(state, 'lurkerScale') ? optToggle('scale', ui.enchScale, `${ic('lurkerScale')} Set a lurker scale in each`, `Half as much again from each enchant.`, `${fmt(have(state, 'lurkerScale'))} left`) : ''}
     ${found(state, 'moonpearl') ? optToggle('pearl', ui.enchPearl, `${ic('moonpearl')} Set a moonpearl in each`, 'Each enchant counts as five. Pearls are used before scales.', `${fmt(have(state, 'moonpearl'))} left`) : ''}
     <div class="section-label">Overflow altar</div>
-    <div class="row${altarReady(state) ? ' active' : ''}"><div><div class="meta">Takes raw items your full stores can't hold, up to your Magic tier. It's weaker than enchanting by hand and gives no XP.</div>
-      <div class="assign">Feeds ${choice('altar', 'The altar feeds', state.altar ?? '', [{ value: '', label: 'Nothing', note: 'Overflow is lost' }, ...owned.map((t) => ({ value: t.id, label: t.name, icon: gi('sparkle') }))], (v) => { setAltar(state, v === '' ? null : v as EnchantTarget); })}</div>
-      ${state.altar && !altarReady(state) ? '<div class="lock">Make that ring first</div>' : ''}${state.altarItems >= 1 ? `<div class="meta">Drawn in so far: ${fmt(state.altarItems)} items.</div>` : ''}
+    <div class="row${altarReady(state) ? ' active' : ''}"><div><div class="meta">Takes raw items your full stores can't hold, up to your Magic tier. It's weaker than enchanting by hand and gives a quarter of the XP.</div>
+      <div class="assign">Feeds ${choice('altar', 'The altar feeds', state.altar ?? '', [{ value: '', label: 'Nothing', note: 'Overflow is lost' }, ...owned.map((t) => ({ value: t.id, label: t.name, icon: glyphIcon(enchGlyph(t.id)), note: `${pct(enchantBonus(state, t.id))} of ${pct(enchantLimit(state, t.id))}` }))], (v) => { setAltar(state, v === '' ? null : v as EnchantTarget); })}</div>
+      ${state.altar && !altarReady(state) ? `<div class="lock">${enchantMissing(state, state.altar)}</div>` : ''}${state.altarItems >= 1 ? `<div class="meta">Drawn in so far: ${fmt(state.altarItems)} items.</div>` : ''}
       ${altarRow()}</div>${altarLock(state) === 'Top level' ? '' : btn('altarup', 'Upgrade', { disabled: !!altarLock(state) || !canAfford(state, altarCost(state.altarLevel)) })}</div>`;
 }
 
@@ -464,6 +497,29 @@ export function renderHerblore(): string {
     ${brew}</div>`;
 }
 
+/** Spells (2026-12-15): the mana bar, and the spells you keep on. */
+function renderSpells(): string {
+  const m = level(state, 'magic');
+  const slots = spellSlots(state);
+  const on = SPELLS.filter((x) => spellOn(state, x.id)).length;
+  const max = manaMax(state);
+  const now = mana(state);
+  const from = manaFrom(state);
+  const rows = SPELLS.filter((x) => m >= x.magic).map((x) => {
+    const active = spellOn(state, x.id);
+    const note = !active ? '' : x.daily && castToday(state, x.id) ? ' · cast today' : now < x.cost ? ' · needs more mana' : ' · ready';
+    return `<div class="row slim${active ? ' active' : ''}"><div><div class="name">${x.name} <small class="meta">${x.skill}</small></div><div class="meta">${x.effect}.</div><div class="meta">${x.cost} mana${x.daily ? ' · once a day' : ''}${note}</div></div>
+      <div class="job-btns">${active ? btn(`spell:${x.id}:0`, 'Turn off') : btn(`spell:${x.id}:1`, 'Turn on', { disabled: on >= slots })}</div></div>`;
+  }).join('');
+  const next = SPELLS.find((x) => m < x.magic);
+  const slotAt = SPELL_SLOTS.find((lv) => m < lv);
+  return `<div class="row"><div class="mana"><div class="name">Mana <small class="meta">${fmt(Math.floor(now))} / ${fmt(max)}</small></div><div class="bar big mana-bar"><i style="width:${((100 * now) / max).toFixed(1)}%"></i></div>
+      <div class="meta">${on ? `Raw items your full stores can't hold fill this first, ${overflowWorth(state) > 1 ? `${+overflowWorth(state).toFixed(2)} mana each with your acolyte` : 'one mana each'}. The altar gets what's left.` : 'Turn on a spell and overflow from your full stores starts to fill this.'}</div>
+      ${from.length ? `<div class="meta">Fill uses ${from.slice(0, 3).map(([k, n]) => `${fmt(n)} ${itemName(k, n).toLowerCase()}`).join(', ')}${from.length > 3 ? ' and more' : ''}, from stores over half full.</div>` : ''}</div>
+      ${on ? btn('manafill', 'Fill', { disabled: !from.length }) : ''}</div>
+    <p class="hint">Spells cast themselves while they're on, and each cast gives Magic XP. <b>${on} of ${slots}</b> on${slotAt ? `; one more at Magic ${slotAt}` : ''}.</p>${rows}${next ? moreToLearn([['magic', next.magic]]) ?? '' : ''}`;
+}
+
 /** Rites (2026-12-14): one at a time, paid for each morning. */
 function renderRites(): string {
   const m = level(state, 'magic');
@@ -514,7 +570,7 @@ export function renderExplore(): string {
 export function renderWork(): string {
   const body = renderWorkBody();
   if (ui.explorePage) return skillHead('agility') + body;
-  return !skillOpen(ui.skill) ? body : skillHead(ui.skill) + body;
+  return !skillOpen(ui.skill) ? body : skillHead(ui.skill) + (ui.skill === 'mining' || ui.skill === 'smithing' ? wallNote() : '') + body;
 }
 
 export function renderWorkBody(): string {

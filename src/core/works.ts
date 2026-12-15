@@ -3,7 +3,8 @@
 // top of Storehouse levels, and Works make resources two ages behind you with no job and no hireling.
 import { actionTime, gatherBaseTime, xpPerAction, rungForLevel } from './formulas';
 import { BUILDINGS, BuildingId, Cost, ItemId, ageProjectName, METALS, NODES, PARTS, PRICE_RATIO, PoolId, RECIPES, RecipeDef, TOOL_WOOD, itemName, levelKey } from './data';
-import { ANVIL_SPEED, SMELT_SPEED, addXp, canAfford, crewBoss, have, inputsOf, isSmelt, itemCap, leadershipLevel, level, log, pay, recipeLock, roomLock, softRate } from './engine';
+import { oreWall } from './star';
+import { recipeWall, ANVIL_SPEED, SMELT_SPEED, addXp, canAfford, crewBoss, have, inputsOf, isSmelt, itemCap, leadershipLevel, level, log, pay, recipeLock, roomLock, softRate } from './engine';
 import { areaName } from './explore';
 import { cutCost } from './legacy';
 import { itemValueSeconds } from './town';
@@ -216,10 +217,10 @@ export const worksRate = (s: GameState, id: string): number => {
   return WORKS_SHARE * worksBaseRate(s) * (1 + WORKS_STEP * (w.level - 1) + (s.projects.includes('foreman') ? WORKS_FOREMAN : 0));
 };
 /** Seconds of base work for one gather or one recipe step (no tools, buildings or potions: a Works has none). */
-function stepSeconds(w: WorksDef, pick: string): number {
-  if (w.kind === 'gather') return gatherBaseTime(NODES.find((n) => n.id === pick)!);
+function stepSeconds(s: GameState, w: WorksDef, pick: string): number {
+  if (w.kind === 'gather') { const n = NODES.find((x) => x.id === pick)!; return gatherBaseTime(n) * oreWall(s, n); }
   const r = RECIPES.find((x) => x.id === pick)!;
-  return actionTime(r.base, r.rung) / (isSmelt(r) ? SMELT_SPEED : 1) / (r.skill === 'smithing' && r.station === 'anvil' ? ANVIL_SPEED : 1);
+  return (actionTime(r.base, r.rung) * recipeWall(s, r)) / (isSmelt(r) ? SMELT_SPEED : 1) / (r.skill === 'smithing' && r.station === 'anvil' ? ANVIL_SPEED : 1);
 }
 /** What one step of a Works gives. */
 function stepOutput(w: WorksDef, id: string): [ItemId, number] {
@@ -254,7 +255,7 @@ export function worksParts(s: GameState, id: string): { id: string; item: ItemId
   const open = parts.filter((p) => !p.why).length;
   return parts.map((p) => {
     const [item, out] = stepOutput(w, p.id);
-    return { ...p, item, perHour: p.why ? 0 : (3600 * worksRate(s, id) * out) / open / stepSeconds(w, p.id) };
+    return { ...p, item, perHour: p.why ? 0 : (3600 * worksRate(s, id) * out) / open / stepSeconds(s, w, p.id) };
   });
 }
 /** Why a Works isn't making anything right now, or null. */
@@ -300,7 +301,7 @@ export function runWorks(s: GameState, dt: number): void {
     const open = worksOptions(s, w).filter((o) => !partStalled(s, w, o.id));
     const ts = (b.ts ??= {});
     for (const o of open) {
-      ts[o.id] = (ts[o.id] ?? 0) + (dt * worksRate(s, id)) / open.length / stepSeconds(w, o.id);
+      ts[o.id] = (ts[o.id] ?? 0) + (dt * worksRate(s, id)) / open.length / stepSeconds(s, w, o.id);
       const n = Math.floor(ts[o.id]);
       if (n <= 0) continue;
       ts[o.id] -= n;

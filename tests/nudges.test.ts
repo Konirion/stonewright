@@ -80,7 +80,7 @@ it('Town gets a placeholder for the hidden bunkhouse the next slot needs (2026-1
   expect(hiddenSlotProject(s)).toEqual({ id: 'bunkhouse', missing: ['firebricks'] });
   s.bank.firebricks = 1;
   expect(hiddenSlotProject(s)).toBeNull();
-  s.bank.firebricks = 0; s.achievements = []; // the river bridge not built yet: no placeholder
+  s.bank.firebricks = 0; s.trials = ['bronze', 'iron']; // the river bridge not built yet: no placeholder
   expect(hiddenSlotProject(s)).toBeNull();
 });
 

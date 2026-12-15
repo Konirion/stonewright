@@ -4,7 +4,7 @@ import { gi, ic } from './icons';
 import type { GameState } from '../core/state';
 import { jobRunway, runwayKey, type Runway } from '../core/forecast';
 import { outpostAt } from '../core/outposts';
-import { ENCHANT_TARGETS, BUILDINGS, Cost, ITEMS, itemName, ItemId, projectThing, SKILLS } from '../core/data';
+import { METALS, ENCHANT_TARGETS, BUILDINGS, Cost, ITEMS, itemName, ItemId, projectThing, SKILLS } from '../core/data';
 import { gatherTime, gatherYield, have, itemCap, tripFor, level, nodeById, packCapacity, packCount, recipeById, purseCap } from '../core/engine';
 import { DAY_S, calendar, catchUp, itemValueSeconds, offlineLimit, projectLock } from '../core/town';
 import { SEASON_TEXT, researched, season } from '../core/journal';
@@ -20,6 +20,11 @@ import { currentProject, nudgesOn, workNudges } from '../core/nudges';
 import { projectKey, stillNeeded } from '../core/funding';
 import { INN_OFFLINE_S } from '../core/data';
 import { forgeName } from '../core/legacy';
+import { DISCS, discLayer, discShare } from '../core/star';
+import { workingIn } from './tab-star';
+import { METAL_TINT, itemGlyph } from './icons';
+import { itemMedal, medal, uiMedal } from './medal';
+import { levelProgress } from '../core/formulas';
 import { runSeconds } from '../core/runlog';
 /** A short pointer at what to do next; vague on purpose. */
 export function nextGoal(): string | null {
@@ -182,7 +187,7 @@ function stepTitle(): { title: string; phase: string } {
     const then = j.phase === 'back' && j.then !== undefined
       ? j.then === null ? ', then stopping' : ', then switching jobs' : '';
     const sc = j.short ? ' · shortcut' : '';
-    const gathering = state.dropMode ? 'Dropping as you go' : j.dropping ? 'Pack full, no room at home: dropping until there is' : 'Gathering into your pack';
+    const gathering = state.dropMode && !state.order ? 'Dropping as you go' : j.dropping ? 'Pack full, no room at home: dropping until there is' : 'Gathering into your pack';
     const phase = j.phase === 'out' ? `Walking out to ${areaTo(n.rung)}${sc}` : j.phase === 'gather' ? `${gathering}${j.frenzy ? ' · frenzy' : ''}` : `Walking back to the storehouse${then}${sc}`;
     return { title: `${verb}: ${n.name}`, phase };
   }
@@ -217,6 +222,11 @@ function stepTitle(): { title: string; phase: string } {
     return { title: `Fighting: ${e.name}s`, phase };
   }
   if (j.kind === 'scavenge') return { title: 'Scavenging', phase: '' }; // hirelings only
+  if (j.kind === 'tend') return { title: 'Tending the altar', phase: '' }; // hirelings only
+  if (j.kind === 'star') {
+    const d = DISCS[j.disc];
+    return { title: `The Masterwork: ${d.name.toLowerCase()}`, phase: j.wait ? 'Waiting for your hirelings to bring more' : `${workingIn(j.disc, j.part)} · layer ${discLayer(state, j.disc) + 1} of 10` };
+  }
   const r = recipeById(j.recipe);
   // Smelt n, then forge (2026-12-14): say what comes next.
   const then = j.until && j.then?.kind === 'craft' ? `, then ${recipeById(j.then.recipe).name.replace(/ \(rough .*\)$/, '').toLowerCase()}` : '';
@@ -252,13 +262,47 @@ export function runwayHtml(inline = false): string {
   return inline ? ` · <span class="${tone}">${text}</span>` : `<div class="runway ${tone}">${gi('storage')} ${text}</div>`;
 }
 
+/** The job as a badge: what it makes, with a ring for how far along it is (2026-12-15). */
+function jobMedal(): string {
+  const j = state.job;
+  if (!j) return uiMedal('unknown', { segs: [0] });
+  const o = state.order && Object.entries(state.order.need)[0] as [ItemId, number] | undefined;
+  const order = o ? [Math.min(1, have(state, o[0]) / o[1])] : null; // a Make: how much of it you have
+  switch (j.kind) {
+    case 'gather': return itemMedal(nodeById(j.node).item, { segs: order ?? [packCount(state) / packCapacity(state)] });
+    case 'craft': {
+      const r = recipeById(j.recipe), out = Object.keys(r.outputs)[0] as ItemId;
+      return itemMedal(out, { segs: order ?? (r.heats ? [have(state, out) % 1] : skillRing()) });
+    }
+    case 'cook': return itemMedal(j.dish, { segs: order ?? skillRing() });
+    case 'fight': return uiMedal('combat', { segs: [Math.max(0, state.hp / maxHp(state))] });
+    case 'explore': { const [f, t] = exploredCount(state, j.area); return uiMedal('compass', { segs: [t ? f / t : 1] }); }
+    case 'star': return medal(AREA_STAR(j.disc), { segs: [discShare(state, j.disc)] });
+    case 'enchant': return uiMedal('skMagic', { segs: skillRing() });
+    case 'farm': return uiMedal('skFarming', { segs: skillRing() });
+    default: return uiMedal('skills', { segs: [0] });
+  }
+}
+const AREA_STAR = (d: number): [string, string] => [DISCS[d].icon, METAL_TINT[METALS[d].id]];
+/** No end in sight (smelting until you stop): the ring is the skill's next level. */
+function skillRing(): number[] {
+  const sk = state.job ? currentTraining()?.skill : null;
+  return [sk ? levelProgress(state.xp[sk]) : 0];
+}
+/** The colour of what you're working, for its bar; nothing for work that has no colour of its own. */
+function jobTint(): string {
+  const j = state.job;
+  const c = !j ? '' : j.kind === 'gather' ? itemGlyph(nodeById(j.node).item)[1] : j.kind === 'craft' ? itemGlyph(Object.keys(recipeById(j.recipe).outputs)[0] as ItemId)[1] : j.kind === 'cook' ? itemGlyph(j.dish)[1] : j.kind === 'star' ? METAL_TINT[METALS[j.disc].id] : '';
+  return c.startsWith('#') ? ` style="background:${c}"` : '';
+}
+
 export function renderJob(): string {
   const j = state.job;
   const { title, phase } = jobTitle();
   let body = '';
   if (j) {
     body += `<div class="job-rows"><div><div class="job-row-label"><span>Current step</span><span data-step-label></span></div>
-      <div class="bar big"><i data-step></i></div></div>`;
+      <div class="bar big"><i data-step${jobTint()}></i></div></div>`;
     if (j.kind === 'gather') {
       const n = nodeById(j.node);
       const cap = packCapacity(state);
@@ -301,7 +345,7 @@ export function renderJob(): string {
   const train = trainingLine();
   // Nudges (nudges.ts) under the Next line. Phones hide this panel, so they show at the top of the Work tab there.
   const nudges = renderNudges();
-  return `<h2>Current job</h2><div class="job-head"><span class="job-title${j ? '' : ' idle'}">${title}</span><span class="job-phase">${phase}</span></div>${train ? `<div class="job-train">${train}</div>` : ''}${runwayHtml()}${body}
+  return `<h2>Current job</h2><div class="job-top">${jobMedal()}<div><div class="job-title${j ? '' : ' idle'}">${title}</div><div class="job-phase">${phase}</div>${train ? `<div class="job-train">${train}</div>` : ''}</div></div>${runwayHtml()}${body}
     ${next}${nudges}${strip}`;
 }
 
@@ -364,7 +408,7 @@ function activityLine(): string {
   if (j.kind === 'gather') {
     if (j.phase === 'out') return 'Walking out';
     if (j.phase === 'back') return 'Walking home';
-    return `${state.dropMode || j.dropping ? 'Dropping' : 'Gathering'}${j.frenzy ? ' · frenzy' : ''} · ${pack}`;
+    return `${(state.dropMode && !state.order) || j.dropping ? 'Dropping' : 'Gathering'}${j.frenzy ? ' · frenzy' : ''} · ${pack}`;
   }
   if (j.kind === 'fight') {
     const hp = `HP ${Math.max(0, Math.round(state.hp))}/${maxHp(state)} · ${fmt(foodIn(state.pack))} food`;
@@ -390,10 +434,10 @@ export function renderMobileTop(): string {
   const warn = !r ? '' : r.seconds === 0 ? `No room for more ${name}` : r.kind === 'out' ? `${r.short ? `Out of ${itemName(r.short, 2).toLowerCase()}` : 'Runs out'} in ${hrs(r.seconds!)}` : '';
   const walking = (j.kind === 'gather' || j.kind === 'fight') && (j.phase === 'out' || j.phase === 'back');
   const stop = '<button class="mtop-stop" data-act="stop" aria-label="Stop working" title="Stop working"><i aria-hidden="true"></i></button>';
-  return `<div class="mtop-row"><button class="mtop-job" data-act="mypick" aria-label="${title}. Change job"><span class="mtop-title">${title}</span><span class="caret" aria-hidden="true">▾</span></button>${stop}</div>
+  return `<div class="mtop-row"><button class="mtop-job" data-act="mypick" aria-label="${title}. Change job"><span class="mtop-medal">${jobMedal()}</span><span class="mtop-title">${title}</span><span class="caret" aria-hidden="true">▾</span></button>${stop}</div>
     <div class="mtop-line"><span>${activityLine()}</span><span class="mtop-time">${walking ? '<span data-leg></span>' : '<span data-step-label></span>'}</span></div>
     <div class="mtop-line"><span class="mtop-skill">${state.order ? `<span class="good">${orderLine()}</span>` : trainingLine()}</span>${warn ? `<span class="short">${warn}</span>` : r && r.kind === 'full' ? `<span>${ITEMS[r.item!].name} full in ${hrs(r.seconds!)}</span>` : ''}</div>
-    <span class="bar"><i data-step></i></span>`;
+    <span class="bar"><i data-step${jobTint()}></i></span>`;
 }
 
 // ---------- Your own job picker ----------

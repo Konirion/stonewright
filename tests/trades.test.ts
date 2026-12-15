@@ -31,7 +31,7 @@ const hire = (s: GameState) => s.hirelings.push({ id: s.hirelings.length + 1, na
 describe('What a trade covers', () => {
   it('every gathering spot, recipe and meal is in one trade, and trades are offered before the office', () => {
     const s = base(false);
-    expect(hirelingJobs(s).map((o) => o.id)).toEqual(expect.arrayContaining(TRADES.map((t) => `chain:${t.id}`)));
+    expect(hirelingJobs(s).map((o) => o.id)).toEqual(expect.arrayContaining(TRADES.filter((t) => t.id !== 'magic').map((t) => `chain:${t.id}`)));
     expect(tradeOf('bronzeOre')).toBe('gather'); expect(tradeOf('bronzeBar')).toBe('metal');
     expect(tradeOf('planks')).toBe('wood'); expect(tradeOf('bricks')).toBe('wood'); expect(tradeOf('charcoal')).toBe('metal'); expect(tradeOf('shrimp')).toBe('food');
     expect(tradeOf('shrimpHash')).toBe('food'); expect(tradeOf('cord')).toBe('craft'); expect(tradeOf('boarHide')).toBeNull();

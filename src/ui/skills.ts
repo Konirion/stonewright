@@ -7,6 +7,7 @@ import { MAX_LEVEL, levelProgress, levelFromXp, xpForLevel } from '../core/formu
 import { SLOTS, queuedJob } from '../core/hirelings';
 import { combatLevel, strengthLevel } from '../core/combat';
 import { fmt, hrs } from './helpers';
+import { tenths, uiMedal } from './medal';
 import { jobTitle } from './job';
 import { hasNew, ndot, skillOpen, skillView } from './reveals';
 import { state, ui } from './store';
@@ -19,7 +20,7 @@ const GROUPS: [string, (SkillId | AttrId)[]][] = [
   ['Combat', ['attack', 'defence']],
   ['Attributes', ['strength', 'agility', 'leadership']],
 ];
-const skIcon = (id: SkillId | AttrId): string => gi(`sk${id[0].toUpperCase()}${id.slice(1)}` as UiIcon);
+const skUi = (id: SkillId | AttrId): UiIcon => `sk${id[0].toUpperCase()}${id.slice(1)}` as UiIcon;
 const attrLevel = (id: AttrId): number => (id === 'strength' ? strengthLevel(state) : id === 'agility' ? agilityLevel(state) : leadershipLevel(state));
 const attrXp = (id: AttrId): number => (id === 'strength' ? state.strength : id === 'agility' ? state.agility : state.leadership);
 const barData = (id: SkillId | AttrId): string => (id === 'strength' ? 'data-str' : id === 'agility' ? 'data-agi' : id === 'leadership' ? 'data-lead' : `data-xp="${id}"`);
@@ -39,18 +40,27 @@ const waiting = (): string => {
 const nameOf = (id: SkillId | AttrId): string => SKILLS.find((s) => s.id === id)?.name ?? ATTRS.find((a) => a.id === id)!.name;
 const lvOf = (id: SkillId | AttrId): number => (isAttr(id) ? attrLevel(id) : level(state, id));
 
+/**
+ * A skill as a badge (2026-12-15): the ring is how far you are to the next level, in ten pieces, with the level under it.
+ * At 99 the badge is a struck medal.
+ */
+const badge = (id: SkillId | AttrId): string => {
+  const on = id === 'agility' ? ui.explorePage && ui.actionsTab === 'work' : !isAttr(id) && ui.actionsTab === 'work' && !ui.explorePage && ui.skill === id;
+  const quiet = untrained(id), lv = lvOf(id), xp = isAttr(id) ? attrXp(id) : state.xp[id];
+  const t = trainingFor(id);
+  const tip = id === 'agility' ? ` · ${(shortcutChance(state) * 100).toFixed(1)}% shortcut chance per trip leg` : id === 'strength' ? ' · sets your max hit and adds to your carry' : '';
+  const maxed = lv >= MAX_LEVEL;
+  return `<button class="md-cell${on ? ' on' : ''}${quiet ? ' untrained' : ''}" data-act="${rowAct(id)}" aria-label="${nameOf(id)} ${lv}" title="${nameOf(id)} · ${fmt(xp)} XP${maxed ? '' : ` · ${pct(id)} to ${lv + 1}`}${tip}">
+    ${uiMedal(skUi(id), maxed ? { segs: [1], done: true } : { segs: tenths(quiet ? 0 : levelProgress(xp)) })}<b>${lv}</b><span class="md-name">${nameOf(id)}${rowNew(id)}</span>${t ? `<small title="Next level in ${hrs(t)}">↑ ${hrs(t)}</small>` : ''}</button>`;
+};
+const skillBadges = (): string => GROUPS.map(([h, ids]) => {
+  const list = ids.filter(listed);
+  return list.length ? `<div class="sk-group">${h}</div><div class="md-grid" style="--n:${list.length > 4 ? 3 : Math.max(3, list.length)};--d:${list.length === 4 ? 2 : 3}">${list.map(badge).join('')}</div>` : '';
+}).join('');
+
 export function renderSkills(): string {
   // Skills you haven't discovered yet don't show at all; they appear once their building is up.
-  const row = (id: SkillId | AttrId) => {
-    const on = id === 'agility' ? ui.explorePage && ui.actionsTab === 'work' : !isAttr(id) && ui.actionsTab === 'work' && !ui.explorePage && ui.skill === id;
-    const quiet = untrained(id);
-    const tip = id === 'agility' ? ` · ${(shortcutChance(state) * 100).toFixed(1)}% shortcut chance per trip leg` : id === 'strength' ? ' · sets your max hit and adds to your carry' : '';
-    return `<button class="skill skill-nav${on ? ' on' : ''}${quiet ? ' untrained' : ''}" data-act="${rowAct(id)}" title="${fmt(isAttr(id) ? attrXp(id) : state.xp[id])} XP${tip}">
-      <span class="sk-name">${skIcon(id)}<span>${nameOf(id)}</span>${rowNew(id)}</span><span class="lv">${quiet ? '' : levelChip(id) || `<small class="pct">${pct(id)}</small> `}${lvOf(id)}</span>
-      <div class="bar"><i ${barData(id)}></i></div></button>`;
-  };
-  const groups = GROUPS.map(([h, ids]) => { const r = ids.filter(listed).map(row).join(''); return r ? `<div class="sk-group">${h}</div>${r}` : ''; }).join('');
-  return `<h2>Skills <small class="total-lv">Total level ${totalLevel()}</small></h2><div class="list">${groups}${waiting()}</div>`;
+  return `<h2>Skills <small class="total-lv">Total level ${totalLevel()}</small></h2>${skillBadges()}${waiting()}`;
 }
 
 // What your work trains and how fast: your job, plus your crew (they train Leadership, and a little of each skill they work in). Worked out like the
@@ -159,12 +169,7 @@ export function skillHead(sk: SkillId | AttrId): string {
 const totalLevel = (): number => SKILLS.reduce((a, s) => a + level(state, s.id), 0);
 
 export function renderSkillGrid(): string {
-  const cell = (id: SkillId | AttrId) => {
-    const quiet = untrained(id);
-    const t = trainingFor(id);
-    return `<button class="sg-cell${quiet ? ' untrained' : ''}" data-act="${rowAct(id)}"><span class="sg-name">${skIcon(id)}<span>${nameOf(id)}</span>${rowNew(id)}</span><span class="sg-lv">${lvOf(id)}</span><span class="bar"><i ${barData(id)}></i></span>${quiet ? '' : `<span class="sg-pct">${pct(id)}${t ? ` · ${hrs(t)}` : ''}</span>`}</button>`;
-  };
-  return `<div class="total-lv sg-total">Total level ${totalLevel()}</div>` + GROUPS.map(([h, ids]) => { const c = ids.filter(listed).map(cell).join(''); return c ? `<div class="sk-group">${h}</div><div class="skill-grid">${c}</div>` : ''; }).join('') + waiting();
+  return `<div class="total-lv sg-total">Total level ${totalLevel()}</div>${skillBadges()}${waiting()}`;
 }
 
 /**
@@ -173,17 +178,18 @@ export function renderSkillGrid(): string {
  * tile at your combat level, and Explore shows Agility. The selected skill's name is in the line below the tiles.
  */
 export function renderSkillChips(): string {
+  const levelRing = (id: SkillId | AttrId) => { const top = lvOf(id) >= MAX_LEVEL; return { segs: [top ? 1 : levelProgress(isAttr(id) ? attrXp(id) : state.xp[id])], done: top }; };
   type Tile = { act: string; icon: string; lv: number; name: string; on: boolean; dot: boolean };
   const tiles: Tile[] = [];
   for (const s of SKILLS.filter((x) => skillOpen(x.id) && x.id !== 'defence')) {
     const combat = s.id === 'attack';
     tiles.push({
-      act: `skill:${s.id}`, icon: combat ? gi('combat') : skIcon(s.id), lv: combat ? combatLevel(state) : level(state, s.id), name: combat ? 'Combat' : s.name,
+      act: `skill:${s.id}`, icon: uiMedal(combat ? 'combat' : skUi(s.id), levelRing(s.id)), lv: combat ? combatLevel(state) : level(state, s.id), name: combat ? 'Combat' : s.name,
       on: !ui.explorePage && ui.actionsTab === 'work' && (combat ? ui.skill === 'attack' || ui.skill === 'defence' : ui.skill === s.id),
       dot: hasNew((v) => v === skillView(s.id) || (combat && v === skillView('defence'))),
     });
   }
-  tiles.push({ act: 'explorepage', icon: gi('compass'), lv: agilityLevel(state), name: 'Explore', on: ui.explorePage, dot: hasNew((v) => v === 'explore') });
+  tiles.push({ act: 'explorepage', icon: uiMedal('compass', levelRing('agility')), lv: agilityLevel(state), name: 'Explore', on: ui.explorePage, dot: hasNew((v) => v === 'explore') });
   return `<div class="skill-tiles">${balancedRows(tiles, 6).map((row) => `<div class="tile-row">${row.map((x) =>
     `<button class="${x.on ? 'on' : ''}" data-act="${x.act}" aria-label="${x.name} ${x.lv}" title="${x.name}">${x.icon}<b>${x.lv}</b>${x.dot ? '<span class="tab-dot" aria-hidden="true"></span>' : ''}</button>`).join('')}</div>`).join('')}</div>`;
 }
