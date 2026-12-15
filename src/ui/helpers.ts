@@ -3,6 +3,9 @@ import { ic, gi } from './icons';
 import { BuildingId, CROPS, Cost, ITEMS, itemName, ItemId, NODES, PoolId, PROJECTS, projectRef, RECIPES, RecipeDef, SKILLS, SkillId } from '../core/data';
 import { goalAct } from '../core/goals';
 import { choice } from './choice';
+import { isTrade, tradeDef } from '../core/trades';
+import type { GameState } from '../core/state';
+import { crewStatus } from './tab-crew';
 import { log, makeLock, startCrewGoal, brewOutputs, canAfford, goalLock, have, inputsOf, level, recipeLock, recipeShort, recipeTime, unfoundInput } from '../core/engine';
 import { DISCOVERIES, areaTo, knownAreas } from '../core/explore';
 import { currentQuest } from '../core/journal';
@@ -93,14 +96,21 @@ export function makingCrew(g: { id?: number; act?: string }): string {
   return h ? `<span class="good">${h.name.split(' ')[0]} is making it</span>${btn(`crewstop:${h.id}`, 'Stop')}` : '';
 }
 
+/** A hireling's trade and what they're doing now, short, for the Hand to picker: "Blacksmith · Iron helm (3 of 5)". */
+function jobNote(h: GameState['hirelings'][number]): string {
+  const trade = h.job?.kind === 'chain' && isTrade(h.job.chain) ? `${tradeDef(h.job.chain).name} · ` : '';
+  const now = crewStatus(h).text.replace(/^Working: /, '').split('. ')[0]; // the first sentence: no advice here
+  return `${trade}${now[0].toUpperCase()}${now.slice(1)}`;
+}
+
 /**
- * Hand a Make to a hireling (2026-12-14): a picker of the paid hirelings, each with what they're doing now (it waits
- * until they're done). Empty with no one to hand it to, or when it can't be made by the crew (`ok`).
+ * Hand a Make to a hireling (2026-12-14): a picker of the paid hirelings, each with the job they'd put aside for it
+ * (jobNote, 2026-12-15). Empty with no one to hand it to, or when it can't be made by the crew (`ok`).
  */
 export function handTo(key: string, ok: boolean, start: (hid: number) => string | null): string {
   const crew = state.hirelings.filter((h) => !h.unpaid && !h.make);
   if (!ok || !crew.length) return '';
-  return choice(key, 'Who makes it?', '', crew.map((h) => ({ value: String(h.id), label: h.name.split(' ')[0], note: h.job ? 'Puts their job aside until it\'s done' : 'Idle' })),
+  return choice(key, 'Who makes it?', '', crew.map((h) => ({ value: String(h.id), label: h.name.split(' ')[0], note: jobNote(h) })),
     (v) => { const err = start(Number(v)); if (err) log(state, err); }, 'Hand to…');
 }
 
