@@ -219,6 +219,36 @@ export function crewEtas(state: GameState): Map<number, { s: number; next: boole
   return out;
 }
 
+/** Seconds a Make has left, and how it ends: done, stopped for want of something, or the order came down first. Null: longer than we look. */
+export interface MakeEta { s: number | null; end: 'done' | 'short' | 'late' }
+const MAKE_ETA_MAX_S = 12 * 3600;
+/** How long each Make going on now has left (2026-12-15), yours ('you') and the hirelings', from running a copy of the whole game. */
+export function makeEtas(state: GameState): Map<number | 'you', MakeEta> {
+  const out = new Map<number | 'you', MakeEta>();
+  const s = deserialize(serialize(state));
+  if (!s) return out;
+  const goal = (who: number | 'you') => (who === 'you' ? s.order : s.hirelings.find((h) => h.id === who)?.make);
+  const same = (who: number | 'you', was: string) => { const g = goal(who); return !!g && `${g.act ?? g.id}` === was; };
+  const wait = new Map<number | 'you', string>();
+  for (const who of ['you' as const, ...s.hirelings.map((h) => h.id)]) { const g = goal(who); if (g) wait.set(who, `${g.act ?? g.id}`); }
+  for (let t = ETA_STEP_S; wait.size && t <= MAKE_ETA_MAX_S; t += ETA_STEP_S) {
+    const newest = s.log[0];
+    advance(s, ETA_STEP_S);
+    for (const [who, was] of [...wait]) {
+      if (same(who, was)) continue;
+      // What the log says about it (engine.ts runGoal, completeGoal).
+      const name = who === 'you' ? null : s.hirelings.find((h) => h.id === who)?.name.split(' ')[0];
+      const i = s.log.indexOf(newest);
+      const said = s.log.slice(0, i < 0 ? 20 : i).map((l) => l.msg);
+      const stopped = said.some((m) => (name ? m.startsWith(`${name} stopped making`) : m.startsWith('Stopped making')) || (/couldn't build it/.test(m) && m.startsWith(name ?? 'You')));
+      out.set(who, { s: t, end: stopped ? 'short' : said.some((m) => /^The order.* came down/.test(m)) ? 'late' : 'done' });
+      wait.delete(who);
+    }
+  }
+  for (const who of wait.keys()) out.set(who, { s: null, end: 'done' });
+  return out;
+}
+
 // ---------- Your own job picker ----------
 
 export interface PlayerJob { id: string; label: string; group: string; job: Job; icon: ItemId | null; note: string; perHour: number }

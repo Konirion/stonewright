@@ -16,6 +16,7 @@ import { PHASE_ICON, POOL_ROWS, btn, goAct, dur, fmt, hrs, makeMissing, ordered 
 
 import { POOL_NAMES, setBanner, state, ui } from './store';
 import { crewStatus } from './tab-crew';
+import { makeEta } from './make-eta';
 import { currentProject, nudgesOn, workNudges } from '../core/nudges';
 import { projectNeed, stageNow, workShare, workWords } from '../core/staged';
 import { INN_OFFLINE_S } from '../core/data';
@@ -351,7 +352,7 @@ export function renderJob(): string {
   const train = trainingLine();
   // Nudges (nudges.ts) under the Next line. Phones hide this panel, so they show at the top of the Work tab there.
   const nudges = renderNudges();
-  return `<h2>Current job</h2><div class="job-top">${jobMedal()}<div><div class="job-title${j ? '' : ' idle'}">${title}</div><div class="job-phase">${phase}</div>${train ? `<div class="job-train">${train}</div>` : ''}</div></div>${runwayHtml()}${body}
+  return `<h2>Current job</h2><div class="job-top">${jobMedal()}<div><div class="job-title${j ? '' : ' idle'}">${title}</div><div class="job-phase">${phase}</div>${train ? `<div class="job-train">${train}</div>` : ''}</div></div>${state.order ? `<div class="runway">${gi('storage')} ${makeEta()}</div>` : runwayHtml()}${body}
     ${next}${nudges}${strip}`;
 }
 
@@ -443,7 +444,7 @@ export function renderMobileTop(): string {
   const stop = '<button class="mtop-stop" data-act="stop" aria-label="Stop working" title="Stop working"><i aria-hidden="true"></i></button>';
   return `<div class="mtop-row"><button class="mtop-job" data-act="mypick" aria-label="${title}. Change job"><span class="mtop-medal">${jobMedal()}</span><span class="mtop-title">${title}</span><span class="caret" aria-hidden="true">▾</span></button>${stop}</div>
     <div class="mtop-line"><span>${activityLine()}</span><span class="mtop-time">${walking ? '<span data-leg></span>' : '<span data-step-label></span>'}</span></div>
-    <div class="mtop-line"><span class="mtop-skill">${state.order ? `<span class="good">${orderLine()}</span>` : trainingLine()}</span>${warn ? `<span class="short">${warn}</span>` : r && r.kind === 'full' ? `<span>${ITEMS[r.item!].name} full in ${hrs(r.seconds!)}</span>` : ''}</div>
+    <div class="mtop-line"><span class="mtop-skill">${state.order ? `<span class="good">${orderLine()}</span>` : trainingLine()}</span>${state.order ? `<span>${makeEta().replace('Done in about', 'About').replace(/^(About .*)$/, '$1 left')}</span>` : ''}${warn ? `<span class="short">${warn}</span>` : r && r.kind === 'full' ? `<span>${ITEMS[r.item!].name} full in ${hrs(r.seconds!)}</span>` : ''}</div>
     <span class="bar"><i data-step${jobTint()}></i></span>`;
 }
 

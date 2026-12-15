@@ -6,6 +6,11 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.11', date: '15 December 2026', title: 'Time left on what you make', lines: [
+      ['Time left', 'When you or a hireling make something for an order or a build, the job, the board and the hireling\'s card say about how long is left. They also warn you if it won\'t be done before the order comes down, or if something will run short.'],
+    ],
+  },
+  {
     version: '1.0.10', date: '15 December 2026', title: 'Town projects in stages', lines: [
       ['Age projects', 'The nine projects that open the way ahead, from the smithy to the old forge, are now built in five stages, and you can watch each one go up. The total cost is the same. Each stage takes its materials at once, then needs your own work, from 26 minutes for the whole smithy to 5 h 37 min for the old forge. Work carries on while you\'re away, and goes straight on to the next stage if you have what it takes. Projects you\'ve finished stay finished.'],
       ['Raise the Frame', 'A new Construction spell at Magic 50. Once a day it takes 30 minutes off the stage you\'re working on.'],

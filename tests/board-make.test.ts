@@ -59,6 +59,25 @@ describe('Make for a board order', () => {
     expect(makeLock(s, { id: 3, item: 'bronzeHelm', qty: 1, reward: 1, bounty: { area: 1, kills: 5, start: 0 } })).toMatch(/bounty/);
   });
 
+  it('says how long is left, and when it will stop or miss the order', async () => {
+    const { makeEtas } = await import('../src/core/skillinfo');
+    const posted = () => { const g = smithy(); g.board.refreshIdx = 0; g.made = ['bronzeHelm']; g.stats.commissions = 1; return g; };
+    const s = posted();
+    expect(makeEtas(s).size).toBe(0);
+    expect(startOrder(s, 1)).toBeNull();
+    const e = makeEtas(s).get('you')!;
+    expect(e.end).toBe('done');
+    const { advance } = await import('../src/core/town');
+    let t = 0;
+    for (; s.order && t < 4 * 3600; t += 10) advance(s, 10);
+    expect(Math.abs(t - e.s!)).toBeLessThan(0.1 * t + 120);
+    const late = posted();
+    late.board.list[0].until = 1; // down at the next posting
+    late.board.list[0].qty = 5;
+    expect(startOrder(late, 1)).toBeNull();
+    expect(makeEtas(late).get('you')!.end).toBe('late');
+  });
+
   it('Deliver all hands in every order you can fill', () => {
     const s = smithy();
     s.board.list.push({ id: 2, item: 'bronzeHelm', qty: 1, reward: 20, until: 1e9 }, { id: 3, item: 'bronzeBody', qty: 1, reward: 30, until: 1e9 });

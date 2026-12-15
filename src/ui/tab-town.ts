@@ -10,7 +10,7 @@ import { monumentCost_, monumentLock, monumentShown, TREASURY, treasuryCost, tre
 
 import { areaPlace } from '../core/explore';
 import { forgeName, hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
-import { hrs, ordered, btn, handOrder, makingCrew, makeMissing, costHtml, dur, fmt, priceHtml, section, tabGrid } from './helpers';
+import { hrs, ordered, btn, etaNote, handOrder, makingCrew, makeMissing, costHtml, dur, fmt, priceHtml, section, tabGrid } from './helpers';
 import { hasNew, nc, nt, townProjects } from './reveals';
 import { state, ui } from './store';
 import { renderResearch } from './tab-journal';
@@ -138,7 +138,7 @@ export function renderCommissions(): string {
       const action = making ? btn('stop', 'Stop')
         : crew ? '' : short > 0 && !ml ? btn(`makeorder:${c.id}`, 'Make')
           : btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock });
-      const status = making ? '<span class="good">Making</span>' : short > 0 ? `<span class="short" title="${short} short">${fmt(n)} of ${c.qty}</span>` : `<span class="good">${fmt(n)} of ${c.qty}</span>`;
+      const status = making ? `<span class="good">Making${etaNote('you')}</span>` : short > 0 ? `<span class="short" title="${short} short">${fmt(n)} of ${c.qty}</span>` : `<span class="good">${fmt(n)} of ${c.qty}</span>`;
       return `<div class="row comm${tag ? ' tagged' : ''}${making ? ' active' : ''}"><div class="comm-main"><div class="name"><span class="nm">${ic(c.item)} ${c.qty} ${shortItemName(c.item, c.qty).toLowerCase()}</span></div>
         <div class="meta">${tag ? `${tag} ` : ''}${status} · ${left}</div>${trader}${crew ? `<div class="make-missing">${crew}</div>` : ''}</div>
         <div class="comm-side"><span class="comm-pay stack"><span>${gi('crown')} ${fmt(c.reward)}</span>${rate}</span>${hand ? `<span class="comm-act">${action}${hand}</span>` : action}</div></div>`;

@@ -6,6 +6,7 @@ import { choice } from './choice';
 import { isTrade, tradeDef } from '../core/trades';
 import type { GameState } from '../core/state';
 import { crewStatus } from './tab-crew';
+import { makeEta } from './make-eta';
 import { log, makeLock, startCrewGoal, brewOutputs, canAfford, goalLock, have, inputsOf, level, recipeLock, recipeShort, recipeTime, unfoundInput } from '../core/engine';
 import { DISCOVERIES, areaTo, knownAreas } from '../core/explore';
 import { currentQuest } from '../core/journal';
@@ -79,7 +80,7 @@ export const goalFor = new Map<string, { label: string; items: Cost }>();
  * `blocked`: something else is (a level, a lock, crowns).
  */
 export function makeMissing(act: string, label: string, items: Cost, blocked: boolean, text = "Make what's missing"): string {
-  if (state.order?.act === act) return `<div class="make-missing"><span class="good">Making what's missing${text === "Make what's missing" ? '' : ` for ${label}`}</span>${btn('stop', 'Stop')}</div>`;
+  if (state.order?.act === act) return `<div class="make-missing"><span class="good">Making what's missing${text === "Make what's missing" ? '' : ` for ${label}`}${etaNote('you')}</span>${btn('stop', 'Stop')}</div>`;
   const crew = makingCrew({ act });
   if (crew) return `<div class="make-missing">${crew}</div>`;
   if (blocked || !goalAct(act) || canAfford(state, items)) return '';
@@ -90,10 +91,13 @@ export function makeMissing(act: string, label: string, items: Cost, blocked: bo
   return `<div class="make-missing">${mine ? btn(`makegoal:${act}`, text) : ''}${hand}</div>`;
 }
 
+/** A Make's time left, after what's being made: " · done in about 12 min". */
+export const etaNote = (who: number | 'you'): string => { const t = makeEta(who); return t ? ` · ${t.startsWith('<') ? t.replace(/>(.)/, (m) => m.toLowerCase()) : lcFirst(t)}` : ''; };
+
 /** A hireling already making this (2026-12-14): who, and a Stop that sends them back to their own job. */
 export function makingCrew(g: { id?: number; act?: string }): string {
   const h = state.hirelings.find((x) => x.make && (g.act ? x.make.act === g.act : x.make.id === g.id));
-  return h ? `<span class="good">${h.name.split(' ')[0]} is making it</span>${btn(`crewstop:${h.id}`, 'Stop')}` : '';
+  return h ? `<span class="good">${h.name.split(' ')[0]} is making it${etaNote(h.id)}</span>${btn(`crewstop:${h.id}`, 'Stop')}` : '';
 }
 
 /** A hireling's trade and what they're doing now, short, for the Hand to picker: "Blacksmith · Iron helm (3 of 5)". */

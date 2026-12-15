@@ -17,6 +17,7 @@ import { SLOTS, dailyWage, wageTier, mealFor, hireLock, applicantShown, hireling
 import { GameState } from '../core/state';
 import { btn, fmt, hrs, lcFirst, tabGrid } from './helpers';
 import { itemMedal, uiMedal } from './medal';
+import { makeEta } from './make-eta';
 import { CREW_REST_NUDGE_S, nudgesOn } from '../core/nudges';
 import { rareGems } from '../core/skillinfo';
 import { state, ui } from './store';
@@ -217,7 +218,7 @@ export function renderHirelings(): string {
     const out = trade ? '' : crewOutput(h); // a trade moves between things: its list says how it stands
     const pay = h.unpaid ? btn(`paynow:${h.id}`, `Pay ${dailyWage(state, !!mealFor(state), wageTier(h))}`, { disabled: state.crowns < dailyWage(state, !!mealFor(state), wageTier(h)), primary: state.crowns >= dailyWage(state, !!mealFor(state), wageTier(h)) }) : '';
     const open = ui.openHand === h.id;
-    const facts = fact('Next', etaLine(h)) + fact('Pack', packLine(h)) + fact('Brings in', out) + fact('You earn', xpLine(h)) + fact('Passive', perkLine(h)) + fact('Fed', fed ? `${fed[0].toUpperCase()}${fed.slice(1)}` : '');
+    const facts = fact('Making', makeEta(h.id)) + fact('Next', h.make ? '' : etaLine(h)) + fact('Pack', packLine(h)) + fact('Brings in', out) + fact('You earn', xpLine(h)) + fact('Passive', perkLine(h)) + fact('Fed', fed ? `${fed[0].toUpperCase()}${fed.slice(1)}` : '');
     const cooks = cooksNow(h) ? fuelPicker('Cooking fire') : '';
     // On a phone the card is one row you tap to open (2026-12-15): five hirelings fit on a screen. Wider screens show it all.
     return `<div class="cr-card${open ? ' open' : ''}">
