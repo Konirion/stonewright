@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { LEADERSHIP_ACTIONS_PER_HOUR, have, hirelingRate, leadershipLevel } from '../src/core/engine';
+import { LEADERSHIP_ACTIONS_PER_HOUR, addXp, nodeById, have, hirelingRate, leadershipLevel } from '../src/core/engine';
 import { SLOTS, assign, dailyWage, hire, hireLock, applicantShown, slotGates, turnAway } from '../src/core/hirelings';
 import { GameState, newGame as freshGame } from '../src/core/state';
 import { DAY_S, LEADERSHIP_PER_CROWN, advance, deliver, taproomIncome } from '../src/core/town';
+import { crewXpRates, trainingNow, xpRates } from '../src/core/skillinfo';
+import { gatherXp, xpForLevel } from '../src/core/formulas';
 import { ALL_DISCOVERIES } from '../src/core/explore';
 /** These tests aren't about exploring: start with every spot already found. */
 const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
@@ -81,7 +83,7 @@ describe('Hirelings at work', () => {
     return s;
   }
 
-  it('gather at 20% speed, with no yield bonus or skill XP, and train Leadership', () => {
+  it('gather at 20% speed, with no yield bonus, teach you a quarter of the XP, and train Leadership', () => {
     const s = withHireling();
     expect(hirelingRate(s)).toBeCloseTo(0.2 + 0.001 * leadershipLevel(s), 9); // 20% + 0.1 points per level
     const h = s.hirelings[0];
@@ -91,7 +93,10 @@ describe('Hirelings at work', () => {
     const lead0 = s.leadership;
     // At about 20%, one 20-item trip (20 × 7.5 s + 20 s walk) takes about 850 s of real time.
     advance(s, 3000);
-    expect(s.xp.mining).toBe(mining0);
+    const mined = have(s, 'stone') + (h.pack.stone ?? 0);
+    const full = newGame(0); addXp(full, 'mining', gatherXp(nodeById('stone'))); // one swing of your own
+    expect((s.xp.mining - mining0) / mined / full.xp.mining).toBeCloseTo(0.25, 1);
+    expect(h.taught!.mining).toBeCloseTo(s.xp.mining - mining0, 6); // and it's kept on them
     expect(have(s, 'stone') % 1).toBe(0); // whole items: no yield bonus
     expect(have(s, 'stone')).toBeGreaterThanOrEqual(60);
     expect(have(s, 'stone')).toBeLessThanOrEqual(80);
@@ -277,5 +282,29 @@ describe('Harder work teaches hirelings more (2026-12-02)', () => {
       return s.hirelings[0].workHours ?? 0;
     };
     expect(hours(hard)).toBeGreaterThan(hours(easy));
+  });
+});
+
+describe("What their work teaches you (2026-12-15)", () => {
+  it('a cook raises your Cooking, Works and idle hirelings raise nothing, and your own rates leave the crew out', () => {
+    const s = newGame(0);
+    s.buildings = { kitchen: true, dock: true, plot: true };
+    s.xp.cooking = xpForLevel(30);
+    s.crowns = 1e6;
+    s.bank = { shrimp: 1e5, potato: 1e5, softwood: 1e5 } as never;
+    s.hirelings = [{ id: 1, name: 'Ada Fenwick', story: '', job: { kind: 'cook', dish: 'shrimpHash', t: 0 } as never, pack: {}, unpaid: false }];
+    const all = trainingNow(s);
+    expect(all.rates.cooking).toBeGreaterThan(0);
+    expect(all.skill).toBeNull(); // you're idle: the crew's share isn't your job
+    expect(xpRates(s).cooking).toBeUndefined();
+    const card = crewXpRates(s).get(1)!;
+    expect(card[0].skill).toBe('cooking');
+    const before = s.xp.cooking;
+    advance(s, 3600);
+    expect(s.xp.cooking - before).toBeGreaterThan(card[0].perHour * 0.7);
+    s.hirelings[0].job = null;
+    const idle = s.xp.cooking;
+    advance(s, 3600);
+    expect(s.xp.cooking).toBe(idle);
   });
 });

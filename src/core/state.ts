@@ -51,6 +51,8 @@ export interface Hireling {
   restS?: number;
   /** Experience, in hours of work: each hour counts a little more on harder jobs (engine.ts hirelingXpMult). Their level comes from this. */
   workHours?: number;
+  /** Skill XP their work has given you (2026-12-15; engine.ts workXp). */
+  taught?: Partial<Record<SkillId, number>>;
   /** Hours of work by kind (mining, smithing, trading...), for their title. */
   jobHours?: Record<string, number>;
   /** The tier an unpaid wage is owed at (until 2026-12-14, the best job tier of the day). */

@@ -56,6 +56,22 @@ export function addXp(s: GameState, skill: SkillId, amount: number): void {
   if (after > before && (skill === 'attack' || skill === 'defence')) autoEquip(s); // gear you've been saving can go on now
 }
 
+/**
+ * What hirelings' work teaches you (2026-12-15): this share of the XP their work would give you, in the same skill.
+ * They work at 20 to 60% of your speed, so one hireling is worth about a tenth of doing it yourself. An object so the
+ * sims can turn it off.
+ */
+export const CREW_XP = { share: 0.25 };
+
+/** XP for finished work: all of it to you for your own, a share for a hireling's (kept on them too, for their card). */
+function workXp(s: GameState, rules: WorkerRules, skill: SkillId, amount: number): void {
+  if (rules.player) { addXp(s, skill, amount); return; }
+  const before = s.xp[skill];
+  addXp(s, skill, amount * CREW_XP.share);
+  const h = s.hirelings.find((x) => x.id === rules.id);
+  if (h) (h.taught ??= {})[skill] = (h.taught[skill] ?? 0) + s.xp[skill] - before;
+}
+
 // ---------- Inventory ----------
 
 export const have = (s: GameState, item: ItemId): number => s.bank[item] ?? 0;
@@ -763,7 +779,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         s.stats.crops += 1;
         bed.left -= 1;
         // Farming XP is per bed: 5 actions per harvested item and 12 for planting (review #4).
-        if (rules.player) addXp(s, 'farming', 5 * gatherXp(crop));
+        workXp(s, rules, 'farming', 5 * gatherXp(crop));
         // A secret: on an autumn night, mushrooms come up in a ring round this plot (it gives one more ever after).
         if (rules.player && dayPhase(s) === 'Night' && season(s) === 'Autumn' && rollUnder(s, secretChance(s, 'fairyRing', 1 / 150, 1 / 30))) {
           ringAPlot(s, j.bed);
@@ -782,7 +798,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         if (s.useBonemeal && have(s, 'bonemeal') >= 1) { s.bank.bonemeal = have(s, 'bonemeal') - 1; extra += BONEMEAL_EXTRA; }
         bed.left = BED_YIELD;
         if (extra) bed.per = (BED_YIELD + extra) / BED_YIELD; else delete bed.per;
-        if (rules.player) addXp(s, 'farming', 12 * gatherXp(crop));
+        workXp(s, rules, 'farming', 12 * gatherXp(crop));
       }
       j.task = undefined;
       continue;
@@ -836,7 +852,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       const gain = enchantGain(s, j.tier, !!j.scale);
       if (j.scale && have(s, 'lurkerScale') >= 1) s.bank.lurkerScale = have(s, 'lurkerScale') - 1;
       s.enchant[j.target] = (s.enchant[j.target] ?? 0) + gain;
-      if (rules.player) addXp(s, 'magic', xpPerAction(j.tier) * MAGIC_XP_MULT);
+      workXp(s, rules, 'magic', xpPerAction(j.tier) * MAGIC_XP_MULT);
       continue;
     }
     if (j.kind === 'cook') {
@@ -870,7 +886,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         if (!s.made.includes(d.id)) s.made.push(d.id);
       }
       // XP per attempt: formulas.ts cookXp; a burnt dish gives 10%.
-      if (rules.player) addXp(s, 'cooking', cookXp(d.level, d.xpMult) * (burnt ? 0.1 : 1));
+      workXp(s, rules, 'cooking', cookXp(d.level, d.xpMult) * (burnt ? 0.1 : 1));
       continue;
     }
     if (j.kind === 'gather') {
@@ -898,7 +914,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         j.phase = 'gather';
         j.short = undefined;
       } else if (j.phase === 'gather') {
-        // Hirelings have no levels, so no yield bonus and no skill XP (Hirelings: what they do).
+        // Hirelings don't use your levels, so no yield bonus (Hirelings: what they do).
         const extra = floorMult(gatherRaw(s, n, j)); // past the 2 s floor, speed becomes yield
         const got = (rules.player ? gatherYield(s, n) : 1 + buffEffect(s, 'harvest') * perk(s, 'herb')) * extra * (n.perSwing ?? 1);
         // Drop as you go (you only): no hauling, so no trips home, just XP. A full pack waiting for room drops the rest too.
@@ -979,10 +995,8 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
           }
         }
         if (rules.player) gatherSecrets(s, n);
-        if (rules.player) {
-          addXp(s, n.skill, gatherXp(n) * extra);
-          addStrength(s, 0.1 * gatherXp(n) * extra); // Strength: 10% of every gathering action's XP
-        }
+        workXp(s, rules, n.skill, gatherXp(n) * extra);
+        if (rules.player) addStrength(s, 0.1 * gatherXp(n) * extra); // Strength: 10% of every gathering action's XP
         // Some room at home, but less than a full pack: once the pack holds all of it, take it home and fill the
         // Storehouse rather than carry more than fits.
         const room = rules.player ? (itemCap(s, n.item) ?? Infinity) - have(s, n.item) : Infinity;
@@ -1047,7 +1061,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         s.board.refreshIdx = -1; // the clock posts the first commissions on its next step
         log(s, `A trader in town admires your ${ITEMS[Object.keys(r.outputs)[0] as ItemId].name.toLowerCase()}. The commission board is open.`);
       }
-      if (rules.player) addXp(s, r.skill, xpPerAction(r.rung) * (r.xpMult ?? 1) * batch * (1 + twice) * (r.skill === 'smithing' ? diarySmithXp(s) * oldSmithsMult(s) * (r.station === 'anvil' ? FORGE_XP : 1) : 1));
+      workXp(s, rules, r.skill, xpPerAction(r.rung) * (r.xpMult ?? 1) * batch * (1 + twice) * (r.skill === 'smithing' ? diarySmithXp(s) * oldSmithsMult(s) * (r.station === 'anvil' ? FORGE_XP : 1) : 1));
       if (isSmelt(r) && s.crystalHeat > 0) s.crystalHeat = Math.max(0, s.crystalHeat - batch);
       if (r.group === 'gear') { checkQuests(s); if (rules.player) autoEquip(s); }
       // Smelt n, then forge (2026-12-14): enough bars made, so on to the next job.
@@ -1391,7 +1405,7 @@ export function planMake(s: GameState, item: ItemId, target: number, depth = 0, 
 /** About a day of meals for the whole crew (3 hirelings' meals a real hour, with dishes lasting 2 days). */
 export const kitchenTarget = (s: GameState): number => 20 + 10 * s.hirelings.length;
 
-/** The fastest unlocked node for an item (hirelings get no XP, so speed is all that matters). */
+/** The fastest unlocked node for an item (speed is all that matters here, not XP). */
 export function bestNode(s: GameState, item: ItemId): NodeDef | null {
   // Chains are only ever a hireling's job, so spots behind an unbeaten boss are left out (crewLock).
   return nodeFor(s, item, false);

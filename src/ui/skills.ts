@@ -53,7 +53,7 @@ export function renderSkills(): string {
   return `<h2>Skills <small class="total-lv">Total level ${totalLevel()}</small></h2><div class="list">${groups}${waiting()}</div>`;
 }
 
-// What your work trains and how fast: your job, plus your crew (they train Leadership). Worked out like the
+// What your work trains and how fast: your job, plus your crew (they train Leadership, and a little of each skill they work in). Worked out like the
 // runway: every 15 s, or at once when your job or a hireling's changes.
 export let training: { key: string; at: number; r: ReturnType<typeof trainingNow> | null } = { key: '-', at: 0, r: null };
 export const strip = (j: unknown) => (j ? JSON.stringify({ ...(j as object), t: 0, phase: 0, resting: 0, short: 0, biting: 0, frenzy: 0, then: 0, foe: 0, wait: 0, eating: 0 }) : '');
@@ -109,9 +109,9 @@ export function renderSkillSheet(): string {
   const attr = isAttr(sk) ? ATTRS.find((a) => a.id === sk)! : null;
   const { name, lv, xp } = levelInfo(sk);
   const lo = xpForLevel(lv), hi = xpForLevel(lv + 1);
-  const trained = attr ? rateFor(sk) : currentTraining()?.skill === sk ? rateFor(sk) : null;
-  const rate = trained;
-  const now = attr ? (rate ? (sk === 'leadership' ? 'Your crew is training this now' : 'Your current job is training this') : 'Nothing is training this right now') : rate ? `Training now: ${jobTitle().title}` : 'Not training this right now';
+  const mine = currentTraining()?.skill === sk;
+  const rate = rateFor(sk); // a skill your crew works in counts too (2026-12-15)
+  const now = attr ? (rate ? (sk === 'leadership' ? 'Your crew is training this now' : 'Your current job is training this') : 'Nothing is training this right now') : rate ? (mine ? `Training now: ${jobTitle().title}` : sk === 'attack' || sk === 'defence' ? 'Your current job is training this' : "Your crew's work is training this") : 'Not training this right now';
   const tiles = rate ? `<div class="sk-tiles"><div><small>Next level</small><b>${lv >= MAX_LEVEL ? 'Top level' : hrs(((hi - xp) / rate) * 3600)}</b></div><div><small>XP an hour</small><b>${fmt(rate)}</b></div></div>` : '';
   const unlocks = unlockLevels(sk, lv).map((l) => {
     const away = rate ? ` · about ${hrs(((xpForLevel(l) - xp) / rate) * 3600)} at this rate` : '';

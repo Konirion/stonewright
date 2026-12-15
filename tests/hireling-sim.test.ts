@@ -31,7 +31,7 @@ import { ENEMIES } from '../src/core/data';
 import { STORE_BUILDINGS, buildStore, storeCost, storeLock } from '../src/core/works';
 import { RESEARCH, doResearch, researchLock } from '../src/core/journal';
 import { offlineLimit, treasuryCost, treasuryLock, upgradeTreasury } from '../src/core/town';
-import { purseCap } from '../src/core/engine';
+import { CREW_XP, purseCap } from '../src/core/engine';
 import { PERSONAS, type Persona, type Shopper, seeded, shop, wander } from './players';
 import { currentQuest } from '../src/core/journal';
 import { discovered, discoveryArea, expedition, exploreLock, foraging, rationFor } from '../src/core/explore';
@@ -1251,6 +1251,21 @@ it.skipIf(!SIM_ENV.TRADES_COMPARE)('hand-picked hireling jobs vs trades, average
     console.log(`${on ? 'trades    ' : 'hand-picked'} food ${food}: ${keys.map((k) => `${k} ${avg(k)}`).join(' · ')} · earned ${Math.round(rs.reduce((a, r) => a + Number(/earned (\d+)/.exec(r.end)![1]), 0) / rs.length)}`);
   }
   TRADES_ON = false;
+}, 900_000);
+
+// Optional: CREWXP_COMPARE=1 npx vitest run tests/hireling-sim.test.ts -t "Crew XP" — the share of XP hirelings' work gives you (2026-12-15).
+it.skipIf(!SIM_ENV.CREWXP_COMPARE)('Crew XP share, averaged over seeds', () => {
+  const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+  const keys = ['Iron trial', 'Steel trial', 'River Bridge', 'Titanium trial', 'Hired #2', 'Hired #3', 'Smithing 40'];
+  const was = CREW_XP.share;
+  for (const trades of [false, true]) for (const share of [0, 0.15, 0.25]) {
+    TRADES_ON = trades; CREW_XP.share = share;
+    const rs = seeds.map((sd) => play(sd, false, 260, true));
+    const avg = (k: string) => `${k} ${(rs.reduce((a, r) => a + (r.times[k] ?? 280), 0) / rs.length).toFixed(1)} (${rs.filter((r) => r.times[k] !== undefined).length})`;
+    const lv = (['mining', 'woodcutting', 'fishing', 'farming', 'smithing', 'cooking', 'crafting', 'construction'] as const).map((k) => `${k} ${(rs.reduce((a, r) => a + level(r.state, k), 0) / rs.length).toFixed(1)}`);
+    console.log(`share ${share} trades ${trades}: ${keys.map(avg).join(' · ')} · end h ${(rs.reduce((a, r) => a + r.state.time, 0) / rs.length / 3600).toFixed(0)} · ${lv.join(', ')}`);
+  }
+  TRADES_ON = false; CREW_XP.share = was;
 }, 900_000);
 
 // Optional: RITES_COMPARE=1 npx vitest run tests/hireling-sim.test.ts -t "Rites": crowns lost to a full purse with and without one held.

@@ -7,7 +7,7 @@ import { goalOf, isTrade, tradeDef } from '../core/trades';
 import { hasNew } from './reveals';
 import { choice } from './choice';
 import { ic, gi } from './icons';
-import { crewEtas, hirelingOutput } from '../core/skillinfo';
+import { crewEtas, crewXpRates, hirelingOutput } from '../core/skillinfo';
 import { areaPlace } from '../core/explore';
 import { BUFFS, POTION_FULL_H, GEAR_TARGET, CHAINS, DISHES, ITEMS, itemName, ItemId, NODES, RECIPES, SKILLS } from '../core/data';
 import { potionSeconds, withArticle, TRADE_SPEED, WORKSHOP_STEP, have, crewLock, nodeLock, freeCarts, hirelingGrowth, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, hirelingCarryNow, packCount, nodeById, recipeById } from '../core/engine';
@@ -96,6 +96,16 @@ export function crewOutput(h: GameState['hirelings'][number]): string {
   const text = out.length ? `About ${out.map(rate).join(' and ')}${rareGems(state, h.id) ? ', and a gem now and then' : ''}` : '';
   crewOut.set(h.id, { key, at: now, text });
   return text;
+}
+
+/** The XP an hour their work gives you, up to three skills (2026-12-15). Worked out for the whole crew, like the time left. */
+let xpNow = { key: '', at: 0, map: new Map<number, { skill: string; perHour: number }[]>() };
+function xpLine(h: GameState['hirelings'][number]): string {
+  const now = performance.now();
+  const key = state.hirelings.map((x) => `${x.id}:${jobId(x.job)}:${x.make?.label ?? ''}:${x.unpaid}`).join('|');
+  if (key !== xpNow.key || now - xpNow.at > 30_000) xpNow = { key, at: now, map: crewXpRates(state) };
+  const list = (xpNow.map.get(h.id) ?? []).slice(0, 3).map((x) => `${fmt(x.perHour)} ${SKILLS.find((k) => k.id === x.skill)!.name}`);
+  return list.length ? `<div class="meta">Earns you about ${list.join(', ')} XP an hour</div>` : '';
 }
 
 /** Time left on what each hireling is stocking (2026-12-14), worked out for the whole crew at once, every 30 seconds or when someone moves on. */
@@ -188,7 +198,7 @@ export function renderHirelings(): string {
       <div class="cr-head"><span class="cr-ic">${gi('hireling')}</span><div class="cr-who"><div class="name" title="${h.name.split(' ')[0]} ${h.story}.">${h.name}</div>
         <div class="meta">${hirelingTitle(h, g)}</div></div><span class="cr-lv">Level ${lv}</span></div>
       <div class="bar cr-bar" title="Progress to level ${lv + 1}"><i style="width:${Math.round(hirelingLevelProgress(h, g) * 100)}%"></i></div>
-      <div class="crew-status">${status}${pay}</div>${etaLine(h)}${packLine(h)}${out ? `<div class="cr-out">${out}</div>` : ''}${trade ? tradeLines(h, trade) : ''}${perkLine(h)}
+      <div class="crew-status">${status}${pay}</div>${etaLine(h)}${packLine(h)}${out ? `<div class="cr-out">${out}</div>` : ''}${xpLine(h)}${trade ? tradeLines(h, trade) : ''}${perkLine(h)}
       ${tiles}${fed ? `<div class="meta">Fed: ${fed}.</div>` : ''}
       <div class="crew-assign"><div class="assign">${trade ? 'Trade' : 'Job'} ${pick}</div>${plotsPicker(h)}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}${cartBtn ? `<div class="cr-cart">${cartBtn}</div>` : ''}</div>${h.job?.kind === 'trade' ? tradeCats() : ''}</div>`;
   }).join('');

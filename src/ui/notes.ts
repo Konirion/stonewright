@@ -6,6 +6,12 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.7', date: '15 December 2026', title: 'Hirelings teach you', lines: [
+      ['XP from your crew', 'You now get a quarter of the XP your hirelings\' work would give you, in the same skill. A cook raises your Cooking, so new dishes keep opening while you do something else. Their card shows how much an hour.'],
+      ['Hand to a hireling', 'The Hand to… list shows what each hireling is doing now.'],
+    ],
+  },
+  {
     version: '1.0.4', date: '14 December 2026', title: 'Smithing, gathering and gear', lines: [
       ['Smithing page', 'Pick a metal, then what to make from it. It says how many you can make, and if you\'re short of bars, Smelt then forge does both in one job.'],
       ['Gathering', 'Each spot shows about how many you\'d get an hour, counting the walk home, and how full your store is. A Needed tag marks what your age project is short of.'],

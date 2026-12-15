@@ -14,23 +14,39 @@ import { MAX_LEVEL } from './formulas';
 /** How long a rate sample runs. Long enough to include a few trips, short enough to run on a tap. */
 const SAMPLE_S = 1800;
 
-/** XP an hour for every skill, from running `job` (or your current job) for a while on a copy of the game. */
-export function xpRates(state: GameState, job?: Job | null, setup?: (s: GameState) => void, sampleS = SAMPLE_S): Partial<Record<SkillId | AttrId, number>> {
+type Rates = Partial<Record<SkillId | AttrId, number>>;
+/** The XP your hirelings' work has given you so far, by skill. */
+const crewXp = (s: GameState): Rates => {
+  const out: Rates = {};
+  for (const h of s.hirelings) for (const [k, v] of Object.entries(h.taught ?? {}) as [SkillId, number][]) out[k] = (out[k] ?? 0) + v;
+  return out;
+};
+
+/**
+ * XP an hour for every skill, from running `job` (or your current job) for a while on a copy of the game. `own` counts
+ * only your own work, which is what a job is rated by; `all` adds the share your hirelings' work gives you (2026-12-15).
+ */
+function sampleRates(state: GameState, job?: Job | null, setup?: (s: GameState) => void, sampleS = SAMPLE_S): { own: Rates; all: Rates } {
   const s = deserialize(serialize(state));
-  if (!s) return {};
+  if (!s) return { own: {}, all: {} };
   if (job !== undefined) setJob(s, job);
   setup?.(s);
-  if (!s.job && !s.hirelings.some((h) => h.job)) return {};
+  if (!s.job && !s.hirelings.some((h) => h.job)) return { own: {}, all: {} };
   const before = { ...s.xp, ...attrXp(s) };
+  const crew0 = crewXp(s);
   advance(s, sampleS);
   const after = { ...s.xp, ...attrXp(s) };
-  const out: Partial<Record<SkillId | AttrId, number>> = {};
+  const crew1 = crewXp(s);
+  const own: Rates = {}, all: Rates = {};
   for (const k of Object.keys(after) as (SkillId | AttrId)[]) {
     const d = after[k] - before[k];
-    if (d > 1e-6) out[k] = (d / sampleS) * 3600;
+    const mine = d - ((crew1[k] ?? 0) - (crew0[k] ?? 0));
+    if (d > 1e-6) all[k] = (d / sampleS) * 3600;
+    if (mine > 1e-6) own[k] = (mine / sampleS) * 3600;
   }
-  return out;
+  return { own, all };
 }
+export const xpRates = (state: GameState, job?: Job | null, setup?: (s: GameState) => void, sampleS = SAMPLE_S): Rates => sampleRates(state, job, setup, sampleS).own;
 
 /** The three attributes, which level from other work: Strength from gathering and fighting, Agility from trips
  * and exploring, Leadership from your crew's work and commissions. */
@@ -42,11 +58,11 @@ export const ATTRS: { id: AttrId; name: string; trains: string }[] = [
 ];
 const attrXp = (s: GameState): Record<AttrId, number> => ({ strength: s.strength, agility: s.agility, leadership: s.leadership });
 
-/** The skill your current job trains most (null when idle), how fast, and every rate including the attributes. */
-export function trainingNow(state: GameState): { skill: SkillId | null; perHour: number; rates: Partial<Record<SkillId | AttrId, number>> } {
-  const r = xpRates(state);
+/** The skill your current job trains most (null when idle), how fast, and every rate including the attributes and your crew's share. */
+export function trainingNow(state: GameState): { skill: SkillId | null; perHour: number; rates: Rates } {
+  const { own: r, all } = sampleRates(state);
   const best = (Object.entries(r) as [SkillId, number][]).filter(([k]) => SKILLS.some((x) => x.id === k)).sort((a, b) => b[1] - a[1])[0];
-  return { skill: best?.[0] ?? null, perHour: best?.[1] ?? 0, rates: r };
+  return { skill: best?.[0] ?? null, perHour: best?.[1] ?? 0, rates: all };
 }
 
 /** Seconds until the next level at `perHour`. */
@@ -148,6 +164,21 @@ export function hirelingOutput(state: GameState, id: number, sampleS = 3600): { 
     .filter((x) => x.perHour >= (product ? 0.01 : 0.5))
     .sort((a, b) => b.perHour - a.perHour)
     .slice(0, 2);
+}
+
+/** The skill XP an hour each hireling's work gives you, most first, from an hour of the whole game on a copy (2026-12-15). */
+export function crewXpRates(state: GameState): Map<number, { skill: SkillId; perHour: number }[]> {
+  const out = new Map<number, { skill: SkillId; perHour: number }[]>();
+  const s = deserialize(serialize(state));
+  if (!s) return out;
+  const before = new Map(s.hirelings.map((h) => [h.id, { ...h.taught }]));
+  advance(s, 3600);
+  for (const h of s.hirelings) {
+    const was = before.get(h.id) ?? {};
+    out.set(h.id, (Object.entries(h.taught ?? {}) as [SkillId, number][]).map(([skill, v]) => ({ skill, perHour: v - (was[skill] ?? 0) }))
+      .filter((x) => x.perHour >= 1).sort((a, b) => b.perHour - a.perHour));
+  }
+  return out;
 }
 
 /** How far ahead the time left on a hireling's item looks. */

@@ -42,6 +42,7 @@ const TOPICS: [string, string, string[]][] = [
     'Give a hireling a trade and they keep everything in it stocked, at a reduced rate and using your tools. You set how many of each item to keep, and its priority (high, medium or low). You can also give them one job only. Each trade builds a small passive bonus over a day of work, and loses it quickly if they change trade.',
     'Plots you give a hireling grow their own crops: food for a cook, flax and hemp for a crafter, herbs for a herbalist. In the other plots they tend whatever crop you chose.',
     'They\'re paid each morning, by the average of the work they did that day: older materials cost less. Unpaid hirelings stop working until you pay them.',
+    'Their work teaches you too: you get a quarter of the XP it would give you, in the same skill. Their card shows how much an hour.',
     'Each new slot needs an achievement, a Leadership level and a fee. The Crew tab shows what\'s missing.',
     'A hireling told to make something gathers what it needs too, once you have the foreman\'s office.',
     'Later, the Crew tab gets a Works page: buildings that make old materials on their own, with no wage or food.',
