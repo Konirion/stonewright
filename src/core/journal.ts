@@ -394,7 +394,7 @@ export function rollMorning(s: GameState, r: () => number): void {
   // Once you've read the Almanac, the turn of a season is worth a line.
   if (s.research.includes('almanac') && season(s) !== season({ ...s, time: Math.max(0, s.time - DAY_S) } as GameState)) hint(s, `${season(s)} comes to the valley. ${SEASON_TEXT[season(s)]}`);
   // A secret: a ghost light settles on the anvil (1 in 400 mornings the first time; once you know to watch, 1 in 30).
-  if (s.buildings.anvil && r() < secretChance(s, 'ghostLight', 1 / 400, 1 / 30)) {
+  if (s.buildings.anvil && r() < secretChance(s, 'ghostLight')) {
     const first = !s.secrets.includes('ghostLight');
     secretFound(s, 'ghostLight');
     if (first) hint(s, 'Before dawn, a ghost light drifts in off the river and settles on your anvil. You work faster with it there.');
@@ -476,8 +476,18 @@ export function secretFound(s: GameState, id: string): void {
   if (!s.secrets.includes(id)) { s.secrets.push(id); s.tally[`secretAt:${id}`] = s.time; } // when, for its sheet
   tally(s, `secret:${id}`);
 }
-/** A secret's chance: rare the first time, then moderately common once you know what to look for. */
-export const secretChance = (s: GameState, id: string, first: number, again: number): number => (s.secrets.includes(id) ? again : first);
+/**
+ * Each secret's odds, 1 in [first time, after that] (design doc: Secrets). A roll is whatever you do there: a swing, a
+ * catch, a kill, a harvest, a stretch of exploring or a morning. Evened out on 2026-12-15 from measured hours, because
+ * swings take seconds and stretches take minutes: the quick ones are rarer now and the exploring ones more common.
+ */
+export const SECRET_ODDS: Record<string, [first: number, again: number]> = {
+  ghostLight: [400, 30], moonpearl: [1200, 120], goblinMail: [3000, 300], ringingStone: [1500, 350], owlOak: [2000, 300],
+  fairyRing: [150, 30], whiteStag: [100, 20], drownedBell: [200, 30], mistLights: [300, 200], salamanders: [25, 8],
+  riverBottle: [3500, 1600], smithMural: [11, 4],
+};
+/** A secret's chance: rare the first time, then more common once you know what to look for. */
+export const secretChance = (s: GameState, id: string): number => 1 / SECRET_ODDS[id][s.secrets.includes(id) ? 1 : 0];
 
 // ---------- Area bonuses from diaries and research, for the engine ----------
 

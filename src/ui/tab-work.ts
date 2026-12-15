@@ -13,7 +13,8 @@ import { skillHead } from './skills';
 import { POOL_NAMES, state, ui } from './store';
 import { hasHerbalist } from '../core/trades';
 import { projectWants } from '../core/nudges';
-import { inputsOf, isSmelt, smeltFor, gatherRate, brewOutputs, enchantGain, potionSeconds, riteStreak, stepDuration, buffSource, riteCost, riteSize, FUELS, FUEL_CAP, cookFood, dishBurn, fuelCooks, fuelIn, ringPlusCost_ } from '../core/engine';
+import { cooks, fuelPicker } from './fire';
+import { inputsOf, isSmelt, smeltFor, gatherRate, brewOutputs, enchantGain, potionSeconds, riteStreak, stepDuration, buffSource, riteCost, riteSize, FUEL_CAP, cookFood, dishBurn, fuelIn, ringPlusCost_ } from '../core/engine';
 import { jobTitleFor } from './tab-crew';
 export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): string {
   if (skill === 'fishing' && !state.buildings.dock) {
@@ -179,11 +180,9 @@ export function renderCooking(): string {
     }).join('');
   // The fire (2026-12-14): how many cooks of fuel it holds, and what it's fed with.
   const fuel = fuelIn(state);
-  const cooks = (n: number) => `${n} cook${n === 1 ? '' : 's'}`;
-  const fuels = FUELS.filter((k) => have(state, k) >= 1 || k === state.fuelFrom).map((k) => ({ value: k as string, label: ITEMS[k].name, note: `${cooks(fuelCooks(k))} each · have ${fmt(have(state, k))}`, icon: ic(k) }));
   const fire = `<div class="row fire-row"><div class="name">Fire <small class="meta">fuel for ${cooks(Math.floor(fuel + 1e-9))} of ${FUEL_CAP}</small></div>
     <div class="bar fire-bar" role="img" aria-label="Fire ${Math.round((fuel / FUEL_CAP) * 100)}% full"><i style="width:${(fuel / FUEL_CAP) * 100}%"></i></div>
-    <div class="assign">Refuel with ${choice('fuel', 'Refuel the fire with', state.fuelFrom ?? '', [{ value: '', label: 'Any wood', note: 'Whichever wood you have the fullest store of' }, ...fuels], (v) => { state.fuelFrom = (v || undefined) as ItemId | undefined; })}</div>
+    ${fuelPicker('Refuel with')}
     <div class="meta">Filled up whenever it drops below half${state.fuelFrom ? '. If you run out, any wood is used' : ''}.</div></div>`;
   // The next dish to come, as a teaser, and the next fish to find.
   const later = DISHES.filter((d) => cookLock(state, d) && (d.station === 'firepit' || state.buildings.kitchen)).sort((a, b) => a.level - b.level);
@@ -334,12 +333,13 @@ function renderEnchanting(): string {
   }).join('');
   const lock = enchantLock(state, target.id, ui.enchPool, ui.enchTier);
   const scale = ui.enchScale && found(state, 'lurkerScale');
+  const pearl = ui.enchPearl && found(state, 'moonpearl');
   const now = enchantBonus(state, target.id);
-  const then = target.cap * (1 - 0.99 ** ((state.enchant[target.id] ?? 0) + enchantGain(state, ui.enchTier, scale)));
+  const then = target.cap * (1 - 0.99 ** ((state.enchant[target.id] ?? 0) + enchantGain(state, ui.enchTier, scale, pearl)));
   // Small steps late on: two decimals when one would show no change.
   const dp = (then - now) * 100 < 0.1 ? 2 : 1;
   const step = (x: number) => `+${(x * 100).toFixed(dp)}%`;
-  const job = { kind: 'enchant' as const, target: target.id, pool: ui.enchPool, tier: ui.enchTier, t: 0, scale };
+  const job = { kind: 'enchant' as const, target: target.id, pool: ui.enchPool, tier: ui.enchTier, t: 0, scale, pearl };
   const j = state.job;
   const active = j?.kind === 'enchant' && j.target === job.target && j.pool === job.pool && j.tier === job.tier;
   const spend = rawOfTier(state, ui.enchPool, ui.enchTier).filter((x) => x.have >= 1).map((x) => itemName(x.item, 2).toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' or $1') || `tier ${ui.enchTier} ${POOL_NAMES[ui.enchPool].toLowerCase()}`;
@@ -349,6 +349,7 @@ function renderEnchanting(): string {
       <div class="meta">Raises ${target.effect.replace(/^of /, '')}. Uses ${ENCHANT_ITEMS} ${spend}.</div><div class="meta">${stepDuration(state, job).toFixed(1)} s · ${(xpPerAction(ui.enchTier) * MAGIC_XP_MULT).toFixed(1)} XP</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
       ${active ? btn('stop', 'Stop') : btn('enchant', 'Enchant', { disabled: !!lock, primary: !lock })}</div>
     ${found(state, 'lurkerScale') ? optToggle('scale', ui.enchScale, `${ic('lurkerScale')} Set a lurker scale in each`, `Half as much again from each enchant.`, `${fmt(have(state, 'lurkerScale'))} left`) : ''}
+    ${found(state, 'moonpearl') ? optToggle('pearl', ui.enchPearl, `${ic('moonpearl')} Set a moonpearl in each`, 'Each enchant counts as five. Pearls are used before scales.', `${fmt(have(state, 'moonpearl'))} left`) : ''}
     <div class="section-label">Overflow altar</div>
     <div class="row${altarReady(state) ? ' active' : ''}"><div><div class="meta">Takes raw items your full stores can't hold, up to your Magic tier. It's weaker than enchanting by hand and gives no XP.</div>
       <div class="assign">Feeds ${choice('altar', 'The altar feeds', state.altar ?? '', [{ value: '', label: 'Nothing', note: 'Overflow is lost' }, ...owned.map((t) => ({ value: t.id, label: t.name, icon: gi('sparkle') }))], (v) => { setAltar(state, v === '' ? null : v as EnchantTarget); })}</div>

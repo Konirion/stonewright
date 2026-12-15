@@ -388,6 +388,14 @@ export function fertileCost(n: number): Cost {
   const crop: ItemId = L <= 3 ? 'potato' : L <= 6 ? 'wheat' : 'tomato';
   return { bonemeal: Math.ceil(10 * 1.3 ** n), [crop]: Math.ceil(30 * 1.3 ** n) };
 }
+/**
+ * Irrigation (2026-12-15): a second upgrade track on the Farm, for iron pipes, which had only the Still. Each level
+ * makes crops grow 1% faster, up to level 10, adding to Fertilised beds. 30% more a level; one opens every 6 Farming levels.
+ */
+export const IRRIGATION_MAX = 10;
+export const IRRIGATION_STEP = 0.01;
+export const IRRIGATION_FARMING = 6;
+export const irrigationCost = (n: number): Cost => ({ pipes: Math.ceil(20 * 1.3 ** n), bricks: Math.ceil(10 * 1.3 ** n) });
 /** The Plot comes with 3 beds; one more every 8 Farming levels, up to 12. */
 export const maxBeds = (farmingLevel: number): number => Math.min(12, 3 + Math.floor(farmingLevel / 8));
 export function bedCost(n: number): Cost {
@@ -467,6 +475,23 @@ export const TOOL_WOOD: Record<MetalDef['id'], ItemId> = {
 };
 
 export type Cost = Partial<Record<ItemId, number>>;
+
+/**
+ * Town monuments (2026-12-15): somewhere for old bars, planks and bricks to go. Five in each metal, Bronze to Mithril,
+ * and a metal's open once you're two ages past it. Each makes all work 0.2% faster, gives 0.2%
+ * more XP in every skill and makes commissions and bounties pay 0.2% more. A bar takes about twice the work
+ * of the metal before, so the bars halve each metal: 200 bronze, 100 iron and so on. 15% more for each one in a metal.
+ */
+export const MONUMENT = { perMetal: 5, metals: 6, step: 0.002, bars: 200, planks: 60, bricks: 60 };
+export const MONUMENTS_MAX = MONUMENT.perMetal * MONUMENT.metals;
+/** What n monuments add to work speed, XP and commission pay alike. */
+export const monumentBonus = (n: number | undefined): number => MONUMENT.step * (n ?? 0);
+/** The metal of monument n + 1. */
+export const monumentMetal = (n: number): MetalDef => METALS[Math.floor(n / MONUMENT.perMetal)];
+export function monumentCost(n: number): Cost {
+  const i = Math.floor(n / MONUMENT.perMetal), m = METALS[i], grow = 1.15 ** (n % MONUMENT.perMetal);
+  return { [m.bar]: Math.ceil((MONUMENT.bars / 2 ** i) * grow), [TOOL_WOOD[m.id]]: Math.ceil(MONUMENT.planks * grow), bricks: Math.ceil(MONUMENT.bricks * grow) };
+}
 
 export type BuildingId = 'furnace' | 'anvil' | 'sawpit' | 'plot' | 'dock' | 'firepit' | 'kitchen' | 'bench' | 'still' | 'sanctum' | 'masons';
 export interface BuildingDef {
@@ -1197,6 +1222,8 @@ export const roadCost = (n: number): { crowns: number; items: Cost } => ({ crown
 export const ROADS_CONSTRUCTION = 25;
 /** Lurker scales (area 5): set one into an enchant to make it 50% stronger. */
 export const SCALE_ENCHANT_MULT = 1.5;
+/** A moonpearl set into an enchant makes it count as five (2026-12-15): at most one pearl every few hours of night fishing. */
+export const PEARL_ENCHANT_MULT = 5;
 
 /**
  * Rites (2026-12-14): the crown sink in Magic. At the Sanctum you hold one rite at a time, paid for in crowns each

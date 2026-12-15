@@ -6,6 +6,18 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.8', date: '15 December 2026', title: 'Monuments, irrigation and rarer secrets', lines: [
+      ['Town monuments', 'Build them on Town\'s Upgrades tab from old bars, planks and bricks. Each makes all work 0.2% faster, gives 0.2% more XP and makes commissions pay 0.2% more. Bronze ones open in the Steel age.'],
+      ['Irrigation', 'A new Farm upgrade made from iron pipes and bricks. Crops grow 1% faster a level, added to Fertilised beds.'],
+      ['Moonpearls', 'Set one into an enchant and it counts as five.'],
+      ['Secrets', 'Secrets you find while gathering are rarer, and river bottles turn up much less often. Two found by exploring late in the game are more common.'],
+      ['Challenge runs', 'Seven are put away for now while we redo them. One Pair of Hands, A Fresh Start and Ironman are still open, and rewards you\'ve earned stay.'],
+      ['Works', 'They now stop at the amount you keep of each thing, instead of making charcoal and parts without end. Tap anything on the Works page to change its amount.'],
+      ['Cooking fuel', 'Pick what the cooking fire burns from your cook\'s card as well as the Cooking page. Charcoal is one of the choices.'],
+      ['Icons', 'Tuna and 22 other items have clearer pictures.'],
+    ],
+  },
+  {
     version: '1.0.7', date: '15 December 2026', title: 'Hirelings teach you', lines: [
       ['XP from your crew', 'You now get a quarter of the XP your hirelings\' work would give you, in the same skill. A cook raises your Cooking, so new dishes keep opening while you do something else. Their card shows how much an hour.'],
       ['Hand to a hireling', 'The Hand to… list shows what each hireling is doing now.'],

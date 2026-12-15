@@ -45,7 +45,7 @@ const TOPICS: [string, string, string[]][] = [
     'Their work teaches you too: you get a quarter of the XP it would give you, in the same skill. Their card shows how much an hour.',
     'Each new slot needs an achievement, a Leadership level and a fee. The Crew tab shows what\'s missing.',
     'A hireling told to make something gathers what it needs too, once you have the foreman\'s office.',
-    'Later, the Crew tab gets a Works page: buildings that make old materials on their own, with no wage or food.',
+    'Later, the Crew tab gets a Works page: buildings that make old materials on their own, with no wage or food. They stop at the amount you keep of each thing.',
   ]],
   ['explore', 'Exploring and areas', [
     'Spots and enemies start hidden. Explore an area (the compass tile on Work) to find them. Exploring trains Agility.',

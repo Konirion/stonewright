@@ -16,7 +16,7 @@ export type Job =
   /** Tend the farm: harvest ready beds, then replant empty ones. */
   | { kind: 'farm'; t: number; bed?: number; task?: 'plant' | 'harvest' }
   /** Enchant one target, spending 20 raw items of one tier from one pool each action. */
-  | { kind: 'enchant'; target: EnchantTarget; pool: PoolId; tier: number; t: number; /** Set a lurker scale into each enchant (+50%). */ scale?: boolean }
+  | { kind: 'enchant'; target: EnchantTarget; pool: PoolId; tier: number; t: number; /** Set a lurker scale into each enchant (+50%). */ scale?: boolean; /** Set a moonpearl into each enchant (it counts as five). Pearls go before scales. */ pearl?: boolean }
   /** Cook one dish over and over at the Kitchen. */
   /** `fuelling`: putting fuel on the fire, one piece at a time, before the next cook (2026-12-14). */
   | { kind: 'cook'; dish: ItemId; t: number; fuelling?: boolean }
@@ -144,6 +144,8 @@ export interface GameState {
   tackle: number;
   /** Fertilised beds level (data.ts fertileCost; 2026-12-03). */
   fertile?: number;
+  /** Irrigation level (data.ts irrigationCost; 2026-12-15). */
+  irrigation?: number;
   /** The farm's clock: like `time`, but it keeps running past the offline limit, so crops grow while you're away. */
   farmTime: number;
   /** Rings you've made (with their +n) and the one you wear. */
@@ -222,6 +224,8 @@ export interface GameState {
   inn: number;
   /** Training yard level (data.ts yardCost; 2026-12-03). */
   yardLevel?: number;
+  /** Town monuments built (data.ts monumentCost; 2026-12-15). */
+  monuments?: number;
   seed: number;
   leadership: number;
   hirelings: Hireling[];

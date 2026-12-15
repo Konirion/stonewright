@@ -1,6 +1,7 @@
 // What the crew keeps stocked (core/trades.ts): a trade's list, and the sheet for one item's amount and priority.
 // The same item sheet opens from the Crew tab and from a tap in Storage.
 import { CROPS, ITEMS, itemName, type ItemId } from '../core/data';
+import { worksMaking } from '../core/works';
 import { have, itemCap } from '../core/engine';
 import { PRIORITIES, goalOf, keepOf, priorityOf, shareOf, stockLock, stockWait, tradeDef, tradeItems, tradeOf, tradeQueue, tradesOf, type TradeId } from '../core/trades';
 import { fmt } from './helpers';
@@ -60,7 +61,8 @@ function itemSheet(k: ItemId, from: TradeId | null): string {
   const set = (v: number, label: string) => `<button data-act="keep:${k}:${v}" class="${v === cap ? (isFull(k) ? 'on' : '') : n === v && !(cap !== null && isFull(k)) ? 'on' : ''}">${label}</button>`;
   const picks = cap !== null ? [[0, 'None'], [100, '100'], [Math.round(cap / 2), 'Half'], [cap, 'Full']] as [number, string][] : [[0, 'None'], [50, '50'], [100, '100'], [250, '250'], [500, '500']] as [number, string][];
   const who = ts.flatMap((t) => inTrade(t)).map(first);
-  return sheet(ITEMS[k].name, `<p class="hint">You have ${fmt(have(state, k))}${cap !== null ? ` of ${fmt(cap)}` : ''}. ${who.length ? `${who.join(' and ')} ${who.length > 1 ? 'look' : 'looks'} after this.` : `No hireling is a ${ts.map((t) => tradeDef(t).role).join(' or ')}, so nobody looks after this.`}</p>${lock ? `<p class="lock">${lock}.</p>` : ''}
+  const maker = worksMaking(state, k);
+  return sheet(ITEMS[k].name, `<p class="hint">You have ${fmt(have(state, k))}${cap !== null ? ` of ${fmt(cap)}` : ''}. ${who.length ? `${who.join(' and ')} ${who.length > 1 ? 'look' : 'looks'} after this.` : `No hireling is a ${ts.map((t) => tradeDef(t).role).join(' or ')}, so no one on your crew looks after this.`}${maker ? ` Your ${maker} tops it up too.` : ''}</p>${lock ? `<p class="lock">${lock}.</p>` : ''}
     <h4>Keep this many</h4><div class="stk-step"><button data-act="keep:${k}:${stepped(k, false)}" aria-label="Fewer"${n <= 0 ? ' disabled' : ''}>−</button><b aria-live="polite">${n <= 0 ? 'None: left to you' : isFull(k) ? `Full store (${fmt(cap!)})` : fmt(n)}</b><button data-act="keep:${k}:${stepped(k, true)}" aria-label="More"${isFull(k) ? ' disabled' : ''}>+</button></div>
     <div class="stk-picks">${picks.map(([v, l]) => set(v, l)).join('')}</div>
     <h4>Priority</h4><div class="stk-picks">${PRIORITIES.map(([p, l]) => `<button data-act="pri:${k}:${p}" class="${priorityOf(state, k) === p ? 'on' : ''}" aria-pressed="${priorityOf(state, k) === p}"${n <= 0 ? ' disabled' : ''}>${l}</button>`).join('')}</div>

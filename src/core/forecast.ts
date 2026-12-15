@@ -234,7 +234,7 @@ const jobKey = (job: GameState['job']): string =>
 /** Which job a runway was worked out for: jobKey, plus the area for fights and exploring and the settings of an enchant. */
 export const runwayKey = (job: GameState['job']): string =>
   !job ? '' : job.kind === 'fight' || job.kind === 'explore' ? `${job.kind}:${job.area}`
-    : job.kind === 'enchant' ? `e:${JSON.stringify([job.target, job.pool, job.tier, !!job.scale])}` : jobKey(job);
+    : job.kind === 'enchant' ? `e:${JSON.stringify([job.target, job.pool, job.tier, !!job.scale, !!job.pearl])}` : jobKey(job);
 
 export interface Runway {
   /** Seconds until it happens, or null if not within the horizon. */

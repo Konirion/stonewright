@@ -8,7 +8,7 @@ import { areaName } from './explore';
 import { cutCost } from './legacy';
 import { itemValueSeconds } from './town';
 import type { GameState } from './state';
-import { reserveOf } from './trades';
+import { goalOf, reserveOf } from './trades';
 
 /** Is a metal's age open: Bronze from the start, each later one once the age before it is finished. */
 const ageOpen = (s: GameState, i: number): boolean => i === 0 || s.trials.includes(METALS[i - 1].id);
@@ -226,12 +226,19 @@ function stepOutput(w: WorksDef, id: string): [ItemId, number] {
   if (w.kind === 'gather') return [NODES.find((n) => n.id === id)!.item, 1];
   return Object.entries(RECIPES.find((x) => x.id === id)!.outputs)[0] as [ItemId, number];
 }
+/**
+ * A Works tops things up to the amount you keep, the same amount your crew works to, and stops there (2026-12-15; it
+ * made charcoal and parts for as long as it had spare materials). An item set to None is left to you.
+ */
+const stocked = (s: GameState, k: ItemId): string | null => { const g = goalOf(s, k); return g <= 0 ? 'Left to you' : have(s, k) >= g - 1e-9 ? 'Stocked' : null; };
 /** Why a Works leaves one of its products alone right now, or null. */
 function partStalled(s: GameState, w: WorksDef, id: string): string | null {
   if (w.kind === 'gather') {
     const item = stepOutput(w, id)[0], cap = itemCap(s, item);
-    return cap !== null && have(s, item) >= cap - 1e-9 ? 'Full' : null;
+    return cap !== null && have(s, item) >= cap - 1e-9 ? 'Full' : stocked(s, item);
   }
+  const done = stocked(s, stepOutput(w, id)[0]);
+  if (done) return done;
   // A raw material only above half its store, and a made one only above half of what your crew keeps: a Works uses up
   // what's spare and never drains what you're saving (2026-12-14).
   const short = (Object.entries(worksInputs(s, RECIPES.find((x) => x.id === id)!)) as [ItemId, number][]).filter(([k, v]) => have(s, k) - worksReserve(s, k) < v - 1e-9);
@@ -257,7 +264,9 @@ export function worksStalled(s: GameState, id: string): string | null {
   const boss = crewBoss(s, worksDef(id).rung);
   if (boss) return `No one will work there until ${boss} is beaten`;
   if (!b.on) return 'Switched off';
-  return worksParts(s, id).every((p) => p.why) ? (worksDef(id).kind === 'gather' ? 'Every store is full' : 'Waiting for spare materials') : null;
+  const whys = worksParts(s, id).map((p) => p.why);
+  if (whys.some((w) => !w)) return null;
+  return whys.some((w) => w!.startsWith('Low on')) ? 'Waiting for spare materials' : 'Everything is stocked';
 }
 
 /**
@@ -295,10 +304,12 @@ export function runWorks(s: GameState, dt: number): void {
       const n = Math.floor(ts[o.id]);
       if (n <= 0) continue;
       ts[o.id] -= n;
-      if (w.kind === 'gather') { addRoom(s, stepOutput(w, o.id)[0], n); continue; }
+      const [made, each] = stepOutput(w, o.id);
+      const want = Math.ceil((goalOf(s, made) - have(s, made)) / each - 1e-9); // steps until it's stocked
+      if (w.kind === 'gather') { addRoom(s, made, Math.min(n, want)); continue; }
       const r: RecipeDef = RECIPES.find((x) => x.id === o.id)!;
       const inputs = worksInputs(s, r);
-      const k = Math.min(n, ...(Object.entries(inputs) as [ItemId, number][]).map(([it, v]) => Math.floor((have(s, it) - worksReserve(s, it) + 1e-9) / v)));
+      const k = Math.min(n, want, ...(Object.entries(inputs) as [ItemId, number][]).map(([it, v]) => Math.floor((have(s, it) - worksReserve(s, it) + 1e-9) / v)));
       if (k <= 0) continue;
       pay(s, Object.fromEntries(Object.entries(inputs).map(([it, v]) => [it, v * k])));
       for (const [it, v] of Object.entries(r.outputs) as [ItemId, number][]) addRoom(s, it, v * k);
@@ -307,3 +318,5 @@ export function runWorks(s: GameState, dt: number): void {
 }
 /** Works open now that aren't built yet, and built ones (for the Camp tab). */
 export const worksShown = (s: GameState): WorksDef[] => WORKS.filter((w) => s.works?.[w.id] || worksOpen(s, w));
+/** The running Works that makes an item, by name, or null. */
+export const worksMaking = (s: GameState, k: ItemId): string | null => WORKS.find((w) => s.works?.[w.id]?.on && worksOptions(s, w).some((o) => stepOutput(w, o.id)[0] === k))?.name ?? null;

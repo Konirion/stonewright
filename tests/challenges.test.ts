@@ -8,7 +8,7 @@ import { fightLock } from '../src/core/combat';
 import { outpostAt } from '../src/core/outposts';
 import { checkChallenge, deliver, giveUpChallenge, projectLock, DAY_S } from '../src/core/town';
 import { researchAmount, rollMorning, eventOn } from '../src/core/journal';
-import { CHALLENGES } from '../src/core/challenges';
+import { CHALLENGES, OPEN_CHALLENGES } from '../src/core/challenges';
 
 describe('Challenge runs', () => {
   it('ten of them (with the two ironman modes), each finished by a project', () => {
@@ -25,6 +25,16 @@ describe('Challenge runs', () => {
     expect(next.legacy.nextChallenge).toBeUndefined();
     next.applicant = { name: 'Mara Holt', story: 'used to quarry', slot: 0 } as never;
     expect(hireLock(next)).toMatch(/One Pair of Hands/);
+  });
+
+  it('only three can be picked while the rest are shelved, and a finished one keeps its reward', () => {
+    expect(OPEN_CHALLENGES.map((c) => c.id)).toEqual(['lone', 'noLegacy', 'ironman']);
+    const s = newGame(0);
+    s.legacy.nextChallenge = 'light';
+    s.legacy.challengesDone = ['hardcore'];
+    const next = retire(s, 0);
+    expect(next.challenge).toBeUndefined();
+    expect(next.legacy.challengesDone).toEqual(['hardcore']);
   });
 
   it('their rules hold', () => {

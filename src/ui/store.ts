@@ -21,6 +21,7 @@ export function setUpdateReady(on: boolean): void { updateReady = on; }
 export const POOL_NAMES: Record<PoolId, string> = { ore: 'Ore and stone', timber: 'Timber', fish: 'Fish', farm: 'Crops and herbs' };
 export const ui = {
   enchScale: false,
+  enchPearl: false,
   enchTarget: 'tool:pickaxe' as EnchantTarget, enchPool: 'ore' as PoolId, enchTier: 1,
   /** Top tab: work (the selected skill), build, town, crew or achievements. */
   actionsTab: 'work', skill: 'mining' as SkillId, bankTab: 'metals' as string, search: '',

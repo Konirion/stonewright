@@ -1,7 +1,7 @@
 // The Camp tab: buildings, tools and packs, vehicles and the Workshop.
 import { gi } from './icons';
-import { FERTILE_MAX, FERTILE_STEP, fertileCost, HANDCART, NODES, RECIPES, WORKSHOP_TRACKS, BUILDINGS, BUILDING_WORK, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, TOOL_NAMES, TOOL_TIERS, ToolSlot, OXCART, workLine } from '../core/data';
-import { itemCap, level, fertileLock, cartLock, buildingLevel, buildingLevelLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, oxcartLock, nextOxHolder, toolRung } from '../core/engine';
+import { IRRIGATION_MAX, IRRIGATION_STEP, irrigationCost, FERTILE_MAX, FERTILE_STEP, fertileCost, HANDCART, NODES, RECIPES, WORKSHOP_TRACKS, BUILDINGS, BUILDING_WORK, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, TOOL_NAMES, TOOL_TIERS, ToolSlot, OXCART, workLine } from '../core/data';
+import { itemCap, level, fertileLock, irrigationLock, cartLock, buildingLevel, buildingLevelLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, oxcartLock, nextOxHolder, toolRung } from '../core/engine';
 import { storageCap, tackleMult, toolPower, workbenchSpeed, TACKLE_PER_METAL } from '../core/formulas';
 import { AREAS, areaPlace } from '../core/explore';
 import { ageRow, btn, makeMissing, lcFirst, costHtml, fmt, pctBonus, learnLast, learnLastHtml, lockTeaser, moreToLearn, nextLockedOnly, section, tabGrid, teaser as learnTeaser } from './helpers';
@@ -104,7 +104,7 @@ export function renderConstruction(): string {
       ${btn(`blvl:${x.id}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
   };
   // The Farm's Fertilised beds (2026-12-03) sit under its level.
-  const buildingRows = levelled.map((x) => levelRow(x) + (x.id === 'plot' ? fertileRow() : '')).join('');
+  const buildingRows = levelled.map((x) => levelRow(x) + (x.id === 'plot' ? fertileRow() + irrigationRow() : '')).join('');
   const storehouse = campPools().map(([p, name]) => {
     const n = state.storehouse[p];
     const cost = storehouseCost_(state, p);
@@ -204,6 +204,22 @@ function fertileRow(): string {
     <div class="meta">${n ? `Crops grow ${pctG(n)} faster → ${pctG(n + 1)}` : `Crops grow ${pctG(1)} faster at level 1`}</div>
     <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing('fertile', `Fertilised beds level ${n + 1}`, cost, !!lock)}</div>
     ${btn('fertile', 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
+}
+
+/** Irrigation (2026-12-15): crops grow 1% faster a level, paid in iron pipes and bricks. It shows from the Iron age, with pipes. */
+function irrigationRow(): string {
+  const n = state.irrigation ?? 0;
+  if (!n && !state.trials.includes('bronze')) return '';
+  const pctG = (k: number) => `${Math.round(IRRIGATION_STEP * k * 100)}%`;
+  const top = n >= IRRIGATION_MAX;
+  const name = `<div class="name">Irrigation <span class="meta">· level ${n}${top ? ' · top level' : ''}</span></div>`;
+  if (top) return `<div class="row slim"><div>${name}<div class="meta">Crops grow ${pctG(n)} faster</div></div></div>`;
+  const cost = irrigationCost(n);
+  const lock = irrigationLock(state);
+  return `<div class="row slim"><div>${name}
+    <div class="meta">${n ? `Crops grow ${pctG(n)} faster → ${pctG(n + 1)}` : `Crops grow ${pctG(1)} faster at level 1`}, added to Fertilised beds</div>
+    <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing('irrigation', `Irrigation level ${n + 1}`, cost, !!lock)}</div>
+    ${btn('irrigation', 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
 }
 
 export function renderWorkshop(): string {

@@ -339,7 +339,7 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
   if (eventOn(s, 'storm')) tally(s, `storm:${j.area}`); // diaries: a fight won in a storm
   // A secret: one dune goblin in 3,000 is carrying goblin mail (1 in 300 once you know to check their pockets).
   // The letter points at a stash worth 2% of the crowns you've earned this run: a decent chunk, never silly.
-  if (j.area === 4 && rand01(s) < secretChance(s, 'goblinMail', 1 / 3000, 1 / 300)) {
+  if (j.area === 4 && rand01(s) < secretChance(s, 'goblinMail')) {
     const first = !s.secrets.includes('goblinMail');
     secretFound(s, 'goblinMail');
     const found = Math.max(25, Math.round(GOBLIN_MAIL_SHARE * s.stats.crownsEarned));

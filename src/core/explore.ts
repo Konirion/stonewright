@@ -177,7 +177,7 @@ function forage(s: GameState, area: number, roll: () => number): void {
       addToStorehouse(s, 'starfennel', n);
       s.tally.wildStarfennel = (s.tally.wildStarfennel ?? 0) + n;
     }
-    if (dayPhase(s) === 'Night' && roll() < secretChance(s, 'salamanders', 1 / 150, 1 / 30)) {
+    if (dayPhase(s) === 'Night' && roll() < secretChance(s, 'salamanders')) {
       const first = !s.secrets.includes('salamanders');
       secretFound(s, 'salamanders');
       hint(s, first
@@ -206,9 +206,9 @@ function forage(s: GameState, area: number, roll: () => number): void {
 /** Finish one stretch of exploring. Returns true if the job should stop (you've just found the last thing). */
 export function finishStretch(s: GameState, area: number, roll: () => number, addAgility: (s: GameState, xp: number) => void): boolean {
   // Secrets (2026-12-01): the white stag on a winter morning in Greyback Hills, the mural in Emberfall at night.
-  if (area === 2 && dayPhase(s) === 'Morning' && season(s) === 'Winter' && roll() < secretChance(s, 'whiteStag', 1 / 100, 1 / 20))
+  if (area === 2 && dayPhase(s) === 'Morning' && season(s) === 'Winter' && roll() < secretChance(s, 'whiteStag'))
     secretSeen(s, 'whiteStag', 'A white stag stands on the ridge above you in the snow. It watches you for a moment, then it is gone.', 'The white stag is on the ridge again.');
-  if (area === 9 && dayPhase(s) === 'Night' && roll() < secretChance(s, 'smithMural', 1 / 150, 1 / 30))
+  if (area === 9 && dayPhase(s) === 'Night' && roll() < secretChance(s, 'smithMural'))
     secretSeen(s, 'smithMural', 'By lamplight you find a painted wall in the ruins: the old smiths at their forges, every step of the work shown. You study it for a long time.', "You stop at the old smiths' mural again on the way past.");
   const d = nextDiscovery(s, area);
   if (!d) {

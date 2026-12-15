@@ -6,7 +6,7 @@ import { STAT_LEVELS, queueStat } from './runlog';
 import {
   ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART, SHORTCUT_PER_LEVEL, BED_YIELD, buffTier, RITES, RITE_BASE, RITE_COST, RITE_COST_STEP, RITE_TOP, RITE_STREAK, RITE_STREAK_DAYS, SCAVENGE_S, SCAVENGE_BERRIES, POTION_FULL_H, type RiteId, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS, BuffId, BuildingId, CHAINS, ChainId, DISH_TARGET, GEAR_TARGET, CROPS, RINGS, RING_MAX_PLUS, RING_PLUS_STEP, RingId,
   BITE_SPEED, FRENZY, FOOD_CROP_PER_PICK, BONEMEAL_EXTRA, STRAPS_MAX, STRAP_CARRY, strapCost, strapLevel, SAPPHIRE, RUBY, EMERALD, ROAD_STEP, SCALE_ENCHANT_MULT, PLANK_TARGET, BAR_TARGET, WORKSHOP_MAX, WORKSHOP_TRACKS,
-  WorkshopTrack, FERTILE_MAX, FERTILE_STEP, FERTILE_FARMING, fertileCost, ringPlusCost, workshopCost, Cost, MetalDef, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
+  WorkshopTrack, monumentBonus, PEARL_ENCHANT_MULT, IRRIGATION_MAX, IRRIGATION_STEP, IRRIGATION_FARMING, irrigationCost, FERTILE_MAX, FERTILE_STEP, FERTILE_FARMING, fertileCost, ringPlusCost, workshopCost, Cost, MetalDef, DISHES, DishDef, FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, bedCost, maxBeds, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, PARTS, PoolId, RECIPES, RecipeDef,
   SkillId, TOOL_BARS, TOOL_HANDLE_PLANKS, TOOL_WOOD, TOOL_NAMES, TOOL_TIERS, ToolSlot, WORKBENCH_NAMES, WorkbenchSkill, storehouseCost, workbenchCost, BUILDING_WORK, BUILDING_MAX_LEVEL, levelKey, buildingLevelCost,
   itemName,
 } from './data';
@@ -47,7 +47,7 @@ export const level = (s: GameState, skill: SkillId): number => levelFromXp(s.xp[
 export function addXp(s: GameState, skill: SkillId, amount: number): void {
   const before = level(s, skill);
   // The Scholar's Ring (2026-12-03) adds to the Learning buff.
-  s.xp[skill] += amount * (1 + buffEffect(s, 'learning') + ringEffect(s, 'XP in every skill') + riteEffect(s, 'lore')) * earlyXpBoost(before) * diaryXpMult(s) * masteryXpMult(s, skill) * (1 + legacyXp(s))
+  s.xp[skill] += amount * (1 + buffEffect(s, 'learning') + ringEffect(s, 'XP in every skill') + riteEffect(s, 'lore') + monumentBonus(s.monuments)) * earlyXpBoost(before) * diaryXpMult(s) * masteryXpMult(s, skill) * (1 + legacyXp(s))
     * (before < 20 && challengeDone(s, 'clock') ? CHALLENGE_REWARD.earlyXp : 1); // Against the clock's reward
   checkMastery(s, skill);
   const after = level(s, skill);
@@ -263,11 +263,11 @@ export const biting = (s: GameState, n: NodeDef): boolean => !!n.bite && dayPhas
 /** Secrets you can come across while gathering (2026-12-01). */
 function gatherSecrets(s: GameState, n: NodeDef): void {
   const ph = dayPhase(s);
-  if (n.id === 'stone' && ph === 'Morning' && rollUnder(s, secretChance(s, 'ringingStone', 1 / 300, 1 / 40)))
+  if (n.id === 'stone' && ph === 'Morning' && rollUnder(s, secretChance(s, 'ringingStone')))
     secretSeen(s, 'ringingStone', 'One stone in the quarry rings like a bell when you strike it. You stop and listen until it fades.', 'The ringing stone sounds again.');
-  if (n.item === 'hardwood' && ph === 'Evening' && rollUnder(s, secretChance(s, 'owlOak', 1 / 300, 1 / 40)))
+  if (n.item === 'hardwood' && ph === 'Evening' && rollUnder(s, secretChance(s, 'owlOak')))
     secretSeen(s, 'owlOak', 'An owl comes out of a hollow oak at dusk and flies low between the trees. You follow it and find a quicker path.', 'The owl is out over the oaks again.');
-  if (n.rung === 6 && ph === 'Night' && season(s) === 'Winter' && rollUnder(s, secretChance(s, 'mistLights', 1 / 300, 1 / 40)))
+  if (n.rung === 6 && ph === 'Night' && season(s) === 'Winter' && rollUnder(s, secretChance(s, 'mistLights')))
     secretSeen(s, 'mistLights', 'Green lights move slowly across the sky over Mistmere. You watch until your hands are cold.', 'The lights are over Mistmere again tonight.');
 }
 
@@ -319,6 +319,7 @@ function speedTerms(s: GameState, skill: SkillId, area: number | undefined, buil
   add(() => 'One Pair of Hands (a challenge)', challengeDone(s, 'lone') ? CHALLENGE_REWARD.loneSpeed : 0);
   add(() => 'Hardcore Ironman (a challenge)', challengeDone(s, 'hardcore') ? CHALLENGE_REWARD.hardcoreSpeed : 0);
   add(() => 'A Quiet Life (a challenge)', challengeDone(s, 'peaceful') && (skill === 'smithing' || skill === 'crafting') ? CHALLENGE_REWARD.craftSpeed : 0);
+  add(() => 'Town monuments', monumentBonus(s.monuments)); // 2026-12-15
   // An area build makes gathering in its own area faster (Town: Area builds). A node's rung is its area.
   if (area !== undefined) add(() => 'Area build', areaBuilt(s, area) ? AREA_BUILD_SPEED : 0);
 }
@@ -781,7 +782,7 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
         // Farming XP is per bed: 5 actions per harvested item and 12 for planting (review #4).
         workXp(s, rules, 'farming', 5 * gatherXp(crop));
         // A secret: on an autumn night, mushrooms come up in a ring round this plot (it gives one more ever after).
-        if (rules.player && dayPhase(s) === 'Night' && season(s) === 'Autumn' && rollUnder(s, secretChance(s, 'fairyRing', 1 / 150, 1 / 30))) {
+        if (rules.player && dayPhase(s) === 'Night' && season(s) === 'Autumn' && rollUnder(s, secretChance(s, 'fairyRing'))) {
           ringAPlot(s, j.bed);
         }
         if (bed.left <= 0) { bed.plantedAt = null; bed.left = 0; delete bed.per; delete bed.frac; if (bed.next) { bed.crop = bed.next; delete bed.next; } }
@@ -849,8 +850,9 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
       dt -= need;
       j.t = 0;
       spendForEnchant(s, j.pool, j.tier);
-      const gain = enchantGain(s, j.tier, !!j.scale);
-      if (j.scale && have(s, 'lurkerScale') >= 1) s.bank.lurkerScale = have(s, 'lurkerScale') - 1;
+      const gain = enchantGain(s, j.tier, !!j.scale, !!j.pearl);
+      const extra = enchantExtra(s, !!j.scale, !!j.pearl);
+      if (extra) s.bank[extra] = have(s, extra) - 1;
       s.enchant[j.target] = (s.enchant[j.target] ?? 0) + gain;
       workXp(s, rules, 'magic', xpPerAction(j.tier) * MAGIC_XP_MULT);
       continue;
@@ -931,16 +933,16 @@ function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: number): num
           const fish = ITEMS[n.item].name.toLowerCase();
           if (rules.player && b && !j.biting) hint(s, `The ${fish} are biting.`);
           j.biting = b;
-          if (rules.player && j.frenzy && dayPhase(s) === 'Night' && rollUnder(s, secretChance(s, 'moonpearl', 1 / 400, 1 / 40))) {
+          if (rules.player && j.frenzy && dayPhase(s) === 'Night' && rollUnder(s, secretChance(s, 'moonpearl'))) {
             if (!s.secrets.includes('moonpearl')) hint(s, 'There is a glowing pearl in your net.');
             else hint(s, 'Another moonpearl.');
             secretFound(s, 'moonpearl');
             s.bank.moonpearl = have(s, 'moonpearl') + 1;
           }
           // Secrets (2026-12-01): the drowned bell in a storm off Bluewater Isle, and bottles at the river mouth.
-          if (rules.player && n.rung === 5 && eventOn(s, 'storm') && rollUnder(s, secretChance(s, 'drownedBell', 1 / 200, 1 / 30)))
+          if (rules.player && n.rung === 5 && eventOn(s, 'storm') && rollUnder(s, secretChance(s, 'drownedBell')))
             secretSeen(s, 'drownedBell', 'Under the storm, a bell rings somewhere beneath the water off Bluewater Isle.', 'The drowned bell is ringing again.');
-          if (rules.player && n.id === 'mouthSalmon' && rollUnder(s, secretChance(s, 'riverBottle', 1 / 400, 1 / 60))) {
+          if (rules.player && n.id === 'mouthSalmon' && rollUnder(s, secretChance(s, 'riverBottle'))) {
             secretSeen(s, 'riverBottle', 'A bottle comes up in your net with a note inside. It says where to dig, and you find two cut sapphires.', 'Another bottle at the river mouth: two more cut sapphires.');
             s.bank.cutSapphire = have(s, 'cutSapphire') + SECRET_EFFECT.bottleSapphires;
           }
@@ -1142,9 +1144,13 @@ export function enchantLock(s: GameState, target: EnchantTarget, pool: PoolId, t
   return null;
 }
 
+/** What the next enchant sets in, if anything: a moonpearl first, then a lurker scale. One at a time. */
+export const enchantExtra = (s: GameState, scale: boolean, pearl: boolean): 'moonpearl' | 'lurkerScale' | null =>
+  pearl && have(s, 'moonpearl') >= 1 ? 'moonpearl' : scale && have(s, 'lurkerScale') >= 1 ? 'lurkerScale' : null;
+
 /** Enchantment points from one enchant by hand. */
-export const enchantGain = (s: GameState, tier: number, scale: boolean): number =>
-  1.2 ** (tier - 1) * (scale && have(s, 'lurkerScale') >= 1 ? SCALE_ENCHANT_MULT : 1) * (hasSecret(s, 'mistLights') ? SECRET_EFFECT.enchant : 1);
+export const enchantGain = (s: GameState, tier: number, scale: boolean, pearl = false): number =>
+  1.2 ** (tier - 1) * (enchantExtra(s, scale, pearl) === 'moonpearl' ? PEARL_ENCHANT_MULT : enchantExtra(s, scale, pearl) ? SCALE_ENCHANT_MULT : 1) * (hasSecret(s, 'mistLights') ? SECRET_EFFECT.enchant : 1);
 
 /** Spend 20 items of the tier, from whichever you have most of. */
 function spendForEnchant(s: GameState, pool: PoolId, tier: number): void {
@@ -1699,8 +1705,8 @@ export function tackleInfo(s: GameState): { metal: MetalDef | null; cost: Cost; 
 
 // ---------- Fertilised beds (2026-12-03) ----------
 
-/** How fast the farm's clock runs: Bonemeal Beds research and Fertilised beds levels. */
-export const growthRate = (s: GameState): number => 1 + researchAmount(s, 'growth') + FERTILE_STEP * (s.fertile ?? 0);
+/** How fast the farm's clock runs: Bonemeal Beds research, Fertilised beds and Irrigation levels, added together. */
+export const growthRate = (s: GameState): number => 1 + researchAmount(s, 'growth') + FERTILE_STEP * (s.fertile ?? 0) + IRRIGATION_STEP * (s.irrigation ?? 0);
 
 export function fertileLock(s: GameState): string | null {
   const n = s.fertile ?? 0;
@@ -1718,6 +1724,27 @@ export function upgradeFertile(s: GameState): string | null {
   pay(s, cost);
   s.fertile = (s.fertile ?? 0) + 1;
   log(s, `Dug bonemeal and old crops into the beds. Crops grow ${Math.round(FERTILE_STEP * s.fertile * 100)}% faster.`);
+  return null;
+}
+
+// ---------- Irrigation (2026-12-15) ----------
+
+export function irrigationLock(s: GameState): string | null {
+  const n = s.irrigation ?? 0;
+  if (!s.buildings.plot) return 'Needs the Farm';
+  if (n >= IRRIGATION_MAX) return 'Top level';
+  if (level(s, 'farming') < IRRIGATION_FARMING * (n + 1)) return `Needs Farming ${IRRIGATION_FARMING * (n + 1)}`;
+  return null;
+}
+
+export function upgradeIrrigation(s: GameState): string | null {
+  const lock = irrigationLock(s);
+  if (lock) return fail(lock);
+  const cost = irrigationCost(s.irrigation ?? 0);
+  if (!canAfford(s, cost)) return fail('Not enough materials');
+  pay(s, cost);
+  s.irrigation = (s.irrigation ?? 0) + 1;
+  log(s, `Laid more pipe to the beds. Irrigation makes crops grow ${Math.round(IRRIGATION_STEP * s.irrigation * 100)}% faster.`);
   return null;
 }
 

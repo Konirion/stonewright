@@ -13,7 +13,7 @@ import { state, ui } from './store';
 import { renderSettings } from './settings';
 import { bestiaryKnown, renderBestiary } from './bestiary';
 import { renderRunLog, runLogKnown } from './runlog-tab';
-import { CHALLENGES, challengeDef } from '../core/challenges';
+import { CHALLENGES, OPEN_CHALLENGES, challengeDef } from '../core/challenges';
 import { daysIn, runSeconds } from '../core/runlog';
 import { choice } from './choice';
 import { retire } from '../core/legacy';
@@ -156,7 +156,7 @@ function challengeNow(): string {
 function challengeRows(): string {
   const L = state.legacy;
   return '<p class="hint">When you retire you can choose a challenge for the next run. It plays under that rule until you build its goal, and the reward stays with you for good.</p>'
-    + CHALLENGES.map((c) => {
+    + CHALLENGES.filter((c) => !c.shelved || L.challengesDone?.includes(c.id)).map((c) => {
       const done = L.challengesDone?.includes(c.id);
       return `<div class="row${done ? ' done' : ''}"><div><div class="name">${c.name}${done ? ' <span class="good">· done</span>' : ''}</div>
         <div class="meta">${c.rule}</div><div class="meta">Goal: ${c.goalName}. Reward: ${c.reward}</div></div></div>`;
@@ -167,7 +167,7 @@ function challengeRows(): string {
 function retireChoice(): string {
   const pts = retirePoints(state).total;
   const opts = [{ value: '', label: 'A normal run', note: 'No extra rules.' },
-    ...CHALLENGES.map((c) => ({ value: c.id, label: c.name, note: `${c.rule} Goal: ${c.goalName}.${state.legacy.challengesDone?.includes(c.id) ? ' (Done before.)' : ''}` }))];
+    ...OPEN_CHALLENGES.map((c) => ({ value: c.id, label: c.name, note: `${c.rule} Goal: ${c.goalName}.${state.legacy.challengesDone?.includes(c.id) ? ' (Done before.)' : ''}` }))];
   return choice('retirerun', 'Retire: how should the next run go?', '__none', opts, (v) => {
     const c = v ? challengeDef(v as ChallengeId) : null;
     if (!confirm(`Retire and start a new run${c ? ` as ${c.name}` : ''}? You keep ${pts} new Legacy, your diaries, secrets, achievements and masteries. Everything else starts over.`)) return;

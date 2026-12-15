@@ -11,9 +11,9 @@ import { OUTPOSTS, buildOutpost, upgradeBuilding, upgradeOutpost, linePelts } fr
 import { type AttrId } from '../core/skillinfo';
 import { type BuffId, type RiteId, type EnchantTarget, PROJECTS, RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SkillId, ToolSlot } from '../core/data';
 import '../core/goals';
-import { setBuff, setRite, smeltThen, startGoal, startOrder, stopCrewGoal, assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
+import { setBuff, setRite, smeltThen, startGoal, startOrder, stopCrewGoal, assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, upgradeIrrigation, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
-import { buildRoad, DAY_S, advance, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn, upgradeTreasury, upgradeYard, toggleTradeCat, type TradeCat } from '../core/town';
+import { buildMonument, buildRoad, DAY_S, advance, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn, upgradeTreasury, upgradeYard, toggleTradeCat, type TradeCat } from '../core/town';
 import { assign, hire, payAll, payNow, turnAway } from '../core/hirelings';
 import { GameState, deserialize, newGame, serialize } from '../core/state';
 import { askToKeepStorage, damagedSave, deleteSave, keepUndo, loadKept, onSaveProblem, saveGame, setReadOnly, timeAgo } from './save';
@@ -236,6 +236,7 @@ function act(a: string): void {
     case 'dropmode': state.dropMode = !state.dropMode; break;
     case 'road': err = buildRoad(state); break;
     case 'scale': ui.enchScale = !ui.enchScale; break;
+    case 'pearl': ui.enchPearl = !ui.enchPearl; break;
     case 'bonemeal': state.useBonemeal = !state.useBonemeal; break;
     case 'fight': setJob(state, fightJob(Number(x))); break;
     case 'seenend': state.seenEnd = 'lastSeam'; setBanner(''); break;
@@ -277,7 +278,7 @@ function act(a: string): void {
       closePicker();
       break;
     }
-    case 'enchant': setJob(state, { kind: 'enchant', target: ui.enchTarget, pool: ui.enchPool, tier: ui.enchTier, t: 0, scale: ui.enchScale && found(state, 'lurkerScale') }); break;
+    case 'enchant': setJob(state, { kind: 'enchant', target: ui.enchTarget, pool: ui.enchPool, tier: ui.enchTier, t: 0, scale: ui.enchScale && found(state, 'lurkerScale'), pearl: ui.enchPearl && found(state, 'moonpearl') }); break;
     case 'deliver': err = deliver(state, Number(x)); break;
     case 'deliverall': deliverAll(state); break;
     case 'makeorder': err = startOrder(state, Number(x)); break;
@@ -305,6 +306,8 @@ function act(a: string): void {
     case 'stocklist': openStock(null, x as TradeId); break;
     case 'keep': setKeep(state, x as ItemId, Number(y)); break;
     case 'pri': setPriority(state, x as ItemId, Number(y) as Priority); break;
+    case 'irrigation': err = upgradeIrrigation(state); break; // 2026-12-15
+    case 'monument': err = buildMonument(state); break;
     case 'fertile': err = upgradeFertile(state); break; // Fertilised beds (2026-12-03)
     case 'yardup': err = upgradeYard(state); break;
     case 'treasury': err = upgradeTreasury(state); break; // the Treasury (2026-12-06) // Training yard levels (2026-12-03)

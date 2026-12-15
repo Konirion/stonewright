@@ -974,8 +974,9 @@ button.need { cursor: pointer; }
 .st-tap .st-keep { font-size: 11px; line-height: 1.3; color: var(--accent); }
 .st-tap.full .st-keep { color: var(--accent); }
 .wk-parts { margin: 4px 0 6px; }
-.wk-part { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; padding: 3px 0; font-size: 13px; border-top: 1px solid var(--line); }
-.wk-part.off span { color: var(--muted); }
+.wk-part { width: 100%; min-height: 34px; align-items: center; text-align: left; background: none; border: 0; border-radius: 0; color: inherit; font-family: inherit; cursor: pointer; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; padding: 3px 0; font-size: 13px; border-top: 1px solid var(--line); }
+.wk-part.off span, .wk-part small { color: var(--muted); }
+.wk-part small { display: block; font-size: 12px; }
 
 /* The research tree (2026-12-14): one branch per subject, a dot per book. */
 .branch + .branch { margin-top: 14px; }

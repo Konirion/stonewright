@@ -6,6 +6,7 @@ import { tradeLines } from './stock-sheet';
 import { goalOf, isTrade, tradeDef } from '../core/trades';
 import { hasNew } from './reveals';
 import { choice } from './choice';
+import { fuelPicker } from './fire';
 import { ic, gi } from './icons';
 import { crewEtas, crewXpRates, hirelingOutput } from '../core/skillinfo';
 import { areaPlace } from '../core/explore';
@@ -169,6 +170,9 @@ export function renderCrewPage(): string {
   return `${tabs}${ui.crewTab === 'works' ? `<div class="rows">${works}</div>` : renderHirelings()}`;
 }
 
+/** Whether a hireling cooks: their card gets the fire's fuel picker. */
+const cooksNow = (h: GameState['hirelings'][number]): boolean => h.job?.kind === 'cook'
+  || (h.job?.kind === 'chain' && (h.job.chain === 'food' || h.job.chain === 'kitchen' || DISHES.some((d) => h.job?.kind === 'chain' && d.id === h.job.item)));
 export function renderHirelings(): string {
   const wage = dailyWage(state);
   const jobs = hirelingJobs(state);
@@ -200,7 +204,7 @@ export function renderHirelings(): string {
       <div class="bar cr-bar" title="Progress to level ${lv + 1}"><i style="width:${Math.round(hirelingLevelProgress(h, g) * 100)}%"></i></div>
       <div class="crew-status">${status}${pay}</div>${etaLine(h)}${packLine(h)}${out ? `<div class="cr-out">${out}</div>` : ''}${xpLine(h)}${trade ? tradeLines(h, trade) : ''}${perkLine(h)}
       ${tiles}${fed ? `<div class="meta">Fed: ${fed}.</div>` : ''}
-      <div class="crew-assign"><div class="assign">${trade ? 'Trade' : 'Job'} ${pick}</div>${plotsPicker(h)}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}${cartBtn ? `<div class="cr-cart">${cartBtn}</div>` : ''}</div>${h.job?.kind === 'trade' ? tradeCats() : ''}</div>`;
+      <div class="crew-assign"><div class="assign">${trade ? 'Trade' : 'Job'} ${pick}</div>${plotsPicker(h)}${cooksNow(h) ? fuelPicker('Cooking fire') : ''}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}${cartBtn ? `<div class="cr-cart">${cartBtn}</div>` : ''}</div>${h.job?.kind === 'trade' ? tradeCats() : ''}</div>`;
   }).join('');
   // Pay all (2026-12-01): with two or more waiting on their wage, one button pays everyone you can afford.
   const unpaid = state.hirelings.filter((h) => h.unpaid);

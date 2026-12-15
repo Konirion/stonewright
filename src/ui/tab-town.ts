@@ -4,9 +4,9 @@ import { OUTPOSTS, outpostWaiting, PELT_MAX, PELT_STEP, buildingCost, buildingLe
 import { type Cost, itemName, projectThing, INN_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, METALS } from '../core/data';
 import { PURSE_STEP, canAfford, have, makeLock, purseCap, roadMult, trialProgress } from '../core/engine';
 import { itemValueSeconds, tradeCat, tradeFill, tradersOnDuty } from '../core/town';
-import { GEAR_PIECES, PROJECTS, YARD_DROP_STEP, YARD_REST_STEP, yardCost } from '../core/data';
+import { MONUMENT, monumentBonus, monumentMetal, GEAR_PIECES, PROJECTS, YARD_DROP_STEP, YARD_REST_STEP, yardCost } from '../core/data';
 import { hiddenSlotProject, missingList } from '../core/hirelings';
-import { TREASURY, treasuryCost, treasuryLevel, treasuryLock, innCost_, roadCost_, bountyProgress, bountyTask, roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, refreshIndex, REFRESH_S, trophyLock, calendar, deliverLock, innLock, yardLevelLock, offlineLimit, secondsToRefresh } from '../core/town';
+import { monumentCost_, monumentLock, monumentShown, TREASURY, treasuryCost, treasuryLevel, treasuryLock, innCost_, roadCost_, bountyProgress, bountyTask, roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, refreshIndex, REFRESH_S, trophyLock, calendar, deliverLock, innLock, yardLevelLock, offlineLimit, secondsToRefresh } from '../core/town';
 
 import { areaPlace } from '../core/explore';
 import { forgeName, hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
@@ -189,6 +189,23 @@ function ledgerHtml(): string {
 export const renderInn = (): string => `<div class="section-label">Inn</div>${innCostView()}${treasuryRow()}`;
 
 /** The Treasury (2026-12-06): how many crowns the purse holds, and the next level. */
+/** Town monuments (2026-12-15): a repeatable build that takes old bars, planks and bricks. */
+function monumentRow(): string {
+  if (!monumentShown(state)) return '';
+  const n = state.monuments ?? 0;
+  const lock = monumentLock(state);
+  const done = lock === 'All built';
+  const pct = (k: number) => `${(monumentBonus(k) * 100).toFixed(1)}%`;
+  const now = n ? `With ${n} built: work ${pct(n)} faster, ${pct(n)} more XP, commissions pay ${pct(n)} more.` : '';
+  if (done) return `<div class="section-label">Monuments</div><div class="row"><div><div class="name">${gi('project')} Town monuments</div><div class="meta">${now}</div></div><span class="good">All built</span></div>`;
+  const cost = monumentCost_(state);
+  const name = `${monumentMetal(n).name} monument`;
+  return `<div class="section-label">Monuments</div><div class="row${nc('monument')}"><div><div class="name">${gi('project')} ${name} <span class="meta">· ${n % MONUMENT.perMetal + 1} of ${MONUMENT.perMetal}</span>${nt('monument')}</div>
+    <div class="meta">Each one: all work ${pct(1)} faster, ${pct(1)} more XP in every skill, and commissions pay ${pct(1)} more.</div>${now ? `<div class="meta">${now}</div>` : ''}
+    <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing('monument', `the ${name}`, cost, !!lock)}</div>
+    ${btn('monument', 'Build', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
+}
+
 function treasuryRow(): string {
   if (!state.trials.includes(TREASURY.trial)) return '';
   const n = treasuryLevel(state);
@@ -308,7 +325,7 @@ export function renderTownPage(): string {
     ['outposts', 'Outposts', parts.outposts ? `<div class="rows">${parts.outposts}</div>` : ''],
     ['research', 'Research', research ? `<div class="rows">${research}</div>` : ''],
     // 'Upgrades' (2026-12-06; was 'Inn'): every built town thing you level, the Inn among them.
-    ['inn', 'Upgrades', `<div class="rows">${renderInn()}${parts.yard}${parts.roads}${parts.strong}</div>`],
+    ['inn', 'Upgrades', `<div class="rows">${renderInn()}${monumentRow()}${parts.yard}${parts.roads}${parts.strong}</div>`],
   ];
   const shown = pages.filter(([, , html]) => html.trim());
   const cur = shown.some(([id]) => id === ui.townTab) ? ui.townTab : 'board';

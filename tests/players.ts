@@ -5,9 +5,10 @@ import {
   buildingLevel, buildingLevelCost_, buildingLevelLock, canAfford, have, nodeLock, storehouseCost_, toolUpgradeInfo, upgradeBuildingLevel,
   upgradeStorehouse, upgradeTool, upgradeWorkshop, workshopCost_, workshopLock,
 } from '../src/core/engine';
-import { BUILDINGS, BUILDING_WORK, NODES, PROJECTS, WORKSHOP_TRACKS, type Cost, type ItemId, type PoolId } from '../src/core/data';
+import { BUILDINGS, BUILDING_WORK, NODES, PROJECTS, WORKSHOP_TRACKS, irrigationCost, type Cost, type ItemId, type PoolId } from '../src/core/data';
 import { RESEARCH, currentQuest, doResearch, researchCrowns, researchLock } from '../src/core/journal';
-import { buildRoad, innCost_, innLock, itemValueSeconds, roadCost_, roadLock, treasuryCost, treasuryLock, upgradeInn, upgradeTreasury } from '../src/core/town';
+import { irrigationLock, upgradeIrrigation } from '../src/core/engine';
+import { buildMonument, monumentCost_, monumentLock, monumentShown, buildRoad, innCost_, innLock, itemValueSeconds, roadCost_, roadLock, treasuryCost, treasuryLock, upgradeInn, upgradeTreasury } from '../src/core/town';
 import {
   CART_SHED, STORE_BUILDINGS, buildFitting, buildStore, buildWorks, fittingCost, nextFitting, storeCost, storeLock, worksCost, worksLock,
   worksShown,
@@ -81,6 +82,8 @@ function candidates(s: GameState): Buy[] {
   if (s.trials.includes('bronze')) out.push({ kind: 'treasury', label: 'Treasury', crowns: 0, items: treasuryCost(s), lock: treasuryLock(s), buy: () => upgradeTreasury(s), long: true });
   if (s.board.unlocked) { const c = innCost_(s); out.push({ kind: 'inn', label: `Inn ${s.inn + 1}`, crowns: c.crowns, items: c.items, lock: innLock(s), buy: () => upgradeInn(s), long: false }); }
   if (s.trials.includes('titanium')) { const c = roadCost_(s); out.push({ kind: 'roads', label: `Roads ${s.roads + 1}`, crowns: c.crowns, items: c.items, lock: roadLock(s), buy: () => buildRoad(s), long: true }); }
+  if (monumentShown(s)) out.push({ kind: 'monument', label: 'Monument', crowns: 0, items: monumentCost_(s), lock: monumentLock(s), buy: () => buildMonument(s), long: true });
+  if (s.buildings.plot && s.trials.includes('bronze')) out.push({ kind: 'irrigation', label: 'Irrigation', crowns: 0, items: irrigationCost(s.irrigation ?? 0), lock: irrigationLock(s), buy: () => upgradeIrrigation(s), long: true });
   for (const w of worksShown(s)) {
     out.push({ kind: 'works', label: w.name, crowns: 0, items: worksCost(s, w.id), lock: worksLock(s, w.id), buy: () => buildWorks(s, w.id), long: true });
   }

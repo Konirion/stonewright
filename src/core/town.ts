@@ -1,7 +1,7 @@
 // Calendar, item values, the commission board and the Inn. No DOM.
 // Design doc: "Town: calendar, commissions and crowns".
 import { perk } from './perks';
-import { type Cost, PRICE_RATIO, YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost, ITEMS, PARTS } from './data';
+import { type Cost, MONUMENT, MONUMENTS_MAX, monumentBonus, ageProjectName, monumentCost, monumentMetal, PRICE_RATIO, YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, RECIPES, TROPHY_CROWNS, gearItem, innCost, ITEMS, PARTS } from './data';
 import { orderHooks } from './hooks';
 import { addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, hint, hirelingCarry, itemCap, leadershipLevel, level, log, pay, rand01, roomLock, tick, addCrowns, purseCap, payRite } from './engine';
 import { harbourSlots, haulOutposts, payOutposts, OUTPOSTS } from './outposts';
@@ -303,7 +303,8 @@ export function deliverLock(s: GameState, c: Commission): string | null {
 
 /** Lean Times (a challenge run): commissions and bounties pay half. Its reward: they pay 5% more for good. */
 const purseMult = (s: GameState): number => (challengeOn(s, 'purses') ? 0.5 : 1);
-const purseBonus = (s: GameState): number => (challengeDone(s, 'purses') ? CHALLENGE_REWARD.purses : 0);
+/** ...and town monuments bring better customers: 0.2% more each (2026-12-15). */
+const purseBonus = (s: GameState): number => (challengeDone(s, 'purses') ? CHALLENGE_REWARD.purses : 0) + monumentBonus(s.monuments);
 
 /** Hand over a commission's goods and collect `share` of its reward. */
 function settle(s: GameState, c: Commission, share: number): number {
@@ -511,6 +512,28 @@ export function buildRoad(s: GameState): string | null {
   s.roads += 1;
   addXp(s, 'construction', (5 + s.roads) * xpPerAction(5));
   log(s, s.roads === 1 ? 'The first stretch of road is laid. Trips are a little shorter.' : `Road level ${s.roads}.`);
+  return null;
+}
+
+/** Town monuments (2026-12-15; data.ts MONUMENT): 0.2% more work speed, XP and commission pay each, built from bars two ages behind you. */
+export const monumentShown = (s: GameState): boolean => s.trials.includes(METALS[1].id) || !!s.monuments;
+export function monumentLock(s: GameState): string | null {
+  const n = s.monuments ?? 0;
+  if (n >= MONUMENTS_MAX) return 'All built';
+  const after = METALS[METALS.indexOf(monumentMetal(n)) + 1]; // finishing the next metal's age puts you two past this one
+  return s.trials.includes(after.id) ? null : `The ${monumentMetal(n).name} monuments need ${ageProjectName(after.id)}`;
+}
+export const monumentCost_ = (s: GameState): Cost => cutCost(s, monumentCost(s.monuments ?? 0), (s.monuments ?? 0) % MONUMENT.perMetal);
+export function buildMonument(s: GameState): string | null {
+  const lock = monumentLock(s);
+  if (lock) return lock;
+  const cost = monumentCost_(s);
+  if (!canAfford(s, cost)) return 'Not enough materials';
+  pay(s, cost);
+  const m = monumentMetal(s.monuments ?? 0);
+  s.monuments = (s.monuments ?? 0) + 1;
+  addXp(s, 'construction', 20 * xpPerAction(m.rung));
+  log(s, `A ${m.name} monument stands in the town. Work speed, XP and commission pay are up ${(monumentBonus(s.monuments) * 100).toFixed(1)}%.`);
   return null;
 }
 

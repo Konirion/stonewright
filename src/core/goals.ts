@@ -1,12 +1,12 @@
 // Make what's missing for a build (2026-12-14): once the materials are in hand, the build's own action runs here, so
 // the engine needn't import every module that owns a build. The keys are the UI's action names (main.ts). No DOM.
 import type { BuildingId, ProjectId, ToolSlot } from './data';
-import { build, buildCart, buildOxcart, buyBed, craftPack, craftTool, upgradeAltar, upgradeBuildingLevel, upgradeFertile, upgradeTackle, upgradeWorkshop } from './engine';
+import { build, buildCart, buildOxcart, buyBed, craftPack, craftTool, upgradeAltar, upgradeBuildingLevel, upgradeFertile, upgradeIrrigation, upgradeTackle, upgradeWorkshop } from './engine';
 import { orderHooks } from './hooks';
 import { buildStrongroom } from './legacy';
 import { buildOutpost, upgradeBuilding, upgradeOutpost } from './outposts';
 import type { GameState } from './state';
-import { buildProject, buildRoad, upgradeInn, upgradeTreasury, upgradeYard } from './town';
+import { buildMonument, buildProject, buildRoad, upgradeInn, upgradeTreasury, upgradeYard } from './town';
 
 type Run = (s: GameState, x: string, y: string) => string | null;
 const ACTS: Record<string, Run> = {
@@ -16,6 +16,8 @@ const ACTS: Record<string, Run> = {
   pack: (s, x) => craftPack(s, x),
   workshop: (s, x) => upgradeWorkshop(s, x as never),
   fertile: (s) => upgradeFertile(s),
+  irrigation: (s) => upgradeIrrigation(s),
+  monument: (s) => buildMonument(s),
   tackle: (s) => upgradeTackle(s),
   cart: (s) => buildCart(s),
   oxcart: (s) => buildOxcart(s),

@@ -6,7 +6,7 @@ import { GameState, Hireling, Job } from './state';
 import { TRADES } from './trades';
 import { hasHeirloom, heirloomLevel } from './legacy';
 import { SECRETS } from './journal';
-import { CHALLENGES, challengeOn } from './challenges';
+import { challengeOn } from './challenges';
 
 // ---------- Achievements ----------
 
@@ -49,7 +49,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     progress: (s) => [(['foreman', 'trophyHall', 'marketHall', 'bunkhouse'] as const).filter((p) => s.projects.includes(p)).length, 4] },
   // Challenge runs (2026-12-01): finish one, then all of them.
   { id: 'hardRoad', name: 'The Hard Road', desc: 'Finish a challenge run', xp: 5000, progress: (s) => [Math.min(1, s.legacy.challengesDone?.length ?? 0), 1] },
-  { id: 'allChallenges', name: 'Glutton for Punishment', desc: 'Finish every challenge run', xp: 50000, progress: (s) => [s.legacy.challengesDone?.length ?? 0, CHALLENGES.length] },
+  { id: 'allChallenges', name: 'Glutton for Punishment', desc: 'Finish every challenge run', xp: 50000, progress: () => [0, 1] }, // out of reach, so hidden, while most challenges are shelved (2026-12-15)
   // Every secret in the game (2026-12-01). It shows once you've found your first.
   { id: 'allSecrets', name: 'Keeper of Secrets', desc: 'Find every secret', xp: 20000, progress: (s) => [s.secrets.filter((x) => x in SECRETS).length, Object.keys(SECRETS).length] },
   { id: 'yearOne', name: 'Year One', desc: 'Reach Year 2 on the calendar', xp: 500, progress: (s) => [Math.floor(s.time / (1200 * 365)), 1] },

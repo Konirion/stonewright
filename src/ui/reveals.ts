@@ -6,6 +6,7 @@ import { ACHIEVEMENTS } from '../core/hirelings';
 import { newGame } from '../core/state';
 import { currentQuest, openResearch } from '../core/journal';
 import { discovered, knownAreas } from '../core/explore';
+import { monumentShown } from '../core/town';
 import { canFight } from '../core/combat';
 import { POOL_ROWS, SKILL_BUILDING, nextLockedOnly } from './helpers';
 import { state, ui } from './store';
@@ -58,6 +59,7 @@ export function liveKeys(): [string, string][] {
   for (const b of [...STORE_BUILDINGS, CART_SHED]) if (storeShown(state, b.trial)) out.push([`storeb:${b.id}`, 'build:storage']);
   for (const w of worksShown(state)) out.push([`works:${w.id}`, 'crew:works']);
   if (state.trials.includes('bronze')) out.push(['treasury', 'town:inn']); // the Treasury (2026-12-06)
+  if (monumentShown(state)) out.push(['monument', 'town:inn']); // 2026-12-15
   if (campCart()) out.push(['cart', 'build:tools']);
   if (state.board.unlocked) for (const p of townProjects()) out.push([`proj:${p.id}`, 'town:projects']);
   if (state.achievements.includes('regularSupplier')) out.push(['stall', 'crew']);
