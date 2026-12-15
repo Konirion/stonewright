@@ -82,7 +82,7 @@ describe('Works (2026-12-06)', () => {
     expect(valueH(c)).toBeLessThan(2.8);
   });
 
-  it('a crew gathers at half a new hireling\'s rate, into the Storehouse, and stops when the store is full', () => {
+  it('a crew gathers at WORKS_SHARE of a new hireling\'s rate, into the Storehouse, and stops when the store is full', () => {
     const s = ready();
     Object.assign(s.bank, worksCost(s, 'crew-1'));
     expect(buildWorks(s, 'crew-1')).toBeNull();

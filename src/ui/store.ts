@@ -30,6 +30,8 @@ export const ui = {
   menuOpen: false,
   /** The hireling whose card is open (phones show the rest as one row each). */
   openHand: null as number | null,
+  /** The Works whose card is open, the same way. */
+  openWork: null as string | null,
   /** A finished age project whose drawing is open in the Completed list. */
   seeProject: null as ProjectId | null,
   /** The Work tab shows exploring instead of a skill (opened from Agility). */

@@ -6,6 +6,12 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.12', date: '15 December 2026', title: 'A clearer Works page', lines: [
+      ['Works', 'Each works now has a card like the hirelings\'. The badge\'s ring shows how near each thing is to the amount you keep, and the card says how much it makes an hour. On a phone each one is a single row that you tap to open.'],
+      ['Faster works', 'Every works is 30% faster, at any level.'],
+    ],
+  },
+  {
     version: '1.0.11', date: '15 December 2026', title: 'Time left on what you make', lines: [
       ['Time left', 'When you or a hireling make something for an order or a build, the job, the board and the hireling\'s card say about how long is left. They also warn you if it won\'t be done before the order comes down, or if something will run short.'],
     ],

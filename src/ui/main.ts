@@ -300,6 +300,7 @@ function act(a: string): void {
     case 'inn': err = upgradeInn(state); break;
     case 'hire': err = hire(state); break;
     case 'project': err = buildProject(state, x as ProjectId); if (!err && state.projects.includes(x as ProjectId)) builtFx(PROJECTS.find((p) => p.id === x)!.name); break;
+    case 'workcard': ui.openWork = ui.openWork === x ? null : x; break;
     case 'hand': ui.openHand = ui.openHand === Number(x) ? null : Number(x); break;
     case 'seeproj': ui.seeProject = ui.seeProject === x ? null : x as ProjectId; break;
     case 'outpost': err = buildOutpost(state, Number(x)); if (!err) builtFx(OUTPOSTS.find((o) => o.area === Number(x))!.name); break;
@@ -351,6 +352,7 @@ function act(a: string): void {
         if (screen === 'journal' && sub) ui.journalTab = sub;
         if (screen === 'crew') ui.crewTab = sub ?? 'hirelings';
       }
+      if (target?.startsWith('works:')) ui.openWork = target.slice('works:'.length); // on a phone its button is inside the card
       scrollToAct = target;
       break;
     }

@@ -113,9 +113,9 @@ export function buildStore(s: GameState, id: string): string | null {
 
 // ---------- Works ----------
 
-/** A Works runs at this share of a level-1 hireling's rate: it's fully automatic, so half (decided 2026-12-06). */
-export const WORKS_SHARE = 0.5;
-/** Each Works level past the first adds this much of its base rate (level 10 is about 72% of a new hireling). */
+/** A Works runs at this share of a level-1 hireling's rate, since it's fully automatic (half from 2026-12-06, 30% faster since 2026-12-15). */
+export const WORKS_SHARE = 0.65;
+/** Each Works level past the first adds this much of its base rate (level 10 is about 94% of a new hireling). */
 export const WORKS_STEP = 0.05;
 /**
  * No cap (2026-12-06): a Works only makes older things, so it may pass a hireling. Past this level each one costs twice
@@ -197,7 +197,7 @@ export function buildWorks(s: GameState, id: string): string | null {
   const next = cur ? { ...cur, level: cur.level + 1 } : { level: 1, on: true };
   s.works = { ...(s.works ?? {}), [id]: next };
   addXp(s, 'construction', (10 + next.level) * xpPerAction(rungForLevel(worksConstruction(w))));
-  log(s, cur ? `${w.name} level ${next.level}.` : `Built the ${w.name}. It works on its own, about half as fast as a new hireling.`);
+  log(s, cur ? `${w.name} level ${next.level}.` : `Built the ${w.name}. It works on its own, about two thirds as fast as a new hireling.`);
   return null;
 }
 export function toggleWorks(s: GameState, id: string): void {
@@ -210,7 +210,7 @@ export function toggleWorks(s: GameState, id: string): void {
  * Leadership (you run them), but not with the crew's own upgrades: Mentors, Foreman's Notes or the diary bonus (2026-12-06).
  */
 export const worksBaseRate = (s: GameState): number => softRate(0.2 + 0.001 * leadershipLevel(s));
-/** A Works's rate as a share of your base speed: half a new hireling, +5% of that a level past the first, +10% with the Foreman's office. */
+/** A Works's rate as a share of your base speed: 65% of a new hireling's, +5% of that a level past the first, +10% with the Foreman's office. */
 export const worksRate = (s: GameState, id: string): number => {
   const w = s.works?.[id];
   if (!w) return 0;
