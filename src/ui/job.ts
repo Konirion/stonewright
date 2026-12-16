@@ -6,7 +6,7 @@ import type { GameState } from '../core/state';
 import { jobRunway, pickedNext, runwayKey, type Runway } from '../core/forecast';
 import { outpostWorks } from '../core/outposts';
 import { METALS, ENCHANT_TARGETS, BUILDINGS, Cost, ITEMS, itemName, ItemId, PROJECTS, projectThing, SKILLS } from '../core/data';
-import { gatherTime, gatherYield, have, itemCap, tripFor, level, nodeById, packCapacity, packCount, recipeById, purseCap } from '../core/engine';
+import { gatherTime, gatherYield, have, itemCap, roundTrip, level, nodeById, packCapacity, packCount, recipeById, purseCap } from '../core/engine';
 import { DAY_S, calendar, catchUp, itemValueSeconds, offlineLimit, projectLock } from '../core/town';
 import { SEASON_TEXT, researched, season } from '../core/journal';
 import { areaPlace, areaTo, discovered, exploreParts, exploredCount, foraging } from '../core/explore';
@@ -195,7 +195,7 @@ function stepTitle(j = state.job): { title: string; phase: string } {
       ? j.then === null && !active(state.order) ? ', then stopping' : '' : '';
     const sc = j.short ? ' · shortcut' : '';
     const gathering = state.dropMode && !active(state.order) ? 'Dropping as you go' : j.dropping ? 'Pack full, no room at home: dropping until there is' : 'Gathering into your pack';
-    const phase = j.phase === 'out' ? `Walking out to ${areaTo(n.rung)}${sc}` : j.phase === 'gather' ? `${gathering}${j.frenzy ? ' · frenzy' : ''}` : `Walking back to the storehouse${then}${sc}`;
+    const phase = j.phase === 'out' ? `Walking out to ${areaTo(n.rung)}${sc}` : j.phase === 'gather' ? `${gathering}${j.frenzy ? ' · frenzy' : ''}` : `${j.home ? 'Carrying it home yourself: the outpost crew is behind' : outpostWorks(state, n.rung) ? 'Walking back to the outpost' : 'Walking back to the storehouse'}${then}${sc}`;
     return { title: `${verb}: ${n.name}`, phase };
   }
   if (j.kind === 'trade') return { title: 'Trading', phase: 'At the market stall' };
@@ -320,10 +320,10 @@ export function renderJob(): string {
       const n = nodeById(j.node);
       const cap = packCapacity(state);
       const fill = cap * (gatherTime(state, n) / gatherYield(state, n));
-      const trip = tripFor(state, n.rung);
+      const trip = roundTrip(state, j);
       const eff = fill / (fill + trip);
       // The pack on one line; hauling efficiency is in its tooltip.
-      body += `<div title="Hauling efficiency here: ${Math.round(eff * 100)}% · trip ${dur(trip)}${outpostWorks(state, n.rung) ? ' to the outpost' : ''}"><div class="job-row-label"><span>Pack</span><span>${fmt(packCount(state))} / ${cap} · trip ${dur(trip)}</span></div>
+      body += `<div title="Hauling efficiency here: ${Math.round(eff * 100)}% · trip ${dur(trip)}${!j.home && outpostWorks(state, n.rung) ? ' to the outpost' : ''}"><div class="job-row-label"><span>Pack</span><span>${fmt(packCount(state))} / ${cap} · trip ${dur(trip)}</span></div>
         <div class="bar pack"><i style="width:${Math.min(100, (packCount(state) / cap) * 100)}%"></i></div></div>`;
     }
     if (j.kind === 'fight') {
@@ -423,7 +423,7 @@ function activityLine(): string {
   const pack = `pack ${fmt(packCount(state))}/${packCapacity(state)}`;
   if (j.kind === 'gather') {
     if (j.phase === 'out') return 'Walking out';
-    if (j.phase === 'back') return 'Walking home';
+    if (j.phase === 'back') return j.home ? 'Walking home: the crew is behind' : outpostWorks(state, nodeById(j.node).rung) ? 'Walking to the outpost' : 'Walking home';
     return `${(state.dropMode && !active(state.order)) || j.dropping ? 'Dropping' : 'Gathering'}${j.frenzy ? ' · frenzy' : ''} · ${pack}`;
   }
   if (j.kind === 'fight') {

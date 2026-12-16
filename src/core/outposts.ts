@@ -3,7 +3,7 @@
 // there end at the Outpost, a short walk, and a paid crew carries what you leave there home to the Storehouse.
 // Expensive to start, because the benefit is big, and it costs a daily wage for the crew.
 import { ItemId, ProjectId } from './data';
-import { addXp, canAfford, have, hint, itemCap, level, log, pay } from './engine';
+import { addXp, canAfford, have, hint, itemCap, level, log, packCapacity, pay } from './engine';
 import { diaryDone, tally } from './journal';
 import { rungForLevel, xpPerAction } from './formulas';
 import { GameState } from './state';
@@ -29,40 +29,40 @@ export interface OutpostDef {
 export const OUTPOSTS: OutpostDef[] = [
   { area: 4, name: 'Saltreach outpost', desc: 'A hut and a cart track on the Saltreach.',
     crowns: 1500, items: { hardPlanks: 120, hinges: 60, titaniumBar: 30, firebricks: 40 }, construction: 20,
-    requires: 'bridge', upkeep: 15, haulPerHour: 300, levelItems: { hardPlanks: 20, hinges: 10, titaniumBar: 4 },
+    requires: 'bridge', upkeep: 15, haulPerHour: 200, levelItems: { hardPlanks: 20, hinges: 10, titaniumBar: 4 },
     building: { name: 'The Harbour', desc: 'Fishing boats and river barges pay to tie up.', perLevel: 4, crowns: 300, items: { hardPlanks: 15, hinges: 8 }, construction: 20,
       extra: 'From level 3, coastal traders post one more commission on the board.' } },
   { area: 5, name: 'Bluewater outpost', desc: 'A store shed and a jetty crew on Bluewater Isle.',
     crowns: 3500, items: { hardPlanks: 120, bearings: 60, gears: 60, firebricks: 60 }, construction: 30,
-    requires: 'ferry', upkeep: 30, haulPerHour: 300, levelItems: { exoticPlanks: 20, bearings: 10, gears: 10 },
+    requires: 'ferry', upkeep: 30, haulPerHour: 200, levelItems: { exoticPlanks: 20, bearings: 10, gears: 10 },
     building: { name: 'The Dive Crew', desc: 'Island divers sell what they bring up from the reef.', perLevel: 8, crowns: 600, items: { exoticPlanks: 15, bearings: 8 }, construction: 30,
       extra: 'The divers bring up a sapphire now and then, and from level 3 a ruby too.' } },
   // Mistmere (plan: Outposts, the Mithril age): reached over the high pass, built from the high country's own wood.
   { area: 6, name: 'Mistmere outpost', desc: 'Log huts and a mule track on the shore of Mistmere.',
     crowns: 9000, items: { yewPlanks: 60, springs: 90, bearings: 60, firebricks: 80 }, construction: 45,
-    requires: 'highPass', upkeep: 25, haulPerHour: 300, levelItems: { yewPlanks: 15, springs: 10, bearings: 10 },
+    requires: 'highPass', upkeep: 25, haulPerHour: 200, levelItems: { yewPlanks: 15, springs: 10, bearings: 10 },
     building: { name: 'The Smokehouse', desc: 'Traders over the pass buy smoked char.', perLevel: 12, crowns: 1000, items: { yewPlanks: 12, springs: 8 }, construction: 45,
       extra: 'From level 3, the smokers send some lake char home each morning.' } },
   // The Ashen Steps (plan: Adamantine): built from the high country's yew and the age's plates.
   { area: 7, name: 'Ashen Steps outpost', desc: 'Stone huts on the warm ground of the Ashen Steps, with a mule track down the ash road.',
     crowns: 12000, items: { yewPlanks: 80, plates: 60, springs: 60, firebricks: 100 }, construction: 55,
-    requires: 'ashRoad', upkeep: 40, haulPerHour: 300, levelItems: { yewPlanks: 20, plates: 10, springs: 10 },
+    requires: 'ashRoad', upkeep: 40, haulPerHour: 200, levelItems: { yewPlanks: 20, plates: 10, springs: 10 },
     building: { name: 'The Bathhouse', desc: 'Built over a hot spring. Travellers pay to bathe.', perLevel: 20, crowns: 1500, items: { yewPlanks: 15, plates: 8 }, construction: 55,
       extra: "From level 3, you're back to full health after every fighting trip on the Steps, with no rest at home." } },
   { area: 8, name: 'Hollowcrown outpost', desc: 'A timber hall raised on the roots of the old forest.',
     crowns: 15000, items: { ironwoodPlanks: 60, plates: 80, springs: 60, firebricks: 120 }, construction: 62,
-    requires: 'gorgeBridge', upkeep: 55, haulPerHour: 300, levelItems: { ironwoodPlanks: 15, plates: 15, springs: 10 },
+    requires: 'gorgeBridge', upkeep: 55, haulPerHour: 200, levelItems: { ironwoodPlanks: 15, plates: 15, springs: 10 },
     building: { name: "The Woodsmen's Lodge", desc: 'Woodsmen from over the gorge lodge here and sell their work.', perLevel: 28, crowns: 2500, items: { ironwoodPlanks: 12, plates: 10 }, construction: 62,
       extra: 'From level 3, the woodsmen send some ironwood logs home each morning.' } },
   { area: 9, name: 'Emberfall outpost', desc: 'A camp in the old harbour master\'s house, the only roof left whole at Emberfall.',
     crowns: 24000, items: { ironwoodPlanks: 100, plates: 100, firebricks: 160 }, construction: 72,
-    requires: 'oldWay', upkeep: 75, haulPerHour: 300, levelItems: { ironwoodPlanks: 20, plates: 20 },
+    requires: 'oldWay', upkeep: 75, haulPerHour: 200, levelItems: { ironwoodPlanks: 20, plates: 20 },
     building: { name: 'The Coal Wharf', desc: 'Colliers bring coal round by sea and pay to unload at the old wharf.', perLevel: 40, crowns: 4000, items: { ironwoodPlanks: 15, plates: 15 }, construction: 72,
       extra: 'From level 3, the colliers leave coal for you each morning.' } },
   // The Last Seam (plan: docs/PLAN_LAST_SEAM.md): a camp at the top of the shaft behind the old forge.
   { area: 10, name: 'Seam Camp', desc: 'Tents and a winch at the top of the shaft behind the old forge.',
     crowns: 45000, items: { orichalcumBar: 8, sigils: 20, ironwoodPlanks: 200, firebricks: 200 }, construction: 85,
-    requires: 'oldForge', upkeep: 100, haulPerHour: 300, levelItems: { ironwoodPlanks: 25, sigils: 6 },
+    requires: 'oldForge', upkeep: 100, haulPerHour: 200, levelItems: { ironwoodPlanks: 25, sigils: 6 },
     building: { name: 'The Lift', desc: 'A cage on a chain up the shaft. Miners from Emberfall pay to ride it.', perLevel: 55, crowns: 6000, items: { ironwoodPlanks: 20, sigils: 6 }, construction: 85,
       extra: 'From level 3, the Lift brings some seam ore up each morning.' } },
 ];
@@ -70,7 +70,7 @@ export const OUTPOSTS: OutpostDef[] = [
 export const outpostDef = (area: number): OutpostDef | undefined => OUTPOSTS.find((o) => o.area === area);
 
 /**
- * Outpost levels (design doc: Outposts): each of 5 levels makes the crew carry 50% more and cuts the walk to the
+ * Outpost levels (design doc: Outposts): each of 5 levels makes the crew carry 50% more and 1 more for each item your pack holds (CREW_PACK), and cuts the walk to the
  * outpost by 10%. A bigger crew costs more: upkeep rises by half the base each level.
  */
 export const OUTPOST_MAX = 5;
@@ -100,7 +100,19 @@ export function linePelts(s: GameState, area: number): string | null {
 }
 /** The Mistmere diary's boon: every outpost crew carries 10% more. */
 const diaryHaul = (s: GameState): number => (diaryDone(s, 6) ? 0.1 : 0);
-export const haulRate = (s: GameState, o: OutpostDef): number => o.haulPerHour * (1 + 0.5 * outpostLevel(s, o.area)) * (1 + PELT_STEP * peltLevel(s, o.area) + diaryHaul(s));
+/** Items an hour a crew carries for each item your own pack holds (2026-12-16), on top of the rest: 2, and 1 more each outpost level. */
+export const CREW_PACK = 2;
+export const packHaul = (s: GameState, area: number): number => (CREW_PACK + outpostLevel(s, area)) * packCapacity(s);
+export const haulRate = (s: GameState, o: OutpostDef): number =>
+  o.haulPerHour * (1 + 0.5 * outpostLevel(s, o.area)) * (1 + PELT_STEP * peltLevel(s, o.area) + diaryHaul(s)) + packHaul(s, o.area);
+/** Seconds of carrying the crew has waiting, leaving out what has no room at home. */
+export function crewBusyFor(s: GameState, area: number): number {
+  const o = outpostDef(area);
+  if (!o || !outpostWorks(s, area)) return 0;
+  let n = 0;
+  for (const [k, v] of Object.entries(s.outposts[area]!.stock) as [ItemId, number][]) n += Math.min(v, Math.max(0, (itemCap(s, k) ?? Infinity) - have(s, k)));
+  return (3600 * n) / haulRate(s, o);
+}
 export const upkeepFor = (s: GameState, o: OutpostDef): number => Math.round(o.upkeep * (1 + 0.5 * outpostLevel(s, o.area)));
 /** The walk to an outpost, as a share of the valley head's round trip. */
 export const outpostWalk = (s: GameState, area: number): number => 1 - 0.1 * outpostLevel(s, area);

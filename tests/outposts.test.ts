@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { have, setJob, tick, tripFor } from '../src/core/engine';
+import { have, packCapacity, setJob, tick, tripFor } from '../src/core/engine';
 import { eatRation, expedition, exploreLock } from '../src/core/explore';
 import { OUTPOSTS, buildOutpost, outpostLock, outpostStock } from '../src/core/outposts';
 import { tripTime, xpForLevel } from '../src/core/formulas';
@@ -103,25 +103,27 @@ describe('Outposts', () => {
 });
 
 describe('Outpost levels', () => {
-  it('each level: the crew carries 50% more, the walk is 10% shorter, and upkeep rises', async () => {
-    const { haulRate, outpostUpgradeCost, upgradeOutpost, upkeepFor, OUTPOST_MAX } = await import('../src/core/outposts');
+  it('each level: the crew carries 50% more and more of your packs, the walk is 10% shorter, and upkeep rises', async () => {
+    const { haulRate, packHaul, outpostUpgradeCost, upgradeOutpost, upkeepFor, OUTPOST_MAX } = await import('../src/core/outposts');
     const s = saltreach();
     buildOutpost(s, 4);
     const o = OUTPOSTS.find((x) => x.area === 4)!;
     const walk0 = tripFor(s, 4);
-    expect(haulRate(s, o)).toBe(300);
+    const pack = packCapacity(s); // 2 for each item it holds, and 1 more each level
+    expect(packHaul(s, 4)).toBe(2 * pack);
+    expect(haulRate(s, o)).toBe(200 + 2 * pack);
     const c = outpostUpgradeCost(s, 4);
     expect(c.items).toEqual({ hardPlanks: 20, hinges: 10, titaniumBar: 4 });
     s.xp.construction = xpForLevel(50);
     s.crowns = 1e6;
     s.bank = { hardPlanks: 999, hinges: 999, titaniumBar: 999 };
     expect(upgradeOutpost(s, 4)).toBeNull();
-    expect(haulRate(s, o)).toBe(450);
+    expect(haulRate(s, o)).toBe(300 + 3 * pack);
     expect(tripFor(s, 4)).toBeCloseTo(walk0 * 0.9, 9);
     expect(upkeepFor(s, o)).toBe(Math.round(15 * 1.5));
     for (let i = 1; i < OUTPOST_MAX; i++) expect(upgradeOutpost(s, 4)).toBeNull();
     expect(upgradeOutpost(s, 4)).toBe('Top level');
-    expect(haulRate(s, o)).toBe(300 * 3.5);
+    expect(haulRate(s, o)).toBe(200 * 3.5 + 7 * pack);
   });
 });
 
@@ -172,24 +174,25 @@ describe('Outpost buildings', () => {
 });
 
 it('outpost crews share their carrying equally, and the smallest pile is home first (2026-12-03)', async () => {
-  const { haulOutposts, outpostWaiting } = await import('../src/core/outposts');
+  const { haulOutposts, haulRate, outpostDef, outpostWaiting } = await import('../src/core/outposts');
   const { itemCap } = await import('../src/core/engine');
   const s = newGame(0);
   s.outposts = { 4: { stock: { titaniumOre: 180, coal: 60, hardwood: 120 } } };
   s.bank = {};
-  // 300 an hour = 5 a minute. Three piles: coal (60) clears at 36 min, logs (120) at 60, ore (180) at 72.
+  const min = 300 / haulRate(s, outpostDef(4)!); // the times below are at 300 an hour, 5 a minute
+  // Three piles: coal (60) clears at 36 min, logs (120) at 60, ore (180) at 72.
   const w = outpostWaiting(s, 4);
   expect(w.items.map((x) => x.item)).toEqual(['titaniumOre', 'hardwood', 'coal']);
-  expect(w.items.map((x) => Math.round(x.mins!))).toEqual([72, 60, 36]);
-  expect(Math.round(w.mins!)).toBe(72);
-  haulOutposts(s, 36 * 60);
+  expect(w.items.map((x) => Math.round(x.mins! / min))).toEqual([72, 60, 36]);
+  expect(Math.round(w.mins! / min)).toBe(72);
+  haulOutposts(s, 36 * 60 * min);
   expect(have(s, 'coal')).toBeCloseTo(60, 6);
   expect(have(s, 'hardwood')).toBeCloseTo(60, 6);
   expect(have(s, 'titaniumOre')).toBeCloseTo(60, 6);
   // A full store waits, and its share goes to the rest.
   s.bank.hardwood = itemCap(s, 'hardwood')!;
   const before = have(s, 'titaniumOre');
-  haulOutposts(s, 60);
+  haulOutposts(s, 60 * min);
   expect(have(s, 'titaniumOre') - before).toBeCloseTo(5, 6);
   expect(outpostWaiting(s, 4).items.find((x) => x.item === 'hardwood')!.full).toBe(true);
   s.outposts[4].unpaid = true;
@@ -210,4 +213,31 @@ it('while an outpost crew is unpaid, trips go all the way home (2026-12-16)', as
   expect(tripFor(s, 4)).toBeGreaterThan(short);
   drop();
   expect(have(s, 'titaniumOre')).toBe(5);
+});
+
+describe('An outpost crew that cannot keep up (2026-12-16)', () => {
+  const rich = async (item: 'hardwood', bonus: number) => {
+    const { NODES } = await import('../src/core/data');
+    const s = saltreach();
+    buildOutpost(s, 4);
+    const n = NODES.find((x) => x.rung === 4 && x.skill === 'woodcutting')!;
+    s.xp.woodcutting = xpForLevel(60); s.tools.axe.tier = 5; s.crowns = 1e6; s.storehouse.timber = 60;
+    s.outposts[4].stock = { [item]: bonus };
+    return { s, n };
+  };
+  it('you carry packs home while it is behind, and use the outpost while it is not', async () => {
+    const { s, n } = await rich('hardwood', 2000);
+    setJob(s, { kind: 'gather', node: n.id, phase: 'out', t: 0 });
+    const waiting = outpostStock(s, 4);
+    let went = false;
+    for (let i = 0; i < 2400 && !went; i++) { tick(s, 1); went = s.job?.kind === 'gather' && s.job.phase === 'back' && !!s.job.home; }
+    expect(went).toBe(true);
+    for (let i = 0; i < 2400; i++) tick(s, 1);
+    expect(outpostStock(s, 4)).toBeLessThanOrEqual(waiting + 1e-6); // nothing more was left there
+    const b = await rich('hardwood', 0);
+    setJob(b.s, { kind: 'gather', node: b.n.id, phase: 'out', t: 0 });
+    let back = false;
+    for (let i = 0; i < 2400 && !back; i++) { tick(b.s, 1); back = b.s.job?.kind === 'gather' && b.s.job.phase === 'back'; }
+    expect(b.s.job?.kind === 'gather' && b.s.job.home).toBeFalsy();
+  });
 });

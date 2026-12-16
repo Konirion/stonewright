@@ -6,6 +6,13 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.18', date: '16 December 2026', title: 'Faster outposts', lines: [
+      ['Crews', 'Outpost crews now carry 200 items an hour, plus 2 for each item your own pack holds. Each outpost level adds another 100, plus 1 more for each item your pack holds.'],
+      ['Walking home', 'When an outpost crew falls behind, you carry your own packs home. Once it has caught up, you leave your packs at the outpost again.'],
+      ['Items an hour', 'The items an hour shown for a spot past the valley now count what the crew can carry.'],
+    ],
+  },
+  {
     version: '1.0.17', date: '16 December 2026', title: 'Assign grows crops', lines: [
       ['Crops', 'Assign now works for anything that takes crops, such as crop bins, cord, rope and meals. Whoever you pick sows what\'s needed, makes everything else, does their own job while it grows, then comes back to finish.'],
       ['Plots', 'The Assign list shows how many plots it takes and how long until the crop is ripe. Pick fewer plots to keep the others on your own crops; it takes longer.'],

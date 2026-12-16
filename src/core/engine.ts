@@ -31,7 +31,7 @@ import {
   legacyStorage, legacyXp, masteryXpMult, oldSmithsMult,
 } from './legacy';
 import { areaPlace, areaTo, eatRation, expedition, exploreLock, exploreParts, exploreSeconds, finishStretch } from './explore';
-import { depositAtOutpost, outpostWorks, outpostWalk } from './outposts';
+import { crewBusyFor, depositAtOutpost, haulRate, outpostDef, outpostWorks, outpostWalk } from './outposts';
 import {
   craftMult, SECRET_EFFECT, hasSecret, secretSeen, areaBuilt, areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult,
   hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp,
@@ -620,6 +620,29 @@ export function overflow(s: GameState, item: ItemId, n: number): number {
 /** A round trip to an area: to the outpost (a valley-head walk) where there is one, or all the way home. */
 export const tripFor = (s: GameState, rung: number): number => (outpostWorks(s, rung) ? tripTime(VALLEY_AREAS) * outpostWalk(s, rung) : tripTime(rung));
 
+/** The same for a gathering round, which may go all the way home past an outpost (walksHome). */
+export const roundTrip = (s: GameState, j: Extract<Job, { kind: 'gather' }>): number => (j.home ? tripTime(nodeById(j.node).rung) : tripFor(s, nodeById(j.node).rung));
+
+/** One of your rounds at a spot: seconds and items. `home`: all the way home, not to the outpost. No shortcuts. */
+function gatherRound(s: GameState, n: NodeDef, home: boolean): { t: number; items: number; swings: number } {
+  const swing = stepDurationFor(s, { kind: 'gather', node: n.id, phase: 'gather', t: 0 }, true);
+  const per = gatherYield(s, n) * floorMult(gatherTime(s, n)) * (n.perSwing ?? 1);
+  const leg = stepDurationFor(s, { kind: 'gather', node: n.id, phase: 'out', t: 0, home }, true, vehicleTripMult(s, 'you'));
+  const swings = Math.max(1, Math.ceil(packCapacity(s) / per - 1e-9));
+  return { t: swings * swing + 2 * leg, items: swings * per, swings };
+}
+
+/**
+ * Past an outpost with your pack (you only, 2026-12-16): carry it home yourself when the crew already has enough waiting
+ * to keep it busy until you could be back with another. The crew never stands idle, and what it couldn't keep up with
+ * comes home with you. Not when the Storehouse has no room for the pack, or when you're changing jobs.
+ */
+function walksHome(s: GameState, n: NodeDef, j: Extract<Job, { kind: 'gather' }>): boolean {
+  if (!outpostWorks(s, n.rung) || packCount(s) < 1 || (j.then !== undefined && !active(s.order))) return false;
+  if (have(s, n.item) + (s.pack[n.item] ?? 0) > (itemCap(s, n.item) ?? Infinity) + 1e-9) return false;
+  return crewBusyFor(s, n.rung) >= gatherRound(s, n, true).t;
+}
+
 export function deposit(s: GameState, w: Worker, rules: WorkerRules, area?: number): void {
   if (area !== undefined && outpostWorks(s, area)) {
     depositAtOutpost(s, area, w.pack);
@@ -690,7 +713,7 @@ function baseStepDuration(s: GameState, job: Job): number {
   switch (job.kind) {
     case 'gather': {
       const n = nodeById(job.node);
-      if (job.phase !== 'gather') return tripFor(s, n.rung) / 2;
+      if (job.phase !== 'gather') return roundTrip(s, job) / 2;
       return Math.max(MIN_ACTION_S, gatherRaw(s, n, job));
     }
     case 'craft':
@@ -760,7 +783,7 @@ export function setWorkerJob(w: Worker, next: Job | null, s: GameState = w as Ga
     return;
   }
   if (j && j.kind === 'gather') {
-    const half = tripFor(s, nodeById(j.node).rung) / 2;
+    const half = roundTrip(s, j) / 2;
     if (j.phase === 'out') w.job = { ...j, phase: 'back', t: Math.max(0, half * (j.short ? 0.5 : 1) - j.t), then: next, short: j.short };
     else if (j.phase === 'gather') w.job = { ...j, phase: 'back', t: 0, then: next, short: undefined };
     else j.then = next;
@@ -776,7 +799,7 @@ export const setJob = (s: GameState, next: Job | null): void => { if (!s.order?.
 export function headHome(s: GameState): void {
   const j = s.job;
   if (!j || j.kind !== 'gather' || j.phase === 'back') return;
-  const half = tripFor(s, nodeById(j.node).rung) / 2;
+  const half = roundTrip(s, j) / 2;
   s.job = { ...j, phase: 'back', t: j.phase === 'out' ? Math.max(0, half * (j.short ? 0.5 : 1) - j.t) : 0, short: j.phase === 'out' ? j.short : undefined };
 }
 
@@ -1006,9 +1029,10 @@ export function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: numbe
         const lock = nodeLock(s, n);
         if (lock) { stop(s, w, rules, `Stopped: ${lock}.`); break; }
       }
-      // Recall: your pack goes home and you walk straight back out. Past the valley only, where there's no outpost.
-      if (rules.player && j.phase === 'back' && j.t === 0 && n.rung > VALLEY_AREAS && packCount(w) >= 1 && !outpostWorks(s, n.rung) && cast(s, 'recall')) {
-        deposit(s, w, rules, n.rung);
+      if (rules.player && j.phase === 'back' && j.t === 0 && j.home === undefined) j.home = walksHome(s, n, j) || undefined;
+      // Recall: your pack goes home and you walk straight back out. Past the valley only, where the pack isn't left at an outpost.
+      if (rules.player && j.phase === 'back' && j.t === 0 && n.rung > VALLEY_AREAS && packCount(w) >= 1 && (j.home || !outpostWorks(s, n.rung)) && cast(s, 'recall')) {
+        deposit(s, w, rules);
         if (j.then !== undefined) w.job = startJob(j.then);
         else { j.phase = 'out'; j.short = undefined; }
         continue;
@@ -1028,6 +1052,7 @@ export function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: numbe
       if (j.phase === 'out') {
         j.phase = 'gather';
         j.short = undefined;
+        j.home = undefined;
       } else if (j.phase === 'gather') {
         // Hirelings don't use your levels, so no yield bonus (Hirelings: what they do).
         const extra = floorMult(gatherRaw(s, n, j)); // past the 2 s floor, speed becomes yield
@@ -1149,7 +1174,7 @@ export function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: numbe
           }
         }
       } else {
-        deposit(s, w, rules, n.rung);
+        deposit(s, w, rules, j.home ? undefined : n.rung);
         if (rules.player) addAgility(s, AGILITY_ACTIONS_PER_TRIP * xpPerAction(n.rung));
         if (j.then !== undefined) w.job = startJob(j.then);
         else { j.phase = 'out'; j.short = undefined; }
@@ -1254,17 +1279,20 @@ export function smeltThen(s: GameState, id: string): string | null {
 
 /**
  * Items an hour at a spot for you, trips home included (2026-12-14), and XP an hour. No shortcuts, frenzies or bites.
- * Dropping as you go there are no trips and nothing kept.
+ * Dropping as you go there are no trips and nothing kept. Where an outpost's crew can't keep up, you walk some packs home.
  */
 export function gatherRate(s: GameState, n: NodeDef): { items: number; xp: number } {
   const swing = stepDurationFor(s, { kind: 'gather', node: n.id, phase: 'gather', t: 0 }, true);
   const extra = floorMult(gatherTime(s, n));
-  const per = gatherYield(s, n) * extra * (n.perSwing ?? 1);
   if (s.dropMode) return { items: 0, xp: (nodeXp(s, n) * extra * 3600) / swing };
-  const leg = stepDurationFor(s, { kind: 'gather', node: n.id, phase: 'out', t: 0 }, true);
-  const swings = Math.max(1, Math.ceil(packCapacity(s) / per - 1e-9));
-  const t = swings * swing + 2 * leg;
-  return { items: (swings * per * 3600) / t, xp: (swings * nodeXp(s, n) * extra * 3600) / t };
+  const near = gatherRound(s, n, false);
+  let rounds = 3600 / near.t;
+  const o = outpostWorks(s, n.rung) ? outpostDef(n.rung) : undefined;
+  if (o && rounds * near.items > haulRate(s, o)) { // the crew's share goes by the outpost, you walk the rest home
+    const left = haulRate(s, o) / near.items;
+    rounds = left + (3600 - left * near.t) / gatherRound(s, n, true).t;
+  }
+  return { items: rounds * near.items, xp: rounds * near.swings * nodeXp(s, n) * extra };
 }
 
 // ---------- Leadership and hirelings ----------

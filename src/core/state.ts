@@ -9,7 +9,7 @@ import { newStar, type Star } from './star';
 
 export type Job =
   /** Gathering: walk out (half the round trip), gather until the pack is full, walk back and deposit. */
-  | { kind: 'gather'; node: string; phase: 'out' | 'gather' | 'back'; t: number; then?: Job | null; /** This leg found a shortcut (half time); undefined until rolled. */ short?: boolean; /** Fishing: the fish were biting on the last catch. */ biting?: boolean; /** Fishing: catches left in a frenzy. */ frenzy?: number; /** Hirelings: waiting at home because the Storehouse is full of this item. */ resting?: boolean; /** You: your pack is full and there's no room at home for it, so you drop as you go until there is. */ dropping?: boolean }
+  | { kind: 'gather'; node: string; phase: 'out' | 'gather' | 'back'; t: number; then?: Job | null; /** This leg found a shortcut (half time); undefined until rolled. */ short?: boolean; /** Fishing: the fish were biting on the last catch. */ biting?: boolean; /** Fishing: catches left in a frenzy. */ frenzy?: number; /** Hirelings: waiting at home because the Storehouse is full of this item. */ resting?: boolean; /** You: this round goes all the way home, not to the outpost, because its crew is behind (walksHome). */ home?: boolean; /** You: your pack is full and there's no room at home for it, so you drop as you go until there is. */ dropping?: boolean }
   /** A repeatable action at a station (smelt, forge, saw, charcoal). */
   | { kind: 'craft'; recipe: string; t: number;
       /** You: "Smelt n, then forge" (2026-12-14). Stop once you have this many, then start `then`. */ until?: { item: ItemId; qty: number }; then?: Job | null }

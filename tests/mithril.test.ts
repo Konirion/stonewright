@@ -213,7 +213,7 @@ describe('The Mistmere outpost and pelts', () => {
     expect(peltLock(s, 6)).toBe('Needs fell bear pelts');
     s.bank.bearPelt = 100; s.bank.rope = 100;
     expect(linePelts(s, 6)).toBeNull();
-    expect(haulRate(s, o) / base).toBeCloseTo(1.1, 9);
+    expect(haulRate(s, o) - base).toBeCloseTo(20, 9); // 10% of 200; your pack's share doesn't grow with it
     // The Smokehouse at level 3 sends lake char each Morning.
     s.bank.yewPlanks = 999; s.bank.springs = 999;
     for (let i = 0; i < 3; i++) expect(upgradeBuilding(s, 6)).toBeNull();

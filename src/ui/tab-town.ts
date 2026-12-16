@@ -1,6 +1,6 @@
 // The Town tab: commissions, the Inn, town projects, outposts and roads.
 import { ic, gi } from './icons';
-import { OUTPOSTS, outpostWaiting, PELT_MAX, PELT_STEP, buildingCost, buildingLevel, buildingLock as outpostBuildingLock, crewOffset, haulRate, outpostLevel, outpostLock, outpostStock, outpostUpgradeCost, outpostVisible, peltCost, peltLevel, peltLock, upgradeLock, upkeepFor } from '../core/outposts';
+import { OUTPOSTS, outpostWaiting, PELT_MAX, PELT_STEP, buildingCost, buildingLevel, buildingLock as outpostBuildingLock, crewOffset, haulRate, outpostLevel, outpostLock, outpostStock, outpostUpgradeCost, outpostVisible, packHaul, peltCost, peltLevel, peltLock, upgradeLock, upkeepFor } from '../core/outposts';
 import { type Cost, itemName, projectThing, INN_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, METALS } from '../core/data';
 import { PURSE_STEP, canAfford, have, purseCap, roadMult, trialProgress } from '../core/engine';
 import { itemValueSeconds, tradeCat, tradeFill, tradersOnDuty } from '../core/town';
@@ -66,7 +66,7 @@ function builtOutpost(o: (typeof OUTPOSTS)[number], crew: string): string {
   const canUp = !ul && state.crowns >= uc.crowns && canAfford(state, uc.items);
   const enlarge = ul === 'Top level'
     ? `<div class="row done"><div><div class="name">${gi('built')} ${o.name} <span class="meta">· level ${lv}</span></div></div><span class="good">Top level</span></div>`
-    : `<div class="row"><div><div class="name">${gi('built')} Enlarge to level ${lv + 1}</div><div class="meta">The crew carries ${fmt(o.haulPerHour / 2)} more an hour, and the walk is a little shorter.</div>
+    : `<div class="row"><div><div class="name">${gi('built')} Enlarge to level ${lv + 1}</div><div class="meta">The crew carries ${fmt(haulRate({ ...state, outposts: { ...state.outposts, [o.area]: { ...op, level: lv + 1 } } }, o) - haulRate(state, o))} more an hour, and the walk is a little shorter.</div>
       <div class="cost">${priceHtml(uc.crowns, uc.items)}</div>${ul ? `<div class="lock">${ul}</div>` : ''}${makingNow(`outpostup:${o.area}`)}</div>
       ${withMake(btn(`outpostup:${o.area}`, 'Upgrade', { disabled: !canUp }), `outpostup:${o.area}`, `${o.name} level ${lv + 1}`, uc.items, !!ul || state.crowns < uc.crowns)}</div>`;
   // Stat tiles like the Legacy page (2026-12-05): waiting, time to clear, and the crew's rate and wage.
@@ -78,7 +78,7 @@ function builtOutpost(o: (typeof OUTPOSTS)[number], crew: string): string {
   return `<div class="op-card open">${head}<div class="op-body">${tiles}
     <div class="op-sec">Waiting to be carried home</div>${items || '<div class="meta">Nothing waiting. Your trips ' + areaPlace(o.area) + ' end here.</div>'}
     ${op.unpaid ? '<div class="lock">The crew is unpaid and has stopped carrying, so your trips go all the way home. They start again the next morning you can pay them.</div>' : ''}
-    <div class="meta op-crew">The crew is paid each morning. Unpaid, they stop carrying.</div>
+    <div class="meta op-crew">The crew is paid each morning. Unpaid, they stop carrying. ${fmt(packHaul(state, o.area))} of what they carry an hour comes from the size of your pack. When they fall behind, you carry your own packs home.</div>
     <div class="op-sec">Upgrades</div><div class="op-ups">${enlarge}${outpostBuildingRow(o)}${peltRow(o)}</div></div></div>`;
 }
 
