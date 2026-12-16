@@ -91,7 +91,7 @@ export function nextPick(s: GameState, b: GameState['beds'][number]): { got: num
  */
 export function crewPicks(s: GameState, i: number, owner: number): boolean {
   const k = s.beds[i].crop, h = s.hirelings.find((x) => x.id === owner), cap = itemCap(s, k) ?? Infinity;
-  if (h?.make) return have(s, k) < cap; // something you asked for may need a full store of it
+  if (h?.make && !h.make.wait) return have(s, k) < cap; // something you asked for may need a full store of it
   const { got } = nextPick(s, s.beds[i]);
   const keep = h?.job?.kind === 'chain' && isTrade(h.job.chain) ? goalOf(s, k) || cap : cap;
   return have(s, k) + got <= Math.max(keep, Math.min(cap, got)) + 1e-9;
@@ -155,6 +155,7 @@ export function setBedCrop(s: GameState, i: number, crop: ItemId): string | null
   if (!cropFound(s, crop)) return 'Not found yet';
   const hl = hoeLock(s, crop);
   if (hl) return hl;
+  if (b.lent) { b.lent.back = crop; if (b.next !== b.lent.crop && b.plantedAt !== null) b.next = crop; return null; } // once the Make is done with it
   // A sown plot keeps growing what's in it; the pick is sown after the harvest.
   if (b.plantedAt === null) { b.crop = crop; delete b.next; } else if (crop === b.crop) delete b.next; else b.next = crop;
   return null;

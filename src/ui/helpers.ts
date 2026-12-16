@@ -9,7 +9,9 @@ import { isTrade, tradeDef } from '../core/trades';
 import type { GameState } from '../core/state';
 import { crewStatus } from './tab-crew';
 import { makeEta } from './make-eta';
-import { held, holders, log, goalMaker, makeLock, startOrder, startCrewGoal, startGoal, brewOutputs, canAfford, goalLock, have, inputsOf, level, recipeLock, recipeShort, recipeTime, recipeXp, unfoundInput } from '../core/engine';
+import { cropPlans, growWhy } from '../core/makecrops';
+import { REFRESH_S, refreshIndex } from '../core/town';
+import { makePlans, held, holders, log, goalMaker, makeLock, startOrder, startCrewGoal, startGoal, brewOutputs, canAfford, goalLock, have, inputsOf, level, recipeLock, recipeShort, recipeTime, recipeXp, unfoundInput } from '../core/engine';
 import { DISCOVERIES, areaTo, knownAreas } from '../core/explore';
 import { currentQuest } from '../core/journal';
 import { Phase } from '../core/town';
@@ -114,9 +116,9 @@ const rowActs = (button: string, link: string): string => `<div class="row-acts"
 /** Who's making it now, or ''. */
 export function makingNow(act: string, what = 'it'): string {
   const g = state.order;
-  if (g?.act === act) return makeStrip(`You're making ${what}`, g.to, act, 'you', 'stop');
+  if (g?.act === act) return makeStrip(g.wait ? `W${waitText()}` : `You're making ${what}`, g.to, act, 'you', g.wait ? 'makestop' : 'stop');
   const h = state.hirelings.find((x) => x.make?.act === act);
-  return h ? makeStrip(`${h.name.split(' ')[0]} is making it`, h.make!.to, act, h.id, `crewstop:${h.id}`) : '';
+  return h ? makeStrip(`${h.name.split(' ')[0]} is ${h.make!.wait ? `w${waitText(h.id)}` : 'making it'}`, h.make!.to, act, h.id, `crewstop:${h.id}`) : '';
 }
 function makeLink(act: string, label: string, items: Cost, blocked: boolean, text: string): string {
   if (blocked || !goalAct(act)) return '';
@@ -131,8 +133,26 @@ export const onTheWay = (g: { act?: string; to?: number }): string => (g.act && 
 /** Who's making it, how far they'll take it, the time left, and Stop. */
 const makeStrip = (who: string, to: number | undefined, act: string, id: number | 'you', stop: string): string => {
   const next = to ? nextLevel(state, act) : null;
-  return `<div class="make-missing busy"><span class="good">${who}${next && to! > next.n ? `, up to ${levelText(act, to!)}` : ''}${etaNote(id)}</span>${btn(stop, 'Stop')}</div>`;
+  return `<div class="make-missing busy"><span class="good">${who}${next && to! > next.n ? `, up to ${levelText(act, to!)}` : ''}${(id === 'you' ? state.order : state.hirelings.find((h) => h.id === id)?.make)?.wait ? '' : etaNote(id)}</span>${btn(stop, 'Stop')}</div>`;
 };
+/** The crops a Make would grow, for its sheet: how many plots, and when they're ripe. `end`: seconds until the order comes down. */
+function growHtml(need: Cost, end = Infinity): string {
+  const full = cropPlans(state, need, false), plans = ui.plots ? cropPlans(state, need, false, undefined, undefined, ui.plots) : full;
+  if (!full.length) return '';
+  const max = full.reduce((n, p) => n + p.plots, 0), n = plans.reduce((a, p) => a + p.plots, 0), least = full.length;
+  const step = max > least ? `<div class="stk-step"><button data-act="plots:${n - 1}"${n <= least ? ' disabled' : ''} aria-label="One plot fewer">−</button><b>${n} ${n === 1 ? 'plot' : 'plots'}<small>their own or unassigned</small></b><button data-act="plots:${n + 1}"${n >= max ? ' disabled' : ''} aria-label="One plot more">+</button></div>` : '';
+  const lines = plans.map((p) => `<span>${ic(p.crop)} ${fmt(Math.ceil(p.qty))} ${itemName(p.crop, 2).toLowerCase()} to grow${p.plots ? ` on ${p.plots} ${p.plots === 1 ? 'plot' : 'plots'}` : ''}${Number.isFinite(p.s) ? `, ${p.s < 1 ? 'ready now' : `ready in about ${hrs(p.s)}`}` : ''}</span>`).join('');
+  const late = plans.some((p) => p.s > end) ? `<p class="short">The order comes down in ${hrs(end)}, before that.</p>` : '';
+  return `${step}<div class="made-grow">${lines}</div>${late}<p class="meta">They do their own job while it grows. Each plot then goes back to the crop you picked.</p>`;
+}
+/** "Waiting for potatoes, about 1 h left", for a Make that waits on a crop. */
+export function waitText(who: number | 'you' = 'you'): string {
+  const g = who === 'you' ? state.order : state.hirelings.find((h) => h.id === who)?.make;
+  if (!g?.wait) return '';
+  const s = makePlans(state, g, who === 'you' ? undefined : who).find((p) => p.crop === g.wait)?.s ?? Infinity;
+  return `aiting for ${itemName(g.wait, 2).toLowerCase()}${Number.isFinite(s) ? `, about ${hrs(s)} left` : ''}`;
+}
+
 /** The sheet behind Assign: how many levels, what they take, and who makes it. */
 function madeSheet(act: string, label: string, items: Cost): { title: string; opts: ChoiceOpt[]; current: string; apply: (v: string) => void; top: () => string } {
   const mine = levelsAhead(state, act, false), crew = levelsAhead(state, act, true);
@@ -148,16 +168,16 @@ function madeSheet(act: string, label: string, items: Cost): { title: string; op
   const levels = nextLevel(state, act);
   return {
     title: `Who works on ${picked.length ? levels!.name : label}?`, current: '',
-    opts: [{ value: 'you', label: 'You', note: state.job ? 'Then back to the job you\'re on' : 'You have no job now', locked: lockFor(true) }, ...crewOpts(lockFor(false))],
+    opts: [{ value: 'you', label: 'You', note: myNote(), locked: lockFor(true) }, ...crewOpts((h) => lockFor(false) ?? growWhy(state, need, true, h.id) ?? undefined)],
     apply: (v) => {
-      const err = v === 'you' ? startGoal(state, act, first, picked[0]?.items ?? items, to) : startCrewGoal(state, Number(v), { act, label: first, need: picked[0]?.items ?? items, to });
+      const err = v === 'you' ? startGoal(state, act, first, picked[0]?.items ?? items, to, ui.plots) : startCrewGoal(state, Number(v), { act, label: first, need: picked[0]?.items ?? items, to, plots: ui.plots });
       if (err) log(state, err);
     },
     top: () => {
       const max = far.list.length;
       const step = max > 1 ? `<div class="stk-step"><button data-act="levels:${n - 1}"${n <= 1 ? ' disabled' : ''} aria-label="One level fewer">−</button><b>Up to ${levelText(act, to!)}<small>${n} ${n === 1 ? 'level' : 'levels'}</small></b><button data-act="levels:${n + 1}"${n >= max ? ' disabled' : ''} aria-label="One level more">+</button></div>` : '';
       const why = n >= max && max && max < LEVELS_AT_ONCE && far.why ? `<p class="meta">${capFirst(levelText(act, far.list[max - 1].n + 1))} can't be made yet: ${lcFirst(far.why)}.</p>` : '';
-      return `<div class="made-top">${step}${why}<div class="cost">${priceHtml(crowns, need)}</div><p class="meta">They gather and make what's short, build it, then go back to their own job. ${n > 1 ? "Each level's materials are" : 'The materials are'} held for them while they work on it.</p></div>`;
+      return `<div class="made-top">${step}${why}<div class="cost">${priceHtml(crowns, need)}</div>${growHtml(need)}<p class="meta">They gather and make what's short, build it, then go back to their own job. ${n > 1 ? "Each level's materials are" : 'The materials are'} held for them while they work on it.</p></div>`;
     },
   };
 }
@@ -173,9 +193,10 @@ function jobNote(h: GameState['hirelings'][number]): string {
 }
 
 /** Every hireling, with the job they'd put aside (jobNote, 2026-12-15), or why they can't take it on. */
-const crewOpts = (lock?: string): ChoiceOpt[] => state.hirelings.map((h) => ({
+const myNote = (): string => state.order ? `Instead of ${state.order.act ? 'the materials for ' : ''}${state.order.label}` : state.job ? 'Then back to the job you\'re on' : 'You have no job now';
+const crewOpts = (lock: (h: GameState['hirelings'][number]) => string | undefined): ChoiceOpt[] => state.hirelings.map((h) => ({
   value: String(h.id), label: h.name.split(' ')[0], note: jobNote(h),
-  locked: h.unpaid ? "Unpaid, so won't work" : h.make ? `Already making ${h.make.label}` : lock,
+  locked: h.unpaid ? "Unpaid, so won't work" : h.make ? `Already making ${h.make.label}` : lock(h),
 }));
 /**
  * A board order's buttons (2026-12-16; Make and Hand to until then): Deliver, with Assign under it, the same as on a
@@ -185,14 +206,14 @@ export function orderActs(button: string, id: number, blocked: boolean): string 
   const c = state.board.list.find((x) => x.id === id);
   if (!c) return button;
   const h = state.hirelings.find((x) => x.make?.id === id);
-  if (goalMaker(state, { id })) return rowActs(button, btn(h ? `crewstop:${h.id}` : 'stop', 'Stop')); // Stop takes its place while it's being made
+  if (goalMaker(state, { id })) return rowActs(button, btn(h ? `crewstop:${h.id}` : state.order?.wait ? 'makestop' : 'stop', 'Stop')); // Stop takes its place while it's being made
   const mine = makeLock(state, c), crew = makeLock(state, c, true);
   const why = blocked ? 'Your purse is full' : have(state, c.item) >= c.qty - 1e-9 ? 'You have everything it takes' : mine && (crew || !state.hirelings.length) ? mine : '';
   return rowActs(button, why ? greyMake(why) : choiceLink(`made:order:${id}`, 'Assign', () => ({
     title: `Who makes ${c.qty} ${itemName(c.item, c.qty).toLowerCase()}?`, current: '',
-    opts: [{ value: 'you', label: 'You', note: state.job ? 'Then back to the job you\'re on' : 'You have no job now', locked: mine ?? undefined }, ...crewOpts(crew ?? undefined)],
-    apply: (v) => { const err = v === 'you' ? startOrder(state, id) : startCrewGoal(state, Number(v), { id }); if (err) log(state, err); },
-    top: () => '<div class="made-top"><p class="meta">They gather and make what\'s short, hand the order in, then go back to their own job.</p></div>',
+    opts: [{ value: 'you', label: 'You', note: myNote(), locked: mine ?? undefined }, ...crewOpts((h) => crew ?? growWhy(state, { [c.item]: c.qty }, true, h.id) ?? undefined)],
+    apply: (v) => { const err = v === 'you' ? startOrder(state, id, ui.plots) : startCrewGoal(state, Number(v), { id, plots: ui.plots }); if (err) log(state, err); },
+    top: () => `<div class="made-top"><p class="meta">They gather and make what's short, hand the order in, then go back to their own job.</p>${growHtml({ [c.item]: c.qty }, (c.until ?? refreshIndex(state.time) + 1) * REFRESH_S - state.time)}</div>`,
   })));
 }
 /** A multiplier as a bonus, the way every bonus is shown (2026-12-06): 1.52 → "+52%", 0.8 → "−20%". */

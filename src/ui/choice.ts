@@ -42,7 +42,7 @@ const defOf = (key: string | null): ChoiceDef | undefined => (key ? links.get(ke
 
 export function openChoice(key: string): void {
   if (!registry.has(key) && !links.has(key)) return;
-  ui.levels = 1;
+  ui.levels = 1; ui.plots = undefined;
   ui.picker = null;
   ui.skillSheet = null;
   ui.myPicker = null;

@@ -1,4 +1,5 @@
 // The current job: its panel, the phone top bar, the clock and the header line, and the away summary.
+import { active } from '../core/makecrops';
 import { playerJobs } from '../core/skillinfo';
 import { gi, ic } from './icons';
 import type { GameState } from '../core/state';
@@ -12,7 +13,7 @@ import { areaPlace, areaTo, discovered, exploreParts, exploredCount, foraging } 
 import { canFight, foeOf, enemyByArea, foodIn, maxHp } from '../core/combat';
 import { activeEffects } from './effects';
 import { currentTraining, trainingFor } from './skills';
-import { PHASE_ICON, POOL_ROWS, btn, goAct, dur, fmt, hrs, makeMissing, onTheWay, ordered } from './helpers';
+import { PHASE_ICON, POOL_ROWS, btn, goAct, dur, fmt, hrs, makeMissing, onTheWay, ordered, waitText } from './helpers';
 
 import { POOL_NAMES, setBanner, state, ui } from './store';
 import { crewStatus } from './tab-crew';
@@ -181,7 +182,7 @@ const switching = (): boolean => !!pickedNext(state.job) && runwayKey(shownJob()
 
 export function jobTitle(): { title: string; phase: string } {
   const t = stepTitle();
-  return state.order ? { ...t, phase: t.phase ? `${t.phase} · ${orderLine().toLowerCase()}` : orderLine() } : t;
+  return active(state.order) ? { ...t, phase: t.phase ? `${t.phase} · ${orderLine().toLowerCase()}` : orderLine() } : t;
 }
 
 function stepTitle(j = state.job): { title: string; phase: string } {
@@ -191,9 +192,9 @@ function stepTitle(j = state.job): { title: string; phase: string } {
     const n = nodeById(j.node);
     const verb = n.skill === 'mining' ? 'Mining' : n.skill === 'fishing' ? 'Fishing' : 'Chopping';
     const then = j.phase === 'back' && j.then !== undefined
-      ? j.then === null && !state.order ? ', then stopping' : '' : '';
+      ? j.then === null && !active(state.order) ? ', then stopping' : '' : '';
     const sc = j.short ? ' · shortcut' : '';
-    const gathering = state.dropMode && !state.order ? 'Dropping as you go' : j.dropping ? 'Pack full, no room at home: dropping until there is' : 'Gathering into your pack';
+    const gathering = state.dropMode && !active(state.order) ? 'Dropping as you go' : j.dropping ? 'Pack full, no room at home: dropping until there is' : 'Gathering into your pack';
     const phase = j.phase === 'out' ? `Walking out to ${areaTo(n.rung)}${sc}` : j.phase === 'gather' ? `${gathering}${j.frenzy ? ' · frenzy' : ''}` : `Walking back to the storehouse${then}${sc}`;
     return { title: `${verb}: ${n.name}`, phase };
   }
@@ -212,7 +213,7 @@ function stepTitle(j = state.job): { title: string; phase: string } {
     const [f, t] = exploredCount(state, j.area);
     const n = exploreParts(j.area);
     const part = n > 1 ? ` · part ${(j.part ?? 0) + 1} of ${n}` : '';
-    const then = j.then !== undefined ? (j.then === null && !state.order ? ', then stopping' : '') : '';
+    const then = j.then !== undefined ? (j.then === null && !active(state.order) ? ', then stopping' : '') : '';
     const what = foraging(state, j.area) ? `Foraging ${areaPlace(j.area)}` : `Exploring ${areaTo(j.area)}`;
     if (j.phase === 'out') return { title: what, phase: `Walking out to ${areaTo(j.area)}` };
     if (j.phase === 'back') return { title: `Exploring ${areaTo(j.area)}`, phase: `Walking home${then}` };
@@ -222,7 +223,7 @@ function stepTitle(j = state.job): { title: string; phase: string } {
   if (j.kind === 'fight') {
     const e = enemyByArea(j.area);
     const foeName = j.boss ? enemyByArea(j.area).boss : null;
-    const then = j.phase === 'back' && j.then !== undefined ? (j.then === null && !state.order ? ', then stopping' : '') : '';
+    const then = j.phase === 'back' && j.then !== undefined ? (j.then === null && !active(state.order) ? ', then stopping' : '') : '';
     const phase = j.phase === 'out' ? `Walking out to ${areaTo(j.area)}` : j.phase === 'fight' ? (j.wait ? 'Waiting for the next one' : foeName ? `Fighting ${foeName}` : `Fighting a ${e.name.toLowerCase()}`)
       : j.phase === 'rest' ? 'Resting at home' : j.ko ? 'Being carried home' : `Walking home with the spoils${then}`;
     return { title: `Fighting: ${e.name}s`, phase };
@@ -263,7 +264,7 @@ export function currentRunway(): Runway | null {
 export function runwayHtml(inline = false): string {
   // A Make for a board order gathers what runs short itself, so "runs out" would only alarm (2026-12-14).
   // Nor while building: a stage's materials are in already.
-  const r = state.order || state.job?.kind === 'raise' ? null : currentRunway();
+  const r = active(state.order) || state.job?.kind === 'raise' ? null : currentRunway();
   if (!r) return '';
   const name = r.item ? ITEMS[r.item].name : '';
   const [text, tone] = r.seconds === 0 ? [`No room for more ${name.toLowerCase()}`, 'short']
@@ -277,7 +278,7 @@ export function runwayHtml(inline = false): string {
 function jobMedal(): string {
   const j = shownJob();
   if (!j) return uiMedal('unknown', { segs: [0] });
-  const o = state.order && Object.entries(state.order.need)[0] as [ItemId, number] | undefined;
+  const o = active(state.order) && Object.entries(state.order.need)[0] as [ItemId, number] | undefined;
   const order = o ? [Math.min(1, have(state, o[0]) / o[1])] : null; // a Make: how much of it you have
   switch (j.kind) {
     case 'gather': return itemMedal(nodeById(j.node).item, { segs: order ?? [switching() ? 0 : packCount(state) / packCapacity(state)] });
@@ -357,7 +358,7 @@ export function renderJob(): string {
   const train = trainingLine();
   // Nudges (nudges.ts) under the Next line. Phones hide this panel, so they show at the top of the Work tab there.
   const nudges = renderNudges();
-  return `<h2>Current job</h2><div class="job-top">${jobMedal()}<div><div class="job-title${j ? '' : ' idle'}">${title}</div><div class="job-phase">${phase}</div>${train ? `<div class="job-train">${train}</div>` : ''}</div></div>${state.order ? `<div class="runway">${gi('storage')} ${makeEta()}</div>` : runwayHtml()}${body}
+  return `<h2>Current job</h2><div class="job-top">${jobMedal()}<div><div class="job-title${j ? '' : ' idle'}">${title}</div><div class="job-phase">${phase}</div>${train ? `<div class="job-train">${train}</div>` : ''}</div></div>${active(state.order) ? `<div class="runway">${gi('storage')} ${makeEta()}</div>` : runwayHtml()}${body}
     ${next}${nudges}${strip}`;
 }
 
@@ -384,7 +385,9 @@ function projectMake(): string {
 
 /** Up to two nudges (nudges.ts), most useful first, then Make what's missing for the age project. */
 export function renderNudges(): string {
-  return projectMake() + workNudges(state, idleSeconds()).slice(0, 2).map((n) => (n.go
+  const o = state.order;
+  const wait = o?.wait ? `<div class="nudge wait" role="note">${gi('book')}<p>W${waitText()}, for ${o.label.replace(/ for the board$/, '')}.</p>${btn('makestop', 'Stop')}</div>` : '';
+  return wait + projectMake() + workNudges(state, idleSeconds()).slice(0, 2).map((n) => (n.go
     ? `<button class="nudge" data-act="${goAct(n.go)}">${gi('book')}<p>${n.text}</p><span class="caret" aria-hidden="true">›</span></button>`
     : `<div class="nudge" role="note">${gi('book')}<p>${n.text}</p></div>`)).join('');
 }
@@ -421,7 +424,7 @@ function activityLine(): string {
   if (j.kind === 'gather') {
     if (j.phase === 'out') return 'Walking out';
     if (j.phase === 'back') return 'Walking home';
-    return `${(state.dropMode && !state.order) || j.dropping ? 'Dropping' : 'Gathering'}${j.frenzy ? ' · frenzy' : ''} · ${pack}`;
+    return `${(state.dropMode && !active(state.order)) || j.dropping ? 'Dropping' : 'Gathering'}${j.frenzy ? ' · frenzy' : ''} · ${pack}`;
   }
   if (j.kind === 'fight') {
     const hp = `HP ${Math.max(0, Math.round(state.hp))}/${maxHp(state)} · ${fmt(foodIn(state.pack))} food`;
@@ -443,14 +446,14 @@ export function renderMobileTop(): string {
       ${goal ? `<div class="mtop-sub"><span class="good">Next</span> ${goal}</div>` : ''}`;
   }
   // Nor while building: a stage's materials are in already.
-  const r = state.order || state.job?.kind === 'raise' ? null : currentRunway(); // a Make for an order gathers what runs short itself
+  const r = active(state.order) || state.job?.kind === 'raise' ? null : currentRunway(); // a Make for an order gathers what runs short itself
   const name = r?.item ? ITEMS[r.item].name.toLowerCase() : '';
   const warn = !r ? '' : r.seconds === 0 ? `No room for more ${name}` : r.kind === 'out' ? `${r.short ? `Out of ${itemName(r.short, 2).toLowerCase()}` : 'Runs out'} in ${hrs(r.seconds!)}` : '';
   const walking = (j.kind === 'gather' || j.kind === 'fight') && (j.phase === 'out' || j.phase === 'back');
   const stop = '<button class="mtop-stop" data-act="stop" aria-label="Stop working" title="Stop working"><i aria-hidden="true"></i></button>';
   return `<div class="mtop-row"><button class="mtop-job" data-act="mypick" aria-label="${title}. Change job"><span class="mtop-medal">${jobMedal()}</span><span class="mtop-title">${title}</span><span class="caret" aria-hidden="true">▾</span></button>${stop}</div>
     <div class="mtop-line"><span>${activityLine()}</span><span class="mtop-time">${walking ? '<span data-leg></span>' : '<span data-step-label></span>'}</span></div>
-    <div class="mtop-line"><span class="mtop-skill">${state.order ? `<span class="good">${orderLine()}</span>` : trainingLine()}</span>${state.order ? `<span>${makeEta().replace('Done in about', 'About').replace(/^(About .*)$/, '$1 left')}</span>` : ''}${warn ? `<span class="short">${warn}</span>` : r && r.kind === 'full' ? `<span>${ITEMS[r.item!].name} full in ${hrs(r.seconds!)}</span>` : ''}</div>
+    <div class="mtop-line"><span class="mtop-skill">${active(state.order) ? `<span class="good">${orderLine()}</span>` : trainingLine()}</span>${active(state.order) ? `<span>${makeEta().replace('Done in about', 'About').replace(/^(About .*)$/, '$1 left')}</span>` : ''}${warn ? `<span class="short">${warn}</span>` : r && r.kind === 'full' ? `<span>${ITEMS[r.item!].name} full in ${hrs(r.seconds!)}</span>` : ''}</div>
     <span class="bar"><i data-step${jobTint()}></i></span>`;
 }
 

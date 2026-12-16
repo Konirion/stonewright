@@ -10,7 +10,7 @@ import { monumentCost_, monumentLock, monumentShown, TREASURY, treasuryCost, tre
 
 import { areaPlace } from '../core/explore';
 import { forgeName, hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
-import { hrs, ordered, btn, etaNote, orderActs, makeMissing, makingNow, withMake, costHtml, dur, fmt, priceHtml, section, tabGrid } from './helpers';
+import { hrs, ordered, btn, etaNote, orderActs, waitText, makeMissing, makingNow, withMake, costHtml, dur, fmt, priceHtml, section, tabGrid } from './helpers';
 import { hasNew, nc, nt, townProjects } from './reveals';
 import { state, ui } from './store';
 import { renderResearch } from './tab-journal';
@@ -131,7 +131,7 @@ export function renderCommissions(): string {
       // Assign (2026-12-16): you or a hireling gathers and makes what's short and hands it in. Who's making it goes under the order.
       const making = state.order?.id === c.id;
       const h = state.hirelings.find((x) => x.make?.id === c.id);
-      const maker = making ? `You're making it${etaNote('you')}` : h ? `${h.name.split(' ')[0]} is making it${etaNote(h.id)}` : '';
+      const maker = making ? (state.order!.wait ? `W${waitText()}` : `You're making it${etaNote('you')}`) : h ? `${h.name.split(' ')[0]} is ${h.make!.wait ? `w${waitText(h.id)}` : `making it${etaNote(h.id)}`}` : '';
       const action = orderActs(btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock }), c.id, !!lock?.startsWith('Your purse'));
       const status = short > 0 ? `<span class="short" title="${short} short">${fmt(n)} of ${c.qty}</span>` : `<span class="good">${fmt(n)} of ${c.qty}</span>`;
       return `<div class="row comm${tag ? ' tagged' : ''}${making ? ' active' : ''}"><div class="comm-main"><div class="name"><span class="nm">${ic(c.item)} ${c.qty} ${shortItemName(c.item, c.qty).toLowerCase()}</span></div>

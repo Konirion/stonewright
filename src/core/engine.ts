@@ -3,7 +3,8 @@ import { countCrew, crewJobKey, fullKeepGoing, runChain } from './chains';
 import { FUEL_CAP, FUEL_SECONDS, addFuel, cookFood, cookLock, cookShort, cookTime, dishById, fuelCooks, fuelIn, fuelSource, needsFuel, rand01, rollUnder } from './cooking';
 import { addToStorehouse, cropById, farmTaskValid, growthSeconds, hoeShort, nextPick, pickFarmTask, plotCrop } from './farming';
 import { enchantExtra, enchantGain, enchantLock, magicTier, rawRung, riteEffect, spendForEnchant } from './magic';
-import { held, heldWhy, runCrewGoal, runOrder, spareOf, startGoal } from './makes';
+import { active, freePlots, makeTask } from './makecrops';
+import { held, heldWhy, runCrewGoal, runOrder, spareOf, startGoal, wakeCrew } from './makes';
 import { findCrop, findDish,  findNode, findRecipe, nodeOf, nodesOf, recipesFor } from './lookup';
 import { fadePerk, growPerk, perk } from './perks';
 import { isTrade } from './trades';
@@ -769,7 +770,7 @@ export function setWorkerJob(w: Worker, next: Job | null, s: GameState = w as Ga
 }
 
 /** Pick a job yourself: this also ends a Make for a board order (2026-12-14). */
-export const setJob = (s: GameState, next: Job | null): void => { s.order = undefined; setWorkerJob(s, next); };
+export const setJob = (s: GameState, next: Job | null): void => { if (!s.order?.wait) s.order = undefined; setWorkerJob(s, next); }; // one waiting for a crop goes on waiting
 
 /** Head home now with a partly full pack, then go back out to the same node. */
 export function headHome(s: GameState): void {
@@ -799,7 +800,8 @@ export function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: numbe
     if (j.kind === 'farm') {
       if (!s.buildings.plot) { stop(s, w, rules, 'Stopped: needs the Farm.'); break; }
       if (j.task === undefined || j.bed === undefined || !farmTaskValid(s, j.bed, j.task)) {
-        const pick = pickFarmTask(s, rules.id, !!rules.quiet);
+        const goal = j.make ? (rules.player ? s.order : s.hirelings.find((h) => h.id === rules.id)?.make) : undefined;
+        const pick = j.make ? goal && makeTask(s, goal, rules.id) : pickFarmTask(s, rules.id, !!rules.quiet);
         if (!pick && !rules.player && !rules.quiet) { dt = 0; break; } // a farmhand waits (farmWaits)
         if (!pick) { stop(s, w, rules, 'Nothing to tend right now: the next crop is still growing.'); break; }
         j.bed = pick.bed; j.task = pick.task; j.t = 0;
@@ -827,8 +829,9 @@ export function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: numbe
         if (bed.left <= 0) { bed.plantedAt = null; bed.left = 0; delete bed.per; delete bed.frac; if (bed.next) { bed.crop = bed.next; delete bed.next; } }
       } else {
         // A hireling's plot grows what their job needs.
-        const want = bed.owner !== undefined ? plotCrop(s, bed.owner) : bed.next ?? null;
+        const want = bed.lent && !bed.lent.done ? null : bed.owner !== undefined ? plotCrop(s, bed.owner) : bed.next ?? null;
         delete bed.next;
+        if (bed.lent?.done) delete bed.lent;
         if (want && want !== bed.crop && level(s, 'farming') >= cropById(want).level && hoeShort(s, want) < 2) { bed.crop = want; crop = cropById(want); }
         bed.plantedAt = s.farmTime;
         // Seasons: spring gives one more; good soil (an heirloom) two; a fairy ring one; bonemeal one. Since 2026-12-10
@@ -906,7 +909,7 @@ export function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: numbe
       const then = j.then ?? null;
       w.job = startJob(then);
       // Begun with Make what's missing: carry on for the next stage, then go back to what you were doing.
-      if (next === 'short' && j.keep) {
+      if (next === 'short' && j.keep && !s.order?.wait) {
         const p = PROJECTS.find((x) => x.id === j.project)!;
         if (!startGoal(s, `project:${p.id}`, projectThing(p), projectNeed(s, p).items) && s.order) { s.order.prev = then; return dt; }
       }
@@ -1030,7 +1033,7 @@ export function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: numbe
         const extra = floorMult(gatherRaw(s, n, j)); // past the 2 s floor, speed becomes yield
         const got = (rules.player ? gatherYield(s, n) : 1 + buffEffect(s, 'harvest') * perk(s, 'herb')) * extra * (n.perSwing ?? 1);
         // Drop as you go (you only): no hauling, so no trips home, just XP. A full pack waiting for room drops the rest too.
-        if (!(rules.player && ((s.dropMode && !s.order) || (j.dropping && packCount(w) >= rules.carry)))) w.pack[n.item] = (w.pack[n.item] ?? 0) + got;
+        if (!(rules.player && ((s.dropMode && !active(s.order)) || (j.dropping && packCount(w) >= rules.carry)))) w.pack[n.item] = (w.pack[n.item] ?? 0) + got;
         tally(s, n.item, got);
         if (rules.player && n.skill === 'woodcutting' && !s.dropMode && !j.dropping) { // Windfall: two minutes' worth, as far as the pack has room
           const more = Math.min(rules.carry - packCount(w), Math.floor((WINDFALL_S / need) * got));
@@ -1393,7 +1396,7 @@ const crewRoom = (s: GameState, k: ItemId, id?: number): number =>
 
 /** A hireling on Tend the farm with nothing to pick or plant: they wait for the next crop and keep the job (2026-12-16; it ended). */
 const farmWaits = (s: GameState, h: GameState['hirelings'][number]): boolean => {
-  if (h.make || h.job?.kind !== 'farm') return false;
+  if (active(h.make) || h.job?.kind !== 'farm') return false;
   h.job.resting = !(h.job.task && h.job.bed !== undefined && farmTaskValid(s, h.job.bed, h.job.task)) && !pickFarmTask(s, h.id, true) || undefined;
   return !!h.job.resting;
 };
@@ -1445,6 +1448,7 @@ export function ringAPlot(s: GameState, bed: number): void {
 export const fairyBed = (s: GameState, i: number): boolean => s.tally.fairyBed === i + 1 || (s.tally[`fairyBed:${i + 1}`] ?? 0) > 0;
 
 export function tick(s: GameState, dt: number): void {
+  freePlots(s);
   if (s.order) runOrder(s, dt);
   else runWorker(s, s, playerRules(s), dt);
   // Away from a fight you heal slowly (resting); switching jobs doesn't skip it.
@@ -1456,15 +1460,17 @@ export function tick(s: GameState, dt: number): void {
   const racks = (1 + WORKSHOP_STEP * s.workshop.racks) * (dt > 0 ? 1 + windy / dt : 1);
   for (const h of s.hirelings) {
     fadePerk(h, dt);
-    if (h.unpaid || (!h.job && !h.make)) { // anonymous stats: crew time by state
+    if (h.make?.wait && !h.unpaid) wakeCrew(s, h);
+    const make = active(h.make); // one waiting for a crop leaves them to their own job
+    if (h.unpaid || (!h.job && !make)) { // anonymous stats: crew time by state
       if (h.unpaid) s.stats.crewUnpaidS = (s.stats.crewUnpaidS ?? 0) + dt; else s.stats.crewIdleS = (s.stats.crewIdleS ?? 0) + dt;
       continue;
     }
     const fedMult = h.fedBonus ? FED_LEADERSHIP_MULT : 1;
     // A Make handed to them (2026-12-14) comes before their own job; with no step yet they're between steps.
-    const busy = h.make ? h.step ?? null : h.job!.kind === 'chain' ? h.step ?? null : h.job;
+    const busy = make ? h.step ?? null : h.job!.kind === 'chain' ? h.step ?? null : h.job;
     const rungJob = busy ?? h.job ?? h.step ?? null;
-    if (!h.make && (checkResting(s, h, h.name) || farmWaits(s, h))) { // a Make comes first, even beside a full store
+    if (!make && (checkResting(s, h, h.name) || farmWaits(s, h))) { // a Make comes first, even beside a full store
       s.stats.crewRestS = (s.stats.crewRestS ?? 0) + dt;
       countCrew(s, crewJobKey(h), 0, dt);
       const was = h.restS ?? 0;
@@ -1496,7 +1502,7 @@ export function tick(s: GameState, dt: number): void {
     if (rungJob) addLeadership(s, (LEADERSHIP_ACTIONS_PER_HOUR * fedMult * xpPerAction(jobRung(rungJob)) * dt) / 3600);
     const key = crewJobKey(h), lostBefore = s.lostToCap;
     let waited = 0; // seconds of dt with nothing to do
-    if (h.make) runCrewGoal(s, h, dt * hirelingRateFor(s, h) * racks);
+    if (make) runCrewGoal(s, h, dt * hirelingRateFor(s, h) * racks);
     else if (!h.job) continue;
     else if (h.job.kind === 'chain') {
       const own = dt * hirelingRateFor(s, h) * racks * (isTrade(h.job.chain) ? TRADE_SPEED : 1); // a make job: no penalty

@@ -6,6 +6,14 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.17', date: '16 December 2026', title: 'Assign grows crops', lines: [
+      ['Crops', 'Assign now works for anything that takes crops, such as crop bins, cord, rope and meals. Whoever you pick sows what\'s needed, makes everything else, does their own job while it grows, then comes back to finish.'],
+      ['Plots', 'The Assign list shows how many plots it takes and how long until the crop is ripe. Pick fewer plots to keep the others on your own crops; it takes longer.'],
+      ['Which plots', 'A hireling uses their own plots and unassigned ones, never another hireling\'s. You use the unassigned ones. Nothing growing is pulled up, and each plot goes back to the crop you picked.'],
+      ['While it waits', 'The row says what it\'s waiting for and how long is left. The other materials stay held until it\'s done. Stop frees them, and you keep the job you\'re on.'],
+    ],
+  },
+  {
     version: '1.0.16', date: '16 December 2026', title: 'One button to assign work', lines: [
       ['Assign', 'Get it made is now called Assign. The button is always there, and greyed out when you can\'t use it, so the buttons stay in the same place.'],
       ['Commissions', 'Assign replaces Make and Hand to. It sits under Deliver, and you pick yourself or a hireling.'],

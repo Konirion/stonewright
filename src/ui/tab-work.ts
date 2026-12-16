@@ -1,4 +1,5 @@
 // The Work tab: each skill's page (gathering, smithing, farming, cooking, crafting, herblore, magic, combat) and exploring.
+import { makeKey } from '../core/makecrops';
 import { findDish, findMetal, findNode, findRecipe } from '../core/lookup';
 import { extraPlots } from '../core/legacy';
 import { bedPrice, nodeXp } from '../core/engine';
@@ -107,7 +108,7 @@ export function renderFarming(): string {
     .map((c) => ({ value: c.id, label: c.name, icon: ic(c.id), note: hoeLock(state, c.id) ?? c.use, group: ['Food', 'Herbs', 'Crafting'][cropGroup(c)] }));
   const pickCrop = (key: string, title: string, plots: number[]): string => {
     const b = state.beds[plots[0]];
-    return choice(`crop:${key}`, title, b.next ?? b.crop, cropOpts([b.crop, b.next]), (v) => { for (const i of plots) { const err = setBedCrop(state, i, v as ItemId); if (err) { log(state, err, Date.now()); break; } } });
+    return choice(`crop:${key}`, title, b.lent?.back ?? b.next ?? b.crop, cropOpts([b.lent?.back ?? b.crop, b.next]), (v) => { for (const i of plots) { const err = setBedCrop(state, i, v as ItemId); if (err) { log(state, err, Date.now()); break; } } });
   };
   // The hoe (2026-12-10): one tier low, harvesting is ×4; too low, the plot won't be sown.
   const hoeWarn = (crop: ItemId): string => hoeLock(state, crop) ? `<div class="warn">${hoeLock(state, crop)} to sow ${lcFirst(itemName(crop, 2))}.</div>`
@@ -123,24 +124,32 @@ export function renderFarming(): string {
       empty.length ? `<span class="meta">${many ? `${empty.length} empty` : 'Empty'}</span>` : '',
     ].filter(Boolean).join(' · ');
   };
+  /** What comes after what's in a plot: the crop you picked, or one a Make has borrowed it for (core/makecrops.ts). */
+  const whatNext = (b: (typeof state.beds)[number]): string => {
+    const name = (k: ItemId) => lcFirst(itemName(k, 2));
+    if (!b.lent || b.lent.done) return b.next && b.plantedAt !== null ? `Then ${name(b.next)}` : '';
+    const g = [state.order, ...state.hirelings.map((h) => h.make)].find((x) => x && makeKey(x) === b.lent!.key), use = g ? ` for ${g.label}` : '';
+    const back = b.owner === undefined ? `, then ${name(b.lent.back)}` : '';
+    return b.crop === b.lent.crop ? `Growing${use}${back}` : `Then ${name(b.lent.crop)}${use}${back}`;
+  };
   // Plots growing the same crop share a row (2026-12-16), with one picker for all of them; "Each plot" opens them out.
   const sets = new Map<string, number[]>();
   state.beds.forEach((b, i) => { const key = `${b.owner ?? 'you'}-${b.crop}`; sets.set(key, [...(sets.get(key) ?? []), i]); });
   const beds = [...sets].map(([key, plots]) => {
     const b = state.beds[plots[0]], crop = cropById(b.crop), many = plots.length > 1;
     const name = many ? `${crop.name} <span class="meta">· ${plots.length} plots` : `Plot ${plots[0] + 1} <span class="meta">· ${crop.name}`;
+    const then = (list: number[]): string => {
+      const after = new Map<string, number>();
+      for (const i of list) { const x = whatNext(state.beds[i]); if (x) after.set(x, (after.get(x) ?? 0) + 1); }
+      return after.size ? `<div class="meta">${[...after].map(([x, n]) => `${x}${n < list.length ? ` in ${n === 1 ? '1 plot' : `${n} plots`}` : ''}`).join('. ')}</div>` : '';
+    };
     const owner = b.owner !== undefined ? state.hirelings.find((h) => h.id === b.owner) : undefined;
     if (owner) { // a hireling's plots: they pick the crop for their job
       const job = owner.job ? jobTitleFor(owner.job) : 'no job', who = owner.name.split(' ')[0];
       const waits = plots.some((i) => isReady(i) && !crewPicks(state, i, owner.id));
       return `<div class="row slim" title="${who} picks this crop for their job. Change their job on their card to change it."><div><div class="name">${ic(crop.id)} ${name} · ${who}</span></div>
-        <div class="meta io">${status(plots)} · ${waits ? 'waiting until there\'s room' : plotCrop(state, owner.id) ? `for ${job.toLowerCase()}` : 'nothing to grow'}</div></div></div>`;
+        <div class="meta io">${status(plots)} · ${waits ? 'waiting until there\'s room' : plotCrop(state, owner.id) ? `for ${job.toLowerCase()}` : 'nothing to grow'}</div>${then(plots)}</div></div>`;
     }
-    const then = (list: number[]): string => {
-      const next = new Map<ItemId, number>();
-      for (const i of list) { const { next: x, plantedAt } = state.beds[i]; if (x && plantedAt !== null) next.set(x, (next.get(x) ?? 0) + 1); }
-      return next.size ? `<div class="meta">Then ${[...next].map(([x, n]) => `${lcFirst(itemName(x, 2))}${n < list.length ? ` in ${n === 1 ? '1 plot' : `${n} plots`}` : ''}`).join(', ')}</div>` : '';
-    };
     const open = many && !!ui.open[`plots-${key}`];
     const each = open ? plots.map((i) => `<div class="row slim plot-one"><div><div class="name">Plot ${i + 1}</div><div class="meta">${status([i])}</div>${then([i])}</div>
       <div class="assign side">${pickCrop(String(i), `Crop for plot ${i + 1}`, [i])}</div></div>`).join('') : '';

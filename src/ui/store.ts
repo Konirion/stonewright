@@ -45,6 +45,8 @@ export const ui = {
   /** What the crew keeps stocked (stock-sheet.ts): a trade's list, or one item's sheet (opened from that list or Storage). */
   /** Levels picked in the Assign sheet (helpers.ts). */
   levels: 1,
+  /** The most plots to grow its crops on, picked there; undefined: as many as it needs. */
+  plots: undefined as number | undefined,
   stock: null as { item: ItemId | null; trade: TradeId | null; /** The Storage section it was opened from. */ section: string | null } | null,
   /** Phones: the Storehouse is its own section of the bottom bar. */
   mobileStore: false,

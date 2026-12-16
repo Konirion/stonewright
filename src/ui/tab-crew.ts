@@ -17,7 +17,8 @@ import { BUFFS, ENCHANT_TARGETS, POTION_FULL_H, GEAR_TARGET, CHAINS, DISHES, ITE
 import { altarReady, potionSeconds, withArticle, TRADE_SPEED, WORKSHOP_STEP, have, crewLock, nodeLock, freeCarts, hirelingGrowth, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, hirelingCarryNow, packCount, nodeById, recipeById } from '../core/engine';
 import { SLOTS, dailyWage, wageFor, worksFree, mealFor, hireLock, applicantShown, hirelingJobs, jobId, queuedJob, slotGates, type Gate } from '../core/hirelings';
 import { GameState } from '../core/state';
-import { onTheWay, btn, fmt, hrs, lcFirst, tabGrid } from './helpers';
+import { active } from '../core/makecrops';
+import { onTheWay, btn, fmt, hrs, lcFirst, tabGrid, waitText } from './helpers';
 import { itemMedal, uiMedal } from './medal';
 import { makeEta } from './make-eta';
 import { CREW_REST_NUDGE_S, nudgesOn } from '../core/nudges';
@@ -29,6 +30,10 @@ import { TRADE_CATS, tradeFill } from '../core/town';
 export function crewStatus(h: GameState['hirelings'][number]): { text: string; tone: string } {
   if (h.unpaid) return { text: "Unpaid, refuses to work", tone: 'lock' };
   // A Make you handed them (2026-12-14) comes before their own job.
+  if (h.make?.wait) {
+    const own = crewStatus({ ...h, make: undefined });
+    return { ...own, text: `${own.text} · waiting for ${itemName(h.make.wait, 2).toLowerCase()} for ${h.make.label}` };
+  }
   if (h.make) return { text: `Making ${h.make.act ? `what's missing for ${h.make.label}${onTheWay(h.make)}` : h.make.label}, then back to ${h.job ? 'their job' : 'idle'}`, tone: 'good' };
   if (!h.job) return { text: 'Idle', tone: 'meta' };
   // A new job waits until they're home: say so, or the pick looks ignored.
@@ -185,8 +190,8 @@ const TRADE_ICON = { metal: 'skSmithing', wood: 'skWoodcutting', food: 'skFarmin
 function handMedal(h: GameState['hirelings'][number]): string {
   const j = h.step ?? queuedJob(h.job);
   const made = (): ItemId | undefined => j?.kind === 'gather' ? nodeById(j.node).item : j?.kind === 'cook' ? j.dish : j?.kind === 'craft' ? Object.keys(recipeById(j.recipe).outputs)[0] as ItemId : undefined;
-  if (h.unpaid || (!h.job && !h.make)) return uiMedal('hireling', { segs: [0] });
-  const aim = !h.make ? h.aim : undefined, item = aim ?? made();
+  if (h.unpaid || (!h.job && !active(h.make))) return uiMedal('hireling', { segs: [0] });
+  const aim = !active(h.make) ? h.aim : undefined, item = aim ?? made();
   if (!item) return uiMedal(h.job?.kind === 'trade' ? 'crown' : h.job?.kind === 'chain' && isTrade(h.job.chain) ? TRADE_ICON[h.job.chain] : 'hireling', { segs: [1] });
   const full = aim ? have(state, aim) / Math.max(1, h.order ?? goalOf(state, aim)) : j?.kind === 'gather' ? packCount({ job: j, pack: h.pack }) / hirelingCarryNow(state, h) : 1;
   return itemMedal(item, { segs: [Math.max(0, Math.min(1, full))] });
@@ -220,12 +225,12 @@ export function renderHirelings(): string {
     const out = trade ? '' : crewOutput(h); // a trade moves between things: its list says how it stands
     const pay = h.unpaid ? btn(`paynow:${h.id}`, `Pay ${wageFor(state, h, !!mealFor(state))}`, { disabled: state.crowns < wageFor(state, h, !!mealFor(state)), primary: state.crowns >= wageFor(state, h, !!mealFor(state)) }) : '';
     const open = ui.openHand === h.id;
-    const facts = fact('Making', makeEta(h.id)) + fact('Next', h.make ? '' : etaLine(h)) + fact('Pack', packLine(h)) + fact('Brings in', out) + fact('You earn', xpLine(h)) + fact('Passive', perkLine(h)) + fact('Fed', fed ? `${fed[0].toUpperCase()}${fed.slice(1)}` : '');
+    const facts = fact('Making', h.make?.wait ? `W${waitText(h.id)}` : makeEta(h.id)) + fact('Next', active(h.make) ? '' : etaLine(h)) + fact('Pack', packLine(h)) + fact('Brings in', out) + fact('You earn', xpLine(h)) + fact('Passive', perkLine(h)) + fact('Fed', fed ? `${fed[0].toUpperCase()}${fed.slice(1)}` : '');
     const cooks = cooksNow(h) ? fuelPicker('Cooking fire') : '';
     // On a phone the card is one row you tap to open (2026-12-15): five hirelings fit on a screen. Wider screens show it all.
     return `<div class="cr-card${open ? ' open' : ''}">
       <button class="cr-head" data-act="hand:${h.id}" aria-expanded="${open}" title="${h.name.split(' ')[0]} ${h.story}.">${handMedal(h)}<span class="cr-who"><span class="name">${h.name}</span><span class="cr-now ${st.tone}">${st.text}</span></span><span class="cr-lv">Lv ${lv}</span><span class="caret" aria-hidden="true">▾</span></button>
-      ${pay ? `<div class="cr-pay">${pay}</div>` : ''}${!h.job && !h.unpaid && !h.make ? `<div class="cr-pay cr-idle">${btn(`pick:${h.id}`, 'Pick a job', { primary: true })}</div>` : ''}
+      ${pay ? `<div class="cr-pay">${pay}</div>` : ''}${!h.job && !h.unpaid && !active(h.make) ? `<div class="cr-pay cr-idle">${btn(`pick:${h.id}`, 'Pick a job', { primary: true })}</div>` : ''}
       <div class="cr-more"><div class="meta">${hirelingTitle(h, g)}</div><div class="bar cr-bar" title="Progress to level ${lv + 1}"><i style="width:${Math.round(hirelingLevelProgress(h, g) * 100)}%"></i></div>
       <div class="crew-assign"><div class="assign">${trade ? 'Trade' : 'Job'} ${pick}</div>${plotsPicker(h)}${cooks}${h.job?.kind === 'chain' && h.job.chain === 'make' && h.job.item ? stopPicker(h, h.job.item) : ''}</div>
       ${tiles}${cartBtn ? `<div class="cr-cart">${cartBtn}</div>` : ''}${trade === 'magic' ? acolyteLine() : trade ? tradeLines(h, trade) : ''}${facts}${h.job?.kind === 'trade' ? tradeCats() : ''}</div></div>`;

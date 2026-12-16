@@ -5,6 +5,7 @@ import { perk } from './perks';
 import { type Cost, MONUMENT, MONUMENTS_MAX, monumentBonus, ageProjectName, monumentCost, monumentMetal, PRICE_RATIO, STORE_OWN_GROWTH, YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD,  GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS,  PROJECTS, ProjectDef, ProjectId, projectRef, projectThing,  TROPHY_CROWNS, gearItem, innCost, ITEMS, PARTS } from './data';
 import { orderHooks } from './hooks';
 import { headedFor, beforeRaise, addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, held, holders, hint, hirelingCarry, itemCap, leadershipLevel, level, log, pay, rand01, roomLock, setWorkerJob, tick, addCrowns, purseCap, payRite } from './engine';
+import { active } from './makecrops';
 import { harbourSlots, haulOutposts, payOutposts, OUTPOSTS } from './outposts';
 import { checkAchievements, checkApplicant, payWages, remindApplicant } from './hirelings';
 import { tally, QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmount, rollMorning, season, stepDone } from './journal';
@@ -521,8 +522,8 @@ function payStage(s: GameState, p: ProjectDef): string | null {
 function workOn(s: GameState, id: ProjectId, making: boolean): void {
   const queued = headedFor(s);
   if (queued?.kind === 'raise' && queued.project === id) return; // on it, or on your way to it
-  const then = beforeRaise(s.order ? s.order.prev : queued);
-  if (!making) s.order = undefined; // your own pick ends a Make (a Make's end clears it in the engine)
+  const then = beforeRaise(active(s.order) ? s.order.prev : queued);
+  if (!making && active(s.order)) s.order = undefined; // your own pick ends a Make (a Make's end clears it in the engine)
   setWorkerJob(s, { kind: 'raise', project: id, t: 0, then });
 }
 orderHooks.stageDone = (s, id) => {

@@ -16,7 +16,7 @@ export type Job =
   /** Hirelings only: sell goods from your sell list at a market stall. */
   | { kind: 'trade'; t: number }
   /** Tend the farm: harvest ready beds, then replant empty ones. */
-  | { kind: 'farm'; t: number; bed?: number; task?: 'plant' | 'harvest'; /** A hireling waiting for a crop. */ resting?: boolean }
+  | { kind: 'farm'; t: number; bed?: number; task?: 'plant' | 'harvest'; /** For a Make: only the plots it needs (makecrops.ts). */ make?: boolean; /** A hireling waiting for a crop. */ resting?: boolean }
   /** Enchant one target, spending 20 raw items of one tier from one pool each action. */
   | { kind: 'enchant'; target: EnchantTarget; pool: PoolId; tier: number; t: number; /** Set a lurker scale into each enchant (+50%). */ scale?: boolean; /** Set a moonpearl into each enchant (it counts as five). Pearls go before scales. */ pearl?: boolean }
   /** Cook one dish over and over at the Kitchen. */
@@ -40,7 +40,9 @@ export type Job =
       packed?: boolean; ko?: boolean; then?: Job | null; /** The area's boss is the one in front of you. */ boss?: boolean };
 
 /** A farm bed: its chosen crop, when it was planted (game seconds) and how many items are left to harvest. */
-export interface Bed { crop: ItemId; plantedAt: number | null; left: number; /** Crops per pick from what went into this plot (spring, bonemeal, good soil, a fairy ring, warm rain), 1 if none. */ per?: number; /** The part of a crop this plot still owes (harvests give whole crops). */ frac?: number; /** The crop to sow next, picked while this one grows. */ next?: ItemId; /** A hireling's plot: only they tend it, and they pick its crop. */ owner?: number }
+export interface Bed { crop: ItemId; plantedAt: number | null; left: number; /** Crops per pick from what went into this plot (spring, bonemeal, good soil, a fairy ring, warm rain), 1 if none. */ per?: number; /** The part of a crop this plot still owes (harvests give whole crops). */ frac?: number; /** The crop to sow next, picked while this one grows. */ next?: ItemId; /** A hireling's plot: only they tend it, and they pick its crop. */ owner?: number;
+  /** Borrowed by a Make for a crop it's short of (makecrops.ts): which Make, the crop, and the crop to go back to. `done`: it only needs sowing again. */
+  lent?: { key: string; crop: ItemId; back: ItemId; done?: boolean } }
 
 /** A run log entry (runlog.ts): seconds into the run, of which offline, total level, and what happened. */
 export interface RunEntry { label: string; t: number; off: number; lv: number }
@@ -196,7 +198,9 @@ export interface GameState {
    */
   order?: { id?: number; act?: string; label: string; need: Partial<Record<ItemId, number>>; prev: Job | null; goal: { item: ItemId; qty: number } | null; stuck?: boolean;
     /** When it was started (game seconds): the earlier of two Makes has first call on what both need. */ at?: number;
-    /** A build raised several levels (2026-12-16; levels.ts): the level to stop at. `need` and `label` are the next one's. */ to?: number };
+    /** A build raised several levels (2026-12-16; levels.ts): the level to stop at. `need` and `label` are the next one's. */ to?: number;
+    /** Waiting for this crop to ripen (2026-12-16): whoever is making it does their own job meanwhile. `look`: when to check again. */ wait?: ItemId; look?: number;
+    /** The most plots to grow its crops on at once, picked when it was assigned. */ plots?: number };
   /** Age projects under way: stages finished, and seconds worked on the one that's paid for (staged.ts). */
   raising?: Partial<Record<ProjectId, { stage: number; t?: number }>>;
   /** Spells you keep on (spells.ts), the mana they cast from, the day each daily one was last cast, and casts so far. */

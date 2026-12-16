@@ -4,6 +4,7 @@ import { ACOLYTE, BAR_TARGET, BUILDINGS, CHAINS, ChainId, DISHES, DISH_TARGET, G
 import { type Worker, type WorkerRules, crewLock, have, hint, hirelingRules, inputsOf, itemCap, level, nodeLock, potionSeconds, recipeById, recipeLock, recipeShort, runWorker, setWorkerJob } from './engine';
 import { cropById, cropFound, farmNow, farms, pickFarmTask } from './farming';
 import { findCrop, findDish, recipesFor } from './lookup';
+import { growLock } from './makecrops';
 import { spareOf } from './makes';
 import { GameState, Job } from './state';
 import { isTrade, tradeItems, tradeStep } from './trades';
@@ -39,7 +40,7 @@ export const makeOrder = (r: RecipeDef): number => (r.id === 'smelt-seam' ? -1 :
  * gem can't be had (2026-12-15: a Make for a cobalt sword got the bars, then stopped for want of a cut sapphire, with
  * rough ones in the Storehouse).
  */
-const makerRecipe = (s: GameState, item: ItemId, qty = 1, you = false): RecipeDef | null => {
+export const makerRecipe = (s: GameState, item: ItemId, qty = 1, you = false): RecipeDef | null => {
   const rs = recipesFor(item).filter((r) => !recipeLock(s, r)).sort((a, b) => makeOrder(a) - makeOrder(b));
   return (rs.length > 1 ? rs.find((r) => inputsMakeable(s, r, item, qty, you, 0)) : undefined) ?? rs[0] ?? null;
 };
@@ -69,13 +70,16 @@ const MAKE_BATCH = 10;
  * The next step toward `target` of `item`, working back through what it needs: an input that's short is made
  * (or gathered) first, ore to bars, logs to charcoal and planks, bars to parts and gear. Null means wait:
  * the target is reached, or something it needs can't be made (a gem that only drops, a locked recipe).
+ * `make`: for a Make, which tends its own plots (makecrops.ts). A crop that's short is noted there, and the rest is worked on.
  */
-export function planMake(s: GameState, item: ItemId, target: number, depth = 0, owner?: number, you = false): Step | null {
+export function planMake(s: GameState, item: ItemId, target: number, depth = 0, owner?: number, you = false, make?: { wait?: ItemId }): Step | null {
   const spare = (k: ItemId): number => spareOf(s, k, !you); // what other Makes hold doesn't count (2026-12-16)
   if (depth > 6 || spare(item) >= target - 1e-9) return null;
   // You, making for a board order (2026-12-14): only as much of each input as the order needs, and every spot you can
   // reach (hirelings stay out of areas whose boss is unbeaten).
   const bestNode = (st: GameState, k: ItemId) => nodeFor(st, k, you);
+  const crop = (k: ItemId): null => { if (make && !growLock(s, k, !you, owner)) make.wait ??= k; return null; };
+  if (make && findCrop(item)) return crop(item);
   if (findCrop(item)) return pickFarmTask(s, owner, true) ? { job: { kind: 'farm', t: 0 }, goal: null } : null; // grown, not made
   const dish = findDish(item);
   if (dish) {
@@ -85,18 +89,28 @@ export function planMake(s: GameState, item: ItemId, target: number, depth = 0, 
     const food = cookFood(s, dish);
     const lacks = (k: ItemId) => spare(k) + 1e-9 < (food[k] ?? 0);
     if (lacks(dish.fish)) { const n = bestNode(s, dish.fish); return n ? gatherStep(n) : null; }
+    if (make && dish.crop && lacks(dish.crop)) {
+      crop(dish.crop); // meanwhile, the fish for all of them
+      const all = (food[dish.fish] ?? 0) * (target - spare(item)), n = bestNode(s, dish.fish);
+      return n && spare(dish.fish) < Math.min(all, (itemCap(s, dish.fish) ?? Infinity) - 1) - 1e-9 ? gatherStep(n) : null;
+    }
     if (dish.crop && lacks(dish.crop)) { const f = pickFarmTask(s, owner, true); return f ? { job: { kind: 'farm', t: 0 }, goal: null } : null; }
     if (cookShort(s, dish, !you)) { const n = bestNode(s, fuelToCut(s)); return n ? gatherStep(n) : null; }
     return { job: { kind: 'cook', dish: dish.id, t: 0 }, goal: { item, qty: target } };
   }
   const r = makerRecipe(s, item, you ? target : spare(item) + 1, you);
   if (r) {
+    let short = false;
     for (const [k, v] of Object.entries(inputsOf(s, r)) as [ItemId, number][]) {
       if (spare(k) + 1e-9 >= v) continue;
       const cap = itemCap(s, k) ?? Infinity;
       const runs = you ? Math.ceil((target - spare(item)) / (r.outputs[item] ?? 1) - 1e-9) : MAKE_BATCH;
-      return planMake(s, k, Math.min(cap, you ? v * runs : spare(k) + v * MAKE_BATCH), depth + 1, owner, you);
+      // A Make waiting on a crop gets on with the other inputs.
+      const step = planMake(s, k, Math.min(cap, you ? v * runs : spare(k) + v * MAKE_BATCH), depth + 1, owner, you, make);
+      if (step || !make) return step;
+      short = true;
     }
+    if (short) return null;
     if (recipeShort(s, r, !you)) return null; // its output has no room
     return craftStep(r.id, item, target);
   }
@@ -114,6 +128,8 @@ export function bestNode(s: GameState, item: ItemId): NodeDef | null {
 }
 const nodeFor = (s: GameState, item: ItemId, you: boolean): NodeDef | null =>
   NODES.filter((n) => n.item === item && !nodeLock(s, n) && (you || !crewLock(s, n))).sort((a, b) => a.rung - b.rung)[0] ?? null;
+
+export const spotFor = nodeFor;
 
 export type Step = { job: Job; goal: { item: ItemId; qty: number } | null };
 export const gatherStep = (n: NodeDef): Step => ({ job: { kind: 'gather', node: n.id, phase: 'out', t: 0, then: null }, goal: null });
@@ -178,7 +194,7 @@ export function fullKeepGoing(n: NodeDef): string {
 
 /** What a hireling's time is counted under in the anonymous stats: their trade, or trader, maker (a make job), make (a Make you handed them) or single. */
 export const crewJobKey = (h: GameState['hirelings'][number]): string =>
-  h.make ? 'make' : h.job?.kind === 'trade' ? 'trader' : h.job?.kind === 'chain' ? (isTrade(h.job.chain) ? h.job.chain : 'maker') : 'single';
+  h.make && !h.make.wait ? 'make' : h.job?.kind === 'trade' ? 'trader' : h.job?.kind === 'chain' ? (isTrade(h.job.chain) ? h.job.chain : 'maker') : 'single';
 export function countCrew(s: GameState, key: string, work: number, rest: number, lost = 0): void {
   const c = ((s.stats.crewJobs ??= {})[key] ??= { work: 0, rest: 0, lost: 0 });
   c.work += work; c.rest += rest; c.lost += lost;

@@ -13,7 +13,7 @@ import { OUTPOSTS, buildOutpost, upgradeBuilding, upgradeOutpost, linePelts } fr
 import { type AttrId } from '../core/skillinfo';
 import { type BuffId, type RiteId, type EnchantTarget, PROJECTS, RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SkillId, ToolSlot } from '../core/data';
 import '../core/goals';
-import { dropGoal, setStorePlank, setBuff, setRite, smeltThen, stopCrewGoal, assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, upgradeIrrigation, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
+import { stopOrder, dropGoal, setStorePlank, setBuff, setRite, smeltThen, stopCrewGoal, assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, upgradeIrrigation, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
 import { buildMonument, buildRoad, DAY_S, advance, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn, upgradeTreasury, upgradeYard, toggleTradeCat, type TradeCat } from '../core/town';
 import { assign, hire, payAll, payNow, turnAway } from '../core/hirelings';
@@ -298,7 +298,9 @@ function act(a: string): void {
     case 'helpgo': { closePicker(); const rest = a.slice('helpgo:'.length); if (rest === 'mypick') openMyPicker(); else { const [c2, x2] = rest.split(':'); if (c2 === 'atab') { ui.actionsTab = x2; ui.mobileStore = false; } else if (c2 === 'skill') { ui.explorePage = false; ui.skill = x2 as SkillId; ui.actionsTab = 'work'; ui.mobileStore = false; } } break; }
     case 'mypick': openMyPicker(); break;
     case 'choose': openChoice(a.slice('choose:'.length)); break;
-    case 'levels': ui.levels = Math.max(1, Number(x)); break;
+    case 'plots': ui.plots = Math.max(1, Number(x)); break;
+    case 'makestop': stopOrder(state); break;
+    case 'levels': ui.plots = undefined; ui.levels = Math.max(1, Number(x)); break;
     case 'choosepick': if (pickChoice(Number(x))) closePicker(); break;
     case 'plots': err = setPlots(state, Number(x), Number(y)); break;
     case 'mypickgroup':

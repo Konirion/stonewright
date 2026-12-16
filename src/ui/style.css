@@ -1080,6 +1080,10 @@ button.need { cursor: pointer; }
 .make-missing.busy { flex-wrap: nowrap; justify-content: space-between; padding: 2px 4px 2px 10px; border-left: 2px solid var(--accent); font-size: 12px; }
 .make-missing.busy button { min-height: 30px; padding: 2px 10px; flex: none; }
 .made-top { display: grid; gap: 8px; padding: 0 16px 12px; border-bottom: 1px solid var(--line); flex: none; }
+.made-grow { display: grid; gap: 4px; font-size: 13px; }
+.made-top p.short { color: var(--bad); }
+.nudge.wait { grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; }
+.nudge.wait button { flex: none; min-height: 34px; }
 .made-top p { margin: 0; font-size: 12px; color: var(--muted); }
 .made-top .cost { font-size: 13px; }
 .made-top .stk-step b small { font-size: 12px; font-weight: 400; color: var(--muted); }

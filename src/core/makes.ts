@@ -1,9 +1,10 @@
 // Make what's missing, for an order or a build: yours or handed to a hireling, and what's held for it meanwhile. No DOM. (Split out of engine.ts, 2026-12-16.)
-import { makeable, planMake } from './chains';
+import { makeable, planMake, type Step } from './chains';
 import { fightJob } from './combat';
 import { Cost, ItemId, type ProjectId, itemName } from './data';
 import { type Worker, type WorkerRules, have, hirelingRules, itemCap, log, nodeById, playerRules, runWorker, setWorkerJob, startJob } from './engine';
 import { orderHooks } from './hooks';
+import { active, cropPlans, type CropPlan, growWhy, makeKey, makeTask } from './makecrops';
 import { STAGES } from './staged';
 import { Commission, GameState, Job } from './state';
 
@@ -26,7 +27,7 @@ const sameCost = (a: Cost, b: Cost): boolean => Object.keys(a).length === Object
 export function holders(s: GameState, crew = false, but: { cost?: Cost; id?: number } = {}): Goal[] {
   if (!making(s)) return [];
   const crewGoals = s.hirelings.flatMap((h) => (h.make ? [h.make] : []));
-  const all = s.order && (crew || acting) ? [s.order, ...crewGoals] : crewGoals;
+  const all = s.order && (crew || acting || s.order.wait) ? [s.order, ...crewGoals] : crewGoals;
   if (acting) {
     const me = all.indexOf(acting), at = acting.at ?? 0;
     return all.filter((g, i) => i !== me && ((g.at ?? 0) < at || ((g.at ?? 0) === at && i < me)));
@@ -39,7 +40,7 @@ export function held(s: GameState, k: ItemId, crew = false, but?: { cost?: Cost;
   let n = 0;
   if (acting || but) for (const g of holders(s, crew, but)) n += g.need[k] ?? 0;
   else { // the usual question, asked most: add them up as they are
-    if (crew) n = s.order?.need[k] ?? 0;
+    if (crew || s.order?.wait) n = s.order?.need[k] ?? 0; // while yours waits for a crop, your own job leaves its materials alone
     for (const h of s.hirelings) n += h.make?.need[k] ?? 0;
   }
   return n;
@@ -63,35 +64,44 @@ export function heldWhy(s: GameState, cost: Cost, crew = false): string | null {
  * The first thing in `need` you're short of, or null when you have it all. One whose store is full (an earlier Make holds
  * some of it) waits its turn after anything that can be worked on.
  */
-const shortOf = (s: GameState, need: Cost): ItemId | null => {
+const shortOf = (s: GameState, need: Cost): ItemId | null => shorts(s, need)[0] ?? null;
+const shorts = (s: GameState, need: Cost): ItemId[] => {
   const short = (Object.entries(need) as [ItemId, number][]).filter(([k, v]) => spareOf(s, k, true) + 1e-9 < v).map(([k]) => k);
-  return short.find((k) => have(s, k) < (itemCap(s, k) ?? Infinity) - 1) ?? short[0] ?? null;
+  const room = (k: ItemId) => have(s, k) < (itemCap(s, k) ?? Infinity) - 1;
+  return [...short.filter(room), ...short.filter((k) => !room(k))];
 };
+
+/** Whether there's a step toward an item now, or a crop to wait for, and nothing further back is out of reach. */
+function canPlan(s: GameState, k: ItemId, v: number, crew: boolean, owner?: number): boolean {
+  const plan: { wait?: ItemId } = {};
+  return (!!planMake(s, k, v, 0, owner, !crew, plan) || !!plan.wait) && makeable(s, k, v, !crew);
+}
 
 /**
  * Why you (or, with `crew`, a hireling) can't make what's missing from `need` now, or null: something only drops, more
  * than the Storehouse holds, or (for a hireling) it's only out past a boss you haven't beaten.
  */
-export function goalLock(s: GameState, need: Cost, crew = false): string | null {
+export function goalLock(s: GameState, need: Cost, crew = false, owner?: number): string | null {
   const short = (Object.entries(need) as [ItemId, number][]).filter(([k, v]) => spareOf(s, k, crew) + 1e-9 < v);
   if (!short.length) return 'You have everything';
   for (const [k, v] of short) {
     const cap = itemCap(s, k);
     if (cap !== null && v > cap + 1e-9) return `Needs more ${itemName(k, 2).toLowerCase()} than your Storehouse holds`;
-    if (!planMake(s, k, v, 0, undefined, !crew) || !makeable(s, k, v, !crew)) return `You can't make ${itemName(k, 2).toLowerCase()} from scratch yet`;
+    if (!canPlan(s, k, v, crew, owner)) return growWhy(s, { [k]: v }, crew, owner) ?? `You can't make ${itemName(k, 2).toLowerCase()} from scratch yet`;
   }
-  return null;
+  return growWhy(s, need, crew, owner);
 }
 
 /** Why you can't Make for this order now, or null. Bounties aren't made; an order you can already fill needs no Make. */
-export function makeLock(s: GameState, c: Commission, crew = false): string | null {
+export function makeLock(s: GameState, c: Commission, crew = false, owner?: number): string | null {
   if (c.bounty) return 'A bounty is beaten, not made';
   if (spareOf(s, c.item, crew) >= c.qty - 1e-9) return 'You have enough';
-  return planMake(s, c.item, c.qty, 0, undefined, !crew) && makeable(s, c.item, c.qty, !crew) ? null : `You can't make ${itemName(c.item, 2).toLowerCase()} from scratch yet`;
+  const grow = growWhy(s, { [c.item]: c.qty }, crew, owner);
+  return grow ?? (canPlan(s, c.item, c.qty, crew, owner) ? null : `You can't make ${itemName(c.item, 2).toLowerCase()} from scratch yet`);
 }
 
 type Goal = NonNullable<GameState['order']>;
-type GoalSpec = Pick<Goal, 'id' | 'act' | 'label' | 'need' | 'to'>;
+type GoalSpec = Pick<Goal, 'id' | 'act' | 'label' | 'need' | 'to' | 'plots'>;
 const sameGoal = (a: Pick<Goal, 'id' | 'act'> | undefined, b: Pick<Goal, 'id' | 'act'>): boolean =>
   !!a && (b.act ? a.act === b.act : a.id === b.id);
 /** Who is already making this, or null (you, or a hireling's first name). */
@@ -108,7 +118,7 @@ export function headedFor(s: GameState): Job | null {
   return j && (j.kind === 'fight' ? fightJob(j.area) : { ...j });
 }
 function beginGoal(s: GameState, o: GoalSpec): void {
-  const prev = s.order ? s.order.prev : headedFor(s);
+  const prev = active(s.order) ? s.order.prev : headedFor(s);
   setWorkerJob(s, null); // out on a trip: walk home first
   s.order = { ...o, prev, goal: null, at: s.time };
 }
@@ -117,7 +127,7 @@ function beginGoal(s: GameState, o: GoalSpec): void {
  * Make for a board order: gather and make whatever is short, step by step (planMake, the same plan a hireling's make
  * job uses), hand the order in, then go back to the job you were on. Picking a job yourself ends it.
  */
-export function startOrder(s: GameState, id: number): string | null {
+export function startOrder(s: GameState, id: number, plots?: number): string | null {
   const c = s.board.list.find((x) => x.id === id);
   if (!c) return 'That commission is gone';
   const why = makeLock(s, c);
@@ -125,7 +135,7 @@ export function startOrder(s: GameState, id: number): string | null {
   const who = goalMaker(s, { id });
   if (who && who !== 'you') return `${who} is already making it`;
   const label = `${c.qty} ${itemName(c.item, c.qty).toLowerCase()} for the board`;
-  beginGoal(s, { id, label, need: { [c.item]: c.qty } });
+  beginGoal(s, { id, label, need: { [c.item]: c.qty }, plots });
   log(s, `Making ${label}.`);
   return null;
 }
@@ -135,12 +145,12 @@ export function startOrder(s: GameState, id: number): string | null {
  * runs the build's own action, goals.ts) and go back to the job you were on. `label` names it ("the Furnace"). `to`: for
  * a build with levels (levels.ts), keep going until it's this level (2026-12-16).
  */
-export function startGoal(s: GameState, act: string, label: string, need: Cost, to?: number): string | null {
+export function startGoal(s: GameState, act: string, label: string, need: Cost, to?: number, plots?: number): string | null {
   const why = goalLock(s, need);
   if (why && !(to && why === 'You have everything')) return why;
   const who = goalMaker(s, { act });
   if (who && who !== 'you') return `${who} is already making it`;
-  beginGoal(s, { act, label, need: { ...need }, to });
+  beginGoal(s, { act, label, need: { ...need }, to, plots });
   log(s, `Making what's missing for ${label}.`);
   return null;
 }
@@ -150,7 +160,7 @@ export function startGoal(s: GameState, act: string, label: string, need: Cost, 
  * it the way they'd make anything (spots past an unbeaten boss stay out of bounds), hand it in or build it, then pick
  * their job up again. Paid at their usual rate.
  */
-export function startCrewGoal(s: GameState, hid: number, spec: { id: number } | { act: string; label: string; need: Cost; to?: number }): string | null {
+export function startCrewGoal(s: GameState, hid: number, spec: ({ id: number } | { act: string; label: string; need: Cost; to?: number }) & { plots?: number }): string | null {
   const h = s.hirelings.find((x) => x.id === hid);
   if (!h) return 'No such hireling';
   if (h.unpaid) return `${h.name.split(' ')[0]} won't work unpaid`;
@@ -158,17 +168,17 @@ export function startCrewGoal(s: GameState, hid: number, spec: { id: number } | 
   if ('id' in spec) {
     const c = s.board.list.find((x) => x.id === spec.id);
     if (!c) return 'That commission is gone';
-    const why = makeLock(s, c, true);
+    const why = makeLock(s, c, true, hid);
     if (why) return why;
     g = { id: c.id, label: `${c.qty} ${itemName(c.item, c.qty).toLowerCase()} for the board`, need: { [c.item]: c.qty } };
   } else {
-    const why = goalLock(s, spec.need, true);
+    const why = goalLock(s, spec.need, true, hid);
     if (why && !(spec.to && why === 'You have everything')) return why;
     g = { act: spec.act, label: spec.label, need: { ...spec.need }, to: spec.to };
   }
   const who = goalMaker(s, g);
   if (who && who !== h.name.split(' ')[0]) return who === 'you' ? "You're already making it" : `${who} is already making it`;
-  h.make = { ...g, prev: null, goal: null, at: s.time };
+  h.make = { ...g, plots: spec.plots, prev: null, goal: null, at: s.time };
   h.step = null; h.stepGoal = null; // their own job plans afresh afterwards
   log(s, `${h.name.split(' ')[0]} is making ${g.act ? `what's missing for ${g.label}` : g.label}.`);
   return null;
@@ -202,6 +212,7 @@ function finishOrder(s: GameState, why: string | null): void {
   const o = s.order!;
   s.order = undefined;
   if (why) log(s, why);
+  if (o.wait) return; // you're on your own job already
   if (s.job?.kind === 'raise') { s.job.then = beforeRaise(o.prev); s.job.keep = true; return; } // the stage it was for is started
   setWorkerJob(s, o.prev ? startJob(o.prev) : null);
 }
@@ -247,24 +258,29 @@ function workGoal(s: GameState, w: Worker, o: Goal, rules: WorkerRules, dt: numb
     const next = shortOf(s, o.need);
     // Sitting beside a full store (an earlier Make held it): up again once that's free, or there's something else to fetch.
     if (w.job?.kind === 'gather' && w.job.resting && nodeById(w.job.node).item !== next) w.job = null;
-    if (!w.job || (homeStep && o.goal && spareOf(s, o.goal.item) >= o.goal.qty - 1e-9) || (homeStep && !next)) {
+    if (!w.job || (homeStep && o.goal && spareOf(s, o.goal.item) >= o.goal.qty - 1e-9) || (homeStep && !next && w.job.kind !== 'farm')) {
+      if (o.id !== undefined && next && !s.board.list.some((c) => c.id === o.id)) { done(`The order for ${o.label.replace(/ for the board$/, '')} came down. You keep what was made.`); return left; }
+      // Crops first: they take hours, so sow before anything else, and leave borrowed plots sown.
+      if (makeTask(s, o, crew?.owner)) { w.job = { kind: 'farm', t: 0, make: true }; o.goal = null; continue; }
       if (!next) {
         const line = completeGoal(s, o, crew?.who ?? null);
         if (line !== 'more') { done(line); return left; }
         w.job = null; o.goal = null; o.stuck = false;
         continue;
       }
-      if (o.id !== undefined && !s.board.list.some((c) => c.id === o.id)) { done(`The order for ${o.label.replace(/ for the board$/, '')} came down. You keep what was made.`); return left; }
-      const step = planMake(s, next, o.need[next]!, 0, crew?.owner, !crew);
+      const plan: { wait?: ItemId } = {};
+      const step = nextStep(s, o, crew?.owner, plan);
+      if (!step && plan.wait) { o.wait = plan.wait; o.look = undefined; o.goal = null; w.job = null; return left; } // nothing else to do until it's ripe
       if (!step) { stop(`${itemName(next, 2).toLowerCase()} can't be made or gathered now.`); return left; }
       w.job = step.job;
       o.goal = step.goal;
     }
     const slice = Math.min(left, 60);
     // Quiet: a step that runs short is planned again here, so its "Stopped:" line would only be noise in the log.
+    const tending = w.job.kind === 'farm';
     const rest = runWorker(s, w, { ...rules, quiet: true }, slice);
     left -= slice - rest;
-    if (slice - rest < 1e-9 && !w.job) { // stopped before doing anything: try another plan once, then give up
+    if (slice - rest < 1e-9 && !w.job && !tending) { // stopped before doing anything: try another plan once, then give up
       if (o.stuck) { stop('something it needs ran out.'); return left; }
       o.stuck = true;
     } else o.stuck = false;
@@ -272,11 +288,68 @@ function workGoal(s: GameState, w: Worker, o: Goal, rules: WorkerRules, dt: numb
   return left;
 }
 
+/** The first step toward anything it's short of. One that only waits on a crop leaves the others to be worked on. */
+function nextStep(s: GameState, o: Goal, owner: number | undefined, plan: { wait?: ItemId }): Step | null {
+  for (const k of shorts(s, o.need)) { const step = planMake(s, k, o.need[k]!, 0, owner, owner === undefined, plan); if (step) return step; }
+  return null;
+}
+const LOOK_S = 5;
+/** Waiting for a crop: whether there's something to do for it again. Looked at every few seconds. */
+function woken(s: GameState, o: Goal, owner?: number): boolean {
+  if (s.time < (o.look ?? 0)) return false;
+  o.look = s.time + LOOK_S;
+  acting = o;
+  try {
+    const plan: { wait?: ItemId } = {};
+    if (makeTask(s, o, owner) || !shorts(s, o.need).length || nextStep(s, o, owner, plan) || !plan.wait) return true;
+    o.wait = plan.wait;
+    return false;
+  } finally { acting = null; }
+}
+/** The order a Make was for has come down while it waited. */
+const cameDown = (s: GameState, o: Goal): string | null =>
+  o.id !== undefined && !s.board.list.some((c) => c.id === o.id) ? `The order for ${o.label.replace(/ for the board$/, '')} came down. You keep what was made.` : null;
+
+/** How a Make under way gets its crops, for the wait shown on screen. */
+export function makePlans(s: GameState, o: Goal, owner?: number): CropPlan[] {
+  acting = o;
+  try { return cropPlans(s, o.need, owner !== undefined, owner, makeKey(o), o.plots); } finally { acting = null; }
+}
+
+/** A hireling whose Make waits for a crop: back to it once there's something to do, walking home from their own job first. */
+export function wakeCrew(s: GameState, h: GameState['hirelings'][number]): void {
+  const o = h.make!, down = cameDown(s, o);
+  if (down) { h.make = undefined; log(s, down); return; }
+  if (!woken(s, o, h.id)) return;
+  o.wait = undefined;
+  const w: Worker = { job: h.job?.kind === 'chain' ? h.step ?? null : null, pack: h.pack };
+  setWorkerJob(w, null, s);
+  h.step = w.job; h.stepGoal = null;
+}
+
+/** Stop your own Make: one that waits for a crop leaves you on the job you're doing. */
+export function stopOrder(s: GameState): void {
+  const waits = !!s.order?.wait;
+  s.order = undefined;
+  if (!waits) setWorkerJob(s, null);
+}
+
 /** Your time while making what's missing; anything left over runs the job you went back to. */
 export function runOrder(s: GameState, dt: number): void {
+  const o = s.order!;
+  if (o.wait) {
+    const down = cameDown(s, o), j = s.job;
+    if (down) finishOrder(s, down);
+    // Not in the middle of building a stage, or a fight with a boss.
+    if (down || j?.kind === 'raise' || (j?.kind === 'fight' && j.boss) || !woken(s, o)) { runWorker(s, s, playerRules(s), dt); return; }
+    o.prev = headedFor(s);
+    o.wait = undefined;
+    setWorkerJob(s, null);
+  }
   let finished = false;
   const left = runGoal(s, s, s.order!, playerRules(s), dt, null, (why) => { finished = true; finishOrder(s, why); });
-  if (finished && left > 1e-9) runWorker(s, s, playerRules(s), left);
+  if (!finished && o.wait) setWorkerJob(s, o.prev ? startJob(o.prev) : null); // back to your own job while it grows
+  if ((finished || o.wait) && left > 1e-9) runWorker(s, s, playerRules(s), left);
 }
 
 /** A hireling's time while making for you (startCrewGoal). */
