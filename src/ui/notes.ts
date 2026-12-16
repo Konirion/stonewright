@@ -6,6 +6,13 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.16', date: '16 December 2026', title: 'One button to assign work', lines: [
+      ['Assign', 'Get it made is now called Assign. The button is always there, and greyed out when you can\'t use it, so the buttons stay in the same place.'],
+      ['Commissions', 'Assign replaces Make and Hand to. It sits under Deliver, and you pick yourself or a hireling.'],
+      ['Storehouse', 'What each store holds is on a line of its own.'],
+    ],
+  },
+  {
     version: '1.0.15', date: '16 December 2026', title: 'Shorter pages', lines: [
       ['Storage', 'The page shows amounts only. A thin bar under each item fills toward the amount you keep: orange means its store is full, red means you have less than half. Tap an item for its settings.'],
       ['Store limits', 'What each store holds is shown once at the top, with how many of its items are full. Tap one to go to its upgrade.'],

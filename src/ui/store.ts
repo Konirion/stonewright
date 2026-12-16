@@ -43,7 +43,7 @@ export const ui = {
   /** The Crew tab's pages (2026-12-14): hirelings (with the Workshop), and Works once they open. */
   crewTab: 'hirelings',
   /** What the crew keeps stocked (stock-sheet.ts): a trade's list, or one item's sheet (opened from that list or Storage). */
-  /** Levels picked in the Get it made sheet (helpers.ts). */
+  /** Levels picked in the Assign sheet (helpers.ts). */
   levels: 1,
   stock: null as { item: ItemId | null; trade: TradeId | null; /** The Storage section it was opened from. */ section: string | null } | null,
   /** Phones: the Storehouse is its own section of the bottom bar. */

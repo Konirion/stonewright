@@ -114,7 +114,8 @@ export function renderConstruction(): string {
     const item = (Object.keys(ITEMS) as ItemId[]).find((k) => ITEMS[k].pool === p)!;
     const now = itemCap(state, item) ?? storageCap(n);
     state.storehouse[p] = n + 1; const next = itemCap(state, item) ?? storageCap(n + 1); state.storehouse[p] = n;
-    return `<div class="row slim${nc(`store:${p}`)}"><div><div class="name">${name} <span class="meta">· level ${n} · ${fmt(now)} → ${fmt(next)} each</span>${nt(`store:${p}`)}</div>
+    return `<div class="row slim${nc(`store:${p}`)}"><div><div class="name">${name} <span class="meta">· level ${n}</span>${nt(`store:${p}`)}</div>
+      <div class="meta">Holds ${fmt(now)} → ${fmt(next)} of each</div>
       <div class="cost">${costHtml(cost)}</div>${makingNow(`store:${p}`)}</div>
       ${withMake(btn(`store:${p}`, 'Upgrade', { disabled: !canAfford(state, cost) }), `store:${p}`, `the ${name.toLowerCase()} level ${n + 1}`, cost, false)}</div>`;
   }).join('');

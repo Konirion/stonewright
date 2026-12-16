@@ -13,7 +13,7 @@ import { OUTPOSTS, buildOutpost, upgradeBuilding, upgradeOutpost, linePelts } fr
 import { type AttrId } from '../core/skillinfo';
 import { type BuffId, type RiteId, type EnchantTarget, PROJECTS, RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SkillId, ToolSlot } from '../core/data';
 import '../core/goals';
-import { dropGoal, setStorePlank, setBuff, setRite, smeltThen, startOrder, stopCrewGoal, assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, upgradeIrrigation, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
+import { dropGoal, setStorePlank, setBuff, setRite, smeltThen, stopCrewGoal, assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, upgradeIrrigation, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
 import { buildMonument, buildRoad, DAY_S, advance, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn, upgradeTreasury, upgradeYard, toggleTradeCat, type TradeCat } from '../core/town';
 import { assign, hire, payAll, payNow, turnAway } from '../core/hirelings';
@@ -320,7 +320,6 @@ function act(a: string): void {
     case 'enchant': setJob(state, { kind: 'enchant', target: ui.enchTarget, pool: ui.enchPool, tier: ui.enchTier, t: 0, scale: ui.enchScale && found(state, 'lurkerScale'), pearl: ui.enchPearl && found(state, 'moonpearl') }); break;
     case 'deliver': err = deliver(state, Number(x)); break;
     case 'deliverall': deliverAll(state); break;
-    case 'makeorder': err = startOrder(state, Number(x)); break;
     case 'crewstop': stopCrewGoal(state, Number(x)); break;
     case 'inn': err = upgradeInn(state); break;
     case 'hire': err = hire(state); break;

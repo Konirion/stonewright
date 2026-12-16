@@ -2,7 +2,7 @@
 import { ic, gi } from './icons';
 import { OUTPOSTS, outpostWaiting, PELT_MAX, PELT_STEP, buildingCost, buildingLevel, buildingLock as outpostBuildingLock, crewOffset, haulRate, outpostLevel, outpostLock, outpostStock, outpostUpgradeCost, outpostVisible, peltCost, peltLevel, peltLock, upgradeLock, upkeepFor } from '../core/outposts';
 import { type Cost, itemName, projectThing, INN_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, METALS } from '../core/data';
-import { PURSE_STEP, canAfford, have, makeLock, purseCap, roadMult, trialProgress } from '../core/engine';
+import { PURSE_STEP, canAfford, have, purseCap, roadMult, trialProgress } from '../core/engine';
 import { itemValueSeconds, tradeCat, tradeFill, tradersOnDuty } from '../core/town';
 import { gearItem, type ProjectId, MONUMENT, monumentBonus, monumentMetal, GEAR_PIECES, PROJECTS, YARD_DROP_STEP, YARD_REST_STEP, yardCost } from '../core/data';
 import { hiddenSlotProject, missingList } from '../core/hirelings';
@@ -10,7 +10,7 @@ import { monumentCost_, monumentLock, monumentShown, TREASURY, treasuryCost, tre
 
 import { areaPlace } from '../core/explore';
 import { forgeName, hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
-import { hrs, ordered, btn, etaNote, handOrder, makingCrew, makeMissing, makingNow, withMake, costHtml, dur, fmt, priceHtml, section, tabGrid } from './helpers';
+import { hrs, ordered, btn, etaNote, orderActs, makeMissing, makingNow, withMake, costHtml, dur, fmt, priceHtml, section, tabGrid } from './helpers';
 import { hasNew, nc, nt, townProjects } from './reveals';
 import { state, ui } from './store';
 import { renderResearch } from './tab-journal';
@@ -128,20 +128,15 @@ export function renderCommissions(): string {
       // A trader hands an order in while you're away (town.ts runTraders): say so, so you don't make it twice.
       const trader = traders && !c.special && tradeFill(state).includes(tradeCat(c.item))
         ? '<div class="meta comm-note">A trader hands this in while you\'re away.</div>' : '';
-      // Make (2026-12-14): gather and make what's short, hand it in, then back to your job (engine.ts startOrder).
+      // Assign (2026-12-16): you or a hireling gathers and makes what's short and hands it in. Who's making it goes under the order.
       const making = state.order?.id === c.id;
-      // Or a hireling you handed it to (2026-12-14): their name and a Stop in the row; Hand to… under it otherwise.
-      const crew = makingCrew({ id: c.id });
-      const canMake = short > 0 && !lock?.startsWith('Your purse');
-      const ml = canMake ? makeLock(state, c) : 'no';
-      const hand = canMake && !making && !crew ? handOrder(c.id) : '';
-      const action = making ? btn('stop', 'Stop')
-        : crew ? '' : short > 0 && !ml ? btn(`makeorder:${c.id}`, 'Make')
-          : btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock });
-      const status = making ? `<span class="good">Making${etaNote('you')}</span>` : short > 0 ? `<span class="short" title="${short} short">${fmt(n)} of ${c.qty}</span>` : `<span class="good">${fmt(n)} of ${c.qty}</span>`;
+      const h = state.hirelings.find((x) => x.make?.id === c.id);
+      const maker = making ? `You're making it${etaNote('you')}` : h ? `${h.name.split(' ')[0]} is making it${etaNote(h.id)}` : '';
+      const action = orderActs(btn(`deliver:${c.id}`, 'Deliver', { disabled: !!lock, primary: !lock }), c.id, !!lock?.startsWith('Your purse'));
+      const status = short > 0 ? `<span class="short" title="${short} short">${fmt(n)} of ${c.qty}</span>` : `<span class="good">${fmt(n)} of ${c.qty}</span>`;
       return `<div class="row comm${tag ? ' tagged' : ''}${making ? ' active' : ''}"><div class="comm-main"><div class="name"><span class="nm">${ic(c.item)} ${c.qty} ${shortItemName(c.item, c.qty).toLowerCase()}</span></div>
-        <div class="meta">${tag ? `${tag} ` : ''}${status} · ${left}</div>${trader}${crew ? `<div class="make-missing">${crew}</div>` : ''}</div>
-        <div class="comm-side"><span class="comm-pay stack"><span>${gi('crown')} ${fmt(c.reward)}</span>${rate}</span>${hand ? `<span class="comm-act">${action}${hand}</span>` : action}</div></div>`;
+        <div class="meta">${tag ? `${tag} ` : ''}${status} · ${left}</div>${trader}${maker ? `<div class="meta"><span class="good">${maker}</span></div>` : ''}</div>
+        <div class="comm-side"><span class="comm-pay stack"><span>${gi('crown')} ${fmt(c.reward)}</span>${rate}</span>${action}</div></div>`;
     }).join('')
     : '<p class="empty">The board is empty. New commissions are posted every morning and evening.</p>';
   // Your purse (2026-12-14): a full purse greys out every Deliver, so say why at the top.
@@ -244,14 +239,11 @@ const fundedCost = (key: string, crowns: number, items: Cost): string => { const
 const funded = (key: string, crowns: number, items: Cost): boolean => { const n = stillNeeded(state, key, crowns, items); return state.crowns >= n.crowns && canAfford(state, n.items); };
 /** Ready to build now: a gold trim on the row (style.css .row.ready). */
 const readyClass = (key: string, crowns: number, items: Cost, lock: string | null): string => (!lock && funded(key, crowns, items) ? ' ready' : '');
-/** "Make what's missing" for a project or outpost (2026-12-14): only once the crowns are there and nothing else is in the way. */
-const makeFor = (key: string, crowns: number, items: Cost, lock: string | null, act: string, label: string): string => {
-  const n = stillNeeded(state, key, crowns, items);
-  return makeMissing(act, label, n.items, !!lock || state.crowns < n.crowns);
+/** Build, with Assign under it: usable only once the crowns are there and nothing else is in the way. */
+const fundButtons = (key: string, crowns: number, items: Cost, lock: string | null, buildAct: string, label: string): string => {
+  const n = stillNeeded(state, key, crowns, items), ok = !lock && funded(key, crowns, items);
+  return withMake(btn(buildAct, 'Build', { disabled: !ok, primary: ok }), buildAct, label, n.items, !!lock || state.crowns < n.crowns);
 };
-/** One Build button. */
-const fundButtons = (key: string, crowns: number, items: Cost, lock: string | null, buildAct: string): string =>
-  btn(buildAct, 'Build', { disabled: !!lock || !funded(key, crowns, items), primary: !lock && funded(key, crowns, items) });
 
 /** A project's picture: the place it opens for the ones that end an age, what it's for on the rest. In the metal of its age. */
 const AGE_PIC: Partial<Record<ProjectId, string>> = { smithy: 'metal-bar', blastFurnace: 'coal-pile', bridge: 'stone-path', ferry: 'double-fish', highPass: 'treasure-map', ashRoad: 'crystal-growth', gorgeBridge: 'stone-path', oldWay: 'rune-stone', oldForge: 'candle-flame' };
@@ -275,14 +267,14 @@ export function renderTown(): { projects: string; outposts: string; strong: stri
     const ready = segs.length ? segs.reduce((a, b) => a + b, 0) / segs.length : 1;
     const extra = `${age?.id === p.id && projectNudge(state) ? `<div class="meta nudge-line">${projectNudge(state)}</div>` : ''}${makeMissing(`project:${p.id}`, projectThing(p), need.items, !!lock || state.crowns < need.crowns)}`;
     if (STAGES[p.id]) return stagedCard(p, `${p.name}${nt(`proj:${p.id}`)}`, lock, `${nc(`proj:${p.id}`)}${!lock && !underWay(state, p.id) && state.crowns >= need.crowns && canAfford(state, need.items) ? ' ready' : ''}`, extra);
-    const foot = `${lock ? `<div class="lock">${lock}</div>` : ''}${age?.id === p.id && projectNudge(state) ? `<div class="meta nudge-line">${projectNudge(state)}</div>` : ''}${makeFor(key, p.crowns, p.items, lock, `project:${p.id}`, projectThing(p))}`;
+    const foot = `${lock ? `<div class="lock">${lock}</div>` : ''}${age?.id === p.id && projectNudge(state) ? `<div class="meta nudge-line">${projectNudge(state)}</div>` : ''}${makingNow(`project:${p.id}`)}`;
     const cls = `${nc(`proj:${p.id}`)}${readyClass(key, p.crowns, p.items, lock)}`;
     const look = projectGlyph(p);
     if (p.id !== age?.id) return `<div class="row md-line small${cls}">${medal(look, { segs })}<div><div class="name">${p.name}${nt(`proj:${p.id}`)}</div><div class="meta">${p.desc}</div>
-      <div class="cost">${fundedCost(key, p.crowns, p.items)}</div>${foot}</div>${fundButtons(key, p.crowns, p.items, lock, `project:${p.id}`)}</div>`;
+      <div class="cost">${fundedCost(key, p.crowns, p.items)}</div>${foot}</div>${fundButtons(key, p.crowns, p.items, lock, `project:${p.id}`, projectThing(p))}</div>`;
     return `<div class="row age-proj${cls}"><div><div class="board-head"><div class="name">${p.name}${nt(`proj:${p.id}`)}</div><span class="meta">${Math.floor(ready * 100)}% ready</span></div><div class="meta">${p.desc}</div>
       <div class="md-big">${medal(look, { segs, fill: ready })}</div>${items.map(([k, v]) => matRow(itemGlyph(k), itemName(k, 2), have(state, k), v)).join('')}${need.crowns ? matRow(uiGlyph('crown'), 'Crowns', state.crowns, need.crowns) : ''}
-      ${foot}<div class="mw-go">${fundButtons(key, p.crowns, p.items, lock, `project:${p.id}`)}</div></div></div>`;
+      ${foot}<div class="mw-go">${fundButtons(key, p.crowns, p.items, lock, `project:${p.id}`, projectThing(p))}</div></div></div>`;
   }).join('');
   // The bunkhouse the next hireling needs, still hidden (2026-12-03): a placeholder that says what to make first.
   const hidden = hiddenSlotProject(state);
@@ -321,7 +313,7 @@ export function renderTown(): { projects: string; outposts: string; strong: stri
     const key = outpostKey(o.area);
     return `<div class="row${readyClass(key, o.crowns, o.items, lock)}"><div><div class="name">${gi('camp')} ${o.name}</div><div class="meta">${o.desc} Your trips ${areaPlace(o.area)} would end here instead of at home. ${crew}</div>
       <div class="cost">${fundedCost(key, o.crowns, o.items)}</div>
-      ${lock ? `<div class="lock">${lock}</div>` : ''}${makeFor(key, o.crowns, o.items, lock, `outpost:${o.area}`, `the ${o.name}`)}</div>${fundButtons(key, o.crowns, o.items, lock, `outpost:${o.area}`)}</div>`;
+      ${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow(`outpost:${o.area}`)}</div>${fundButtons(key, o.crowns, o.items, lock, `outpost:${o.area}`, `the ${o.name}`)}</div>`;
   }).join('');
   const outpostHtml = outposts ? `<div class="section-label">Outposts</div>${outposts}` : '';
   const sl = strongroomLock(state);

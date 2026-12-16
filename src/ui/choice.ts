@@ -30,7 +30,7 @@ export function choice(key: string, title: string, current: string, opts: Choice
 }
 
 /**
- * A quiet text button that opens a choice instead of acting itself ("Get it made"). `def` is only asked for what it
+ * A quiet text button that opens a choice instead of acting itself ("Assign"). `def` is only asked for what it
  * offers while its sheet is open, so it can be put on every row. `top`: something to set above the options.
  */
 export function choiceLink(key: string, text: string, def: () => ChoiceDef): string {

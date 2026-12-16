@@ -379,7 +379,7 @@ function projectMake(): string {
   if (!p) return '';
   const need = projectNeed(state, p);
   const ref = projectThing(p);
-  return makeMissing(`project:${p.id}`, ref, need.items, !!projectLock(state, p.id) || state.crowns < need.crowns, `Get ${ref} made`);
+  return makeMissing(`project:${p.id}`, ref, need.items, !!projectLock(state, p.id) || state.crowns < need.crowns, `Assign someone to ${ref}`);
 }
 
 /** Up to two nudges (nudges.ts), most useful first, then Make what's missing for the age project. */

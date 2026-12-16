@@ -767,7 +767,7 @@ button.row.secret-row .caret { color: var(--muted); font-size: 20px; }
 /* Commission board tidy-up (2026-12-02): every row lines up. The pay sits in a fixed-width column, right-aligned,
    and Deliver and Hand in are the same width, so the numbers and buttons form straight columns. Tags are small
    pills at the start of the second line. */
-.row.comm .comm-side { display: grid; grid-template-columns: 76px 84px; align-items: center; gap: 8px; }
+.row.comm .comm-side { display: grid; grid-template-columns: 76px 92px; align-items: center; gap: 8px; }
 .row.comm .comm-pay { min-width: 0; justify-content: flex-end; }
 .row.comm .comm-side button { width: 100%; padding-left: 4px; padding-right: 4px; }
 .row.comm .name { display: flex; align-items: center; gap: 6px; }
@@ -776,7 +776,7 @@ button.row.secret-row .caret { color: var(--muted); font-size: 20px; }
 .row.comm .name .badge { flex: none; font-size: 10px; padding: 0 5px; letter-spacing: 0.02em; }
 .row.comm .name { font-size: 15px; }
 @media (max-width: 640px) {
-  .row.comm .comm-side { grid-template-columns: 64px 76px; gap: 6px; }
+  .row.comm .comm-side { grid-template-columns: 64px 86px; gap: 6px; }
   .row.comm .name { font-size: 14px; }
 }
 
@@ -1062,17 +1062,19 @@ button.need { cursor: pointer; }
 /* Make what's missing (2026-12-14) under a build's cost. */
 .make-missing { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 .make-missing button { min-height: 32px; font-size: 13px; }
-/* A text button that opens a sheet (2026-12-16): Get it made, Hand to. Its tap area reaches past the words. */
+/* A text button that opens a sheet (2026-12-16): Assign. Its tap area reaches past the words. */
 .choice.link, .make-missing .choice.link { position: relative; min-height: 24px !important; padding: 0; border: 0; background: none; color: var(--accent); font-size: 13px; gap: 4px; }
 .choice.link::after { content: ''; position: absolute; inset: -8px -10px; }
 .make-missing:has(> .link) { margin-top: 2px; }
-/* Get it made under a row's Build or Upgrade button (2026-12-16). */
+/* Assign under a row's Build or Upgrade button (2026-12-16). */
 .row-acts { display: grid; gap: 5px; justify-items: stretch; }
 .row-acts .make-missing { margin: 0; display: grid; }
 .row-acts button, .row.slim .row-acts button, .wk-buy .row-acts button { min-height: 34px; padding: 4px 10px; }
 .row-acts .choice.link { min-height: 30px !important; justify-content: center; border: 1px solid var(--line); padding: 2px 8px; font-size: 12px; white-space: nowrap; }
 .row-acts .choice.link::after { inset: -2px 0 -6px; }
 .row-acts .choice.link .caret { display: none; }
+.row.comm .row-acts .make-missing button { min-height: 30px !important; padding: 2px 8px; font-size: 12px; }
+.row-acts .choice.link:disabled { color: var(--muted); }
 .op-ups .row-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 640px) { .wk-buy .row-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .make-missing.busy { flex-wrap: nowrap; justify-content: space-between; padding: 2px 4px 2px 10px; border-left: 2px solid var(--accent); font-size: 12px; }
@@ -1099,9 +1101,6 @@ button.need { cursor: pointer; }
 /* Hand to… as a small link at the end of the second line */
 .row.comm .meta .choice { display: inline-flex; min-height: 0 !important; padding: 0; border: 0; background: none; color: var(--accent); font-size: inherit; gap: 2px; vertical-align: baseline; }
 .row.comm .meta .choice .caret { font-size: 10px; }
-.comm-act { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
-.comm-act .choice { display: inline-flex; justify-content: center; min-height: 0 !important; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; gap: 2px; }
-.comm-act .choice .caret { font-size: 9px; }
 
 /* Round badges (medal.ts, 2026-12-15): the Masterwork's rings, molten metal and struck medals. */
 :root { --md-well: #d9e3e6; --md-off: #8fa3ac; --md-edge: rgba(22, 36, 43, 0.5); }
@@ -1137,7 +1136,7 @@ svg.medal { display: block; width: 100%; height: auto; overflow: visible; }
 .mw-now { margin: 10px 0 0; }
 .mw-boon { margin: 14px 0; padding: 2px 0 2px 10px; border-left: 3px solid var(--accent); }
 .mw-go { display: flex; gap: 8px; margin-top: 10px; }
-.mw-go button { flex: 1; min-height: 44px; }
+.mw-go button { flex: 1; min-height: 44px; } .mw-go .row-acts { flex: 1; } .mw-go .row-acts > button { min-height: 44px; }
 .mw-tap[data-act] { cursor: pointer; }
 .mw-tap { outline: none; }
 .mw-sel { fill: none; stroke: #f3f8fa; stroke-width: 1.6; stroke-dasharray: 3 4; opacity: 0; }

@@ -9,7 +9,7 @@ import { isTrade, tradeDef } from '../core/trades';
 import type { GameState } from '../core/state';
 import { crewStatus } from './tab-crew';
 import { makeEta } from './make-eta';
-import { held, holders, log, makeLock, startCrewGoal, startGoal, brewOutputs, canAfford, goalLock, have, inputsOf, level, recipeLock, recipeShort, recipeTime, recipeXp, unfoundInput } from '../core/engine';
+import { held, holders, log, goalMaker, makeLock, startOrder, startCrewGoal, startGoal, brewOutputs, canAfford, goalLock, have, inputsOf, level, recipeLock, recipeShort, recipeTime, recipeXp, unfoundInput } from '../core/engine';
 import { DISCOVERIES, areaTo, knownAreas } from '../core/explore';
 import { currentQuest } from '../core/journal';
 import { Phase } from '../core/town';
@@ -92,18 +92,25 @@ export function heldText(k: ItemId): string {
   return `${fmt(Math.ceil(n))} held for ${gs[0].label}${gs.length > 1 ? ` and ${gs.length - 1} more` : ''}`;
 }
 /**
- * "Get it made" for a build (2026-12-16; "Make what's missing" and "Hand to…" until then, 2026-12-14): opens a sheet to
+ * "Assign" for a build (2026-12-16; "Make what's missing" and "Hand to…" until then, 2026-12-14): opens a sheet to
  * pick who gathers and makes the materials you're short of and builds it, you or a hireling, and for a build with levels
  * how many (core/levels.ts). Shown when materials are all that's in the way and every one can be made or gathered.
  * `blocked`: something else is (a level, a lock, crowns).
  */
-export const makeMissing = (act: string, label: string, items: Cost, blocked: boolean, text = 'Get it made'): string =>
-  makingNow(act, text === 'Get it made' ? 'it' : label) || makeLink(act, label, items, blocked, text);
-/** On a row with a Build or Upgrade button, Get it made goes under that button and who's making it stays with the text (2026-12-16). */
+export const makeMissing = (act: string, label: string, items: Cost, blocked: boolean, text = 'Assign'): string =>
+  makingNow(act, text === 'Assign' ? 'it' : label) || makeLink(act, label, items, blocked, text);
+/**
+ * On a row with a Build or Upgrade button, Assign goes under that button and who's making it stays with the text
+ * (2026-12-16). It's greyed out when it can't be used, so the buttons stay in the same place; only a top level goes without.
+ */
 export function withMake(button: string, act: string, label: string, items: Cost, blocked: boolean): string {
-  const link = makingNow(act) ? '' : makeLink(act, label, items, blocked, 'Get it made');
-  return link ? `<div class="row-acts">${button}${link}</div>` : button;
+  if (!goalAct(act) || ['Top level', 'As rich as it gets'].includes(nextLevel(state, act)?.lock ?? '')) return button;
+  const busy = !!makingNow(act), link = busy ? '' : makeLink(act, label, items, blocked, 'Assign');
+  const why = busy ? 'Being made now' : blocked ? 'Something else is needed first' : canAfford(state, items) ? 'You have everything it takes' : goalLock(state, items) ?? '';
+  return rowActs(button, link || greyMake(why));
 }
+const greyMake = (why: string): string => `<button class="choice link" disabled title="${why}">Assign</button>`;
+const rowActs = (button: string, link: string): string => `<div class="row-acts">${button}${link.startsWith('<div') ? link : `<div class="make-missing">${link}</div>`}</div>`;
 /** Who's making it now, or ''. */
 export function makingNow(act: string, what = 'it'): string {
   const g = state.order;
@@ -126,7 +133,7 @@ const makeStrip = (who: string, to: number | undefined, act: string, id: number 
   const next = to ? nextLevel(state, act) : null;
   return `<div class="make-missing busy"><span class="good">${who}${next && to! > next.n ? `, up to ${levelText(act, to!)}` : ''}${etaNote(id)}</span>${btn(stop, 'Stop')}</div>`;
 };
-/** The sheet behind Get it made: how many levels, what they take, and who makes it. */
+/** The sheet behind Assign: how many levels, what they take, and who makes it. */
 function madeSheet(act: string, label: string, items: Cost): { title: string; opts: ChoiceOpt[]; current: string; apply: (v: string) => void; top: () => string } {
   const mine = levelsAhead(state, act, false), crew = levelsAhead(state, act, true);
   const far = mine.list.length >= crew.list.length ? mine : crew; // what some of you can do; anyone who can't is greyed out
@@ -140,7 +147,7 @@ function madeSheet(act: string, label: string, items: Cost): { title: string; op
   const first = picked[0]?.label ?? label;
   const levels = nextLevel(state, act);
   return {
-    title: capFirst(picked.length ? levels!.name : label), current: '',
+    title: `Who works on ${picked.length ? levels!.name : label}?`, current: '',
     opts: [{ value: 'you', label: 'You', note: state.job ? 'Then back to the job you\'re on' : 'You have no job now', locked: lockFor(true) }, ...crewOpts(lockFor(false))],
     apply: (v) => {
       const err = v === 'you' ? startGoal(state, act, first, picked[0]?.items ?? items, to) : startCrewGoal(state, Number(v), { act, label: first, need: picked[0]?.items ?? items, to });
@@ -158,13 +165,7 @@ function madeSheet(act: string, label: string, items: Cost): { title: string; op
 /** A Make's time left, after what's being made: " · done in about 12 min". */
 export const etaNote = (who: number | 'you'): string => { const t = makeEta(who); return t ? ` · ${t.startsWith('<') ? t.replace(/>(.)/, (m) => m.toLowerCase()) : lcFirst(t)}` : ''; };
 
-/** A hireling already making this (2026-12-14): who, and a Stop that sends them back to their own job. */
-export function makingCrew(g: { id?: number; act?: string }): string {
-  const h = state.hirelings.find((x) => x.make && (g.act ? x.make.act === g.act : x.make.id === g.id));
-  return h ? `<span class="good">${h.name.split(' ')[0]} is making it${etaNote(h.id)}</span>${btn(`crewstop:${h.id}`, 'Stop')}` : '';
-}
-
-/** A hireling's trade and what they're doing now, short, for the Hand to picker: "Blacksmith · Iron helm (3 of 5)". */
+/** A hireling's trade and what they're doing now, short, for the Assign sheet: "Blacksmith · Iron helm (3 of 5)". */
 function jobNote(h: GameState['hirelings'][number]): string {
   const trade = h.job?.kind === 'chain' && isTrade(h.job.chain) ? `${tradeDef(h.job.chain).name} · ` : '';
   const now = crewStatus(h).text.replace(/^Working: /, '').split('. ')[0]; // the first sentence: no advice here
@@ -176,17 +177,24 @@ const crewOpts = (lock?: string): ChoiceOpt[] => state.hirelings.map((h) => ({
   value: String(h.id), label: h.name.split(' ')[0], note: jobNote(h),
   locked: h.unpaid ? "Unpaid, so won't work" : h.make ? `Already making ${h.make.label}` : lock,
 }));
-/** Hand a board order to a hireling (2026-12-14): a picker of who makes it. Empty with nobody free, or when the crew can't make it. */
-function handTo(key: string, ok: boolean, start: (hid: number) => string | null): string {
-  if (!ok || !state.hirelings.some((h) => !h.unpaid && !h.make)) return '';
-  return choiceLink(key, 'Hand to', () => ({ title: 'Who makes it?', current: '', opts: crewOpts(), apply: (v) => { const err = start(Number(v)); if (err) log(state, err); } }));
-}
-
-/** Hand a board order to a hireling: like handTo, for the board's Make. */
-export const handOrder = (id: number): string => {
+/**
+ * A board order's buttons (2026-12-16; Make and Hand to until then): Deliver, with Assign under it, the same as on a
+ * build. Greyed out when it can't be used. `blocked`: the order can't be handed in however many you have (a full purse).
+ */
+export function orderActs(button: string, id: number, blocked: boolean): string {
   const c = state.board.list.find((x) => x.id === id);
-  return c ? handTo(`handorder:${id}`, !makeLock(state, c, true), (hid) => startCrewGoal(state, hid, { id })) : '';
-};
+  if (!c) return button;
+  const h = state.hirelings.find((x) => x.make?.id === id);
+  if (goalMaker(state, { id })) return rowActs(button, btn(h ? `crewstop:${h.id}` : 'stop', 'Stop')); // Stop takes its place while it's being made
+  const mine = makeLock(state, c), crew = makeLock(state, c, true);
+  const why = blocked ? 'Your purse is full' : have(state, c.item) >= c.qty - 1e-9 ? 'You have everything it takes' : mine && (crew || !state.hirelings.length) ? mine : '';
+  return rowActs(button, why ? greyMake(why) : choiceLink(`made:order:${id}`, 'Assign', () => ({
+    title: `Who makes ${c.qty} ${itemName(c.item, c.qty).toLowerCase()}?`, current: '',
+    opts: [{ value: 'you', label: 'You', note: state.job ? 'Then back to the job you\'re on' : 'You have no job now', locked: mine ?? undefined }, ...crewOpts(crew ?? undefined)],
+    apply: (v) => { const err = v === 'you' ? startOrder(state, id) : startCrewGoal(state, Number(v), { id }); if (err) log(state, err); },
+    top: () => '<div class="made-top"><p class="meta">They gather and make what\'s short, hand the order in, then go back to their own job.</p></div>',
+  })));
+}
 /** A multiplier as a bonus, the way every bonus is shown (2026-12-06): 1.52 → "+52%", 0.8 → "−20%". */
 export const pctBonus = (x: number): string => `${x >= 1 ? '+' : '−'}${Math.round(Math.abs(x - 1) * 100)}%`;
 /** A price with crowns: always the crown icon and amount first, then the items (2026-12-06, one style everywhere). */

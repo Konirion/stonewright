@@ -1,5 +1,5 @@
 // Everything you raise level by level (2026-12-16): where its level is kept, what the next one costs and what's in the
-// way. "Get it made" uses it to run several levels one after another (makes.ts). Keys are the builds' action names, as in
+// way. "Assign" uses it to run several levels one after another (makes.ts). Keys are the builds' action names, as in
 // goals.ts. No DOM.
 import { buildingLevel, buildingLevelCost_, buildingLevelLock, altarLock, fertileLock, goalLock, irrigationLock, ringPlusCost_, ringUpgradeLock, roomLock, storehouseCost_, strapLock, tackleInfo, toolUpgradeInfo, workshopCost_, workshopLock } from './engine';
 import { altarCost, BUILDINGS, type BuildingId, type Cost, type ItemId, fertileCost, irrigationCost, levelKey, type PoolId, RINGS, type RingId, STORE_NAMES, strapCost, TOOL_NAMES, type ToolSlot, WORKSHOP_TRACKS, type WorkshopTrack, yardCost } from './data';
