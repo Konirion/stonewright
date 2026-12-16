@@ -118,7 +118,7 @@ it('commissions stay up one to two days, so each posting changes only part of th
     kept += now.filter((id) => before.has(id)).length / now.length;
     posts++;
     for (const id of now) if (!first.has(id)) life.set(id, (life.get(id) ?? 0) + 1);
-    expect(now.length).toBeGreaterThanOrEqual(4);
+    expect(now.length).toBeGreaterThanOrEqual(3); // repeats merge into one order, and only 7 goods here (was 4, which failed now and then)
   }
   for (const n of [...life.values()].slice(0, -10)) { expect(n).toBeGreaterThanOrEqual(2); expect(n).toBeLessThanOrEqual(4); }
   expect(kept / posts).toBeGreaterThan(0.4); // most postings keep a good part of the board

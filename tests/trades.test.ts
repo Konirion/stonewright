@@ -6,7 +6,9 @@ import { perk } from '../src/core/perks';
 import { assign, hirelingJobs } from '../src/core/hirelings';
 import { TRADES, defaultKeep, goalOf, keepOf, reserveOf, setKeep, setPriority, tradeItems, shareOf, tradeOf, tradeQueue, tradeStep } from '../src/core/trades';
 import { deserialize, newGame, serialize, type GameState } from '../src/core/state';
-import { advance } from '../src/core/town';
+import { advance, runTraders } from '../src/core/town';
+import { statSnapshot } from '../src/core/stats';
+import { projectHolds } from '../src/core/nudges';
 import { ALL_DISCOVERIES } from '../src/core/explore';
 import { SKILLS } from '../src/core/data';
 
@@ -184,6 +186,108 @@ describe('What a hireling grows in their own plots', () => {
   });
 });
 
+describe('Full crops (2026-12-16)', () => {
+  const FOOD = ['potato', 'wheat', 'tomato'] as const;
+  const mine = (crop: string, ripe = false) => ({ crop, plantedAt: ripe ? -1e9 : null, left: ripe ? 12 : 0, owner: 1 });
+  const cook = (beds: unknown[]) => {
+    const s = base();
+    s.beds = beds as never;
+    assign(s, 1, 'chain:food');
+    for (const k of tradeItems(s, 'food')) if ((FOOD as readonly string[]).includes(k)) s.bank[k] = itemCap(s, k)!; else setKeep(s, k, 0);
+    return s;
+  };
+  it('with everything full, sows a mix and leaves it standing ripe, with nothing lost', () => {
+    const s = cook([mine('potato'), mine('potato'), mine('potato')]);
+    advance(s, 48 * HOUR);
+    expect(s.beds.every((b) => b.plantedAt !== null)).toBe(true);
+    expect(new Set(s.beds.map((b) => b.crop)).size).toBe(3);
+    expect(s.beds.reduce((a, b) => a + b.left, 0)).toBe(36);
+    expect(s.lostToCap).toBe(0);
+  });
+  it('picks a standing crop when there is room for the whole pick, and wastes none', () => {
+    const s = cook([mine('potato', true)]);
+    s.bank.potato = itemCap(s, 'potato')! - 1;
+    expect(pickFarmTask(s, 1, true)).toBeNull();
+    s.bank.potato = itemCap(s, 'potato')! - 20;
+    advance(s, HOUR);
+    expect(have(s, 'potato')).toBeGreaterThan(itemCap(s, 'potato')! - 6);
+    expect(s.beds[0].left).toBeGreaterThan(0);
+    expect(s.beds[0].left).toBeLessThan(12);
+    expect(s.lostToCap).toBe(0);
+  });
+  it('keeps to the amount you set', () => {
+    const s = cook([mine('potato', true)]);
+    s.bank.potato = 0;
+    setKeep(s, 'potato', 10);
+    advance(s, HOUR);
+    expect(have(s, 'potato')).toBeGreaterThan(0);
+    expect(have(s, 'potato')).toBeLessThanOrEqual(10);
+  });
+  it('sows the short crop even when a full one has a higher priority', () => {
+    const s = cook([mine('potato')]);
+    setPriority(s, 'potato', 1);
+    s.bank.tomato = 0;
+    advance(s, HOUR);
+    expect(s.beds[0].crop).toBe('tomato');
+  });
+});
+
+describe('Crew waste and waiting (2026-12-16)', () => {
+  it('a hireling takes home only what fits', () => {
+    const s = base();
+    s.tools.pickaxe.tier = 3;
+    s.bank.bronzeOre = itemCap(s, 'bronzeOre')! - 7;
+    assign(s, 1, 'gather:bronzeOre');
+    advance(s, 4 * HOUR);
+    expect(have(s, 'bronzeOre')).toBeGreaterThan(itemCap(s, 'bronzeOre')! - 2);
+    expect(s.lostToCap).toBe(0);
+  });
+  it('a cook does not throw fish away', () => {
+    const s = base();
+    assign(s, 1, 'chain:food');
+    advance(s, 40 * HOUR);
+    expect(s.stats.fish).toBeGreaterThan(50);
+    expect(s.stats.lostByItem?.shrimp ?? 0).toBe(0);
+    expect(s.stats.lostByItem?.salmon ?? 0).toBe(0);
+  });
+  it('a farmhand keeps the job while crops grow, and harvests them', () => {
+    const s = base();
+    s.beds = [{ crop: 'potato', plantedAt: null, left: 0 }] as never;
+    assign(s, 1, 'farm');
+    advance(s, 1800);
+    expect(s.beds[0].plantedAt).not.toBeNull();
+    expect(s.hirelings[0].job).toMatchObject({ kind: 'farm', resting: true });
+    advance(s, 24 * HOUR);
+    expect(have(s, 'potato')).toBeGreaterThan(30);
+    expect(s.hirelings[0].job?.kind).toBe('farm');
+  });
+  it('a smith leaves your newest metal\'s bars alone: no pipes until you set an amount', () => {
+    const s = base(true, ['bronze']);
+    s.bank.ironBar = 60;
+    assign(s, 1, 'chain:metal');
+    advance(s, 20 * HOUR);
+    expect(have(s, 'ironBar')).toBe(60);
+    setKeep(s, 'pipes', 20);
+    advance(s, 10 * HOUR);
+    expect(have(s, 'pipes')).toBeGreaterThanOrEqual(20);
+  });
+  it('a trader leaves what the age project still takes', () => {
+    const s = newGame(0); // the smithy takes stone
+    const need = projectHolds(s).stone!;
+    expect(need).toBeGreaterThan(0);
+    Object.assign(s.storehouse, { ore: 10 });
+    hire(s);
+    s.hirelings[0].job = { kind: 'trade' } as never;
+    s.bank.stone = itemCap(s, 'stone')!;
+    for (let i = 0; i < 50; i++) { runTraders(s, false); expect(have(s, 'stone')).toBeGreaterThanOrEqual(need); s.bank.stone = itemCap(s, 'stone')!; }
+    Object.assign(s.storehouse, { ore: 0 });
+    s.bank.stone = itemCap(s, 'stone')!;
+    const before = have(s, 'stone');
+    runTraders(s, false);
+    expect(have(s, 'stone')).toBeGreaterThanOrEqual(Math.min(before, need));
+  });
+});
+
 describe('Herbalist and gatherer', () => {
   it('a herbalist grows herbs in their plots and brews doses, and the crafter no longer does', () => {
     const s = base();
@@ -320,4 +424,37 @@ describe('The Order Book: goods for orders (2026-12-14)', () => {
     advance(s, 1800);
     expect(have(s, 'ironHelm')).toBe(3);
   });
+});
+
+it('counts each trade\'s working and resting time for the stats (2026-12-16)', () => {
+  const s = base();
+  hire(s); hire(s);
+  assign(s, 1, 'chain:gather'); assign(s, 2, 'chain:magic'); s.hirelings[2].job = { kind: 'trade' } as never;
+  for (const k of tradeItems(s, 'gather')) s.bank[k] = itemCap(s, k)!;
+  advance(s, HOUR);
+  expect(s.stats.crewJobs!.gather.rest).toBeCloseTo(HOUR, 0); // every store is full
+  for (const k of tradeItems(s, 'gather')) s.bank[k] = 0;
+  advance(s, HOUR);
+  const g = s.stats.crewJobs!.gather;
+  expect(g.work).toBeGreaterThan(HOUR * 0.9);
+  expect(g.work + g.rest).toBeCloseTo(2 * HOUR, 0);
+  expect(s.stats.crewJobs!.trader.work).toBeCloseTo(2 * HOUR, 0);
+  const snap = statSnapshot(s);
+  expect(snap.crewJobs.gatherRest).toBeCloseTo(1, 0);
+  expect(Object.keys(snap.crewJobs).every((k) => /^[a-zA-Z0-9]{1,30}$/.test(k))).toBe(true); // the server drops any other key
+});
+
+it('a smith with no leather leaves the platebodies and makes something else (2026-12-16)', () => {
+  const s = base();
+  assign(s, 1, 'chain:metal');
+  setKeep(s, 'steelBody', 5);
+  Object.assign(s.bank, { steelBar: 200, ironBar: 200, bronzeBar: 200 });
+  delete s.bank.leather; delete s.bank.boarHide;
+  advance(s, 4 * HOUR);
+  expect(have(s, 'steelBody')).toBe(0);
+  expect(have(s, 'rivets') + have(s, 'nails')).toBeGreaterThan(0);
+  s.bank.leather = 60; // they leave half of the 100 the crew keeps
+  advance(s, 12 * HOUR);
+  expect(have(s, 'steelBody')).toBe(5);
+  expect(have(s, 'leather')).toBe(50);
 });

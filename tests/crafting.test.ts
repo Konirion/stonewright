@@ -88,10 +88,10 @@ describe('Workshop', () => {
     // Each track in its own materials (2026-12-01).
     expect(Object.keys(workshopCost('racks', 0))).toEqual(['planks', 'rivets', 'hardwood']); // and a raw item since 2026-12-06
     expect(Object.keys(workshopCost('racks', 12))).toEqual(['planks', 'hardPlanks', 'rivets', 'nails', 'hinges', 'gears', 'hardwood']);
-    expect(Object.keys(workshopCost('harness', 0))).toEqual(['cord', 'flax']);
+    expect(Object.keys(workshopCost('harness', 0))).toEqual(['cord', 'leather', 'flax']); // leather since 2026-12-16
     expect(Object.keys(workshopCost('mentors', 0))).toEqual(['bricks', 'silverJewelry', 'clay']);
     expect(Object.keys(workshopCost('mentors', 10))).toEqual(['bricks', 'firebricks', 'silverJewelry', 'goldJewelry', 'clay']);
-    const total = (n: number) => Object.entries(workshopCost('harness', n)).filter(([k]) => k !== 'flax').reduce((a, [, b]) => a + (b ?? 0), 0);
+    const total = (n: number) => Object.entries(workshopCost('racks', n)).filter(([k]) => k !== 'hardwood').reduce((a, [, b]) => a + (b ?? 0), 0);
     expect(total(0)).toBe(120);
     expect(total(10)).toBeGreaterThan(480); // 120 × 1.15^10 ≈ 485
     expect(total(10)).toBeLessThan(495);
@@ -283,7 +283,7 @@ describe('Upgrade costs (2026-12-06)', () => {
     const sum = (c: object) => Object.values(c).reduce((a: number, b) => a + (b as number), 0);
     expect(sum(after) / sum(before)).toBeCloseTo(0.9925 ** 15, 2);
     s.workshop.harness = 0;
-    expect(workshopCost_(s, 'harness')).toEqual({ cord: 120, flax: 20 }); // level 1 is the same
+    expect(workshopCost_(s, 'harness')).toEqual({ cord: 102, leather: 3, flax: 20 }); // level 1 is the same
   });
 
   it('a full store whose next level you can pay for says so', async () => {

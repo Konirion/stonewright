@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { UNDER_TIER_PENALTY, upgradeBuildingLevel, recipeTime, recipeById, recipeLock, toolCraftLock, build, craftTool, gatherTime, have, level, nodeById, nodeLock, setJob, tick, upgradeStorehouse } from '../src/core/engine';
 import { newGame as freshGame } from '../src/core/state';
 import { catchUp } from '../src/core/town';
+import type { ItemId, PoolId } from '../src/core/data';
 import { ALL_DISCOVERIES } from '../src/core/explore';
 /** These tests aren't about exploring: start with every spot already found. */
 const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
@@ -202,17 +203,13 @@ describe('Building level costs (2026-12-06)', () => {
 });
 
 describe('Storehouse level costs (2026-12-06)', () => {
-  it('follow a material ladder, with a small extra of each store\'s own', async () => {
-    const { storehouseCost } = await import('../src/core/data');
-    expect(storehouseCost('ore', 0)).toEqual({ stone: 20, planks: 8 });
-    expect(storehouseCost('ore', 11).leather).toBeUndefined(); // ore crates: leather straps from level 13 (2026-12-06; was 8)
-    expect(storehouseCost('ore', 12).leather).toBe(3);
-    expect(storehouseCost('timber', 3).cord).toBe(3); // lumber racks: cord from level 4...
-    expect(storehouseCost('timber', 21).rope).toBe(3); // ...then rope from 22
-    expect(storehouseCost('fish', 2).charcoal).toBe(3); // fish barrels: charcoal for pitch
-    expect(storehouseCost('farm', 3).bricks).toBe(3); // crop bins: bricks
-    expect(Object.keys(storehouseCost('ore', 29))).toEqual(['stone', 'planks', 'leather']); // its own recipe at every level (2026-12-06)
-    expect(storehouseCost('ore', 10).stone).toBe(Math.ceil(20 * 1.15 ** 10));
-    expect(storehouseCost('ore', 39).leather!).toBeLessThanOrEqual(25); // the extra stays small
+  it('take one raw item, planks and one thing of their own, in the same amounts for every store (2026-12-16)', async () => {
+    const { storehouseCost, STORE_RECIPES } = await import('../src/core/data');
+    for (const [pool, { raw, own }] of Object.entries(STORE_RECIPES) as [PoolId, { raw: ItemId; own: ItemId }][]) {
+      expect(storehouseCost(pool, 0)).toEqual({ [raw]: 20, planks: 7 });
+      expect(storehouseCost(pool, 4)).toEqual({ [raw]: Math.ceil(20 * 1.15 ** 4), planks: Math.ceil(7 * 1.15 ** 4), [own]: 3 });
+      expect(Object.keys(storehouseCost(pool, 29))).toEqual([raw, 'planks', own]); // the same three at every level
+      expect(storehouseCost(pool, 39)[own]!).toBeLessThanOrEqual(25); // its own item stays small
+    }
   });
 });

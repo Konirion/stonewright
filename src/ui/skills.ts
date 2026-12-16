@@ -4,6 +4,7 @@ import { ATTRS, type AttrId, howToTrain, nextUnlockLevels, trainingNow } from '.
 import { PROJECTS, SKILLS, SkillId } from '../core/data';
 import { agilityLevel, shortcutChance, level, leadershipLevel } from '../core/engine';
 import { MAX_LEVEL, levelProgress, levelFromXp, xpForLevel } from '../core/formulas';
+import { pickedNext } from '../core/forecast';
 import { SLOTS, queuedJob } from '../core/hirelings';
 import { combatLevel, strengthLevel } from '../core/combat';
 import { fmt, hrs } from './helpers';
@@ -68,7 +69,7 @@ export function renderSkills(): string {
 export let training: { key: string; at: number; r: ReturnType<typeof trainingNow> | null } = { key: '-', at: 0, r: null };
 export const strip = (j: unknown) => (j ? JSON.stringify({ ...(j as object), t: 0, phase: 0, resting: 0, short: 0, biting: 0, frenzy: 0, then: 0, foe: 0, wait: 0, eating: 0 }) : '');
 export function currentTraining(): ReturnType<typeof trainingNow> | null {
-  const key = strip(state.job) + state.hirelings.map((h) => strip(queuedJob(h.job)) + (h.unpaid ? 'u' : '')).join('|');
+  const key = strip(pickedNext(state.job) ?? state.job) + state.hirelings.map((h) => strip(queuedJob(h.job)) + (h.unpaid ? 'u' : '')).join('|');
   const now = performance.now();
   if (key !== training.key || now - training.at > 15_000) training = { key, at: now, r: trainingNow(state) };
   return training.r;
@@ -102,8 +103,6 @@ export const pct = (sk: SkillId | string): string => {
   const xp = attr[sk] ?? (state.xp as Record<string, number>)[sk];
   return xp === undefined ? '' : `${Math.floor(levelProgress(xp) * 100)}%`;
 };
-// Short, so a two-digit level beside it still fits (the full "next level in" is in the details).
-export const levelChip = (sk: SkillId | AttrId): string => { const t = trainingFor(sk); return t ? ` <small class="lvl-chip" title="Next level in ${hrs(t)}">↑ ${hrs(t)}</small>` : ''; };
 
 /** Levels that open something: skills from their recipes and spots, Leadership from hireling slots and chains. */
 export function unlockLevels(id: SkillId | AttrId, lv: number): number[] {

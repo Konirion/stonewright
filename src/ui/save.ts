@@ -16,7 +16,6 @@ export function loadGame(): Loaded { return readSave(store, __APP_VERSION__); }
 /** Set when an older copy of the game opens a newer save: nothing is written until a reload. */
 let readOnly = false;
 export function setReadOnly(on: boolean): void { readOnly = on; }
-export const isReadOnly = (): boolean => readOnly;
 
 /** Problems already shown this session. */
 const shown = new Set<string>();

@@ -1,6 +1,7 @@
 // Areas and exploration (design doc: Areas and exploration). No DOM.
 // Things in an area start hidden. Exploring takes time; each stretch has a chance to turn up the next thing there.
 // Finding a spot doesn't unlock it: level, tool and project requirements still apply.
+import { findNode } from './lookup';
 import { GameState } from './state';
 import { addToStorehouse, agilityLevel, dayPhase, hint, level, log } from './engine';
 import { season, secretChance, secretFound, secretSeen } from './journal';
@@ -82,7 +83,7 @@ function reachable(s: GameState, area: number, d: Discovery): boolean {
   if (d.id === 'crossing') return s.trials.includes('iron'); // the Steel age: the bridge is its project
   if (d.id === 'island') return s.trials.includes('steel'); // the Titanium age: the ferry is its project
   if (d.id.startsWith('enemy:')) return canFight(s) && (area <= 2 || s.projects.includes('yard'));
-  const n = NODES.find((x) => x.id === d.id);
+  const n = findNode(d.id);
   if (!n) return true;
   if (n.building && !s.buildings[n.building]) return false;
   return level(s, n.skill) >= n.level;

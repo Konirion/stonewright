@@ -5,7 +5,7 @@ import { openEffects, renderEffects } from './effects';
 import { openSecret, renderSecretSheet } from './secret-sheet';
 import { installIconSprite } from './icons';
 import { fillMana, setSpell } from '../core/spells';
-import type { SpellId } from '../core/data';
+import type { SpellId, StorePlank } from '../core/data';
 import { openChoice, pickChoice, renderChoice } from './choice';
 import { notifyOn, enableNotify, disableNotify, loadPush, scheduleAway } from './push';
 import { forecast } from '../core/forecast';
@@ -13,7 +13,7 @@ import { OUTPOSTS, buildOutpost, upgradeBuilding, upgradeOutpost, linePelts } fr
 import { type AttrId } from '../core/skillinfo';
 import { type BuffId, type RiteId, type EnchantTarget, PROJECTS, RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SkillId, ToolSlot } from '../core/data';
 import '../core/goals';
-import { setBuff, setRite, smeltThen, startGoal, startOrder, stopCrewGoal, assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, upgradeIrrigation, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
+import { dropGoal, setStorePlank, setBuff, setRite, smeltThen, startOrder, stopCrewGoal, assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, upgradeIrrigation, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
 import { buildMonument, buildRoad, DAY_S, advance, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn, upgradeTreasury, upgradeYard, toggleTradeCat, type TradeCat } from '../core/town';
 import { assign, hire, payAll, payNow, turnAway } from '../core/hirelings';
@@ -23,7 +23,9 @@ import type { Slot } from '../core/savesafe';
 import { doResearch } from '../core/journal';
 import { buildStrongroom, buyHeirloom, keepBook, retire, retireLock, retirePoints } from '../core/legacy';
 import { autoEquip, fightJob } from '../core/combat';
-import { dur, goalFor, hm } from './helpers';
+import { dur, hm } from './helpers';
+import { runLookaheads } from './lookahead';
+import { goalAct } from '../core/goals';
 import { offlineCatchUp, openMyPicker, renderClock, renderTopSub, renderJob, renderMobileTop, renderMyPicker, renderTop } from './job';
 import { markSeen, refreshNew, viewOf } from './reveals';
 import { steadyAnimations } from './medal';
@@ -171,6 +173,7 @@ function frame(now: number): void {
   advance(state, dt);
   state.lastTick = Date.now();
   trackFx(state, dt);
+  runLookaheads();
   // An age project's last stage ends on its own: show it finished.
   const up = raising && state.projects.includes(raising) ? raising : null;
   raising = state.job?.kind === 'raise' ? state.job.project : null;
@@ -273,6 +276,7 @@ function act(a: string): void {
     case 'helpgo': { closePicker(); const rest = a.slice('helpgo:'.length); if (rest === 'mypick') openMyPicker(); else { const [c2, x2] = rest.split(':'); if (c2 === 'atab') { ui.actionsTab = x2; ui.mobileStore = false; } else if (c2 === 'skill') { ui.explorePage = false; ui.skill = x2 as SkillId; ui.actionsTab = 'work'; ui.mobileStore = false; } } break; }
     case 'mypick': openMyPicker(); break;
     case 'choose': openChoice(a.slice('choose:'.length)); break;
+    case 'levels': ui.levels = Math.max(1, Number(x)); break;
     case 'choosepick': if (pickChoice(Number(x))) closePicker(); break;
     case 'plots': err = setPlots(state, Number(x), Number(y)); break;
     case 'mypickgroup':
@@ -296,7 +300,6 @@ function act(a: string): void {
     case 'deliverall': deliverAll(state); break;
     case 'makeorder': err = startOrder(state, Number(x)); break;
     case 'crewstop': stopCrewGoal(state, Number(x)); break;
-    case 'makegoal': { const act = a.slice('makegoal:'.length); const g = goalFor.get(act); err = g ? startGoal(state, act, g.label, g.items) : 'Nothing to make'; break; }
     case 'inn': err = upgradeInn(state); break;
     case 'hire': err = hire(state); break;
     case 'project': err = buildProject(state, x as ProjectId); if (!err && state.projects.includes(x as ProjectId)) builtFx(PROJECTS.find((p) => p.id === x)!.name); break;
@@ -337,6 +340,7 @@ function act(a: string): void {
     case 'tool': err = craftTool(state, x as ToolSlot, Number(y)); break;
     case 'upg': err = upgradeTool(state, x as ToolSlot); break;
     case 'pack': err = craftPack(state, x); break;
+    case 'storeplank': setStorePlank(state, x as StorePlank); break;
     case 'store': err = upgradeStorehouse(state, x as PoolId); break;
     case 'atab': ui.actionsTab = x; ui.mobileStore = false; break;
     case 'go': { // go:<view>|<button to scroll to> (a hint or a quest step's need; views as in reveals.ts viewOf)
@@ -413,6 +417,7 @@ function act(a: string): void {
       break;
   }
   if (err) log(state, err, Date.now());
+  else if (goalAct(a)) dropGoal(state, a); // built by hand: anyone making what it needed is done
   if (viewOf() !== viewBefore) markSeen(viewBefore);
   saveGame(state);
   render();

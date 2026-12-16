@@ -271,6 +271,7 @@ function stockUp(s: GameState, item: ItemId, n: number) {
     hinges: () => craft(s, 'forge-hinges', () => have(s, 'hinges') >= n || have(s, 'steelBar') < 1, 900),
     gears: () => craft(s, 'forge-gears', () => have(s, 'gears') >= n || have(s, 'titaniumBar') < 1, 900),
     bearings: () => craft(s, 'forge-bearings', () => have(s, 'bearings') >= n || have(s, 'cobaltBar') < 1, 900),
+    silverBar: () => { gatherTo(s, 'silverOre', 4 * n, 1200); if (have(s, 'charcoal') < 4 * n) { gatherTo(s, 'softwood', 1e9, 900); craft(s, 'charcoal', () => have(s, 'charcoal') >= 4 * n || have(s, 'softwood') < 5, 900); } craft(s, 'smelt-silver', () => have(s, 'silverBar') >= n || have(s, 'silverOre') < 1, 900); }, // the Treasury (2026-12-16)
     planks: () => { gatherTo(s, 'softwood', 1e9, 1200); craft(s, 'saw-softwood', () => have(s, 'planks') >= n || have(s, 'softwood') < 1, 2400); },
     hardPlanks: () => { gatherTo(s, 'hardwood', 1e9, 1800); craft(s, 'saw-hardwood', () => have(s, 'hardPlanks') >= n || have(s, 'hardwood') < 1, 2400); },
     exoticPlanks: () => { gatherTo(s, 'exotic', 1e9, 1800); craft(s, 'saw-exotic', () => have(s, 'exoticPlanks') >= n || have(s, 'exotic') < 1, 2400); },
@@ -1039,7 +1040,9 @@ it('hireling slots unlock at a sensible pace, with crowns binding first', () => 
     // 220, over 260 h runs (2026-12-14; was 190 over 200 h): tougher monsters hit more often, and each area expects armour
     // of its own metal, so Skabble takes a titanium set (24 bars). Over 24 runs (12 seeds, with and without food) he falls
     // at about 165 h (was 150) and the trial comes at about 195 h (was 181).
-    expect(r.times['Titanium trial']).toBeLessThan(220);
+    // 240 (2026-12-16): hirelings stopped wasting what they gather, which reshuffled the seeds. Over 24 seeds the average is
+    // unchanged (195.9 h before, 194.1 h after) and the slowest was 238 h before; seed 33 now lands at 229.
+    expect(r.times['Titanium trial']).toBeLessThan(240);
     expect(r.times['Hired #3']).toBeDefined();
     expect(r.times['Hired #3']).toBeGreaterThanOrEqual(r.times['River Bridge']); // slot 3 opens after the river bridge (2026-12-02)
   }

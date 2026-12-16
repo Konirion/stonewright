@@ -162,5 +162,3 @@ export const healGrilled = (fishRung: number): number => Math.ceil(4 * 1.2 ** (f
 export const FIREPIT_BURN = 0.15;
 export const FIREPIT_BURN_CAP = 0.6;
 
-/** Material cost growth for camp parts (Workbench uses 1.15^n). */
-export const scaleCost = (base: number, n: number, growth = 1.15): number => Math.ceil(base * growth ** n);

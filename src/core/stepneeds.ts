@@ -2,8 +2,9 @@
 // you get it, for the Journal's quest steps and the Work screen's hints (nudges.ts). Found from the anonymous stats: a
 // player sat at "Build the training yard" with nothing saying it needs Cooking 5. No DOM: screens are named the way
 // the UI's viewOf names them ('work:cooking', 'town:projects'). Text follows docs/WRITING_STYLE.md.
+import { findCrop, findDish, findNode, nodesOf } from './lookup';
 import { DISCS, HEART, discsDone, heartLock } from './star';
-import { BUILDINGS, CROPS, DISHES, GEAR_PIECES, ITEMS, METALS, NODES, PROJECTS, RECIPES, SKILLS, gearItem, itemName, projectRef, type Cost, type ItemId, type SkillId } from './data';
+import { BUILDINGS,  GEAR_PIECES, ITEMS, METALS, NODES, PROJECTS, RECIPES, SKILLS, gearItem, itemName, projectRef, type Cost, type ItemId, type SkillId } from './data';
 import { buildingLock, have, level, nodeLock, recipeLock, toolCraftCost, toolCraftLock } from './engine';
 import { areaLoot, areaMetal, armourShort, bossReadyLevel, enemyByArea, fightLock } from './combat';
 import { areaPlace, areaTo, exploreLock } from './explore';
@@ -35,13 +36,13 @@ export function itemGo(s: GameState, k: ItemId): Go | null {
   const rs = RECIPES.filter((r) => (r.outputs as Cost)[k]);
   const r = rs.find((x) => !recipeLock(s, x));
   if (r) return { view: `work:${r.skill}`, act: `craft:${r.id}` };
-  const ns = NODES.filter((n) => n.item === k);
+  const ns = nodesOf(k);
   const n = ns.find((x) => !nodeLock(s, x));
   if (n) return { view: `work:${n.skill}`, act: `gather:${n.id}` };
   if (rs.length) return s.buildings[rs[0].station] ? { view: `work:${rs[0].skill}` } : { view: 'build:build', act: `build:${rs[0].station}` };
   if (ns.length) return s.discovered.includes(ns[0].id) ? { view: `work:${ns[0].skill}` } : { view: 'explore', act: `explore:${ns[0].rung}` };
-  if (CROPS.some((c) => c.id === k)) return { view: 'work:farming' };
-  if (DISHES.some((d) => d.id === k)) return { view: 'work:cooking', act: `cook:${k}` };
+  if (findCrop(k)) return { view: 'work:farming' };
+  if (findDish(k)) return { view: 'work:cooking', act: `cook:${k}` };
   if (METALS.some((m) => k.startsWith(m.id))) return { view: 'work:smithing', act: `craft:${k}` };
   for (let a = 1; a <= 10; a++) if (areaLoot(a).includes(k) || enemyByArea(a).drop === k) return { view: 'work:attack', act: `fight:${a}` };
   return null;
@@ -78,7 +79,7 @@ export function stepNeeds(s: GameState, st: Step): Need[] {
   const n = st.need;
   if (!n || stepDone(s, st)) return [];
   if (n.kind === 'discover') {
-    const area = NODES.find((x) => x.id === n.id)?.rung ?? 1;
+    const area = findNode(n.id)?.rung ?? 1;
     const lock = exploreLock(s, area);
     return [{ kind: 'do', text: lock ? `${lock}.` : `Explore ${areaTo(area)}.`, go: { view: lock && /^Bring food/.test(lock) ? 'work:cooking' : 'explore', act: `explore:${area}` } }];
   }

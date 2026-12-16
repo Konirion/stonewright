@@ -1,24 +1,25 @@
 // Small pieces every panel uses: number formats, buttons, sections, costs and recipe rows.
+import { findCrop, findRecipe, nodeOf, nodesOf, recipesFor } from '../core/lookup';
 import { ic, gi } from './icons';
-import { BuildingId, CROPS, Cost, ITEMS, itemName, ItemId, NODES, PoolId, PROJECTS, projectRef, RECIPES, RecipeDef, SKILLS, SkillId } from '../core/data';
+import { BuildingId,  Cost, ITEMS, itemName, ItemId, PoolId, STORE_NAMES, PROJECTS, projectRef,  RecipeDef, SKILLS, SkillId } from '../core/data';
 import { goalAct } from '../core/goals';
-import { choice } from './choice';
+import { type ChoiceOpt, choiceLink } from './choice';
+import { LEVELS_AT_ONCE, addUp, levelText, levelsAhead, nextLevel } from '../core/levels';
 import { isTrade, tradeDef } from '../core/trades';
 import type { GameState } from '../core/state';
 import { crewStatus } from './tab-crew';
 import { makeEta } from './make-eta';
-import { log, makeLock, startCrewGoal, brewOutputs, canAfford, goalLock, have, inputsOf, level, recipeLock, recipeShort, recipeTime, unfoundInput } from '../core/engine';
+import { held, holders, log, makeLock, startCrewGoal, startGoal, brewOutputs, canAfford, goalLock, have, inputsOf, level, recipeLock, recipeShort, recipeTime, recipeXp, unfoundInput } from '../core/engine';
 import { DISCOVERIES, areaTo, knownAreas } from '../core/explore';
 import { currentQuest } from '../core/journal';
-import { xpPerAction } from '../core/formulas';
 import { Phase } from '../core/town';
-import { GearSlot } from '../core/combat';
 import { nc, nt } from './reveals';
 import { state, ui } from './store';
 // ---------- Layout helpers ----------
 
 /** Every unlocked entry, plus only the first locked one: the next thing to reach for, not the whole map. */
 /** "Needs the river bridge" → "needs the river bridge": lower-case the first letter only, so names keep their capitals. */
+export const capFirst = (t: string): string => t[0].toUpperCase() + t.slice(1);
 export const lcFirst = (t: string): string => t[0].toLowerCase() + t.slice(1);
 
 export function nextLockedOnly<T>(items: T[], locked: (x: T) => boolean, rank?: (x: T) => number): T[] {
@@ -30,7 +31,7 @@ export function nextLockedOnly<T>(items: T[], locked: (x: T) => boolean, rank?: 
 }
 
 /** Storehouse capacity: each pool's own kind of storage. */
-export const POOL_ROWS: [PoolId, string][] = [['ore', 'Ore crates'], ['timber', 'Lumber racks'], ['fish', 'Fish barrels'], ['farm', 'Crop bins']];
+export const POOL_ROWS = Object.entries(STORE_NAMES) as [PoolId, string][];
 /** A section with a heading that folds it away. `open` is the default until the player toggles it. */
 export function section(id: string, label: string, body: string, open = true): string {
   const isOpen = ui.open[id] ?? open;
@@ -60,7 +61,7 @@ export const fmtItem = (_k: ItemId, n: number) => fmt(n);
 export const ITEM_ORDER = new Map(Object.keys(ITEMS).map((k, i) => [k, i]));
 /** An item's tier: its gathering spot or crop, else the recipe that makes it (bars, parts, gear, planks, cut gems). */
 const ITEM_TIER = new Map((Object.keys(ITEMS) as ItemId[]).map((k) => [k,
-  NODES.find((n) => n.item === k)?.rung ?? CROPS.find((c) => c.id === k)?.rung ?? RECIPES.find((r) => (r.outputs[k] ?? 0) > 0)?.rung ?? 0]));
+  nodeOf(k)?.rung ?? findCrop(k)?.rung ?? recipesFor(k)[0]?.rung ?? 0]));
 /** Fuel goes last, whatever its tier, so a bar reads ore first ("5 iron ore + 8 coal"). */
 const FUEL = new Set<ItemId>(['coal', 'charcoal']);
 /** A cost's items, highest tier first (iron bars before bronze bars), then in the usual item order; fuel last. */
@@ -69,26 +70,72 @@ export const ordered = (c: Cost) => (Object.entries(c) as [ItemId, number][])
 export function costHtml(c: Cost): string {
   return ordered(c)
     // Every item by name, lowercase as in a sentence (2026-12-06: unseen items used to show as ???, which hid what to make).
-    .map(([k, v]) => `<span class="${have(state, k) + 1e-9 < v ? 'short' : ''}">${fmt(v, isBar(k) ? 2 : 0)} ${itemName(k, v).toLowerCase()}</span>`)
+    // Enough in the Storehouse, but a Make has first call on it (2026-12-16): "40 stone (held)".
+    .map(([k, v]) => {
+      const kept = held(state, k, false, { cost: c }), short = have(state, k) - kept + 1e-9 < v;
+      return `<span class="${short ? 'short' : ''}">${fmt(v, isBar(k) ? 2 : 0)} ${itemName(k, v).toLowerCase()}${short && have(state, k) + 1e-9 >= v ? ' (held)' : ''}</span>`;
+    })
     .join(', ');
 }
-/** What each "Make what's missing" button makes for, by its build action (filled as rows draw; main.ts reads it). */
-export const goalFor = new Map<string, { label: string; items: Cost }>();
+/** "40 held for the Furnace": how much of an item Makes under way keep for themselves, or ''. */
+export function heldText(k: ItemId): string {
+  const n = held(state, k, true);
+  if (!n) return '';
+  const gs = holders(state, true).filter((g) => g.need[k]);
+  return `${fmt(Math.ceil(n))} held for ${gs[0].label}${gs.length > 1 ? ` and ${gs.length - 1} more` : ''}`;
+}
 /**
- * "Make what's missing" for a build (2026-12-14): gathers and makes the materials you're short of, then builds it
- * (engine.ts startGoal). Shown only when materials are all that's in the way and every one can be made or gathered.
+ * "Get it made" for a build (2026-12-16; "Make what's missing" and "Hand to…" until then, 2026-12-14): opens a sheet to
+ * pick who gathers and makes the materials you're short of and builds it, you or a hireling, and for a build with levels
+ * how many (core/levels.ts). Shown when materials are all that's in the way and every one can be made or gathered.
  * `blocked`: something else is (a level, a lock, crowns).
  */
-export function makeMissing(act: string, label: string, items: Cost, blocked: boolean, text = "Make what's missing"): string {
-  if (state.order?.act === act) return `<div class="make-missing"><span class="good">Making what's missing${text === "Make what's missing" ? '' : ` for ${label}`}${etaNote('you')}</span>${btn('stop', 'Stop')}</div>`;
-  const crew = makingCrew({ act });
-  if (crew) return `<div class="make-missing">${crew}</div>`;
-  if (blocked || !goalAct(act) || canAfford(state, items)) return '';
-  const mine = !goalLock(state, items);
-  const hand = handTo(`hand:${act}`, !goalLock(state, items, true), (hid) => startCrewGoal(state, hid, { act, label, need: items }));
-  if (!mine && !hand) return '';
-  if (mine) goalFor.set(act, { label, items });
-  return `<div class="make-missing">${mine ? btn(`makegoal:${act}`, text) : ''}${hand}</div>`;
+export function makeMissing(act: string, label: string, items: Cost, blocked: boolean, text = 'Get it made'): string {
+  const g = state.order;
+  if (g?.act === act) return makeStrip(`You're making ${text === 'Get it made' ? 'it' : label}`, g.to, act, 'you', 'stop');
+  const h = state.hirelings.find((x) => x.make?.act === act);
+  if (h) return makeStrip(`${h.name.split(' ')[0]} is making it`, h.make!.to, act, h.id, `crewstop:${h.id}`);
+  if (blocked || !goalAct(act)) return '';
+  // With everything in hand there's only something to hand over when more levels follow.
+  const ready = canAfford(state, items), levels = nextLevel(state, act);
+  if (ready && (!levels || levels.lock || !state.hirelings.length)) return '';
+  if (!ready && goalLock(state, items) && goalLock(state, items, true)) return '';
+  return `<div class="make-missing">${choiceLink(`made:${act}`, text, () => madeSheet(act, label, items))}</div>`;
+}
+/** ", on the way to level 9", when a Make has more levels after the one it's on. */
+export const onTheWay = (g: { act?: string; to?: number }): string => (g.act && g.to && g.to > (nextLevel(state, g.act)?.n ?? g.to) ? `, on the way to ${levelText(g.act, g.to)}` : '');
+/** Who's making it, how far they'll take it, the time left, and Stop. */
+const makeStrip = (who: string, to: number | undefined, act: string, id: number | 'you', stop: string): string => {
+  const next = to ? nextLevel(state, act) : null;
+  return `<div class="make-missing busy"><span class="good">${who}${next && to! > next.n ? `, up to ${levelText(act, to!)}` : ''}${etaNote(id)}</span>${btn(stop, 'Stop')}</div>`;
+};
+/** The sheet behind Get it made: how many levels, what they take, and who makes it. */
+function madeSheet(act: string, label: string, items: Cost): { title: string; opts: ChoiceOpt[]; current: string; apply: (v: string) => void; top: () => string } {
+  const mine = levelsAhead(state, act, false), crew = levelsAhead(state, act, true);
+  const far = mine.list.length >= crew.list.length ? mine : crew; // what some of you can do; anyone who can't is greyed out
+  const n = Math.max(1, Math.min(ui.levels, far.list.length));
+  const picked = far.list.slice(0, n), to = picked.length ? picked[n - 1].n : undefined;
+  const lockFor = (own: boolean): string | undefined => {
+    if (picked.length) { const x = own ? mine : crew; return x.list.length >= n ? undefined : `${x.list.length ? `Only as far as ${levelText(act, x.list[x.list.length - 1].n)}: ` : ''}${x.why ?? ''}`; }
+    return goalLock(state, items, !own) ?? undefined;
+  };
+  const need = picked.length ? addUp(picked) : items, crowns = picked.reduce((c, x) => c + x.crowns, 0);
+  const first = picked[0]?.label ?? label;
+  const levels = nextLevel(state, act);
+  return {
+    title: capFirst(picked.length ? levels!.name : label), current: '',
+    opts: [{ value: 'you', label: 'You', note: state.job ? 'Then back to the job you\'re on' : 'You have no job now', locked: lockFor(true) }, ...crewOpts(lockFor(false))],
+    apply: (v) => {
+      const err = v === 'you' ? startGoal(state, act, first, picked[0]?.items ?? items, to) : startCrewGoal(state, Number(v), { act, label: first, need: picked[0]?.items ?? items, to });
+      if (err) log(state, err);
+    },
+    top: () => {
+      const max = far.list.length;
+      const step = max > 1 ? `<div class="stk-step"><button data-act="levels:${n - 1}"${n <= 1 ? ' disabled' : ''} aria-label="One level fewer">−</button><b>Up to ${levelText(act, to!)}<small>${n} ${n === 1 ? 'level' : 'levels'}</small></b><button data-act="levels:${n + 1}"${n >= max ? ' disabled' : ''} aria-label="One level more">+</button></div>` : '';
+      const why = n >= max && max && max < LEVELS_AT_ONCE && far.why ? `<p class="meta">${capFirst(levelText(act, far.list[max - 1].n + 1))} can't be made yet: ${lcFirst(far.why)}.</p>` : '';
+      return `<div class="made-top">${step}${why}<div class="cost">${priceHtml(crowns, need)}</div><p class="meta">They gather and make what's short, build it, then go back to their own job. ${n > 1 ? "Each level's materials are" : 'The materials are'} held for them while they work on it.</p></div>`;
+    },
+  };
 }
 
 /** A Make's time left, after what's being made: " · done in about 12 min". */
@@ -107,15 +154,15 @@ function jobNote(h: GameState['hirelings'][number]): string {
   return `${trade}${now[0].toUpperCase()}${now.slice(1)}`;
 }
 
-/**
- * Hand a Make to a hireling (2026-12-14): a picker of the paid hirelings, each with the job they'd put aside for it
- * (jobNote, 2026-12-15). Empty with no one to hand it to, or when it can't be made by the crew (`ok`).
- */
-export function handTo(key: string, ok: boolean, start: (hid: number) => string | null): string {
-  const crew = state.hirelings.filter((h) => !h.unpaid && !h.make);
-  if (!ok || !crew.length) return '';
-  return choice(key, 'Who makes it?', '', crew.map((h) => ({ value: String(h.id), label: h.name.split(' ')[0], note: jobNote(h) })),
-    (v) => { const err = start(Number(v)); if (err) log(state, err); }, 'Hand to…');
+/** Every hireling, with the job they'd put aside (jobNote, 2026-12-15), or why they can't take it on. */
+const crewOpts = (lock?: string): ChoiceOpt[] => state.hirelings.map((h) => ({
+  value: String(h.id), label: h.name.split(' ')[0], note: jobNote(h),
+  locked: h.unpaid ? "Unpaid, so won't work" : h.make ? `Already making ${h.make.label}` : lock,
+}));
+/** Hand a board order to a hireling (2026-12-14): a picker of who makes it. Empty with nobody free, or when the crew can't make it. */
+function handTo(key: string, ok: boolean, start: (hid: number) => string | null): string {
+  if (!ok || !state.hirelings.some((h) => !h.unpaid && !h.make)) return '';
+  return choiceLink(key, 'Hand to', () => ({ title: 'Who makes it?', current: '', opts: crewOpts(), apply: (v) => { const err = start(Number(v)); if (err) log(state, err); } }));
 }
 
 /** Hand a board order to a hireling: like handTo, for the board's Make. */
@@ -168,11 +215,11 @@ export function shortOf(r: RecipeDef): string | null {
   const why = recipeShort(state, r);
   if (!why) return null;
   const missing = (Object.entries(inputsOf(state, r)) as [ItemId, number][]).filter(([k, v]) => have(state, k) < v - 1e-9).map(([k]) => ITEMS[k].name.toLowerCase());
-  return missing.length ? `short of ${missing.join(', ')}` : why;
+  return missing.length ? `short of ${missing.join(', ')}` : lcFirst(why);
 }
 
 /** The recipe to run for a gear piece: the cut-gem one if you can, else the rough-gem fallback (soft gates). */
-export const roughOf = (r: RecipeDef): RecipeDef | undefined => RECIPES.find((x) => x.id === `${r.id}-rough`);
+export const roughOf = (r: RecipeDef): RecipeDef | undefined => findRecipe(`${r.id}-rough`);
 export function pickRecipe(r: RecipeDef): RecipeDef {
   const alt = roughOf(r);
   return alt && recipeShort(state, r) && !recipeShort(state, alt) ? alt : r;
@@ -227,7 +274,7 @@ export function ageRow(trial: string): string {
 
 /** In place of a recipe whose ore, logs, coal or fish you haven't found: where to look, never what's missing (2026-12-05). */
 export function findHint(item: ItemId): string {
-  const ids = new Set(NODES.filter((n) => n.item === item).map((n) => n.id));
+  const ids = new Set(nodesOf(item).map((n) => n.id));
   const area = Object.entries(DISCOVERIES).find(([, l]) => l.some((d) => ids.has(d.id)))?.[0] ?? '1';
   return exploreTeaser(Number(area));
 }
@@ -249,7 +296,7 @@ export function recipeRow(r: RecipeDef): string {
   const why = lock ? null : shortOf(use);
   const short = missing ? null : why;
   const active = isActive('craft', r.id) || (!!alt && isActive('craft', alt.id));
-  const xp = xpPerAction(r.rung) * (r.xpMult ?? 1);
+  const xp = recipeXp(state, r);
   const altLine = alt ? `<div class="meta">or ${iconAmounts(alt.inputs, alt.inputs)}${use === alt ? ' <span class="good">(using rough)</span>' : ''}</div>` : '';
   // One line of icons with numbers; the names, XP and any note are in the tooltip.
   const inOut = r.heats
@@ -263,11 +310,9 @@ export function recipeRow(r: RecipeDef): string {
     ${active ? btn('stop', 'Stop') : btn(`craft:${use.id}`, 'Start', { disabled: !!lock || !!why, primary: !lock && !why })}</div>`;
 }
 
-export const GEAR_SLOTS: GearSlot[] = ['Weapon', 'Body', 'Shield', 'Helm'];
 
 export const PHASE_ICON: Record<Phase, string> = { Morning: gi('morning'), Day: gi('day'), Evening: gi('evening'), Night: gi('night') };
 
-export const BANK_TABS: SkillId[] = ['mining', 'woodcutting', 'fishing', 'farming', 'smithing', 'cooking', 'crafting', 'herblore', 'construction', 'attack'];
 
 /**
  * Balanced rows (2026-12-02): at most `max` a row, spread as evenly as the rows allow (5 makes 3 + 2, 9 makes 3 + 3 + 3,

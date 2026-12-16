@@ -4,7 +4,7 @@ import { ITEMS, type ItemId } from '../core/data';
 import { have, itemCap, nodeById } from '../core/engine';
 import { hireLock } from '../core/hirelings';
 import { deliverLock } from '../core/town';
-import { bedReadyAt } from '../core/engine';
+import { bedReadyAt, plotTended } from '../core/engine';
 import { currentRunway, nextGoal } from './job';
 import { hasNew } from './reveals';
 import { state, ui } from './store';
@@ -30,8 +30,8 @@ export function pointers(): Pointer[] {
   if (state.applicant && !hireLock(state)) out.push({ text: `${state.applicant.name} is waiting at the Inn, and you can afford to hire them.`, act: 'atab:crew', label: 'Crew' });
   const idle = state.hirelings.find((h) => !h.job && !h.unpaid);
   if (idle) out.push({ text: `${idle.name.split(' ')[0]} has nothing to do. Give them a job.`, act: 'atab:crew', label: 'Crew' });
-  if (state.beds.some((b) => b.plantedAt === null)) out.push({ text: 'A plot on the Farm is empty. Plant something: crops grow while you do other work.', act: 'skill:farming', label: 'Farm' });
-  else if (state.beds.some((b) => b.plantedAt !== null && b.left > 0 && state.farmTime >= (bedReadyAt(b) ?? Infinity))) out.push({ text: 'Crops are ready on the Farm. Harvest them before you replant.', act: 'skill:farming', label: 'Farm' });
+  if (state.beds.some((b, i) => b.plantedAt === null && !plotTended(state, i))) out.push({ text: 'A plot on the Farm is empty. Plant something: crops grow while you do other work.', act: 'skill:farming', label: 'Farm' });
+  else if (state.beds.some((b, i) => !plotTended(state, i) && b.plantedAt !== null && b.left > 0 && state.farmTime >= (bedReadyAt(b) ?? Infinity))) out.push({ text: 'Crops are ready on the Farm. Harvest them before you replant.', act: 'skill:farming', label: 'Farm' });
   if (hasNew((v) => v === 'build' || v.startsWith('build:'))) out.push({ text: 'Something new can be built.', act: 'atab:build', label: 'Camp' });
   // The long goal last, so a pressing thing comes first.
   const goal = nextGoal();

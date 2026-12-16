@@ -6,6 +6,28 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.14', date: '16 December 2026', title: 'Cheaper storage and a smarter crew', lines: [
+      ['Get it made', 'Anything you can build or upgrade has a Get it made button when you\'re short of materials. Pick yourself or a hireling. They gather and make what\'s missing, build it, then go back to their own job. It replaces Make what\'s missing and Hand to…, and works for Storehouse levels, storage buildings, fittings, tools, tackle, works, research, rings and the rest too.'],
+      ['Several levels', 'For anything with levels you can ask for up to 10 at once: raise the ore crates to level 9, then go back to work.'],
+      ['Smoother', 'The game does far less work each second with a big crew, and no longer stutters while it works out how long things will take.'],
+      ['Held materials', 'What an upgrade or order needs is held while you or a hireling work on it. Nobody else uses it: not the crew, your works, traders, acolytes or the cook\'s fire. Storage shows how much is held. You can\'t spend what a hireling is holding either, so press Stop if you need it back.'],
+      ['Changing jobs', 'While you walk home to a new job, the job panel already shows that job and how long it will last. It used to say your old one was about to run out.'],
+      ['Treasury', 'Higher levels also take a few silver bars (from level 6), gold bars (from 11) and cut emeralds (from 16).'],
+      ['Full stores', 'A hireling making something that needs a completely full store no longer sits down just short of it.'],
+      ['Mining and Smithing', 'Mithril and adamantine give more XP while they are slow to work, so a newer metal always teaches you more an hour than the one before it.'],
+      ['Cinder seam', 'It gives half the XP it did, and still 3 coal a swing.'],
+      ['Crops', 'Hirelings plant what you\'re short of before anything you have plenty of. They pick a ripe crop only when there\'s room for it, so none is wasted, and the plot waits until then.'],
+      ['Less waste', 'Hirelings go home with what fits in the Storehouse. They used to fill their pack and throw the rest away, mostly fish.'],
+      ['Tend the farm', 'A hireling on this job waits for the next crop. It used to end as soon as there was nothing to pick or plant.'],
+      ['Left to you', 'Smiths no longer turn the iron bars you\'re saving into pipes while iron is your newest metal, unless you set an amount of pipes to keep. Traders and acolytes leave what your age project still needs in the store.'],
+      ['Storage costs', 'Every store now asks for the same things: what it holds, planks, and from level 5 a little of one item that suits it. That is rivets for ore crates, cord for lumber racks, charcoal for fish barrels and bricks for crop bins. Storage buildings follow the same pattern.'],
+      ['Leather', 'It has more uses: a little in each level of the Workshop\'s Harnesses (which take less cord and rope now), 10 for an Ox cart, and 2 in every platebody from steel up.'],
+      ['Better wood', 'You can now pay for Storehouse levels with hardwood, teak, yew or ironwood, and need fewer. One yew plank does the work of eight softwood planks. The lumber racks take better logs too: one yew log for three softwood. Choose on Camp\'s Storehouse page.'],
+      ['Storehouse research', 'Research has a new Storehouse branch. Three new books make Storehouse levels climb less in price: with all of them, level 30 costs about a third less. Storehouse Shelving is in this branch now and opens earlier.'],
+      ['Outposts', 'While an outpost\'s crew is unpaid, you and your hirelings carry everything all the way home. It used to pile up at the outpost, where nobody could use it.'],
+    ],
+  },
+  {
     version: '1.0.13', date: '15 December 2026', title: 'Heirlooms that last the whole run', lines: [
       ['Heirlooms', 'Every heirloom now helps through the whole run as well as at the start. A good bag lets you carry more, the family map shortens trips, an inheritance makes orders pay more, and a bigger yard speeds up your works. You keep every level you own.'],
       ['Masons\' marks', 'Your work gets a little faster for every age you finish in a run.'],

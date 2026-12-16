@@ -139,6 +139,5 @@ export function listKept(store: Store): { slot: Slot; at: number; ok: boolean }[
 export const keptState = (store: Store, slot: Slot): GameState | null => parse(readKept(store, slot)?.raw ?? null);
 /** A kept copy's raw text (the damaged save, to copy out). */
 export const keptRaw = (store: Store, slot: Slot): string | null => readKept(store, slot)?.raw ?? null;
-export function clearKept(store: Store, slot: Slot): void { try { store.removeItem(slotKey(slot)); } catch { /* ignore */ } }
 /** Delete the main save (Reset). Backups stay, so a reset can be undone. */
 export function clearSave(store: Store): void { try { store.removeItem(SAVE_KEY); } catch { /* ignore */ } }

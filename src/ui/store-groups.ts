@@ -1,5 +1,6 @@
 // The Storehouse's tabs: items grouped by what they are, not by the skill that makes them. A chain row shows a raw
 // item next to what it becomes (ore → bar, logs → planks, sapphire → cut sapphire). No DOM, so tests can check it.
+import { findMetal } from '../core/lookup';
 import { DISHES, ITEMS, METALS, gearItem, type ItemId } from '../core/data';
 
 /** The fish, in the order you reach them, and the crops in the order a fish's dishes are listed. */
@@ -11,7 +12,7 @@ const CROP_ORDER: ItemId[] = ['potato', 'wheat', 'tomato', 'cloudberries'];
 export type StoreRow = { label: string; chain: ItemId[] } | { label: string; line: ItemId[] } | { label?: string; tiles: ItemId[] };
 export interface StoreGroup { id: string; name: string; icon: string; rows: StoreRow[] }
 
-const metal = (id: string) => METALS.find((m) => m.id === id)!;
+const metal = (id: string) => findMetal(id)!;
 const chain = (label: string, ...items: ItemId[]): StoreRow => ({ label, chain: items });
 const tiles = (items: ItemId[], label?: string): StoreRow => ({ label, tiles: items });
 

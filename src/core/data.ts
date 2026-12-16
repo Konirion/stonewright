@@ -315,9 +315,10 @@ export const NODES: NodeDef[] = [
   { id: 'orichalcumOre', name: 'Ruined forge halls', skill: 'mining', item: 'orichalcumOre', level: 80, rung: 9, tool: 'pickaxe', project: 'oldWay' },
   // The Last Seam (area 10, rung 10): the seam the old smiths dug their orichalcum from, behind the relit forge.
   { id: 'seamOre', name: 'The Last Seam', skill: 'mining', item: 'seamOre', level: 90, rung: 10, tool: 'pickaxe', project: 'oldForge' },
-  // The cinder seam (2026-11-29): hot black coal on the Ashen Steps. Tier-7 XP, and 3 coal a swing, so late-game coal
+  // The cinder seam (2026-11-29): hot black coal on the Ashen Steps. 3 coal a swing, so late-game coal
   // is worth mining instead of a tier-3 chore. The same coal as the Cinder Pits.
-  { id: 'cinderSeam', name: 'Cinder seam', skill: 'mining', item: 'coal', level: 60, rung: 7, tool: 'pickaxe', project: 'ashRoad', perSwing: 3, xpMult: 0.9 },
+  // Half the XP since 2026-12-16 (it was 0.9): on a first run it taught four times what adamantine ore did.
+  { id: 'cinderSeam', name: 'Cinder seam', skill: 'mining', item: 'coal', level: 60, rung: 7, tool: 'pickaxe', project: 'ashRoad', perSwing: 3, xpMult: 0.45 },
   { id: 'adamantineOre', name: 'Obsidian adamantine seam', skill: 'mining', item: 'adamantineOre', level: 60, rung: 7, tool: 'pickaxe', project: 'ashRoad' },
   // Fishing: each fish has its own tool at its metal tier.
   { id: 'shrimp', name: 'Shrimp shallows', skill: 'fishing', item: 'shrimp', level: 1, rung: 1, tool: 'net', building: 'dock', bite: 'Day', time: 0.8, xpMult: 0.75 },
@@ -535,6 +536,10 @@ export const gearItem = (metal: MetalDef['id'], slot: string) => `${metal}${slot
 /** The pieces that take a cut gem from Cobalt up (2026-12-14). */
 export const GEMMED: readonly string[] = ['Weapon', 'Body'];
 
+/** Leather straps and padding in each platebody from Steel up (2026-12-16). Not before: iron armour is what you wear to hunt boars. */
+export const BODY_LEATHER = 2;
+export const BODY_LEATHER_RUNG = 3;
+
 /** Soft gates: where a piece needs a cut gem, three rough (uncut) gems also work. */
 export const ROUGH_GEMS_PER_CUT = 3;
 /** ...and a heavier setting: 1.5x the piece's bars, so brute force costs main-line time (about 12 more bars a set). */
@@ -556,6 +561,7 @@ function gearRecipes(): RecipeDef[] {
       const gem = m.rung >= 7 ? { cut: 'cutDiamond', rough: 'diamond', name: 'diamonds' } as const
         : m.rung >= 6 ? { cut: 'cutRuby', rough: 'ruby', name: 'rubies' } as const : { cut: 'cutSapphire', rough: 'sapphire', name: 'sapphires' } as const;
       if (gemmed) inputs[gem.cut] = 1;
+      if (p.slot === 'Body' && m.rung >= BODY_LEATHER_RUNG) inputs.leather = BODY_LEATHER;
       const item = gearItem(m.id, p.slot);
       out.push({
         id: `gear-${m.id}-${p.slot.toLowerCase()}`, name: `Forge ${ITEMS[item].name}`, skill: 'smithing', station: 'anvil',
@@ -841,7 +847,6 @@ export const TROPHY_CROWNS = 1000;
 /** Inn: commission slots at levels 1, 3, 6 and 10, and 20 minutes of time away a level (was 6), up to level 20. */
 /** Inn levels that add a commission slot (2026-12-01; was every level to 6, which gave 7 slots by the Steel age). */
 export const INN_SLOT_LEVELS = [1, 3, 6, 10];
-export const INN_MAX_SLOT_LEVELS = INN_SLOT_LEVELS[INN_SLOT_LEVELS.length - 1];
 export const innSlots = (inn: number): number => INN_SLOT_LEVELS.filter((l) => inn >= l).length;
 /**
  * Training yard levels (2026-12-03), upgraded in Town once the yard is built: each makes fight drops 4% more likely
@@ -972,11 +977,11 @@ export const PACKS: PackDef[] = [
  */
 export const HANDCART = { name: 'Handcart', carry: 100, tripMult: 0.85, construction: 30, cost: { gears: 8, nails: 20, hardPlanks: 24 } as Cost };
 /**
- * The Ox cart (Vehicles, built 2026-11-29): Construction 40, the doc's 6 bearings, 12 hinges and 20 teak planks. It carries
+ * The Ox cart (Vehicles, built 2026-11-29): Construction 40, the doc's 6 bearings, 12 hinges and 20 teak planks, and 10 leather for the yoke (2026-12-16). It carries
  * 250 (the doc's draft 500 is cut like the Handcart's 150 was) and cuts trips by 25%. Like the Handcart it goes to you first,
  * then hirelings in order; whoever has one uses it instead of a Handcart.
  */
-export const OXCART = { name: 'Ox cart', carry: 250, tripMult: 0.75, construction: 40, cost: { bearings: 6, hinges: 12, exoticPlanks: 20 } as Cost };
+export const OXCART = { name: 'Ox cart', carry: 250, tripMult: 0.75, construction: 40, cost: { bearings: 6, hinges: 12, exoticPlanks: 20, leather: 10 } as Cost };
 
 /**
  * Agility (1 to 99) levels from trips you walk: 5 actions' XP at the area's tier per trip. Each leg of a trip has a
@@ -1077,7 +1082,7 @@ function ladder(total: number, n: number, items: ItemId[], step: number): Cost {
  * put the top levels thousands of hours away), each track in its own materials:
  * - Tool Racks: half planks (softwood, then hardwood from level 10), half parts (rivets, nails, hinges, gears; a new
  *   one every 4 levels).
- * - Harnesses: flax cord, then hemp rope from level 10.
+ * - Harnesses: flax cord, then hemp rope from level 10, and a little leather (2026-12-16: 3, growing 6% a level, for 15% of the cord and rope).
  * - Mentors: nine tenths bricks (firebricks from level 10), one tenth jewelry (silver, then gold from level 10), to pay them.
  */
 export function workshopCost(track: WorkshopTrack, n: number): Cost {
@@ -1086,7 +1091,7 @@ export function workshopCost(track: WorkshopTrack, n: number): Cost {
   // harnesses, clay for the mentors' bricks. It has to fit in the Storehouse.
   const raw = Math.ceil(20 * PRICE_RATIO ** n);
   if (track === 'racks') return { ...ladder(total / 2, n, ['planks', 'hardPlanks'], 10), ...ladder(total / 2, n, ['rivets', 'nails', 'hinges', 'gears'], 4), hardwood: raw };
-  if (track === 'harness') return { ...ladder(total, n, ['cord', 'rope'], 10), flax: raw };
+  if (track === 'harness') return { ...ladder(total * 0.85, n, ['cord', 'rope'], 10), leather: Math.ceil(3 * 1.06 ** n), flax: raw };
   return { ...ladder(total * 0.9, n, ['bricks', 'firebricks'], 10), ...ladder(total * 0.1, n, ['silverJewelry', 'goldJewelry'], 10), clay: raw };
 }
 
@@ -1107,33 +1112,38 @@ export const BUFF_TIERS = [
 ];
 /** A saved tier from before 2026-11-30 (up to V) counts as the top tier now. */
 export const buffTier = (t: number) => BUFF_TIERS[Math.min(t, BUFF_TIERS.length - 1)];
-/** The Herblore level a buff's tier (0 to 3) opens at. */
-export const buffTierLevel = (id: BuffId, tier: number): number => BUFFS.find((b) => b.id === id)!.tiers[Math.min(tier, 3)];
 
+/** The Storehouse's four stores. */
+export const STORE_NAMES: Record<PoolId, string> = { ore: 'Ore crates', timber: 'Lumber racks', fish: 'Fish barrels', farm: 'Crop bins' };
 /**
- * A Storehouse level's cost (reworked 2026-12-06, like building levels): each store has its own recipe at every level,
- * one raw item it holds and softwood planks, ×1.15 a level (PRICE_RATIO), plus a little of something of its own. No
- * grade swaps, so no level waits for a later age's goods; the raw part has to fit in the store, which walls it near
- * level 43. The space each level adds (9%) is unchanged.
+ * A Storehouse level's cost (one pattern for every store since 2026-12-16): the raw item it holds, planks, and a little
+ * of one thing that suits it. Until then the lumber racks took stone and no planks, the ore crates took leather, and
+ * each store's own item started at a different level. ×1.15 a level (PRICE_RATIO). No grade swaps, so no level waits
+ * for a later age's goods (better wood is a choice: STORE_PLANKS); the raw part has to fit in the store, a wall near
+ * level 43. The space each level adds (9%) is unchanged. The Storehouse books (journal.ts, 2026-12-16) bring ×1.15 down
+ * to ×1.135, half a point each: a third off at level 30, and the wall moves to about level 57.
  */
-export const STORE_RECIPES: Record<PoolId, Cost> = {
-  ore: { stone: 20, planks: 8 },
-  timber: { softwood: 25, stone: 10 },
-  fish: { shrimp: 20, planks: 10 },
-  farm: { potato: 20, planks: 10 },
+export const STORE_RECIPES: Record<PoolId, { raw: ItemId; own: ItemId }> = {
+  ore: { raw: 'stone', own: 'rivets' }, // riveted crates
+  timber: { raw: 'softwood', own: 'cord' }, // cord lashes the racks
+  fish: { raw: 'shrimp', own: 'charcoal' }, // pitch, burned from charcoal, seals the barrels
+  farm: { raw: 'potato', own: 'bricks' }, // a brick floor keeps the crops dry
 };
-export function storehouseCost(pool: PoolId, n: number): Cost {
-  const L = n + 1;
-  const c: Cost = Object.fromEntries(Object.entries(STORE_RECIPES[pool]).map(([k, v]) => [k, Math.ceil((v as number) * PRICE_RATIO ** n)]));
-  // Something of its own for each store (2026-12-02), in small amounts: leather straps for the ore crates (from level
-  // 13 since 2026-12-06, was 8, so the river bridge's 600 stone in one go needs Storehouse levels, not fights), cord
-  // (then rope) to lash the lumber racks, charcoal for the pitch that seals the fish barrels, bricks for the crop bins.
-  const extra: Record<PoolId, Rung[]> = {
-    ore: [[13, 'leather', 3]], timber: [[4, 'cord', 3], [22, 'rope', 3]], fish: [[3, 'charcoal', 3]], farm: [[4, 'bricks', 3]],
-  };
-  // The extra stays small: it grows 6% a level.
-  const step = [...extra[pool]].reverse().find(([from]) => L >= from);
-  if (step) c[step[1]] = Math.ceil(step[2] * 1.06 ** (L - step[0]));
+/** The same amounts for every store: raw and planks grow by the price ratio a level, its own item by 6% from STORE_OWN_FROM. */
+export const STORE_RAW = 20, STORE_PLANK = 7, STORE_OWN = 3, STORE_OWN_FROM = 5, STORE_OWN_GROWTH = 1.06;
+/**
+ * Planks a Storehouse level can be paid in, your choice (2026-12-16), and how many softwood planks each is worth. Twice
+ * as much a grade, close to the work in them (2, 4, 7.5 and 19 times), and the logs take less room. Softwood always works.
+ * Then the same wood's logs, for the lumber racks, and what each is worth (the work: 1.4, 1.9, 3 and 4.5 times).
+ */
+export const STORE_PLANKS = [
+  ['planks', 1, 'softwood', 1], ['hardPlanks', 2, 'hardwood', 1.5], ['exoticPlanks', 4, 'exotic', 2], ['yewPlanks', 8, 'yew', 3], ['ironwoodPlanks', 16, 'ironwood', 4.5],
+] as const;
+export type StorePlank = (typeof STORE_PLANKS)[number][0];
+export function storehouseCost(pool: PoolId, n: number, ratio = PRICE_RATIO): Cost {
+  const { raw, own } = STORE_RECIPES[pool];
+  const c: Cost = { [raw]: Math.ceil(STORE_RAW * ratio ** n), planks: Math.ceil(STORE_PLANK * ratio ** n) };
+  if (n + 1 >= STORE_OWN_FROM) c[own] = Math.ceil(STORE_OWN * STORE_OWN_GROWTH ** (n + 1 - STORE_OWN_FROM));
   return c;
 }
 

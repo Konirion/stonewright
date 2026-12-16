@@ -1,9 +1,10 @@
 // Combat (design doc: Combat). Melee only, fought as a job: walk out with food, fight until the food runs out or the
 // pack is full of loot, walk home and deposit. Numbers are tuned in sim/sim8_combat.py. No DOM.
-import { ARMOUR_SHORT_STEP, BOSS, CREW_BOSS_FROM, ENEMIES, EnemyDef, SIGNATURE_DROP, YARD_DROP_STEP, YARD_REST_STEP, ITEMS, ItemId, METALS, MetalDef, NODES, CROPS, DISHES, GEAR_PIECES, gearItem, projectRef, PROJECTS } from './data';
+import { findCrop, findDish, findMetal, nodeOf } from './lookup';
+import { ARMOUR_SHORT_STEP, BOSS, CREW_BOSS_FROM, ENEMIES, EnemyDef, SIGNATURE_DROP, YARD_DROP_STEP, YARD_REST_STEP, ITEMS, ItemId, METALS, MetalDef,  DISHES, GEAR_PIECES, gearItem, projectRef, PROJECTS } from './data';
 import { healFor, healGrilled, levelFromXp } from './formulas';
 import { GameState, Job } from './state';
-import { addXp, buffEffect, deposit, tripFor, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility, vehicleTripMult, addCrowns, roadMult } from './engine';
+import { spareOf, addXp, buffEffect, deposit, tripFor, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility, vehicleTripMult, addCrowns, roadMult } from './engine';
 import { AGILITY_ACTIONS_PER_TRIP } from './data';
 import { areaTripMult, checkHunt, eventOn, researchAmount, secretChance, secretFound, tally } from './journal';
 import { areaPlace, areaTo } from './explore';
@@ -84,7 +85,7 @@ export const bossOf = (area: number): EnemyDef => {
 };
 /** Who you're facing on this fight job right now. */
 export const foeOf = (j: { area: number; boss?: boolean }): EnemyDef => (j.boss ? bossOf(j.area) : enemyByArea(j.area));
-const metal = (id: MetalDef['id']) => METALS.find((m) => m.id === id)!;
+const metal = (id: MetalDef['id']) => findMetal(id)!;
 
 // ---------- Strength (an attribute: 10% of gathering XP, plus combat XP) ----------
 
@@ -160,7 +161,7 @@ export function equipLock(s: GameState, slot: GearSlot, m: MetalDef['id']): stri
 export function autoEquip(s: GameState): void {
   for (const { slot } of GEAR_PIECES) {
     const skill = slot === 'Weapon' ? 'attack' : 'defence';
-    const best = [...METALS].reverse().find((m) => (s.equip[slot] === m.id || have(s, gearItem(m.id, slot)) >= 1) && level(s, skill) >= m.level);
+    const best = [...METALS].reverse().find((m) => (s.equip[slot] === m.id || spareOf(s, gearItem(m.id, slot)) >= 1) && level(s, skill) >= m.level);
     if (!best || best.id === s.equip[slot]) continue;
     if (equip(s, slot, best.id) === null) {
       const name = ITEMS[gearItem(best.id, slot)].name.toLowerCase();
@@ -171,7 +172,7 @@ export function autoEquip(s: GameState): void {
   if (s.tips.includes('defence') || s.style === 'defensive' || s.style === 'controlled') return;
   for (const { slot } of GEAR_PIECES) {
     if (slot === 'Weapon') continue;
-    const waiting = [...METALS].reverse().find((m) => have(s, gearItem(m.id, slot)) >= 1 && level(s, 'defence') < m.level && m.level > (METALS.find((x) => x.id === s.equip[slot])?.level ?? 0));
+    const waiting = [...METALS].reverse().find((m) => have(s, gearItem(m.id, slot)) >= 1 && level(s, 'defence') < m.level && m.level > (findMetal(s.equip[slot])?.level ?? 0));
     if (!waiting) continue;
     s.tips.push('defence');
     hint(s, `Your ${ITEMS[gearItem(waiting.id, slot)].name.toLowerCase()} waits in the Storehouse until Defence ${waiting.level}. The Defensive and Controlled styles train Defence.`);
@@ -198,18 +199,19 @@ export function equip(s: GameState, slot: GearSlot, m: MetalDef['id'] | null): s
 
 // ---------- Food and loot ----------
 
-const fishRung = (fish: ItemId) => NODES.find((n) => n.item === fish)!.rung;
-const cropRung = (crop: ItemId) => CROPS.find((c) => c.id === crop)!.rung;
+const fishRung = (fish: ItemId) => nodeOf(fish)!.rung;
+const cropRung = (crop: ItemId) => findCrop(crop)!.rung;
 /** Wild berries: foraged, eaten raw, a third of a Shrimp Hash (design doc: Combat, Early food). */
 export const BERRY_HEAL = 2;
 /** HP one piece of food restores: a dish by its fish and crop, or berries. */
 export const dishHeal = (dish: ItemId): number => {
   if (dish === 'berries') return BERRY_HEAL;
-  const d = DISHES.find((x) => x.id === dish)!;
+  const d = findDish(dish)!;
   return d.crop ? healFor(fishRung(d.fish), cropRung(d.crop)) : healGrilled(fishRung(d.fish));
 };
 /** Everything you can eat on a fight, best first: dishes, then berries. */
-export const foods = (): ItemId[] => [...DISHES.map((d) => d.id), 'berries' as ItemId].sort((a, b) => dishHeal(b) - dishHeal(a));
+export const foods = (): readonly ItemId[] => (foodList ??= [...DISHES.map((d) => d.id), 'berries' as ItemId].sort((a, b) => dishHeal(b) - dishHeal(a)));
+let foodList: ItemId[] | undefined; // the same every time, so sorted once
 export const foodIn = (bag: Partial<Record<ItemId, number>>): number => foods().reduce((a, f) => a + Math.floor(bag[f] ?? 0), 0);
 
 /** Before each trip: bring up to half your pack in your best dishes. */
@@ -217,7 +219,7 @@ function packFood(s: GameState): void {
   let room = Math.floor(packCapacity(s) / 2) - foodIn(s.pack);
   for (const f of foods()) {
     if (room <= 0) break;
-    const take = Math.min(room, Math.floor(have(s, f)));
+    const take = Math.min(room, Math.floor(spareOf(s, f)));
     if (take <= 0) continue;
     s.bank[f] = have(s, f) - take;
     s.pack[f] = (s.pack[f] ?? 0) + take;

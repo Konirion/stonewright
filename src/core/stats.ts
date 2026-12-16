@@ -123,6 +123,8 @@ export interface StatSnapshot {
   crewWorkH: number; crewRestH: number; crewUnpaidH: number; crewIdleH: number; delivered: number; missed: number; missedAway: number;
   /** Missed orders you held the goods for (from v0.0.104), and those while away. */
   missedHad: number; missedHadAway: number;
+  /** Hours each trade worked and rested and goods it lost, as gatherWork, gatherRest, gatherLost... (from 1.0.14). One level, for the server. */
+  crewJobs: Record<string, number>;
 }
 
 export function statSnapshot(s: GameState): StatSnapshot {
@@ -140,6 +142,7 @@ export function statSnapshot(s: GameState): StatSnapshot {
     achievements: s.achievements.length, legacyHeld: Math.round(s.legacy.held),
     crewWorkH: hours(s.stats.crewWorkS ?? 0), crewRestH: hours(s.stats.crewRestS ?? 0), crewUnpaidH: hours(s.stats.crewUnpaidS ?? 0),
     crewIdleH: hours(s.stats.crewIdleS ?? 0), delivered: s.stats.commissions, missed: s.stats.missed ?? 0, missedAway: s.stats.missedAway ?? 0, missedHad: s.stats.missedHad ?? 0, missedHadAway: s.stats.missedHadAway ?? 0,
+    crewJobs: Object.fromEntries(Object.entries(s.stats.crewJobs ?? {}).flatMap(([k, c]) => [[`${k}Work`, hours(c.work)], [`${k}Rest`, hours(c.rest)], [`${k}Lost`, Math.round(c.lost)]] as [string, number][]).filter(([, n]) => n > 0)),
   };
 }
 

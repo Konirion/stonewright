@@ -106,3 +106,11 @@ ORDER BY s.hours DESC;
 
 -- Versions in use.
 SELECT ver, COUNT(*) AS players FROM players GROUP BY ver ORDER BY ver DESC LIMIT 10;
+
+-- Crew by trade (from 1.0.14, this run): hours working and resting with nothing to do, and goods that didn't fit.
+WITH jobs(j) AS (VALUES ('gather'), ('metal'), ('wood'), ('food'), ('craft'), ('herb'), ('magic'), ('trader'), ('maker'), ('make'), ('single')),
+c AS (SELECT s.pid, j AS job, COALESCE(json_extract(s.data, '$.crewJobs.' || j || 'Work'), 0) AS work,
+  COALESCE(json_extract(s.data, '$.crewJobs.' || j || 'Rest'), 0) AS rest, COALESCE(json_extract(s.data, '$.crewJobs.' || j || 'Lost'), 0) AS lost
+  FROM snapshots s JOIN (SELECT pid, MAX(day) AS day FROM snapshots GROUP BY pid) l ON l.pid = s.pid AND l.day = s.day CROSS JOIN jobs)
+SELECT pid, job, work AS hours_working, rest AS hours_resting, printf('%.0f%%', 100.0 * rest / (work + rest)) AS resting, lost
+FROM c WHERE work + rest > 0 ORDER BY pid, work + rest DESC;

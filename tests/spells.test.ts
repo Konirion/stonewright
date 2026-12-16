@@ -236,7 +236,11 @@ describe('Spells and mana', () => {
     w.xp.defence = xpFor(1);
     w.bank = {};
     w.job = { kind: 'fight', area: 5, phase: 'fight', t: 0, foe: 1e9, packed: true } as never;
-    for (let t = 0; t < 5000 && !w.stats.knockouts; t++) { if ((w.job as { phase?: string } | null)?.phase === 'fight') w.hp = Math.min(w.hp, 1); tick(w, 1); if (w.spellCasts?.ward) break; }
+    for (let t = 0; t < 5000 && !w.stats.knockouts; t++) {
+      // With no food they head home once hurt, which can come before a blow lands: put them back in the fight (2026-12-16).
+      if ((w.job as { phase?: string } | null)?.phase !== 'fight') w.job = { kind: 'fight', area: 5, phase: 'fight', t: 0, foe: 1e9, packed: true } as never;
+      w.hp = Math.min(w.hp, 1); tick(w, 1); if (w.spellCasts?.ward) break;
+    }
     expect(w.spellCasts?.ward).toBe(1);
     expect(w.stats.knockouts ?? 0).toBe(0);
     expect(w.hp).toBeGreaterThan(1);

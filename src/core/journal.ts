@@ -243,7 +243,9 @@ export type ResearchEffect =
   // 2026-12-06: craft efficiency, three books per family (CRAFT_FAMILY).
   | { kind: 'efficiency'; family: CraftFamily }
   // 2026-12-14: the crew can make goods for the Board's orders (trades.ts orderStep).
-  | { kind: 'orders'; amount: number };
+  | { kind: 'orders'; amount: number }
+  // 2026-12-16: taken off how much more each Storehouse level costs than the last (1.15).
+  | { kind: 'storeCost'; amount: number };
 export interface ResearchDef { id: string; name: string; desc: string; crowns: number; items: Partial<Record<ItemId, number>>; gate: Step; effect: ResearchEffect }
 const lv = (skill: SkillId, n: number, name: string): Step => ({ label: `${name} ${n}`, progress: (s) => [level(s, skill), n] });
 /** A trophy research's gate: you've had the drop at least once. */
@@ -261,6 +263,10 @@ export const RESEARCH: ResearchDef[] = [
   { id: 'foreman', name: "Foreman's Notes", desc: 'A foreman\'s handbook. Hirelings gain 2 points of work rate.', crowns: 2500, items: { hinges: 20, planks: 60 }, gate: { label: 'Leadership 25', progress: (s) => [leadershipLevel(s), 25] }, effect: { kind: 'hireRate', amount: 0.02 } },
   { id: 'orderBook', name: 'Order Book', desc: 'A book for passing orders to your crew. With a trader at work, your other hirelings can make goods for orders from what\'s in the Storehouse. Turn it on from the trader\'s card.', crowns: 2500, items: { planks: 60, nails: 40 }, gate: { label: 'The foreman\'s office', progress: (s) => [s.projects.includes('foreman') ? 1 : 0, 1] }, effect: { kind: 'orders', amount: 1 } },
   { id: 'shelving', name: 'Storehouse Shelving', desc: 'Plans for better shelving. The Storehouse holds 5% more of each raw item.', crowns: 3000, items: { planks: 80, nails: 60 }, gate: lv('construction', 25, 'Construction'), effect: { kind: 'storage', amount: 0.05 } },
+  // Cheaper Storehouse levels (2026-12-16), an age or so apart. None is priced in softwood planks, which the levels need.
+  { id: 'crates', name: 'Crate Patterns', desc: 'Plans for crates that stack without wasted boards. Each Storehouse level costs 14.5% more than the one before, down from 15%. High levels save the most.', crowns: 1500, items: { hinges: 20, hardPlanks: 20 }, gate: lv('construction', 20, 'Construction'), effect: { kind: 'storeCost', amount: 0.005 } },
+  { id: 'cooper', name: "The Cooper's Book", desc: 'A cooper\'s book of barrels and bins. Each Storehouse level costs 14% more than the one before, down from 14.5%.', crowns: 5000, items: { gears: 20, exoticPlanks: 20 }, gate: lv('construction', 35, 'Construction'), effect: { kind: 'storeCost', amount: 0.005 } },
+  { id: 'framing', name: 'Timber Framing', desc: 'A builder\'s guide to tall timber frames. Each Storehouse level costs 13.5% more than the one before, down from 14%.', crowns: 12000, items: { springs: 20, yewPlanks: 30 }, gate: lv('construction', 50, 'Construction'), effect: { kind: 'storeCost', amount: 0.005 } },
   { id: 'deepCharts', name: 'Deep-Mine Charts', desc: 'An old miner\'s charts of the gem seams. Gems turn up 20% more often.', crowns: 4000, items: { gears: 20 }, gate: lv('mining', 35, 'Mining'), effect: { kind: 'gems', amount: 0.2 } },
   // Craft efficiency (2026-12-06): early crafting takes twice the raw items, the Kittens way; three books in each
   // family bring it down to the old ratios, about an age apart. Each is priced in its age's goods and a raw item that
@@ -289,13 +295,14 @@ export const RESEARCH: ResearchDef[] = [
 export const researched = (s: GameState, id: string): boolean => s.research.includes(id);
 
 /**
- * The research tree (2026-12-14): six branches, each read in order, so at most six books are open at once (it was every
+ * The research tree (2026-12-14): seven branches (six until 2026-12-16), each read in order, so at most seven books are open at once (it was every
  * book whose level you had, about 20 around level 30). Ordered by level, except that the books that save raw
  * materials come before the optional ones near them, so the ages don't wait on those. Hunting follows the areas, with Weapon Drills where its price falls.
  */
 export const RESEARCH_BRANCHES: { id: string; name: string; books: string[] }[] = [
   { id: 'metal', name: 'Mining and smelting', books: ['whetstones', 'smelt1', 'bellows', 'smelt2', 'smelt3', 'deepCharts'] },
-  { id: 'building', name: 'Building', books: ['saw1', 'saw2', 'surveying', 'saw3', 'shelving'] },
+  { id: 'building', name: 'Building', books: ['saw1', 'saw2', 'surveying', 'saw3'] },
+  { id: 'storehouse', name: 'Storehouse', books: ['crates', 'shelving', 'cooper', 'framing'] }, // 2026-12-16; shelving was last in Building
   { id: 'crafting', name: 'Cord and rope', books: ['spin1', 'spin2', 'spin3'] },
   { id: 'food', name: 'Food and herbs', books: ['almanac', 'tideTables', 'kitchenNotes', 'herbal'] },
   { id: 'town', name: 'Trade and crew', books: ['ledgers', 'orderBook', 'foreman'] },
@@ -350,15 +357,27 @@ export function doResearch(s: GameState, id: string): string | null {
 }
 /** A research book's price in crowns (By Hand and Habit's reward: 25% fewer). */
 export const researchCrowns = (s: GameState, r: ResearchDef): number => Math.round(r.crowns * (challengeDone(s, 'oldWays') ? CHALLENGE_REWARD.researchCrowns : 1));
+type Effect = { amount?: number; skills?: SkillId[] };
+const NO_EFFECTS: Effect[] = [];
+/** The books you've read, sorted by what they do: asked for all the time, and it changes only when you finish one. */
+const readBooks = new WeakMap<string[], { count: number; kinds: Map<string, Effect[]> }>();
+function readOf(read: string[], kind: ResearchEffect['kind']): Effect[] {
+  let x = readBooks.get(read);
+  if (!x || x.count !== read.length) {
+    x = { count: read.length, kinds: new Map() };
+    for (const id of read) {
+      const e = RESEARCH_BY_ID.get(id)?.effect;
+      if (e) x.kinds.set(e.kind, [...(x.kinds.get(e.kind) ?? []), e as Effect]);
+    }
+    readBooks.set(read, x);
+  }
+  return x.kinds.get(kind) ?? NO_EFFECTS;
+}
 /** The sum of one kind of research effect you've done. On a By Hand and Habit run, books do nothing. */
 export function researchAmount(s: GameState, kind: ResearchEffect['kind'], skill?: SkillId): number {
   if (challengeOn(s, 'oldWays')) return 0;
   let a = 0;
-  // Only the books you've read (2026-12-06, for speed: it used to check every book in the game, every step).
-  for (const id of s.research) {
-    const r = RESEARCH_BY_ID.get(id);
-    if (!r || r.effect.kind !== kind) continue;
-    const e = r.effect as { amount?: number; skills?: SkillId[] };
+  for (const e of readOf(s.research, kind)) {
     if (e.skills && skill && !e.skills.includes(skill)) continue;
     a += e.amount ?? 0;
   }

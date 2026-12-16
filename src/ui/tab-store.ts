@@ -3,10 +3,10 @@ import { renderNotesCard } from './notes';
 import { keepText, priTag, stockable } from './stock-sheet';
 import { ic, gi } from './icons';
 import { ITEMS, ItemId } from '../core/data';
-import { have, itemCap } from '../core/engine';
+import { have, held as heldN, itemCap } from '../core/engine';
 import { deliverLock } from '../core/town';
 import { applicantShown } from '../core/hirelings';
-import { fmt, fmtItem } from './helpers';
+import { fmt, fmtItem, heldText } from './helpers';
 import { STORE_GROUPS, groupItems, type StoreGroup, type StoreRow } from './store-groups';
 import { hasNew, ndot, viewIs } from './reveals';
 import { renderSkillChips, renderSkillGrid } from './skills';
@@ -70,7 +70,8 @@ export function renderBank(): string {
   // Every entry is a row in the same columns: name, then the raw item, an arrow and what it becomes (bars and
   // planks line up). A chain shows both ends once you've held either; a single item fills the first column.
   // With a crew, a tap on an item they can stock opens its amount and priority (trades, 2026-12-14).
-  const cell = (k: ItemId) => stockable(k) ? `<button class="st-cell st-tap${isFull(k) ? ' full' : ''}" data-act="stock:${k}" aria-label="${ITEMS[k].name}: ${fmtItem(k, have(state, k))}. ${keepText(k)}"><span>${ic(k)} ${count(k)}</span><small class="st-keep">${keepText(k)}${priTag(k)}</small></button>` : `<span class="st-cell${isFull(k) ? ' full' : ''}" title="${ITEMS[k].name}${isFull(k) ? ' · full' : ''}">${ic(k)} ${count(k)}</span>`;
+  const kept = (k: ItemId) => { const n = heldN(state, k, true); return n ? `<small class="st-keep st-held" title="${heldText(k)}">${fmt(Math.ceil(n))} held</small>` : ''; };
+  const cell = (k: ItemId) => stockable(k) ? `<button class="st-cell st-tap${isFull(k) ? ' full' : ''}" data-act="stock:${k}" aria-label="${ITEMS[k].name}: ${fmtItem(k, have(state, k))}. ${keepText(k)}"><span>${ic(k)} ${count(k)}</span><small class="st-keep">${keepText(k)}${priTag(k)}</small>${kept(k)}</button>` : `<span class="st-cell${isFull(k) ? ' full' : ''}" title="${ITEMS[k].name}${isFull(k) ? ' · full' : ''}">${ic(k)} ${count(k)}${kept(k)}</span>`;
   const known = (k: ItemId) => state.bank[k] !== undefined;
   const line = (label: string, a: string, b?: string) =>
     `<div class="st-row"><span class="st-lbl">${label}</span>${a}${b !== undefined ? `<span class="st-arrow" aria-hidden="true">→</span>${b}` : ''}</div>`;

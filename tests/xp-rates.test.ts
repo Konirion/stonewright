@@ -1,8 +1,10 @@
 // Levels and XP: Speeds (2026-12-14). Every repeatable activity's XP per second, against plain gathering at its tier (= 1).
 import { describe, expect, it } from 'vitest';
-import { CROPS, DISHES, NODES, RECIPES } from '../src/core/data';
+import { CROPS, DISHES, METALS, NODES, RECIPES } from '../src/core/data';
 import { actionTime, cookBaseTime, cookXp, gatherBaseTime, gatherXp, rungForLevel, xpPerAction } from '../src/core/formulas';
-import { ANVIL_SPEED, FORGE_XP, SMELT_SPEED, isSmelt } from '../src/core/engine';
+import { ANVIL_SPEED, FORGE_XP, SMELT_SPEED, isSmelt, nodeXp, recipeWall, recipeXp } from '../src/core/engine';
+import { WALL_XP_STEP, oreWall } from '../src/core/star';
+import { newGame } from '../src/core/state';
 
 const plain = (rung: number): number => xpPerAction(rung) / actionTime(6, rung);
 const nodeRate = (id: string): number => { const n = NODES.find((x) => x.id === id)!; return gatherXp(n) / gatherBaseTime(n) / plain(n.rung); };
@@ -16,8 +18,21 @@ const dishRate = (d: (typeof DISHES)[number]): number => cookXp(d.level, d.xpMul
 
 describe('XP rates make sense next to each other', () => {
   it('gathering stays within about a fifth of plain, and the metal ores are plain', () => {
-    for (const n of NODES) { expect(nodeRate(n.id), n.id).toBeGreaterThan(0.85); expect(nodeRate(n.id), n.id).toBeLessThan(1.25); }
+    for (const n of NODES.filter((x) => x.id !== 'cinderSeam')) { expect(nodeRate(n.id), n.id).toBeGreaterThan(0.85); expect(nodeRate(n.id), n.id).toBeLessThan(1.25); }
     for (const id of ['bronzeOre', 'ironOre', 'titaniumOre', 'cobaltOre', 'mithrilOre', 'adamantineOre', 'orichalcumOre', 'seamOre']) expect(nodeRate(id), id).toBeCloseTo(1, 9);
+  });
+
+  it('the cinder seam gives 3 coal a swing, so about half the XP', () => expect(nodeRate('cinderSeam')).toBeCloseTo(0.45, 9));
+
+  it('a newer metal always pays more XP an hour than the one before, however much Legacy you have earned', () => {
+    const s = newGame(0);
+    for (const earned of [0, 30, 60, 90, 120, 160, 200, 250, 300, 1000]) {
+      s.legacy.earned = earned;
+      const ore = METALS.filter((m) => m.id !== 'steel').map((m) => m.ore as string).concat('seamOre').map((id) => { const n = NODES.find((x) => x.id === id)!; return nodeXp(s, n) / (gatherBaseTime(n) * oreWall(s, n)); });
+      const bar = [...METALS.map((m) => `smelt-${m.id}`), 'smelt-seam'].map((id) => { const r = RECIPES.find((x) => x.id === id)!; return recipeXp(s, r) / (actionTime(r.base, r.rung) * recipeWall(s, r)); });
+      for (const rates of [ore, bar]) rates.slice(1).forEach((x, i) => expect(x, `${earned} ${i}`).toBeGreaterThanOrEqual(rates[i] * WALL_XP_STEP - 1e-9));
+    }
+    for (const n of NODES) expect(nodeXp(s, n), n.id).toBe(gatherXp(n)); // and nothing is added once the slowness has gone
   });
 
   it('nothing made pays less than half of plain gathering or more than about twice it', () => {

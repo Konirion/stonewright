@@ -1,6 +1,7 @@
 // Skill details (the skill sheet): how fast a skill is levelling, how to train it, and the next levels that bring
 // something new. Rates come from running a copy of the game, so walking, hauling and every bonus are counted
 // without being listed. Unlocks are only levels, never what they are (design preferences: keep it obscured).
+import { findNode, findRecipe } from './lookup';
 import { POTION_FULL_H, CROPS, DIAMOND, DISHES, EMERALD, ENEMIES, ITEMS, METALS, NODES, RECIPES, RUBY, SAPPHIRE, SKILLS, type ItemId, type SkillId } from './data';
 import { potionSeconds, canAfford, cookInputs, cookLock, dishById, have, inputsOf, level, nodeLock, recipeById, recipeLock, setJob } from './engine';
 import { areaPlace, areaTo, exploreLock, foraging, knownAreas } from './explore';
@@ -71,8 +72,8 @@ export const timeToLevel = (state: GameState, skill: SkillId, perHour: number): 
 
 /** Which skill a job trains, for picking candidates. */
 function jobSkill(job: Job): SkillId | null {
-  if (job.kind === 'gather') return NODES.find((n) => n.id === job.node)?.skill ?? null;
-  if (job.kind === 'craft') return RECIPES.find((r) => r.id === job.recipe)?.skill ?? null;
+  if (job.kind === 'gather') return findNode(job.node)?.skill ?? null;
+  if (job.kind === 'craft') return findRecipe(job.recipe)?.skill ?? null;
   if (job.kind === 'cook') return 'cooking';
   if (job.kind === 'farm') return 'farming';
   return null;
@@ -86,7 +87,7 @@ export function fullStock(s: GameState): void {
   const j = s.job;
   if (j?.kind === 'cook') s.fuel = 0; // so the fuel it burns is counted too
   const need = j?.kind === 'cook' ? cookInputs(s, dishById(j.dish))
-    : j?.kind === 'craft' ? (() => { const r = recipeById(j.recipe); const rough = RECIPES.find((x) => x.id === `${r.id}-rough`); return { ...(rough ? inputsOf(s, rough) : {}), ...inputsOf(s, r) }; })()
+    : j?.kind === 'craft' ? (() => { const r = recipeById(j.recipe); const rough = findRecipe(`${r.id}-rough`); return { ...(rough ? inputsOf(s, rough) : {}), ...inputsOf(s, r) }; })()
     : {};
   for (const [k, v] of Object.entries(need) as [ItemId, number][]) s.bank[k] = Math.max(have(s, k), v * 100_000);
   for (const p of Object.keys(s.storehouse) as (keyof GameState['storehouse'])[]) s.storehouse[p] = Math.max(s.storehouse[p], 40);
@@ -133,7 +134,7 @@ export function rareGems(state: GameState, id: number): boolean {
   const h = state.hirelings.find((x) => x.id === id);
   const job = h && (h.job?.kind === 'chain' ? h.step : h.job);
   if (!job || job.kind !== 'gather') return false;
-  const n = NODES.find((x) => x.id === job.node)!;
+  const n = findNode(job.node)!;
   return n.skill === 'mining' && [SAPPHIRE, EMERALD, RUBY, DIAMOND].some((g) => n.rung >= g.minRung && level(state, 'mining') >= g.mining);
 }
 
@@ -198,13 +199,20 @@ function aimOf(s: GameState, h: GameState['hirelings'][number]): { key: string; 
  * How long until each hireling has stocked what they're on (2026-12-14), from running a copy of the whole game: what you
  * and the others use up counts. `next`: they'll be on something else before it's stocked. Left out: nothing within 4 hours.
  */
-export function crewEtas(state: GameState): Map<number, { s: number; next: boolean }> {
+export const crewEtas = (state: GameState): Map<number, CrewEta> => finish(crewEtaSteps(state));
+export interface CrewEta { s: number; next: boolean }
+/** Run one of these to the end at once. The page runs them a little every frame instead (ui/lookahead.ts). */
+function finish<T>(steps: Generator<void, T>): T {
+  for (;;) { const r = steps.next(); if (r.done) return r.value; }
+}
+export function* crewEtaSteps(state: GameState): Generator<void, Map<number, CrewEta>> {
   const out = new Map<number, { s: number; next: boolean }>();
   const s = deserialize(serialize(state));
   const wait = new Map<number, string>();
   for (const h of s?.hirelings ?? []) { const a = aimOf(s!, h); if (a && !a.done) wait.set(h.id, a.key); }
   if (!s) return out;
   for (let t = ETA_STEP_S; wait.size && t <= ETA_MAX_S; t += ETA_STEP_S) {
+    yield;
     advance(s, ETA_STEP_S);
     for (const [id, key] of [...wait]) {
       const h = s.hirelings.find((x) => x.id === id);
@@ -223,7 +231,8 @@ export function crewEtas(state: GameState): Map<number, { s: number; next: boole
 export interface MakeEta { s: number | null; end: 'done' | 'short' | 'late' }
 const MAKE_ETA_MAX_S = 12 * 3600;
 /** How long each Make going on now has left (2026-12-15), yours ('you') and the hirelings', from running a copy of the whole game. */
-export function makeEtas(state: GameState): Map<number | 'you', MakeEta> {
+export const makeEtas = (state: GameState): Map<number | 'you', MakeEta> => finish(makeEtaSteps(state));
+export function* makeEtaSteps(state: GameState): Generator<void, Map<number | 'you', MakeEta>> {
   const out = new Map<number | 'you', MakeEta>();
   const s = deserialize(serialize(state));
   if (!s) return out;
@@ -232,6 +241,7 @@ export function makeEtas(state: GameState): Map<number | 'you', MakeEta> {
   const wait = new Map<number | 'you', string>();
   for (const who of ['you' as const, ...s.hirelings.map((h) => h.id)]) { const g = goal(who); if (g) wait.set(who, `${g.act ?? g.id}`); }
   for (let t = ETA_STEP_S; wait.size && t <= MAKE_ETA_MAX_S; t += ETA_STEP_S) {
+    yield;
     const newest = s.log[0];
     advance(s, ETA_STEP_S);
     for (const [who, was] of [...wait]) {

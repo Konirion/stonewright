@@ -4,9 +4,9 @@ import { ACOLYTE, ITEMS, SPELLS, SPELL_SLOTS, MANA_BASE, MANA_PER_LEVEL, SPELL_X
 import { MAGIC_XP_MULT, xpPerAction } from './formulas';
 import type { GameState } from './state';
 import { DAY_S } from './journal';
-import { projectWants } from './nudges';
+import { keptBack, projectWants } from './nudges';
 import { perk } from './perks';
-import { addXp, have, itemCap, level, magicTier } from './engine';
+import { addXp, have, held, itemCap, level, magicTier } from './engine';
 
 export const spellById = (id: SpellId) => SPELLS.find((x) => x.id === id)!;
 /** How many spells you can keep on at your Magic level. */
@@ -49,15 +49,16 @@ export function feedMana(s: GameState, n: number): number {
 }
 /** Raw items in stores over half full, the fullest first, with how many are over half. */
 function spare(s: GameState): [ItemId, number][] {
+  const floorOf = (x: { k: ItemId; cap: number }): number => Math.max(x.cap / 2, held(s, x.k, true)); // never what's held for a Make
   return (Object.keys(ITEMS) as ItemId[]).filter((k) => ITEMS[k].pool && have(s, k) >= 1)
-    .map((k) => ({ k, cap: itemCap(s, k) ?? Infinity })).filter((x) => have(s, x.k) > x.cap / 2)
+    .map((k) => ({ k, cap: itemCap(s, k) ?? Infinity })).filter((x) => have(s, x.k) > floorOf(x))
     .sort((a, b) => have(s, b.k) / b.cap - have(s, a.k) / a.cap)
-    .map(({ k, cap }) => [k, Math.floor(have(s, k) - cap / 2)]);
+    .map((x) => [x.k, Math.floor(have(s, x.k) - floorOf(x))]);
 }
 /** What an acolyte brings next: the fullest store's item that `ok` allows, never something the current project needs. */
 export function acolyteItem(s: GameState, ok: (k: ItemId) => boolean): ItemId | null {
-  const wants = projectWants(s)?.items;
-  return spare(s).find(([k, n]) => n >= ACOLYTE.lot && !wants?.has(k) && ok(k))?.[0] ?? null;
+  const wants = projectWants(s)?.items, kept = keptBack(s);
+  return spare(s).find(([k, n]) => n >= ACOLYTE.lot && !wants?.has(k) && have(s, k) - ACOLYTE.lot >= kept(k) && ok(k))?.[0] ?? null;
 }
 /** What filling the bar by hand would use: raw items from stores over half full, the fullest first, down to half. */
 export function manaFrom(s: GameState): [ItemId, number][] {

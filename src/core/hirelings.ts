@@ -1,7 +1,8 @@
 // Hirelings, Leadership and achievements. Design doc: "Hirelings, Leadership and achievements". No DOM.
+import { findDish } from './lookup';
 import { perk } from './perks';
 import { DISHES, ITEMS, ItemId, METALS, NODES, PROJECTS, RECIPES, SKILLS, itemName } from './data';
-import { canAfford, addLeadership, chainLock, crewLock, hint, itemKnown, cookLock, fedBonusFor, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob, WAGE_TIER_STEP, type Worker } from './engine';
+import { canAfford, held, addLeadership, chainLock, crewLock, hint, itemKnown, cookLock, fedBonusFor, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob, WAGE_TIER_STEP, type Worker } from './engine';
 import { GameState, Hireling, Job } from './state';
 import { TRADES } from './trades';
 import { hasHeirloom, heirloomLevel, heirloomWage } from './legacy';
@@ -322,7 +323,7 @@ export const wageTier = (h: Hireling): number =>
 /** The dish a hireling eats today: the best one in the Storehouse (biggest work bonus), once you have a Kitchen. */
 export function mealFor(s: GameState, last?: ItemId): ItemId | null {
   if (!s.buildings.kitchen) return null;
-  const options = DISHES.filter((d) => d.station !== 'firepit' && have(s, d.id) >= 1).sort((a, b) => b.level - a.level); // grilled fish isn't a meal
+  const options = DISHES.filter((d) => d.station !== 'firepit' && have(s, d.id) - held(s, d.id, true) >= 1).sort((a, b) => b.level - a.level); // grilled fish isn't a meal
   // Prefer the best dish that's different from their last meal, for the variety bonus.
   return (options.find((d) => d.id !== last) ?? options[0])?.id ?? null;
 }
@@ -358,7 +359,7 @@ export function payWages(s: GameState): void {
     if (s.crowns >= wage) {
       const varied = !!meal && !!h.lastMeal && meal !== h.lastMeal;
       const wasFed = !!h.fedBonus;
-      h.fedBonus = meal ? fedBonusFor(DISHES.find((d) => d.id === meal)!) + (varied ? VARIETY_BONUS : 0) : 0;
+      h.fedBonus = meal ? fedBonusFor(findDish(meal)!) + (varied ? VARIETY_BONUS : 0) : 0;
       h.fedDays = meal ? Math.max(0, h.fedDays ?? 0) + MEAL_DAYS * (1 + perk(s, 'food')) - 1 : 0; // a cook stretches meals: the part of a day left over counts towards the next
       if (meal && !wasFed) hint(s, `${h.name} works harder after a proper meal.`);
       if (varied) hint(s, `${h.name} is excited to eat ${ITEMS[meal!].name.toLowerCase()} for a change.`);

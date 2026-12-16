@@ -1,7 +1,7 @@
 // Retirement and Legacy (design doc: Ascension, draft 2). No DOM.
 // You hand the forge to an apprentice and start again. Legacy points you HOLD speed up every run; points you SPEND
 // buy heirlooms (a better start), which lowers the bonus. Masteries, diaries, secrets and achievements are kept.
-import { ITEMS, ItemId, PACKS, SKILLS, SkillId } from './data';
+import { ENEMIES, ITEMS, ItemId, PACKS, SKILLS, SkillId } from './data';
 import { GameState, Hireling, newGame } from './state';
 import { RESEARCH, researched } from './journal';
 import { canAfford, hint, log, pay } from './engine';
@@ -152,7 +152,7 @@ export const goodSoil = (s: GameState): number => (heirloomLevel(s, 'extraBed') 
 /** Research tiers set the price of keeping a book for good, tripling each tier: 2, 6, 18, 54 points. */
 export const RESEARCH_TIER: Record<string, number> = {
   almanac: 1, whetstones: 1, bellows: 1, ledgers: 2, tideTables: 2, kitchenNotes: 2, herbal: 2,
-  surveying: 3, drills: 3, foreman: 3, orderBook: 3, shelving: 4, deepCharts: 4,
+  surveying: 3, drills: 3, foreman: 3, orderBook: 3, shelving: 4, deepCharts: 4, crates: 3, cooper: 4, framing: 4,
   smelt1: 2, smelt2: 3, smelt3: 4, saw1: 2, saw2: 3, saw3: 4, spin1: 2, spin2: 3, spin3: 4, // craft efficiency (2026-12-06)
   boneBeds: 2, aprons: 2, fangTinctures: 2, warPaint: 3, scaleNets: 3, peltPacks: 4, crystalFurnace: 4, seasonedRange: 4, guardianCogs: 4,
 };
@@ -237,7 +237,9 @@ export function strongroomKeeps(s: GameState): Partial<Record<ItemId, number>> {
 }
 const packDef = (id: string) => PACKS.find((p) => p.id === id)!;
 const have = (s: GameState, k: ItemId): number => s.bank[k] ?? 0;
-const safeValue = (k: ItemId): number => { try { return itemValueSeconds(k); } catch { return 0; } };
+/** Hunting drops and what's made straight from them come last: the Strongroom is for bars and parts (drops have had a value since 2026-12-16). */
+const hunted = (k: ItemId): boolean => k === 'leather' || k === 'bonemeal' || ENEMIES.some((e) => e.drop === k);
+const safeValue = (k: ItemId): number => { if (hunted(k)) return 0; try { return itemValueSeconds(k); } catch { return 0; } };
 
 // ---------- Retiring ----------
 

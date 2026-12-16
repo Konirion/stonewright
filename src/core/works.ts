@@ -1,8 +1,9 @@
 // Fittings, storage buildings and Works (docs/PLAN_BUILDINGS.md, 2026-12-06): Camp buildings that follow how Kittens
 // Game's buildings work together. Fittings bring each age's goods into old buildings, storage buildings add a % on
 // top of Storehouse levels, and Works make resources two ages behind you with no job and no hireling.
+import { findNode, findRecipe } from './lookup';
 import { actionTime, gatherBaseTime, xpPerAction, rungForLevel } from './formulas';
-import { BUILDINGS, BuildingId, Cost, ItemId, ageProjectName, METALS, NODES, PARTS, PRICE_RATIO, PoolId, RECIPES, RecipeDef, TOOL_WOOD, itemName, levelKey } from './data';
+import { BUILDINGS, type NodeDef, BuildingId, Cost, ItemId, ageProjectName, METALS, NODES, PARTS, PRICE_RATIO, PoolId, RECIPES, RecipeDef, TOOL_WOOD, itemName, levelKey } from './data';
 import { oreWall } from './star';
 import { recipeWall, ANVIL_SPEED, SMELT_SPEED, addXp, canAfford, crewBoss, have, inputsOf, isSmelt, itemCap, leadershipLevel, level, log, pay, recipeLock, roomLock, softRate } from './engine';
 import { areaName } from './explore';
@@ -10,6 +11,7 @@ import { cutCost, heirloomWorks } from './legacy';
 import { itemValueSeconds } from './town';
 import type { GameState } from './state';
 import { goalOf, reserveOf } from './trades';
+import { held } from './engine';
 
 /** Is a metal's age open: Bronze from the start, each later one once the age before it is finished. */
 const ageOpen = (s: GameState, i: number): boolean => i === 0 || s.trials.includes(METALS[i - 1].id);
@@ -53,15 +55,15 @@ export function buildFitting(s: GameState, b: BuildingId): string | null {
 // ---------- Storage buildings ----------
 
 export interface StoreBuildingDef { id: string; name: string; desc: string; pool: PoolId | 'all'; step: number; max: number; trial: string; construction: number; cost: Cost }
-/** Storage in layers (plan: Storage): each adds a % to a pool on top of Storehouse levels. Levels cost 1.15x more each. */
+/** Each takes a raw item it holds, planks and one thing that suits it, like the Storehouse levels (2026-12-16). Storage in layers (plan: Storage): each adds a % to a pool on top of Storehouse levels. Levels cost 1.15x more each. */
 export const STORE_BUILDINGS: StoreBuildingDef[] = [
   // They come in slowly from the Steel age (2026-12-06), when the river bridge's 600 stone and the ferry's 500 logs make
   // the Storehouse a wall: the Ore yard first, then the Log shed and Smokehouse, the Granary in the Cobalt age.
-  { id: 'oreYard', name: 'Ore yard', desc: 'A walled yard for ore and stone. The ore store holds 3% more a level.', pool: 'ore', step: 0.03, max: 10, trial: 'steel', construction: 12, cost: { ironBar: 10, stone: 20 } },
-  { id: 'logShed', name: 'Log shed', desc: 'A roofed shed for logs. The timber store holds 3% more a level.', pool: 'timber', step: 0.03, max: 10, trial: 'steel', construction: 18, cost: { hardPlanks: 20, hardwood: 20 } },
-  { id: 'smokehouse', name: 'Smokehouse', desc: 'Fish keep longer smoked. The fish store holds 3% more a level.', pool: 'fish', step: 0.03, max: 10, trial: 'steel', construction: 18, cost: { charcoal: 20, salmon: 30 } },
-  { id: 'granary', name: 'Granary', desc: 'A dry floor off the ground for crops and herbs. The crop store holds 3% more a level.', pool: 'farm', step: 0.03, max: 10, trial: 'titanium', construction: 25, cost: { bricks: 20, hinges: 4, wheat: 30 } },
-  { id: 'warehouse', name: 'Warehouse', desc: 'A big shared store. Every store holds 2% more a level.', pool: 'all', step: 0.02, max: 10, trial: 'titanium', construction: 30, cost: { bearings: 6, exoticPlanks: 20, stone: 40 } },
+  { id: 'oreYard', name: 'Ore yard', desc: 'A walled yard for ore and stone. The ore store holds 3% more a level.', pool: 'ore', step: 0.03, max: 10, trial: 'steel', construction: 12, cost: { stone: 20, planks: 7, ironBar: 8 } },
+  { id: 'logShed', name: 'Log shed', desc: 'A roofed shed for logs. The timber store holds 3% more a level.', pool: 'timber', step: 0.03, max: 10, trial: 'steel', construction: 18, cost: { hardwood: 20, hardPlanks: 15, cord: 8 } },
+  { id: 'smokehouse', name: 'Smokehouse', desc: 'Fish keep longer smoked. The fish store holds 3% more a level.', pool: 'fish', step: 0.03, max: 10, trial: 'steel', construction: 18, cost: { salmon: 20, hardPlanks: 6, charcoal: 12 } },
+  { id: 'granary', name: 'Granary', desc: 'A dry floor off the ground for crops and herbs. The crop store holds 3% more a level.', pool: 'farm', step: 0.03, max: 10, trial: 'titanium', construction: 25, cost: { wheat: 30, hardPlanks: 10, bricks: 15 } },
+  { id: 'warehouse', name: 'Warehouse', desc: 'A big shared store. Every store holds 2% more a level.', pool: 'all', step: 0.02, max: 10, trial: 'titanium', construction: 30, cost: { stone: 40, exoticPlanks: 20, bearings: 6 } },
 ];
 /** The Cart shed: every Handcart adds 50 to every store, every Ox cart 150 (Kittens' Harbour holds more for each ship). */
 export const CART_SHED = { id: 'cartShed', name: 'Cart shed', desc: 'Carts parked under cover hold goods too. Every store holds 50 more for each Handcart and 150 for each Ox cart.', trial: 'steel', construction: 20, cost: { hardPlanks: 20, hinges: 10, gears: 6 } as Cost, perCart: 50, perOx: 150 };
@@ -149,13 +151,20 @@ const priceMetal = (r: number) => METALS[Math.min(r + 2, METALS.length - 1)];
 export const worksOpen = (s: GameState, w: WorksDef): boolean => !!gateMetal(w.rung) && s.trials.includes(gateMetal(w.rung).id);
 export const worksConstruction = (w: WorksDef): number => 12 + 8 * w.rung;
 
+/** Every spot and recipe of a Works' age, whether you have it yet or not. Looked up each frame, so worked out once. */
+const rungs = new Map<number, { nodes: NodeDef[]; recipes: RecipeDef[] }>();
+function atRung(w: WorksDef): { nodes: NodeDef[]; recipes: RecipeDef[] } {
+  let at = rungs.get(w.rung);
+  if (!at) rungs.set(w.rung, at = { nodes: NODES.filter((n) => n.rung === w.rung), recipes: RECIPES.filter((r) => r.rung === w.rung && WORKS_STATIONS.includes(r.station) && r.group !== 'gear') });
+  return at;
+}
 /** What a Works can make: the spots in its area you've found, or the recipes of its age you can run. */
 export function worksOptions(s: GameState, w: WorksDef): { id: string; label: string }[] {
   if (w.kind === 'gather') {
-    return NODES.filter((n) => n.rung === w.rung && s.discovered.includes(n.id) && (!n.building || s.buildings[n.building]))
+    return atRung(w).nodes.filter((n) => s.discovered.includes(n.id) && (!n.building || s.buildings[n.building]))
       .map((n) => ({ id: n.id, label: itemName(n.item, 2).toLowerCase() }));
   }
-  return RECIPES.filter((r) => r.rung === w.rung && WORKS_STATIONS.includes(r.station) && r.group !== 'gear' && !recipeLock(s, r))
+  return atRung(w).recipes.filter((r) => !recipeLock(s, r))
     .map((r) => ({ id: r.id, label: r.name[0].toLowerCase() + r.name.slice(1) }));
 }
 
@@ -218,14 +227,14 @@ export const worksRate = (s: GameState, id: string): number => {
 };
 /** Seconds of base work for one gather or one recipe step (no tools, buildings or potions: a Works has none). */
 function stepSeconds(s: GameState, w: WorksDef, pick: string): number {
-  if (w.kind === 'gather') { const n = NODES.find((x) => x.id === pick)!; return gatherBaseTime(n) * oreWall(s, n); }
-  const r = RECIPES.find((x) => x.id === pick)!;
+  if (w.kind === 'gather') { const n = findNode(pick)!; return gatherBaseTime(n) * oreWall(s, n); }
+  const r = findRecipe(pick)!;
   return (actionTime(r.base, r.rung) * recipeWall(s, r)) / (isSmelt(r) ? SMELT_SPEED : 1) / (r.skill === 'smithing' && r.station === 'anvil' ? ANVIL_SPEED : 1);
 }
 /** What one step of a Works gives. */
 function stepOutput(w: WorksDef, id: string): [ItemId, number] {
-  if (w.kind === 'gather') return [NODES.find((n) => n.id === id)!.item, 1];
-  return Object.entries(RECIPES.find((x) => x.id === id)!.outputs)[0] as [ItemId, number];
+  if (w.kind === 'gather') return [findNode(id)!.item, 1];
+  return Object.entries(findRecipe(id)!.outputs)[0] as [ItemId, number];
 }
 /**
  * A Works tops things up to the amount you keep, the same amount your crew works to, and stops there (2026-12-15; it
@@ -242,10 +251,10 @@ function partStalled(s: GameState, w: WorksDef, id: string): string | null {
   if (done) return done;
   // A raw material only above half its store, and a made one only above half of what your crew keeps: a Works uses up
   // what's spare and never drains what you're saving (2026-12-14).
-  const short = (Object.entries(worksInputs(s, RECIPES.find((x) => x.id === id)!)) as [ItemId, number][]).filter(([k, v]) => have(s, k) - worksReserve(s, k) < v - 1e-9);
+  const short = (Object.entries(worksInputs(s, findRecipe(id)!)) as [ItemId, number][]).filter(([k, v]) => have(s, k) - worksReserve(s, k) < v - 1e-9);
   return short.length ? `Low on ${short.map(([k]) => itemName(k, 2).toLowerCase()).join(' and ')}` : null;
 }
-const worksReserve = (s: GameState, k: ItemId): number => { const cap = itemCap(s, k); return cap !== null ? cap / 2 : reserveOf(s, k); };
+const worksReserve = (s: GameState, k: ItemId): number => { const cap = itemCap(s, k); return cap !== null ? Math.max(cap / 2, held(s, k, true)) : reserveOf(s, k); };
 /** Each thing a Works can make: how many an hour right now (its time is shared equally), or why it's skipped. */
 export function worksParts(s: GameState, id: string): { id: string; item: ItemId; perHour: number; why: string | null }[] {
   const b = s.works?.[id];
@@ -308,7 +317,7 @@ export function runWorks(s: GameState, dt: number): void {
       const [made, each] = stepOutput(w, o.id);
       const want = Math.ceil((goalOf(s, made) - have(s, made)) / each - 1e-9); // steps until it's stocked
       if (w.kind === 'gather') { addRoom(s, made, Math.min(n, want)); continue; }
-      const r: RecipeDef = RECIPES.find((x) => x.id === o.id)!;
+      const r: RecipeDef = findRecipe(o.id)!;
       const inputs = worksInputs(s, r);
       const k = Math.min(n, want, ...(Object.entries(inputs) as [ItemId, number][]).map(([it, v]) => Math.floor((have(s, it) - worksReserve(s, it) + 1e-9) / v)));
       if (k <= 0) continue;

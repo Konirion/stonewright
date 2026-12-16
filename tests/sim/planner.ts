@@ -7,7 +7,7 @@ import {
   neededToolTier, nodeLock, packLock, purseCap, recipeLock, setBedCrop, setJob, startCrewGoal, startGoal, startOrder, makeLock, storehouseCost_,
   toolCraftCost, toolCraftLock, upgradeStorehouse,
 } from '../../src/core/engine';
-import {
+import { BODY_LEATHER,
   BUILDINGS, CROPS, DISHES, ENEMIES, FISH_TOOLS, ITEMS, METALS, NODES, PACKS, PROJECTS, RECIPES,
   TROPHY_CROWNS,   type BuildingId, type Cost, type ItemId, type NodeDef, type ProjectId, type RecipeDef, type SkillId,
 } from '../../src/core/data';
@@ -368,7 +368,10 @@ export class Planner {
       if (goalLock(s, one, true)) continue;
       const trade = tradeOf(k);
       const free = s.hirelings.filter((h) => !h.make && !h.unpaid).sort((a, b) => Number(b.job?.kind === 'chain' && b.job.chain === trade) - Number(a.job?.kind === 'chain' && a.job.chain === trade));
-      if (free[0] && startCrewGoal(s, free[0].id, { act: `sim:${k}`, label, need: one }) === null) return true;
+      if (free[0] && startCrewGoal(s, free[0].id, { act: `sim:${k}`, label, need: one }) === null) {
+        free[0].make!.at = 1e15; // part of the build in hand, so what it holds is there for your own Make
+        return true;
+      }
     }
     return false;
   }
@@ -447,6 +450,13 @@ export class Planner {
         if (worn >= i || have(s, item) >= 1) continue;
         if (level(s, p.slot === 'Weapon' ? 'attack' : 'defence') < m.level && worn >= 0) continue;
         if (!goalLock(s, { [item]: 1 })) need[item] = 1;
+        else if (p.slot === 'Body' && area > 2 && have(s, 'leather') < BODY_LEATHER) { // only the leather missing: hunt boars for it first (2026-12-16)
+          const had = s.bank.leather;
+          s.bank.leather = BODY_LEATHER;
+          const ok = !goalLock(s, { [item]: 1 });
+          if (had === undefined) delete s.bank.leather; else s.bank.leather = had;
+          if (ok) return this.get({ leather: BODY_LEATHER }, 'leather');
+        }
       }
       if (Object.keys(need).length) this.hold = { ...this.hold, ...this.keepBars(need) };
       if (Object.keys(need).length) return this.get(need, `${m.name} gear`);

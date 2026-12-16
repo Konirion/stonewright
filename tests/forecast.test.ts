@@ -255,3 +255,24 @@ describe('Away alerts with trades (2026-12-14)', () => {
     expect(forecast(s, 0).some((x) => x.tag === 'order-1' && /20 softwood/.test(x.body))).toBe(false);
   });
 });
+
+it('walking home to another job, the runway is about that job (2026-12-16)', async () => {
+  const { jobRunway } = await import('../src/core/forecast');
+  const { setJob, tick } = await import('../src/core/engine');
+  const s = newGame(0);
+  s.buildings = { ...s.buildings, furnace: true };
+  s.bank = { bronzeOre: 400, charcoal: 400 };
+  setJob(s, { kind: 'gather', node: 'stone', phase: 'out', t: 0 });
+  tick(s, 60);
+  setJob(s, { kind: 'craft', recipe: 'smelt-bronze', t: 0 });
+  expect(s.job?.kind).toBe('gather'); // still on the way home
+  const walking = jobRunway(s)!;
+  expect(walking.item).toBe('bronzeBar');
+  expect(walking.seconds === null || walking.seconds > 600).toBe(true);
+  s.job = { kind: 'craft', recipe: 'smelt-bronze', t: 0 };
+  expect(Math.abs((jobRunway(s)!.seconds ?? 0) - (walking.seconds ?? 0))).toBeLessThanOrEqual(240);
+  setJob(s, { kind: 'gather', node: 'stone', phase: 'out', t: 0 });
+  tick(s, 10);
+  setJob(s, null); // stopping: nothing to say
+  expect(jobRunway(s)).toBeNull();
+});

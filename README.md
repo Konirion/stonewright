@@ -35,7 +35,8 @@ A service worker (`sw.js`, written by `vite.config.ts` at build time) saves this
 device id, the version, hours into the run, total level and milestones: the run log (ages, projects, outposts,
 retirements), skill levels 10 to 99, purchases and unlocks (buildings, tools, packs, Storehouse levels, benches,
 research, crew, Inn, roads), and account-wide unlocks (achievements, diaries, secrets, masteries, heirlooms). It also
-sends a daily snapshot: levels, hours by job, items lost to full stores, knockouts, offline-limit hits, crowns and crew.
+sends a daily snapshot: levels, hours by job, items lost to full stores, knockouts, offline-limit hits, crowns and crew,
+with hours worked and rested and goods lost for each trade.
 Saves from before stats send their history on the first ping (marked as time unknown where the save doesn't know). Nothing is sent from `npm run dev`, and players can turn it off in Settings. IP addresses are
 not stored and dates are kept to the day.
 

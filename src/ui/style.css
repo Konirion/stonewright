@@ -217,6 +217,15 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sell-list .chip { font: inherit; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 12px;
   border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); cursor: pointer; }
 .sell-list .chip small { color: var(--muted); }
+.plank-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 4px; }
+.plank-pick .meta { flex: 1 1 130px; font-size: 12px; color: var(--muted); }
+.plank-grid { display: grid; grid-template-columns: repeat(5, 46px); gap: 6px; }
+.plank-grid button { min-height: 46px; padding: 4px 0 2px; display: grid; justify-items: center; align-content: center; gap: 1px; font: inherit; color: var(--ink);
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.plank-grid button .gi { width: 24px; height: 24px; margin: 0; }
+.plank-grid button small { font-size: 11px; line-height: 1.1; color: var(--muted); }
+.plank-grid button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.plank-grid button.on small { color: var(--ink); }
 .section-label.new { color: var(--good); }
 
 .row.rush { border-color: var(--bar-2); }
@@ -992,6 +1001,7 @@ button.need { cursor: pointer; }
 .stk-open { width: 100%; min-height: 40px; }
 .st-tap { display: inline-grid; gap: 0; justify-items: start; min-height: 40px; padding: 2px 6px; margin-left: -6px; border: 0; background: none; text-align: left; }
 .st-tap > span { display: inline-flex; align-items: center; gap: 5px; }
+.st-held { display: block; font-size: 11px; line-height: 1.3; color: var(--warn, inherit); }
 .st-tap .st-keep { font-size: 11px; line-height: 1.3; color: var(--accent); }
 .st-tap.full .st-keep { color: var(--accent); }
 .wk-parts { margin: 0; }
@@ -1055,6 +1065,16 @@ button.need { cursor: pointer; }
 /* Make what's missing (2026-12-14) under a build's cost. */
 .make-missing { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 .make-missing button { min-height: 32px; font-size: 13px; }
+/* A text button that opens a sheet (2026-12-16): Get it made, Hand to. Its tap area reaches past the words. */
+.choice.link, .make-missing .choice.link { position: relative; min-height: 24px !important; padding: 0; border: 0; background: none; color: var(--accent); font-size: 13px; gap: 4px; }
+.choice.link::after { content: ''; position: absolute; inset: -8px -10px; }
+.make-missing:has(> .link) { margin-top: 2px; }
+.make-missing.busy { flex-wrap: nowrap; justify-content: space-between; padding: 2px 4px 2px 10px; border-left: 2px solid var(--accent); font-size: 12px; }
+.make-missing.busy button { min-height: 30px; padding: 2px 10px; flex: none; }
+.made-top { display: grid; gap: 8px; padding: 0 16px 12px; border-bottom: 1px solid var(--line); flex: none; }
+.made-top p { margin: 0; font-size: 12px; color: var(--muted); }
+.made-top .cost { font-size: 13px; }
+.made-top .stk-step b small { font-size: 12px; font-weight: 400; color: var(--muted); }
 /* Board streamline (2026-12-14): one slim top strip, tags on the name line, small Deliver all and Hand to. */
 .board-head { font-weight: 400; align-items: center; flex-wrap: nowrap; margin-bottom: 6px; }
 .board-head .meta { min-width: 0; }

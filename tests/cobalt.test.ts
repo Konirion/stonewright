@@ -37,7 +37,7 @@ describe('Cobalt age', () => {
 
   it('a Cobalt sword and platebody take a cut sapphire (2026-12-14: every piece did), and a full set no longer opens an age', () => {
     const s = smith();
-    s.bank = { cobaltBar: 200, titaniumBar: 100, cutSapphire: 12 };
+    s.bank = { cobaltBar: 200, titaniumBar: 100, cutSapphire: 12, leather: 2 };
     s.tally.bearings = 40; // the Into the Deep quest's other steps
     s.tools.pickaxe = { tier: 5, plus: 0 };
     for (const p of ['weapon', 'body', 'shield', 'helm']) {
@@ -50,6 +50,8 @@ describe('Cobalt age', () => {
     expect(trialProgress(s, 'cobalt')).toBe(4);
     expect(s.trials).not.toContain('cobalt'); // the high pass does that now
     expect(have(s, 'cutSapphire')).toBe(12 - 2);
+    expect(have(s, 'leather')).toBe(0); // the platebody's two (2026-12-16)
+    expect(recipeById('gear-iron-body').inputs.leather).toBeUndefined(); // not before Steel: iron armour is for hunting boars
   });
 
   it('soft gate: without cut sapphires, a sword or platebody takes 3 rough ones and 1.5x the Cobalt bars', () => {
@@ -60,7 +62,7 @@ describe('Cobalt age', () => {
     expect(r.inputs.titaniumBar).toBe(2);
     const s = smith();
     s.xp.crafting = 0; // no Crafting at all
-    s.bank = { cobaltBar: 100, titaniumBar: 100, sapphire: 12 };
+    s.bank = { cobaltBar: 100, titaniumBar: 100, sapphire: 12, leather: 2 };
     s.tally.bearings = 40;
     s.tools.pickaxe = { tier: 5, plus: 0 };
     for (const p of ['weapon', 'body', 'shield', 'helm']) {

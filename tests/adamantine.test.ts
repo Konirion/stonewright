@@ -214,7 +214,7 @@ describe('The Ashen Steps quest, outpost and the Gorge Bridge', () => {
 });
 
 describe('The cinder seam', () => {
-  it('brings up 3 coal a swing at tier-7 XP, so late coal is worth mining', () => {
+  it('brings up 3 coal a swing at about half of tier-7 XP, so late coal is worth mining', () => {
     const s = upTheAshRoad();
     s.discovered.push('adamantineOre', 'cinderSeam');
     s.tools.pickaxe = { tier: 7, plus: 5 };
@@ -229,7 +229,7 @@ describe('The cinder seam', () => {
     const pits = hour('coal');
     const seam = hour('cinderSeam');
     expect(seam.coal).toBeGreaterThan(pits.coal); // more coal an hour
-    expect(seam.xp).toBeGreaterThan(5 * pits.xp); // and much more Mining XP
+    expect(seam.xp).toBeGreaterThan(3 * pits.xp); // and much more Mining XP (over 8 times until its XP was halved, 2026-12-16)
     expect(nodeLock(s, NODES.find((n) => n.id === 'cinderSeam')!)).toBeNull();
   });
 });

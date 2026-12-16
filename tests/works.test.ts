@@ -34,7 +34,7 @@ describe('Storage buildings (2026-12-06)', () => {
     s.trials = ['bronze', 'iron', 'steel'];
     s.xp.construction = xpForLevel(30);
     const cap = itemCap(s, 'stone')!;
-    s.bank = { ironBar: 100, stone: 100 };
+    s.bank = { planks: 100, ironBar: 100, stone: 100 };
     expect(buildStore(s, 'oreYard')).toBeNull();
     expect(itemCap(s, 'stone')).toBe(Math.floor(cap * 1.03));
     expect(itemCap(s, 'softwood')).toBe(cap); // another store: no change

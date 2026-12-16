@@ -1,4 +1,5 @@
 // The Crew tab: hireling cards and the job picker.
+import { findDish, recipesFor } from '../core/lookup';
 import { PERK_HOURS, PERK_MAX, perkBuilt, perkJob, type PerkId } from '../core/perks';
 import { renderWorkshop } from './tab-camp';
 import { renderWorks } from './tab-works';
@@ -9,13 +10,14 @@ import { hasNew } from './reveals';
 import { choice } from './choice';
 import { fuelPicker } from './fire';
 import { ic, gi } from './icons';
-import { crewEtas, crewXpRates, hirelingOutput } from '../core/skillinfo';
+import { lookahead } from './lookahead';
+import { crewEtaSteps, crewXpRates, hirelingOutput } from '../core/skillinfo';
 import { areaPlace } from '../core/explore';
-import { BUFFS, ENCHANT_TARGETS, POTION_FULL_H, GEAR_TARGET, CHAINS, DISHES, ITEMS, itemName, ItemId, NODES, RECIPES, SKILLS } from '../core/data';
+import { BUFFS, ENCHANT_TARGETS, POTION_FULL_H, GEAR_TARGET, CHAINS, DISHES, ITEMS, itemName, ItemId, NODES,  SKILLS } from '../core/data';
 import { altarReady, potionSeconds, withArticle, TRADE_SPEED, WORKSHOP_STEP, have, crewLock, nodeLock, freeCarts, hirelingGrowth, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, hirelingCarryNow, packCount, nodeById, recipeById } from '../core/engine';
 import { SLOTS, dailyWage, wageFor, worksFree, mealFor, hireLock, applicantShown, hirelingJobs, jobId, queuedJob, slotGates, type Gate } from '../core/hirelings';
 import { GameState } from '../core/state';
-import { btn, fmt, hrs, lcFirst, tabGrid } from './helpers';
+import { onTheWay, btn, fmt, hrs, lcFirst, tabGrid } from './helpers';
 import { itemMedal, uiMedal } from './medal';
 import { makeEta } from './make-eta';
 import { CREW_REST_NUDGE_S, nudgesOn } from '../core/nudges';
@@ -27,7 +29,7 @@ import { TRADE_CATS, tradeFill } from '../core/town';
 export function crewStatus(h: GameState['hirelings'][number]): { text: string; tone: string } {
   if (h.unpaid) return { text: "Unpaid, refuses to work", tone: 'lock' };
   // A Make you handed them (2026-12-14) comes before their own job.
-  if (h.make) return { text: `Making ${h.make.act ? `what's missing for ${h.make.label}` : h.make.label}, then back to ${h.job ? 'their job' : 'idle'}`, tone: 'good' };
+  if (h.make) return { text: `Making ${h.make.act ? `what's missing for ${h.make.label}${onTheWay(h.make)}` : h.make.label}, then back to ${h.job ? 'their job' : 'idle'}`, tone: 'good' };
   if (!h.job) return { text: 'Idle', tone: 'meta' };
   // A new job waits until they're home: say so, or the pick looks ignored.
   const next = queuedJob(h.job);
@@ -42,6 +44,7 @@ export function crewStatus(h: GameState['hirelings'][number]): { text: string; t
     if (nudgesOn(state) && (h.restS ?? 0) >= CREW_REST_NUDGE_S) return { text: `Resting: no room for more ${what}. Raise the limit on Camp's Storehouse tab, or give them a job that makes something: made goods have no limit`, tone: 'lock' };
     return { text: `Resting: no room for more ${what}`, tone: 'meta' };
   }
+  if (h.job.kind === 'farm' && h.job.resting) return { text: 'Resting until a crop is ready and there\'s room for it', tone: 'meta' };
   if (h.job.kind === 'chain') {
     const cj = h.job;
     if (isTrade(cj.chain)) {
@@ -118,14 +121,13 @@ function xpLine(h: GameState['hirelings'][number]): string {
 }
 
 /** Time left on what each hireling is stocking (2026-12-14), worked out for the whole crew at once, every 30 seconds or when someone moves on. */
-let etas = { key: '', at: 0, map: new Map<number, { s: number; next: boolean }>() };
+const crewEta = lookahead(crewEtaSteps, () => 30_000);
 export function etaLine(h: GameState['hirelings'][number]): string {
-  const now = performance.now();
-  const key = state.hirelings.map((x) => `${x.id}:${jobId(x.job)}:${x.aim ?? ''}:${x.order ?? ''}:${x.potion ?? ''}:${x.chainTarget ?? ''}:${!x.step}`).join('|');
-  if (key !== etas.key || now - etas.at > 30_000) etas = { key, at: now, map: crewEtas(state) };
-  const e = etas.map.get(h.id);
-  if (!e) return '';
-  const left = hrs(Math.max(60, e.s - (now - etas.at) / 1000));
+  const work = new Map(state.hirelings.map((x) => [x.id, `${jobId(x.job)}:${x.aim ?? ''}:${x.order ?? ''}:${x.potion ?? ''}:${x.chainTarget ?? ''}:${!x.step}`]));
+  const got = crewEta(h.id, work);
+  const e = got?.value;
+  if (!got || !e) return '';
+  const left = hrs(Math.max(60, e.s - got.agoS));
   return e.next ? `Moves on to something else in about ${left}` : `Stocked in about ${left}`;
 }
 
@@ -259,8 +261,8 @@ export function renderHirelings(): string {
 export function jobGroup(j: NonNullable<GameState['job']>): string {
   if (j.kind === 'chain' && j.chain === 'make' && j.item) { // a make job sits under the skill of what it makes
     const item = j.item;
-    if (DISHES.some((d) => d.id === item)) return 'Cooking';
-    const r = RECIPES.find((x) => (x.outputs[item] ?? 0) > 0);
+    if (findDish(item)) return 'Cooking';
+    const r = recipesFor(item)[0];
     if (r) return SKILLS.find((x) => x.id === r.skill)!.name;
   }
   if (j.kind === 'chain' || j.kind === 'trade') return 'Trades';

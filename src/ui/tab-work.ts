@@ -1,13 +1,14 @@
 // The Work tab: each skill's page (gathering, smithing, farming, cooking, crafting, herblore, magic, combat) and exploring.
+import { findDish, findMetal, findNode, findRecipe } from '../core/lookup';
 import { extraPlots } from '../core/legacy';
-import { bedPrice } from '../core/engine';
+import { bedPrice, nodeXp } from '../core/engine';
 import { choice } from './choice';
 import { ic, gi, glyphIcon, itemGlyph, METAL_TINT, uiGlyph } from './icons';
 import { medal, tenths } from './medal';
 import { castToday, mana, manaFrom, manaMax, overflowWorth, spellOn, spellSlots } from '../core/spells';
 import { SPELLS, SPELL_SLOTS, altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, buffTier, ENCHANT_ITEMS, POTION_FULL_H, POTION_LOW_H, RITE_STREAK_DAYS, POTION_EXTRA, POTION_HERBS, potionRecipeId, RITES, STRENGTHS, RINGS, RING_PLUS_STEP, RingId, BUILDINGS, CROPS, DISHES, GEAR_PIECES, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , type DishDef } from '../core/data';
-import { UNDER_TIER_PENALTY, cropFound, cropToolTier, hoeLock, hoeShort, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLimit, enchantMissing, enchantLock, magicTier, rawOfTier, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, itemCap, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBedCrop, log, neededToolTier } from '../core/engine';
-import { MAGIC_XP_MULT, cookXp, gatherXp, xpPerAction } from '../core/formulas';
+import { spareOf, crewPicks, UNDER_TIER_PENALTY, cropFound, cropToolTier, hoeLock, hoeShort, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLimit, enchantMissing, enchantLock, magicTier, rawOfTier, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, itemCap, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBedCrop, log, neededToolTier } from '../core/engine';
+import { MAGIC_XP_MULT, cookXp, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
 import { STYLES, areaMetal, armourShort, bossReadyLevel, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, theirHitChanceInSet, Style } from '../core/combat';
@@ -52,7 +53,7 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
       const bite = n.bite ? (frenzy ? ' · <span class="good">frenzy!</span>' : biting(state, n) ? ' · <span class="good">biting now</span>' : '') : '';
       // Everything that used to be hover-only is on the row (2026-12-06: phones can't hover): XP each, and yield past 100%.
       const y = gatherYield(state, n) * (t < MIN_ACTION_S ? floorMult(t) : 1);
-      const meta = `Level ${n.level} · ${t < MIN_ACTION_S ? MIN_ACTION_S.toFixed(1) : t.toFixed(1)} s · ${gatherXp(n).toFixed(1)} XP${y > 1.005 ? ` · ${pctBonus(y)} yield` : ''}${bite}`;
+      const meta = `Level ${n.level} · ${t < MIN_ACTION_S ? MIN_ACTION_S.toFixed(1) : t.toFixed(1)} s · ${nodeXp(state, n).toFixed(1)} XP${y > 1.005 ? ` · ${pctBonus(y)} yield` : ''}${bite}`;
       // Items an hour with the walk home counted, and your store against its cap (2026-12-14), so a near spot and a far
       // one compare fairly and a full store shows before you pick it. Dropping as you go: XP an hour instead.
       const rate = gatherRate(state, n);
@@ -62,14 +63,14 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
       const store = cap ? `<span class="${got >= cap - 1 ? 'store-full' : ''}">${fmt(got)} of ${fmt(cap)}</span>` : `have ${fmt(got)}`;
       const perHour = state.dropMode ? `About ${about(rate.xp)} XP an hour` : `About ${about(rate.items)} an hour · ${store}`;
       const need = wants?.items.has(n.item) ? ` <span class="tag-need" title="${wants.name[0].toUpperCase()}${wants.name.slice(1)} needs this, or something made from it.">Needed</span>` : '';
-      const tip = `${areaName(n.rung)} · ${gatherXp(n).toFixed(1)} XP each · yield ×${gatherYield(state, n).toFixed(3)}${n.bite ? ` · bites best in the ${n.bite.toLowerCase()}` : ''}`;
+      const tip = `${areaName(n.rung)} · ${nodeXp(state, n).toFixed(1)} XP each · yield ×${gatherYield(state, n).toFixed(3)}${n.bite ? ` · bites best in the ${n.bite.toLowerCase()}` : ''}`;
       return `<div class="row slim${active ? ' active' : ''}${nc(`node:${n.id}`)}" title="${tip}"><div><div class="name">${ic(n.item)} ${n.name}${nt(`node:${n.id}`)}${need}</div>
         <div class="meta gather-rate">${perHour}</div><div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : slow}</div>
         ${active ? btn('stop', 'Stop') : btn(`gather:${n.id}`, 'Gather', { disabled: !!lock, primary: !lock })}</div>`;
     }).join('');
   // Training trade-off: drop as you go (more XP, no items) or haul home. A small switch at the foot of the list.
   const j = state.job;
-  const auto = !state.dropMode && j?.kind === 'gather' && !!j.dropping && NODES.find((n) => n.id === j.node)?.skill === skill;
+  const auto = !state.dropMode && j?.kind === 'gather' && !!j.dropping && findNode(j.node)?.skill === skill;
   const seg = (on: boolean, label: string, tip: string) => `<button class="seg${on ? ' on' : ''}" data-act="${on ? 'noop' : 'dropmode'}" title="${tip}">${label}</button>`;
   const drop = `<div class="pack-mode"><span class="segs">${seg(!state.dropMode, `${gi('pack')} Haul home`, 'Fill your pack and carry it home.')}${seg(state.dropMode, `${gi('drop')} Drop as you go`, 'Drop what you gather and never walk home: more XP, nothing to keep.')}</span>
     ${auto ? "<span class=\"meta\">Pack full, no room at home: dropping until there's room</span>" : state.dropMode ? '<span class="meta">More XP, nothing to keep</span>' : ''}</div>`;
@@ -110,7 +111,7 @@ export function renderFarming(): string {
       const job = owner.job ? jobTitleFor(owner.job) : 'no job';
       const who = owner.name.split(' ')[0];
       return `<div class="row slim" title="${who} picks this plot's crop for their job. Change their job on their card to change it."><div><div class="name">${ic(crop.id)} Plot ${i + 1} <span class="meta">· ${who}</span></div>
-        <div class="meta io">${status} · ${want ? `for ${job.toLowerCase()}` : 'nothing to grow'}</div></div></div>`;
+        <div class="meta io">${status} · ${b.plantedAt !== null && state.farmTime >= ready! && !crewPicks(state, i, owner.id) ? 'waiting until there\'s room' : want ? `for ${job.toLowerCase()}` : 'nothing to grow'}</div></div></div>`;
     }
     const next = b.next && b.plantedAt !== null ? `<div class="meta">Then ${lcFirst(itemName(b.next, 2))}</div>` : '';
     return `<div class="row"><div><div class="name">${ic(crop.id)} Plot ${i + 1} <span class="meta">· ${crop.name}</span></div><div>${status}</div>${next}${hoeWarn}</div>
@@ -133,7 +134,7 @@ export const cookFishes = (): ItemId[] => [...new Set(DISHES.filter((d) => !cook
 /** The fish and crop picked on the Cooking page: your pick, else what you're cooking now, else your best fish in stock. */
 export function cookPick(fishes: ItemId[]): { fish: ItemId; crop?: ItemId } {
   const job = state.job?.kind === 'cook' ? state.job.dish : null;
-  const now = DISHES.find((d) => d.id === job);
+  const now = findDish(job);
   const p = ui.cook ?? now;
   const fish = p && fishes.includes(p.fish) ? p.fish : [...fishes].reverse().find((f) => have(state, f) > 0) ?? fishes[fishes.length - 1];
   // A crop that doesn't go with this fish, or not yet, counts as no crop.
@@ -232,7 +233,7 @@ export function renderSmithing(): string {
   const jobRec = job ? (job.then?.kind === 'craft' ? job.then.recipe : job.recipe).replace(/-rough$/, '') : null;
   const sel = ui.smith;
   const metal = open.find((m) => m.id === sel?.metal) ?? open.find((m) => metalRecipes(m).some((r) => r.id === jobRec))
-    ?? [...open].reverse().find((m) => METALS.some((x) => x.id === m.id)) ?? open[0];
+    ?? [...open].reverse().find((m) => !!findMetal(m.id)) ?? open[0];
   const list = metalRecipes(metal).filter((r) => !recipeLock(state, r));
   const rec = list.find((r) => r.id === sel?.recipe) ?? list.find((r) => r.id === jobRec) ?? list[0];
   const isNewIn = (m: SmithMetal) => metalRecipes(m).some((r) => nc(`recipe:${r.id}`));
@@ -242,13 +243,13 @@ export function renderSmithing(): string {
   const short = (name: string) => (name.startsWith(`${metal.name} `) ? `${name[metal.name.length + 1].toUpperCase()}${name.slice(metal.name.length + 2)}` : name);
   const label = (r: RecipeDef) => `${short(ITEMS[outOf(r)].name)}${r.id === 'smelt-seam' ? ' (seam ore)' : ''}`;
   const makeCol = list.map((r) => pick(`smithrec:${metal.id}:${r.id}`, ic(outOf(r)), `${label(r)}${nt(`recipe:${r.id}`)}`, `have ${fmt(Math.floor(have(state, outOf(r)) + 1e-9))}`, r === rec)).join('');
-  const gearN = METALS.some((m) => m.id === metal.id) && list.some((r) => r.group === 'gear') ? ` · ${trialProgress(state, metal.id)} of ${GEAR_PIECES.length} gear forged` : '';
+  const gearN = !!findMetal(metal.id) && list.some((r) => r.group === 'gear') ? ` · ${trialProgress(state, metal.id)} of ${GEAR_PIECES.length} gear forged` : '';
   // What's picked: its row, how many you can make, and "Smelt n, then forge" when you're short of bars.
   let detail = '';
   if (rec) {
     const use = pickRecipe(rec);
     const out = outOf(use);
-    const afford = Math.min(...(Object.entries(inputsOf(state, use)) as [ItemId, number][]).map(([k, v]) => (v > 0 ? have(state, k) / v : Infinity)));
+    const afford = Math.min(...(Object.entries(inputsOf(state, use)) as [ItemId, number][]).map(([k, v]) => (v > 0 ? spareOf(state, k) / v : Infinity)));
     const units = Math.floor(afford * (use.outputs[out] ?? 1) + 1e-9);
     const enough = units >= 1 ? `<p class="meta smith-enough">Enough for ${fmt(units)} ${itemName(out, units).toLowerCase()}.</p>` : '';
     const chaining = job?.then?.kind === 'craft' && job.then.recipe.replace(/-rough$/, '') === rec.id && job.until;
@@ -292,19 +293,19 @@ export function renderCrafting(): string {
       if (lock) return lockTeaser(lock); // never the ring's name (2026-12-05)
       const ok = !lock && canAfford(state, r.cost);
       return `<div class="row"><div><div class="name">${gi('ring')} ${r.name}</div><div class="meta">+${(r.base * 100).toFixed(1)}% ${r.effect} · Crafting ${r.crafting}</div>
-        <div class="cost">${costHtml(r.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn(`ring:${r.id}`, 'Make', { disabled: !ok, primary: ok })}</div>`;
+        <div class="cost">${costHtml(r.cost)}</div>${makeMissing(`ring:${r.id}`, `the ${r.name}`, r.cost, false)}</div>${btn(`ring:${r.id}`, 'Make', { disabled: !ok, primary: ok })}</div>`;
     }
     const up = ringUpgradeLock(state, r.id);
     const upCost = ringPlusCost_(state, r, made.plus);
     return `<div class="row${worn ? ' active' : ''}"><div><div class="name">${gi('ring')} ${r.name}${made.plus ? ` +${made.plus}` : ''}${worn ? ' <span class="good">Worn</span>' : ''}</div>
       <div class="meta">+${(eff * 100).toFixed(1)}% ${r.effect}${up ? '' : ` → +${((eff + r.base * RING_PLUS_STEP) * 100).toFixed(1)}%`}</div>
-      ${up ? '' : `<div class="cost">${costHtml(upCost)}</div>`}</div>
+      ${up ? '' : `<div class="cost">${costHtml(upCost)}</div>${makeMissing(`ringup:${r.id}`, `the ${r.name} +${made.plus + 1}`, upCost, false)}`}</div>
       <div class="job-btns">${worn ? '' : btn(`wear:${r.id}`, 'Wear', { primary: true })}${btn(`ringup:${r.id}`, 'Upgrade', { disabled: !!up || !canAfford(state, upCost) })}</div></div>`;
   }).join('');
   const sl = strapLock(state);
   const straps = found(state, 'boarHide') || state.straps > 0
     ? `<div class="section-label">Pack straps</div><div class="row"><div><div class="name">${gi('straps')} Leather straps${state.straps ? ` ×${state.straps}` : ''}</div>
-      <div class="meta">Each one helps your pack carry a little more.</div>${sl === 'Top level' ? '' : `<div class="cost">${costHtml(strapCost(state.straps))}</div>`}${sl && sl !== 'Top level' ? `<div class="lock">${sl}</div>` : ''}</div>
+      <div class="meta">Each one helps your pack carry a little more.</div>${sl === 'Top level' ? '' : `<div class="cost">${costHtml(strapCost(state.straps))}</div>`}${sl && sl !== 'Top level' ? `<div class="lock">${sl}</div>` : ''}${sl === 'Top level' ? '' : makeMissing('strap', 'the leather straps', strapCost(state.straps), !!sl)}</div>
       ${sl === 'Top level' ? '<span class="good">Top level</span>' : btn('strap', 'Upgrade', { disabled: !!sl || !canAfford(state, strapCost(state.straps)) })}</div>` : '';
   return `<div class="rows">${learnLast(recipes)}
     <div class="section-label">Rings</div>${learnLastHtml(rings)}${straps}</div>`;
@@ -396,7 +397,7 @@ export function altarRow(): string {
   const lock = altarLock(state);
   const lv = state.altarLevel ? `<div class="meta">Attuned ${'I II III IV V'.split(' ')[state.altarLevel - 1]}.</div>` : '';
   if (lock === 'Top level') return `${lv}<div class="meta">Fully attuned.</div>`;
-  return `${lv}<div class="cost">Attune: ${costHtml(altarCost(state.altarLevel))}</div>${lock ? `<div class="lock">${lock}</div>` : ''}`;
+  return `${lv}<div class="cost">Attune: ${costHtml(altarCost(state.altarLevel))}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing('altarup', 'the overflow altar', altarCost(state.altarLevel), !!lock)}`;
 }
 
 export function renderCombat(): string {
@@ -410,7 +411,7 @@ export function renderCombat(): string {
   }).join(' ');
   const waiting = order.map((slot) => {
     const cur = state.equip[slot];
-    const w = [...METALS].reverse().find((m) => have(state, gearItem(m.id, slot)) >= 1 && m.rung > (cur ? METALS.find((x) => x.id === cur)!.rung : 0));
+    const w = [...METALS].reverse().find((m) => have(state, gearItem(m.id, slot)) >= 1 && m.rung > (cur ? findMetal(cur)!.rung : 0));
     const lock = w ? equipLock(state, slot, w.id) : null;
     return w && lock ? `${ITEMS[gearItem(w.id, slot)].name.toLowerCase()}: ${lock.toLowerCase()}` : '';
   }).filter(Boolean);
@@ -466,7 +467,7 @@ export function renderHerblore(): string {
     const lock = hl < opens(b) ? `Herblore ${opens(b)} at strength ${STRENGTHS[herb.strength]}` : '';
     return pick(`brewkind:${b.id}`, ic(x.item), itemName(x.item, 2), lock || `${b.name} · have ${fmt(have(state, x.item))}`, b === kind, { off: !!lock, short: !lock && have(state, x.item) < x.n });
   }).join('');
-  const recipe = herb && RECIPES.find((r) => r.id === (kind ? potionRecipeId(herb.id, kind.id) : `brew-${herb.id}`));
+  const recipe = herb && findRecipe(kind ? potionRecipeId(herb.id, kind.id) : `brew-${herb.id}`);
   // The next herb or potion by level, as a teaser.
   const next = Math.min(...RECIPES.filter((r) => r.skill === 'herblore' && hl < r.level).map((r) => r.level));
   const doses = recipe ? brewOutputs(state, recipe).doses ?? 0 : 0;
@@ -553,7 +554,7 @@ export function renderExplore(): string {
     const found = DISCOVERIES[a].filter((d) => discovered(state, d.id));
     const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
     const icons = found.map((d) => {
-      const n = NODES.find((x) => x.id === d.id);
+      const n = findNode(d.id);
       const icon = n ? ic(n.item) : d.id.startsWith('enemy:') ? gi('combat') : gi('compass');
       return `<span class="amt" title="${cap(d.label)}">${icon}</span>`;
     }).join('');

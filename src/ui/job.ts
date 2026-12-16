@@ -2,8 +2,8 @@
 import { playerJobs } from '../core/skillinfo';
 import { gi, ic } from './icons';
 import type { GameState } from '../core/state';
-import { jobRunway, runwayKey, type Runway } from '../core/forecast';
-import { outpostAt } from '../core/outposts';
+import { jobRunway, pickedNext, runwayKey, type Runway } from '../core/forecast';
+import { outpostWorks } from '../core/outposts';
 import { METALS, ENCHANT_TARGETS, BUILDINGS, Cost, ITEMS, itemName, ItemId, PROJECTS, projectThing, SKILLS } from '../core/data';
 import { gatherTime, gatherYield, have, itemCap, tripFor, level, nodeById, packCapacity, packCount, recipeById, purseCap } from '../core/engine';
 import { DAY_S, calendar, catchUp, itemValueSeconds, offlineLimit, projectLock } from '../core/town';
@@ -12,7 +12,7 @@ import { areaPlace, areaTo, discovered, exploreParts, exploredCount, foraging } 
 import { canFight, foeOf, enemyByArea, foodIn, maxHp } from '../core/combat';
 import { activeEffects } from './effects';
 import { currentTraining, trainingFor } from './skills';
-import { PHASE_ICON, POOL_ROWS, btn, goAct, dur, fmt, hrs, makeMissing, ordered } from './helpers';
+import { PHASE_ICON, POOL_ROWS, btn, goAct, dur, fmt, hrs, makeMissing, onTheWay, ordered } from './helpers';
 
 import { POOL_NAMES, setBanner, state, ui } from './store';
 import { crewStatus } from './tab-crew';
@@ -171,22 +171,27 @@ export function renderTop(): string {
 /** A Make for a board order (2026-12-14), as a short line: "For the board: 5 iron helms". */
 export function orderLine(): string {
   const o = state.order;
-  return !o ? '' : o.act ? `Making what's missing for ${o.label}` : `For the board: ${o.label.replace(/ for the board$/, '')}`;
+  return !o ? '' : o.act ? `Making what's missing for ${o.label}${onTheWay(o)}` : `For the board: ${o.label.replace(/ for the board$/, '')}`;
 }
+
+/** The job to show: the one you picked while you walk home to it (2026-12-16), or the one you're on. Stopping still shows the walk. */
+const shownJob = (): GameState['job'] => pickedNext(state.job) ?? state.job;
+/** Walking home to a job you picked: its name is in the title already. */
+const switching = (): boolean => !!pickedNext(state.job) && runwayKey(shownJob()) !== runwayKey(state.job);
 
 export function jobTitle(): { title: string; phase: string } {
   const t = stepTitle();
   return state.order ? { ...t, phase: t.phase ? `${t.phase} · ${orderLine().toLowerCase()}` : orderLine() } : t;
 }
 
-function stepTitle(): { title: string; phase: string } {
-  const j = state.job;
+function stepTitle(j = state.job): { title: string; phase: string } {
+  if (j === state.job && switching()) return { title: stepTitle(shownJob()).title, phase: 'Walking home first' };
   if (!j) return { title: 'Idle', phase: 'Pick a skill, then something to do.' };
   if (j.kind === 'gather') {
     const n = nodeById(j.node);
     const verb = n.skill === 'mining' ? 'Mining' : n.skill === 'fishing' ? 'Fishing' : 'Chopping';
     const then = j.phase === 'back' && j.then !== undefined
-      ? j.then === null ? ', then stopping' : ', then switching jobs' : '';
+      ? j.then === null && !state.order ? ', then stopping' : '' : '';
     const sc = j.short ? ' · shortcut' : '';
     const gathering = state.dropMode && !state.order ? 'Dropping as you go' : j.dropping ? 'Pack full, no room at home: dropping until there is' : 'Gathering into your pack';
     const phase = j.phase === 'out' ? `Walking out to ${areaTo(n.rung)}${sc}` : j.phase === 'gather' ? `${gathering}${j.frenzy ? ' · frenzy' : ''}` : `Walking back to the storehouse${then}${sc}`;
@@ -207,7 +212,7 @@ function stepTitle(): { title: string; phase: string } {
     const [f, t] = exploredCount(state, j.area);
     const n = exploreParts(j.area);
     const part = n > 1 ? ` · part ${(j.part ?? 0) + 1} of ${n}` : '';
-    const then = j.then !== undefined ? (j.then === null ? ', then stopping' : ', then switching jobs') : '';
+    const then = j.then !== undefined ? (j.then === null && !state.order ? ', then stopping' : '') : '';
     const what = foraging(state, j.area) ? `Foraging ${areaPlace(j.area)}` : `Exploring ${areaTo(j.area)}`;
     if (j.phase === 'out') return { title: what, phase: `Walking out to ${areaTo(j.area)}` };
     if (j.phase === 'back') return { title: `Exploring ${areaTo(j.area)}`, phase: `Walking home${then}` };
@@ -217,7 +222,7 @@ function stepTitle(): { title: string; phase: string } {
   if (j.kind === 'fight') {
     const e = enemyByArea(j.area);
     const foeName = j.boss ? enemyByArea(j.area).boss : null;
-    const then = j.phase === 'back' && j.then !== undefined ? (j.then === null ? ', then stopping' : ', then switching jobs') : '';
+    const then = j.phase === 'back' && j.then !== undefined ? (j.then === null && !state.order ? ', then stopping' : '') : '';
     const phase = j.phase === 'out' ? `Walking out to ${areaTo(j.area)}` : j.phase === 'fight' ? (j.wait ? 'Waiting for the next one' : foeName ? `Fighting ${foeName}` : `Fighting a ${e.name.toLowerCase()}`)
       : j.phase === 'rest' ? 'Resting at home' : j.ko ? 'Being carried home' : `Walking home with the spoils${then}`;
     return { title: `Fighting: ${e.name}s`, phase };
@@ -250,7 +255,7 @@ export let runway: { key: string; at: number; r: Runway | null } = { key: '', at
 export function currentRunway(): Runway | null {
   // Keyed on the job alone (2026-12-03): it used to include every field of the job, so in a fight each hit (the foe's
   // HP) set off a fresh 24-hour look ahead, which froze phones for most of a second.
-  const key = runwayKey(state.job);
+  const key = runwayKey(shownJob());
   const now = performance.now();
   if (key !== runway.key || now - runway.at > 15_000) runway = { key, at: now, r: key ? jobRunway(state) : null };
   return runway.r;
@@ -270,12 +275,12 @@ export function runwayHtml(inline = false): string {
 
 /** The job as a badge: what it makes, with a ring for how far along it is (2026-12-15). */
 function jobMedal(): string {
-  const j = state.job;
+  const j = shownJob();
   if (!j) return uiMedal('unknown', { segs: [0] });
   const o = state.order && Object.entries(state.order.need)[0] as [ItemId, number] | undefined;
   const order = o ? [Math.min(1, have(state, o[0]) / o[1])] : null; // a Make: how much of it you have
   switch (j.kind) {
-    case 'gather': return itemMedal(nodeById(j.node).item, { segs: order ?? [packCount(state) / packCapacity(state)] });
+    case 'gather': return itemMedal(nodeById(j.node).item, { segs: order ?? [switching() ? 0 : packCount(state) / packCapacity(state)] });
     case 'craft': {
       const r = recipeById(j.recipe), out = Object.keys(r.outputs)[0] as ItemId;
       return itemMedal(out, { segs: order ?? (r.heats ? [have(state, out) % 1] : skillRing()) });
@@ -298,7 +303,7 @@ function skillRing(): number[] {
 }
 /** The colour of what you're working, for its bar; nothing for work that has no colour of its own. */
 function jobTint(): string {
-  const j = state.job;
+  const j = shownJob();
   const c = !j ? '' : j.kind === 'gather' ? itemGlyph(nodeById(j.node).item)[1] : j.kind === 'craft' ? itemGlyph(Object.keys(recipeById(j.recipe).outputs)[0] as ItemId)[1] : j.kind === 'cook' ? itemGlyph(j.dish)[1] : j.kind === 'star' ? METAL_TINT[METALS[j.disc].id] : '';
   return c.startsWith('#') ? ` style="background:${c}"` : '';
 }
@@ -317,7 +322,7 @@ export function renderJob(): string {
       const trip = tripFor(state, n.rung);
       const eff = fill / (fill + trip);
       // The pack on one line; hauling efficiency is in its tooltip.
-      body += `<div title="Hauling efficiency here: ${Math.round(eff * 100)}% · trip ${dur(trip)}${outpostAt(state, n.rung) ? ' to the outpost' : ''}"><div class="job-row-label"><span>Pack</span><span>${fmt(packCount(state))} / ${cap} · trip ${dur(trip)}</span></div>
+      body += `<div title="Hauling efficiency here: ${Math.round(eff * 100)}% · trip ${dur(trip)}${outpostWorks(state, n.rung) ? ' to the outpost' : ''}"><div class="job-row-label"><span>Pack</span><span>${fmt(packCount(state))} / ${cap} · trip ${dur(trip)}</span></div>
         <div class="bar pack"><i style="width:${Math.min(100, (packCount(state) / cap) * 100)}%"></i></div></div>`;
     }
     if (j.kind === 'fight') {
@@ -374,7 +379,7 @@ function projectMake(): string {
   if (!p) return '';
   const need = projectNeed(state, p);
   const ref = projectThing(p);
-  return makeMissing(`project:${p.id}`, ref, need.items, !!projectLock(state, p.id) || state.crowns < need.crowns, `Make what's missing for ${ref}`);
+  return makeMissing(`project:${p.id}`, ref, need.items, !!projectLock(state, p.id) || state.crowns < need.crowns, `Get ${ref} made`);
 }
 
 /** Up to two nudges (nudges.ts), most useful first, then Make what's missing for the age project. */
@@ -411,6 +416,7 @@ export function trainingLine(): string {
 function activityLine(): string {
   const j = state.job;
   if (!j) return '';
+  if (switching()) return 'Walking home first';
   const pack = `pack ${fmt(packCount(state))}/${packCapacity(state)}`;
   if (j.kind === 'gather') {
     if (j.phase === 'out') return 'Walking out';
@@ -456,7 +462,7 @@ export function renderMyPicker(): string {
   if (!p) return '';
   const groups = [...new Set(p.rows.map((r) => r.group))];
   const group = groups.includes(p.group) ? p.group : groups[0] ?? '';
-  const cur = state.job ? jobKey(state.job) : '';
+  const cur = state.job ? jobKey(shownJob()!) : '';
   const tabs = groups.map((g) => `<button class="${g === group ? 'on' : ''}" data-act="mypickgroup:${g}" aria-pressed="${g === group}">${g}${p.rows.some((r) => r.group === g && r.id === cur) ? '<i class="dot" title="Current job"></i>' : ''}</button>`).join('');
   const rows = p.rows.map((r, i) => ({ r, i })).filter(({ r }) => r.group === group).map(({ r, i }) =>
     `<button class="pick-row${r.id === cur ? ' on' : ''}" data-act="myjob:${i}"><span class="pic">${r.icon ? ic(r.icon) : gi(r.job.kind === 'fight' ? 'combat' : 'compass')}</span><span class="txt"><b>${r.label}</b><small>${r.note}${r.perHour >= 1 ? ` · about ${fmt(r.perHour)} XP an hour` : ''}</small></span>${r.id === cur ? '<span class="now">Current</span>' : ''}</button>`).join('');
@@ -483,7 +489,7 @@ export function openMyPicker(): void {
   ui.picker = null;
   ui.skillSheet = null;
   const rows = playerJobs(state);
-  const cur = state.job ? jobKey(state.job) : '';
+  const cur = state.job ? jobKey(shownJob()!) : '';
   ui.myPicker = { group: rows.find((r) => r.id === cur)?.group ?? (SKILLS.find((x) => x.id === ui.skill)?.name ?? ''), rows };
   history.pushState({ picker: true }, '');
   document.body.classList.add('sheet-open');

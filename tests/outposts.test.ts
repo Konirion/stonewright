@@ -195,3 +195,19 @@ it('outpost crews share their carrying equally, and the smallest pile is home fi
   s.outposts[4].unpaid = true;
   expect(outpostWaiting(s, 4).mins).toBeNull();
 });
+
+it('while an outpost crew is unpaid, trips go all the way home (2026-12-16)', async () => {
+  const { tripFor, deposit, have } = await import('../src/core/engine');
+  const { newGame } = await import('../src/core/state');
+  const s = newGame(0);
+  s.outposts = { 4: { stock: {}, unpaid: false } } as never;
+  const short = tripFor(s, 4);
+  const drop = () => deposit(s, { job: null, pack: { titaniumOre: 5 } } as never, { name: null, carry: 10, player: true } as never, 4);
+  drop();
+  expect(have(s, 'titaniumOre')).toBe(0);
+  expect(s.outposts[4]!.stock.titaniumOre).toBe(5);
+  s.outposts[4]!.unpaid = true;
+  expect(tripFor(s, 4)).toBeGreaterThan(short);
+  drop();
+  expect(have(s, 'titaniumOre')).toBe(5);
+});

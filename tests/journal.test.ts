@@ -1,6 +1,6 @@
 import { raiseProject } from './raise';
 import { describe, expect, it } from 'vitest';
-import { setJob, tick, have, packCount, gatherTime, gatherYield, nodeById, itemCap } from '../src/core/engine';
+import { setJob, tick, have, packCount, gatherTime, gatherYield, nodeById, itemCap, setStorePlank, storehouseCost_, upgradeStorehouse } from '../src/core/engine';
 import { DIARIES, QUESTS, checkDiaries, checkQuests, currentQuest, doResearch, openResearch, RESEARCH, RESEARCH_BRANCHES, rollMorning, season } from '../src/core/journal';
 import { advance } from '../src/core/town';
 import { xpForLevel } from '../src/core/formulas';
@@ -59,13 +59,42 @@ describe('Journal', () => {
     const cap = itemCap(s, 'stone')!;
     s.bank = { planks: 100, nails: 100 };
     s.xp.construction = xpForLevel(25);
-    expect(doResearch(s, 'shelving')).toBe('Study Saw Sets first'); // a branch is read in order (2026-12-14)
-    s.research.push('saw1', 'saw2', 'surveying', 'saw3');
+    expect(doResearch(s, 'shelving')).toBe('Study Crate Patterns first'); // a branch is read in order (2026-12-14)
+    s.research.push('crates');
     expect(openResearch(s).map((r) => r.id)).toContain('shelving');
-    expect(openResearch(s).length).toBeLessThanOrEqual(6);
+    expect(openResearch(s).length).toBeLessThanOrEqual(7);
     expect(RESEARCH_BRANCHES.flatMap((b) => b.books).sort()).toEqual(RESEARCH.map((r) => r.id).sort()); // every book is in one branch
     expect(doResearch(s, 'shelving')).toBeNull();
     expect(itemCap(s, 'stone')).toBe(Math.floor(cap * 1.05));
+  });
+
+  it('the Storehouse books make each level climb less in price (2026-12-16)', () => {
+    const s = newGame(0);
+    s.storehouse.ore = 30;
+    expect(storehouseCost_(s, 'ore').planks).toBe(Math.ceil(7 * 1.15 ** 30));
+    s.research.push('crates', 'cooper', 'framing');
+    expect(storehouseCost_(s, 'ore').planks).toBe(Math.ceil(7 * 1.135 ** 30));
+    s.storehouse.ore = 0;
+    expect(storehouseCost_(s, 'ore')).toEqual({ stone: 20, planks: 7 }); // the first level is the same
+  });
+
+  it('Storehouse levels take better planks, fewer of them (2026-12-16)', () => {
+    const s = newGame(0);
+    s.storehouse.ore = 20;
+    const soft = storehouseCost_(s, 'ore').planks!;
+    setStorePlank(s, 'yewPlanks');
+    expect(storehouseCost_(s, 'ore').planks).toBe(soft); // none yet, and no way to saw them
+    s.bank.yewPlanks = 100; s.bank.stone = 400; s.bank.rivets = 50;
+    setStorePlank(s, 'yewPlanks');
+    const cost = storehouseCost_(s, 'ore');
+    expect(cost).toMatchObject({ yewPlanks: Math.ceil(soft / 8) });
+    expect(cost.planks).toBeUndefined();
+    s.storehouse.timber = 20;
+    const racks = storehouseCost_(s, 'timber'); // the lumber racks take the same wood's logs too
+    expect(racks).toMatchObject({ yew: Math.ceil(Math.ceil(20 * 1.15 ** 20) / 3), yewPlanks: Math.ceil(Math.ceil(7 * 1.15 ** 20) / 8) });
+    expect(racks.softwood ?? racks.planks).toBeUndefined();
+    expect(upgradeStorehouse(s, 'ore')).toBeNull();
+    expect(s.bank.yewPlanks).toBe(100 - cost.yewPlanks!);
   });
 
   it('seasons turn every quarter of a year; their effects work before you know about them', () => {

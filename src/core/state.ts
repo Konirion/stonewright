@@ -1,8 +1,9 @@
+import { findNode, findRecipe } from './lookup';
 import type { PerkId } from './perks';
 import { refundFunding } from './funding';
 import { STARTING_DISCOVERIES, migrateDiscoveries } from './explore';
 import { TOOL_MAX_PLUS, TOOL_PER_METAL, TOOL_STEP, levelFromXp } from './formulas';
-import { BUFFS, BUFF_TIERS, RiteId, SpellId, BuffId, BuildingId, EnchantTarget, MetalDef, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId, RECIPES, SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
+import { type StorePlank, BUFFS, BUFF_TIERS, RiteId, SpellId, BuffId, BuildingId, EnchantTarget, MetalDef, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId,  SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
 import type { ChallengeId } from './challenges';
 import { newStar, type Star } from './star';
 
@@ -15,7 +16,7 @@ export type Job =
   /** Hirelings only: sell goods from your sell list at a market stall. */
   | { kind: 'trade'; t: number }
   /** Tend the farm: harvest ready beds, then replant empty ones. */
-  | { kind: 'farm'; t: number; bed?: number; task?: 'plant' | 'harvest' }
+  | { kind: 'farm'; t: number; bed?: number; task?: 'plant' | 'harvest'; /** A hireling waiting for a crop. */ resting?: boolean }
   /** Enchant one target, spending 20 raw items of one tier from one pool each action. */
   | { kind: 'enchant'; target: EnchantTarget; pool: PoolId; tier: number; t: number; /** Set a lurker scale into each enchant (+50%). */ scale?: boolean; /** Set a moonpearl into each enchant (it counts as five). Pearls go before scales. */ pearl?: boolean }
   /** Cook one dish over and over at the Kitchen. */
@@ -128,6 +129,8 @@ export interface Stats {
   capHits?: number; capLostS?: number;
   /** Crew seconds (all hirelings added up): working, resting because the Storehouse is full, unpaid, and with no job. */
   crewWorkS?: number; crewRestS?: number; crewUnpaidS?: number; crewIdleS?: number;
+  /** The same by job (2026-12-16; engine.ts crewJobKey): seconds working and resting, and goods that didn't fit. Unlike crewWorkS, a trade with nothing to do counts as resting. */
+  crewJobs?: Record<string, { work: number; rest: number; lost: number }>;
   /** Commissions that came down without being delivered, and how many of those came down during time away. */
   missed?: number; missedAway?: number;
   /** Of the missed orders, the ones you held enough to fill when they came down (2026-12-04), and those while away. */
@@ -171,6 +174,8 @@ export interface GameState {
   convV?: number;
   /** Fittings built (docs/PLAN_BUILDINGS.md, 2026-12-06): "furnace:iron" and so on, +3% each to that building's work. */
   fittings?: string[];
+  /** The planks Storehouse levels are paid in (2026-12-16; data.ts STORE_PLANKS). Softwood when not set. */
+  storePlank?: StorePlank;
   /** Storage buildings (2026-12-06): Ore yard, Log shed, Smokehouse, Granary, Warehouse (levels) and the Cart shed (1 when built). */
   stores?: Partial<Record<string, number>>;
   /** Works (2026-12-06): automation for resources two ages behind. Built ones only: level (0 to 10), on/off, what it makes, progress. */
@@ -189,7 +194,9 @@ export interface GameState {
    * Make what's missing (2026-12-14): for a board order (`id`) or a build (`act`, the build's action, goals.ts): what it
    * needs, a name for the log, the job to go back to, and the current step's goal.
    */
-  order?: { id?: number; act?: string; label: string; need: Partial<Record<ItemId, number>>; prev: Job | null; goal: { item: ItemId; qty: number } | null; stuck?: boolean };
+  order?: { id?: number; act?: string; label: string; need: Partial<Record<ItemId, number>>; prev: Job | null; goal: { item: ItemId; qty: number } | null; stuck?: boolean;
+    /** When it was started (game seconds): the earlier of two Makes has first call on what both need. */ at?: number;
+    /** A build raised several levels (2026-12-16; levels.ts): the level to stop at. `need` and `label` are the next one's. */ to?: number };
   /** Age projects under way: stages finished, and seconds worked on the one that's paid for (staged.ts). */
   raising?: Partial<Record<ProjectId, { stage: number; t?: number }>>;
   /** Spells you keep on (spells.ts), the mana they cast from, the day each daily one was last cast, and casts so far. */
@@ -496,8 +503,8 @@ export function newGame(now = Date.now()): GameState {
 function migrateJob(job: any): Job | null {
   if (!job) return null;
   // Jobs for nodes or recipes that no longer exist (the Dark iron seam, for one) are dropped.
-  if (job.kind === 'gather' && !NODES.some((n) => n.id === job.node)) return null;
-  if (job.kind === 'craft' && !RECIPES.some((r) => r.id === job.recipe)) return null;
+  if (job.kind === 'gather' && !findNode(job.node)) return null;
+  if (job.kind === 'craft' && !findRecipe(job.recipe)) return null;
   if (job.kind === 'smelt') return { kind: 'craft', recipe: `smelt-${job.metal}`, t: 0 };
   if (job.kind === 'forge') return { kind: 'craft', recipe: job.part === 'nails' ? 'forge-nails' : 'forge-rivets', t: 0 };
   // The Smelter and Sawyer chains became general make jobs (2026-11-29).

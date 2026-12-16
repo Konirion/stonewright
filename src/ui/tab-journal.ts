@@ -5,7 +5,7 @@ import { canAfford, nodeLock } from '../core/engine';
 import { ACHIEVEMENTS } from '../core/hirelings';
 import { DIARIES, HUNTS, huntDone, QUESTS, RESEARCH, RESEARCH_BRANCHES, SECRETS, nextBook, openResearch, researchCrowns, nextSecretLead, Step, currentQuest, diaryDone, questDone, researchLock, researched } from '../core/journal';
 import { HEIRLOOMS, type HeirloomGroup, LEGACY_PER_ROOT, ownedHeirloomLevel, heirloomNextCost, keepBookCost, legacyBonus, legacyStorage, legacyXp, retireLock, retirePoints } from '../core/legacy';
-import { VAGUE, btn, fmt, goAct, priceHtml, section, tabGrid, teaser } from './helpers';
+import { VAGUE, btn, makeMissing, fmt, goAct, priceHtml, section, tabGrid, teaser } from './helpers';
 import { achievementShown, isNew, nc, newKeys, nt } from './reveals';
 import { renderLog } from './tab-store';
 
@@ -245,7 +245,7 @@ export function renderResearch(): string {
     if (next && can.has(next.id)) {
       const ok = !researchLock(state, next) && state.crowns >= researchCrowns(state, next) && canAfford(state, next.items);
       body = `<div class="row${nc(`study:${next.id}`)}"><div><div class="name">${gi('book')} ${next.name}${nt(`study:${next.id}`)}</div><div class="meta">${next.desc}</div>
-      <div class="cost">${priceHtml(researchCrowns(state, next), next.items)}</div></div>${btn(`study:${next.id}`, 'Study', { disabled: !ok, primary: ok })}</div>`;
+      <div class="cost">${priceHtml(researchCrowns(state, next), next.items)}</div>${makeMissing(`study:${next.id}`, next.name, next.items, !!researchLock(state, next) || state.crowns < researchCrowns(state, next))}</div>${btn(`study:${next.id}`, 'Study', { disabled: !ok, primary: ok })}</div>`;
     } else body = `<p class="hint">${next ? `Next: ${next.gate.label}` : 'All studied'}</p>`;
     return `<div class="branch">${head}${body}</div>`;
   }).join('');

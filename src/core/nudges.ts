@@ -2,8 +2,9 @@
 // stats (a crew resting beside full stores, an age project waiting on planks and bricks nobody is making). They show for
 // the whole first run. (Until the river bridge before 2026-12-12: a player past it spent 60 hours without the training
 // yard, with nothing telling them it needs Cooking 5.) Text follows docs/WRITING_STYLE.md.
+import { findNode, findRecipe, nodeOf } from './lookup';
 import { BUILDINGS, ITEMS, NODES, PROJECTS, RECIPES, SKILLS, itemName, projectThing, type ItemId, type ProjectDef, type SkillId } from './data';
-import { canAfford, have, inputsOf, itemCap, level, nodeLock, recipeLock, storehouseCost_ } from './engine';
+import { canAfford, have, held, inputsOf, itemCap, level, nodeLock, recipeLock, storehouseCost_ } from './engine';
 import { projectLeft, projectNeed } from './staged';
 import { currentQuest } from './journal';
 import { itemGo, stepHint, type Go } from './stepneeds';
@@ -56,6 +57,13 @@ export function projectWants(s: GameState): { name: string; items: Set<ItemId> }
   }
   return items.size ? { name: projectThing(p), items } : null;
 }
+/** How much of each item the age project still takes: traders and acolytes leave that much in the store (2026-12-16). */
+export function projectHolds(s: GameState): Partial<Record<ItemId, number>> {
+  const p = currentProject(s);
+  return p ? projectLeft(s, p).items : {};
+}
+/** The same, with what's held for a Make under way: what traders and acolytes leave of an item. */
+export const keptBack = (s: GameState): ((k: ItemId) => number) => { const p = projectHolds(s); return (k) => Math.max(p[k] ?? 0, held(s, k, true)); };
 
 const list = (xs: string[]): string => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0]);
 
@@ -125,15 +133,15 @@ export function skillNudge(s: GameState): string | null {
 function makerSkill(item: ItemId): SkillId | null {
   const r = RECIPES.find((x) => (x.outputs as Record<string, number>)[item]);
   if (r) return r.skill;
-  return NODES.find((x) => x.item === item)?.skill ?? null;
+  return nodeOf(item)?.skill ?? null;
 }
 
 /** The skill your job trains, or null for jobs that aren't one skill (exploring, fighting, a chain, trading). */
 function jobSkill(s: GameState): SkillId | null {
   const j = s.job;
   if (!j) return null;
-  if (j.kind === 'gather') return NODES.find((n) => n.id === j.node)?.skill ?? null;
-  if (j.kind === 'craft') return RECIPES.find((r) => r.id === j.recipe)?.skill ?? null;
+  if (j.kind === 'gather') return findNode(j.node)?.skill ?? null;
+  if (j.kind === 'craft') return findRecipe(j.recipe)?.skill ?? null;
   if (j.kind === 'cook') return 'cooking';
   if (j.kind === 'farm') return 'farming';
   return null;

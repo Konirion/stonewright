@@ -1,9 +1,10 @@
 // Calendar, item values, the commission board and the Inn. No DOM.
 // Design doc: "Town: calendar, commissions and crowns".
+import { findCrop, findDish, findMetal, findNode, findRecipe, nodeOf, recipesFor } from './lookup';
 import { perk } from './perks';
-import { type Cost, MONUMENT, MONUMENTS_MAX, monumentBonus, ageProjectName, monumentCost, monumentMetal, PRICE_RATIO, YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD, CROPS, DISHES, GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS, NODES, PROJECTS, ProjectDef, ProjectId, projectRef, projectThing, RECIPES, TROPHY_CROWNS, gearItem, innCost, ITEMS, PARTS } from './data';
+import { type Cost, MONUMENT, MONUMENTS_MAX, monumentBonus, ageProjectName, monumentCost, monumentMetal, PRICE_RATIO, STORE_OWN_GROWTH, YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD,  GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS,  PROJECTS, ProjectDef, ProjectId, projectRef, projectThing,  TROPHY_CROWNS, gearItem, innCost, ITEMS, PARTS } from './data';
 import { orderHooks } from './hooks';
-import { headedFor, beforeRaise, addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, hint, hirelingCarry, itemCap, leadershipLevel, level, log, pay, rand01, roomLock, setWorkerJob, tick, addCrowns, purseCap, payRite } from './engine';
+import { headedFor, beforeRaise, addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, held, holders, hint, hirelingCarry, itemCap, leadershipLevel, level, log, pay, rand01, roomLock, setWorkerJob, tick, addCrowns, purseCap, payRite } from './engine';
 import { harbourSlots, haulOutposts, payOutposts, OUTPOSTS } from './outposts';
 import { checkAchievements, checkApplicant, payWages, remindApplicant } from './hirelings';
 import { tally, QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmount, rollMorning, season, stepDone } from './journal';
@@ -17,6 +18,7 @@ import { areaName } from './explore';
 import { clearFund, projectKey, savingFor } from './funding';
 import { STAGES, costWords, projectLeft, projectNeed, raisedOf, stageNow, underWay, workShare, workWords } from './staged';
 import { noteMilestone } from './runlog';
+import { keptBack } from './nudges';
 import { CHALLENGE_REWARD, HARDCORE, challengeDef, challengeDone, challengeOn } from './challenges';
 import { runSeconds } from './runlog';
 
@@ -64,9 +66,9 @@ export function itemValueSeconds(item: ItemId): number {
   const cached = valueCache.get(item);
   if (cached !== undefined) return cached;
   let v = 0;
-  const node = NODES.find((n) => n.item === item);
-  const crop = CROPS.find((c) => c.id === item);
-  const dish = DISHES.find((d) => d.id === item);
+  const node = nodeOf(item);
+  const crop = findCrop(item);
+  const dish = findDish(item);
   if (node) {
     v = gatherBaseTime(node) / PRICE_EFFICIENCY;
   } else if (item === 'berries') {
@@ -77,15 +79,18 @@ export function itemValueSeconds(item: ItemId): number {
     v = actionTime(BASE_ACTION.gather, crop.rung) + PLANT_SECONDS / BED_YIELD;
   } else if (dish) {
     // A fish serving, a crop, a log of fuel and the cook.
-    const fish = NODES.find((n) => n.item === dish.fish)!;
+    const fish = nodeOf(dish.fish)!;
     v = itemValueSeconds(dish.fish) / foodPerFish(fish.rung) + (dish.crop ? itemValueSeconds(dish.crop) : 0) + itemValueSeconds('softwood')
       + cookBaseTime(dish);
   } else if (item === 'sapphire' || item === 'emerald' || item === 'ruby' || item === 'diamond') {
     // Gems: priced at 40 mining actions at their tier. Finds became 1 in 400 on 2026-11-30, but the price stayed,
     // because pricing them at 400 actions would double what Cobalt-and-up gear pays on commissions.
     v = 40 * actionTime(BASE_ACTION.gather, item === 'diamond' ? 7 : item === 'ruby' ? 5 : item === 'emerald' ? 4 : 3) / PRICE_EFFICIENCY;
+  } else if (ENEMIES.some((e) => e.drop === item)) {
+    // A hunting drop (2026-12-16, for the leather in platebodies): 8 kills at 18 s, 8% longer an area (Combat).
+    v = 8 * 18 * 1.08 ** (ENEMIES.find((e) => e.drop === item)!.area - 1);
   } else {
-    const r = RECIPES.find((x) => (x.outputs[item] ?? 0) > 0);
+    const r = recipesFor(item)[0];
     if (!r) throw new Error(`No way to make ${item}`);
     const inputs = (Object.entries(r.inputs) as [ItemId, number][]).reduce((a, [k, n]) => a + n * itemValueSeconds(k), 0);
     v = (inputs + actionTime(r.base, r.rung)) / r.outputs[item]!;
@@ -118,7 +123,7 @@ export function makeCommission(item: ItemId, roll: number, id: number, ages = 0)
   // Bigger orders as the ages go by (2026-12-03): more pieces at once and a bigger payout.
   const target = (600 + roll * 1200) * COMMISSION_AGE_GROWTH ** ages;
   const qty = Math.max(1, Math.round(target / itemValueSeconds(item)));
-  const premium = DISHES.some((d) => d.id === item) ? FOOD_PREMIUM : COMMISSION_PREMIUM;
+  const premium = findDish(item) ? FOOD_PREMIUM : COMMISSION_PREMIUM;
   const reward = Math.max(1, Math.round(qty * itemValueCrowns(item) * premium));
   return { id, item, qty, reward };
 }
@@ -294,12 +299,14 @@ export function commissionUntil(s: GameState, c: Commission): string {
 /** Commissions train Leadership: 0.75 XP per crown earned (tuned by tests/hireling-sim.test.ts). */
 export const LEADERSHIP_PER_CROWN = 0.75;
 
-export function deliverLock(s: GameState, c: Commission): string | null {
+/** `crew`: a trader is filling it, so what your own Make needs is out of bounds too. */
+export function deliverLock(s: GameState, c: Commission, crew = false): string | null {
   if (s.crowns >= purseCap(s)) return 'Your purse is full: build up the Treasury'; // 2026-12-06
   if (c.bounty) {
     const [done, need] = bountyProgress(s, c);
     return done >= need ? null : c.bounty.boss ? `Beat ${enemyByArea(c.bounty.area).boss} first` : `${need - done} more to go`;
   }
+  if (have(s, c.item) >= c.qty && have(s, c.item) - held(s, c.item, crew, { id: c.id }) < c.qty) return `Held for ${holders(s, crew, { id: c.id }).find((g) => g.need[c.item])!.label}`;
   return have(s, c.item) >= c.qty ? null : `Needs ${c.qty} ${itemName(c.item, c.qty).toLowerCase()}`;
 }
 
@@ -375,7 +382,7 @@ export const TRADE_CATS_DEFAULT: TradeCat[] = ['gear', 'jewellery'];
 export function tradeCat(item: ItemId): TradeCat {
   if (/(Weapon|Body|Shield|Helm)$/.test(item)) return 'gear';
   if (item === 'silverJewelry' || item === 'goldJewelry') return 'jewellery';
-  if (DISHES.some((d) => d.id === item)) return 'food';
+  if (findDish(item)) return 'food';
   if (PARTS.some((p) => p.id === item)) return 'parts';
   return 'materials';
 }
@@ -387,12 +394,12 @@ export function toggleTradeCat(s: GameState, c: TradeCat): void {
 
 export const tradersOnDuty = (s: GameState) => s.hirelings.filter((h) => !h.unpaid && h.job?.kind === 'trade');
 
-/** The fullest full raw store, or null. */
-function fullStore(s: GameState): ItemId | null {
+/** The fullest full raw store with more than the age project still takes (`holds`), or null. */
+function fullStore(s: GameState, kept: (k: ItemId) => number): ItemId | null {
   let best: ItemId | null = null, bestN = 0;
   for (const k of Object.keys(s.bank) as ItemId[]) {
     const cap = ITEMS[k]?.pool ? itemCap(s, k) : null;
-    if (!cap || have(s, k) < cap - 1) continue;
+    if (!cap || have(s, k) < cap - 1 || have(s, k) - kept(k) < 1) continue;
     if (have(s, k) > bestN) { best = k; bestN = have(s, k); }
   }
   return best;
@@ -406,7 +413,7 @@ export function runTraders(s: GameState, away: boolean): void {
   if (away) {
     const fill = tradeFill(s);
     for (const c of [...s.board.list]) {
-      if (c.bounty || c.special || !fill.includes(tradeCat(c.item)) || deliverLock(s, c)) continue;
+      if (c.bounty || c.special || !fill.includes(tradeCat(c.item)) || deliverLock(s, c, true)) continue;
       const paid = settle(s, c, 1 + perk(s, 'trade'));
       today.orders += paid;
       s.stats.traderOrders = (s.stats.traderOrders ?? 0) + 1; // the crowns are in crownsEarned, like any commission
@@ -415,9 +422,10 @@ export function runTraders(s: GameState, away: boolean): void {
   }
   for (const h of ts) {
     void h;
-    const k = fullStore(s);
+    const kept = keptBack(s);
+    const k = fullStore(s, kept);
     if (!k) break;
-    const n = Math.min(hirelingCarry(s), Math.floor(have(s, k)));
+    const n = Math.min(hirelingCarry(s), Math.floor(have(s, k) - kept(k)));
     if (n < 1) break;
     pay(s, { [k]: n });
     const crowns = n * itemValueCrowns(k) * traderShare(s) * (1 + perk(s, 'trade'));
@@ -602,7 +610,7 @@ export function displayTrophy(s: GameState, metal: string): string | null {
   s.crowns -= TROPHY_CROWNS;
   for (const p of GEAR_PIECES) pay(s, { [gearItem(metal as 'bronze', p.slot)]: 1 });
   s.trophies.push(metal);
-  log(s, `The ${METALS.find((m) => m.id === metal)!.name} set now stands in the trophy hall.`);
+  log(s, `The ${findMetal(metal)!.name} set now stands in the trophy hall.`);
   checkAchievements(s);
   return null;
 }
@@ -649,10 +657,21 @@ export const innCost_ = (s: GameState): ReturnType<typeof innCost> => { const c 
  * The star's heart (star.ts) takes its crowns a little at a time, so no purse level is needed for it.
  */
 export const TREASURY = { name: 'Treasury', trial: 'bronze', construction: 10, cost: { stone: 40, ironBar: 5, planks: 20 } as Cost };
+/**
+ * Precious things in the higher levels (2026-12-16): silver from level 6, gold from 11 and cut emeralds from 16, which had
+ * few other uses. A few of each, growing 6% a level from there like a store's own material (data.ts STORE_OWN_GROWTH),
+ * and none before you could have any: gold and emeralds come from past the river.
+ */
+export const TREASURY_FINE: { item: ItemId; n: number; from: number; project?: ProjectId }[] = [
+  { item: 'silverBar', n: 3, from: 5 },
+  { item: 'goldBar', n: 2, from: 10, project: 'bridge' },
+  { item: 'cutEmerald', n: 1, from: 15, project: 'bridge' },
+];
 export const treasuryLevel = (s: GameState): number => s.stores?.treasury ?? 0;
 export const treasuryCost = (s: GameState): Cost => {
   const n = treasuryLevel(s);
-  return cutCost(s, Object.fromEntries(Object.entries(TREASURY.cost).map(([k, v]) => [k, Math.ceil((v as number) * PRICE_RATIO ** n)])), n);
+  const fine = TREASURY_FINE.filter((x) => n >= x.from && (!x.project || s.projects.includes(x.project))).map((x) => [x.item, Math.ceil(x.n * STORE_OWN_GROWTH ** (n - x.from) - 1e-9)]);
+  return { ...cutCost(s, Object.fromEntries(Object.entries(TREASURY.cost).map(([k, v]) => [k, Math.ceil((v as number) * PRICE_RATIO ** n)])), n), ...Object.fromEntries(fine) };
 };
 export function treasuryLock(s: GameState): string | null {
   if (!s.trials.includes(TREASURY.trial)) return 'Not open yet';
@@ -755,8 +774,8 @@ function jobBucket(s: GameState): string {
   const j = s.job;
   if (!j) return 'idle';
   if ((j.kind === 'gather' || j.kind === 'fight' || j.kind === 'explore') && (j.phase === 'out' || j.phase === 'back')) return 'walking';
-  if (j.kind === 'gather') return NODES.find((n) => n.id === j.node)?.skill ?? 'gather';
-  if (j.kind === 'craft') return RECIPES.find((r) => r.id === j.recipe)?.skill ?? 'craft';
+  if (j.kind === 'gather') return findNode(j.node)?.skill ?? 'gather';
+  if (j.kind === 'craft') return findRecipe(j.recipe)?.skill ?? 'craft';
   if (j.kind === 'cook') return 'cooking';
   if (j.kind === 'farm') return 'farming';
   if (j.kind === 'enchant') return 'magic';

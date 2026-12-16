@@ -5,6 +5,7 @@
 // Every bar, part and plank is worked in by your own action. No bonus speeds that up and no hireling can do it, so the
 // hours here are real hours. Each disc is ten layers, and the last one waits for the disc's deed.
 import { METALS, type ItemId } from './data';
+import { actionTime, xpPerAction } from './formulas';
 import type { GameState } from './state';
 import { level, log, pay } from './engine';
 
@@ -177,3 +178,20 @@ export const wallMult = (s: GameState, rung: number): number => {
   const w = WALL[rung];
   return w ? 1 + (w.slow - 1) * Math.max(0, 1 - s.legacy.earned / w.need) : 1;
 };
+/** A slowed metal gives at least this many times the XP an hour of the metal before it (2026-12-16). */
+export const WALL_XP_STEP = 1.05;
+/** The rungs with a metal of their own to mine and smelt, in order; 10 is seam ore. */
+const METAL_RUNGS = [...METALS.map((m) => m.rung), 10];
+/**
+ * More XP an action for a slowed metal (2026-12-16). Slower work cut the XP an hour too, so with no Legacy smelting
+ * Cobalt taught more than smelting Adamantine. Each slowed metal's XP is raised just enough to pay WALL_XP_STEP times
+ * the one before it, and by nothing once it pays that anyway. The slowness itself doesn't change.
+ */
+export const wallXp = (s: GameState, rung: number): number => {
+  if (wallMult(s, rung) <= 1) return 1;
+  const prev = METAL_RUNGS[METAL_RUNGS.indexOf(rung) - 1];
+  if (!prev) return 1;
+  const perSec = (r: number): number => xpPerAction(r) / actionTime(1, r) / wallMult(s, r);
+  return Math.max(1, (WALL_XP_STEP * perSec(prev) * wallXp(s, prev)) / perSec(rung));
+};
+export const oreXp = (s: GameState, n: { item: ItemId; rung: number }): number => (WALL_ORES.has(n.item) ? wallXp(s, n.rung) : 1);

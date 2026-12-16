@@ -1,13 +1,14 @@
 // The Camp tab: buildings, tools and packs, vehicles and the Workshop.
-import { gi } from './icons';
-import { IRRIGATION_MAX, IRRIGATION_STEP, irrigationCost, FERTILE_MAX, FERTILE_STEP, fertileCost, HANDCART, NODES, RECIPES, WORKSHOP_TRACKS, BUILDINGS, BUILDING_WORK, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, TOOL_NAMES, TOOL_TIERS, ToolSlot, OXCART, workLine } from '../core/data';
+import { recipesFor } from '../core/lookup';
+import { gi, ic } from './icons';
+import { IRRIGATION_MAX, IRRIGATION_STEP, irrigationCost, FERTILE_MAX, FERTILE_STEP, fertileCost, HANDCART, NODES,  WORKSHOP_TRACKS, BUILDINGS, BUILDING_WORK, FISH_TOOLS, ITEMS, ItemId, METALS, PACKS, TOOL_NAMES, TOOL_TIERS, ToolSlot, OXCART, workLine } from '../core/data';
 import { itemCap, level, fertileLock, irrigationLock, cartLock, buildingLevel, buildingLevelLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, oxcartLock, nextOxHolder, toolRung } from '../core/engine';
 import { storageCap, tackleMult, toolPower, workbenchSpeed, TACKLE_PER_METAL } from '../core/formulas';
 import { AREAS, areaPlace } from '../core/explore';
 import { ageRow, btn, makeMissing, lcFirst, costHtml, fmt, pctBonus, learnLast, learnLastHtml, lockTeaser, moreToLearn, nextLockedOnly, section, tabGrid, teaser as learnTeaser } from './helpers';
 import { campBuildings, campCart, campFittings, campPools, hasNew, heldAll, nc, nt } from './reveals';
 import { state, ui } from './store';
-import { WORKSHOP_STEP, buildingLevelCost_, storehouseCost_, workshopCost_ } from '../core/engine';
+import { WORKSHOP_STEP, buildingLevelCost_, storehouseCost_, storePlanksOpen, workshopCost_ } from '../core/engine';
 import { CART_SHED, FITTING_STEP, STORE_BUILDINGS, cartShedRoom, fittingBonus, fittingCost, fittingMetals, fittingsBuilt, storeCost, storeLevel, storeLock, storeShown } from '../core/works';
 export function renderTools(): string {
   const slots: ToolSlot[] = state.buildings.plot ? ['pickaxe', 'axe', 'hoe'] : ['pickaxe', 'axe']; // the hoe once you farm
@@ -19,7 +20,7 @@ export function renderTools(): string {
     const h = `<div class="row"><div><div class="name">${gi(slot === 'hoe' ? 'skFarming' : slot === 'pickaxe' ? 'pickaxe' : 'axe')} ${name}</div>
       <div class="meta">Power ${pctBonus(toolPower(toolRung(t.tier), t.plus))}${up.lock ? '' : ` → ${pctBonus(toolPower(toolRung(t.tier), t.plus + 1))}`}</div>
       ${up.lock ? '' : `<div class="meta"><span class="cost">${costHtml(up.cost)}</span></div>`}
-      ${up.lock && t.tier > 0 ? `<div class="lock">${up.lock}</div>` : ''}</div>
+      ${up.lock && t.tier > 0 ? `<div class="lock">${up.lock}</div>` : ''}${t.tier > 0 && !up.lock ? makeMissing(`upg:${slot}`, `your ${name.replace(/ \+\d+$/, '')} +${t.plus + 1}`, up.cost, false) : ''}</div>
       ${t.tier > 0 ? btn(`upg:${slot}`, 'Upgrade', { disabled: !!up.lock || !canAfford(state, up.cost) }) : ''}</div>`;
     const next = t.tier + 1;
     const toolGate = next <= METALS.length && state.buildings.anvil ? moreToLearn([['smithing', METALS[next - 1].level]]) : null;
@@ -60,7 +61,7 @@ export function renderTools(): string {
       <div class="meta">Fishing ${pctBonus(tackleMult(state.tackle))} faster${tk.metal ? ` → ${pctBonus(tackleMult(state.tackle + 1))}` : ''} · ${belt.map((t) => t.name).join(', ')}</div>
       <div class="tackle-dots" aria-hidden="true">${dots}</div>
       ${tk.metal && !tk.lock ? `<div class="meta"><span class="cost">${costHtml(tk.cost)}</span></div>` : ''}
-      ${tk.lock && tk.lock !== 'Top level' ? `<div class="lock">${tk.metal ? `${tk.metal.name} tackle: ` : ''}${tk.lock}</div>` : ''}</div>
+      ${tk.lock && tk.lock !== 'Top level' ? `<div class="lock">${tk.metal ? `${tk.metal.name} tackle: ` : ''}${tk.lock}</div>` : ''}${tk.metal ? makeMissing('tackle', `tackle +${state.tackle + 1}`, tk.cost, !!tk.lock) : ''}</div>
       ${tk.metal ? btn('tackle', 'Upgrade', { disabled: !!tk.lock || !canAfford(state, tk.cost) }) : ''}</div>`;
   }
   const fishTools = tackle + FISH_TOOLS.map((t) => {
@@ -69,7 +70,7 @@ export function renderTools(): string {
     const gate = lock ? moreToLearn([['smithing', t.smithing]]) ?? (t.trial && !state.trials.includes(t.trial) ? ageRow(t.trial) : lockTeaser(lock)) : null;
     if (gate) { if (fishGated) return ''; fishGated = true; return gate; } // only the nearest one
     const ok = !lock && canAfford(state, t.cost);
-    return `<div class="row"><div><div class="name">${gi('rod')} ${t.name}</div><div class="cost">${costHtml(t.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    return `<div class="row"><div><div class="name">${gi('rod')} ${t.name}</div><div class="cost">${costHtml(t.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing(`fishtool:${t.id}`, `the ${t.name.toLowerCase()}`, t.cost, !!lock)}</div>
       ${btn(`fishtool:${t.id}`, 'Make', { disabled: !ok, primary: ok })}</div>`;
   }).join('');
   return `<div class="rows">${section('tools', 'Tools', rows)}${state.buildings.dock ? section('fishtools', 'Fishing tool belt', learnLastHtml(fishTools)) : ''}${packs ? section('packs', 'Packs', learnLastHtml(packs)) : ''}</div>`;
@@ -114,15 +115,21 @@ export function renderConstruction(): string {
     const now = itemCap(state, item) ?? storageCap(n);
     state.storehouse[p] = n + 1; const next = itemCap(state, item) ?? storageCap(n + 1); state.storehouse[p] = n;
     return `<div class="row slim${nc(`store:${p}`)}"><div><div class="name">${name} <span class="meta">· level ${n} · ${fmt(now)} → ${fmt(next)} each</span>${nt(`store:${p}`)}</div>
-      <div class="cost">${costHtml(cost)}</div></div>
+      <div class="cost">${costHtml(cost)}</div>${makeMissing(`store:${p}`, `the ${name.toLowerCase()} level ${n + 1}`, cost, false)}</div>
       ${btn(`store:${p}`, 'Upgrade', { disabled: !canAfford(state, cost) })}</div>`;
   }).join('');
+  // Which planks (and logs, for the lumber racks) the levels are paid in (2026-12-16), once there's more than softwood to choose from.
+  const kinds = storePlanksOpen(state);
+  const paying = state.storePlank ?? 'planks';
+  const plankPick = kinds.length < 2 ? '' : `<div class="plank-pick"><div class="meta">Pay with ${ITEMS[paying].name.toLowerCase()}</div>
+    <div class="plank-grid" role="group" aria-label="Planks to pay with">${kinds.map((k) =>
+    `<button class="${k === paying ? 'on' : ''}" data-act="storeplank:${k}" aria-pressed="${k === paying}" aria-label="${ITEMS[k].name}, you have ${fmt(have(state, k))}" title="${ITEMS[k].name}">${ic(k)}<small>${fmt(have(state, k))}</small></button>`).join('')}</div></div>`;
   const vehicles = campCart() ? renderVehicles() : '';
   // The next building whose materials you haven't held yet: a nudge, not a plan.
   const nextHidden = BUILDINGS.find((x) => !state.buildings[x.id] && !state.revealed.includes(`bld:${x.id}`) && (!x.requires || state.buildings[x.requires]));
   const missing = nextHidden ? (Object.keys(nextHidden.cost) as ItemId[]).filter((k) => !heldAll({ [k]: 1 })).map((k) => ITEMS[k].name.toLowerCase()) : [];
   // Only when you could get every missing item now: a teaser listing things you can't make yet is no use.
-  const gettable = (k: ItemId) => have(state, k) > 0 || RECIPES.some((r) => (r.outputs[k] ?? 0) > 0 && !recipeLock(state, r)) || NODES.some((n) => n.item === k && !nodeLock(state, n));
+  const gettable = (k: ItemId) => have(state, k) > 0 || recipesFor(k).some((r) => !recipeLock(state, r)) || NODES.some((n) => n.item === k && !nodeLock(state, n));
   const reach = nextHidden ? (Object.keys(nextHidden.cost) as ItemId[]).every((k) => heldAll({ [k]: 1 }) || gettable(k)) : false;
   const teaser = !b && missing.length && reach
     ? learnTeaser(`Gather ${missing.join(', ')} and plans will come to you.`) : '';
@@ -135,7 +142,7 @@ export function renderConstruction(): string {
     .map((x) => `<div class="built-item" title="${x.desc}"><span class="good" aria-hidden="true">✓</span>${x.name}</div>`).join('')}</div>` : ''}` : '';
   const pages: [string, string, string][] = [
     ['build', 'Buildings', `${b ? `<div class="section-label">To build</div>${b}` : teaser || '<p class="hint">Nothing new to build yet.</p>'}${builtList}`],
-    ['storage', 'Storehouse', storehouse ? `<div class="section-label">Storehouse capacity</div>${storehouse}${renderStoreBuildings()}` : ''],
+    ['storage', 'Storehouse', storehouse ? `<div class="section-label">Storehouse capacity</div>${plankPick}${storehouse}${renderStoreBuildings()}` : ''],
     ['fittings', 'Fittings', renderFittings()],
     ['tools', 'Tools', `${renderTools()}${vehicles}`],
   ];
@@ -151,7 +158,7 @@ function renderFittings(): string {
     const cost = fittingCost(m), key = `fit:${x.id}:${m.id}`;
     const ok = canAfford(state, cost);
     return `<div class="row slim${nc(key)}"><div><div class="name">${m.name} fittings for the ${x.name}${nt(key)} <span class="meta">· ${fittingsBuilt(state, x.id)} of ${fittingMetals(x.id).length}</span></div>
-      <div class="meta">${workLine(x.id, `${Math.round(FITTING_STEP * 100)}%`)}, for good</div><div class="cost">${costHtml(cost)}</div></div>
+      <div class="meta">${workLine(x.id, `${Math.round(FITTING_STEP * 100)}%`)}, for good</div><div class="cost">${costHtml(cost)}</div>${makeMissing(`fit:${x.id}`, `the ${x.name}'s ${m.name.toLowerCase()} fittings`, cost, false)}</div>
       ${btn(`fit:${x.id}`, 'Build', { disabled: !ok, primary: ok })}</div>`;
   }).join('');
   const done = BUILDINGS.filter((x) => state.buildings[x.id] && BUILDING_WORK[x.id] && fittingsBuilt(state, x.id) > 0).map((x) =>
@@ -251,7 +258,7 @@ function renderStoreBuildings(): string {
     const name = `${gi('storage')} ${b.name}${nt(`storeb:${b.id}`)}${n && max > 1 ? ` <span class="meta">· level ${n}${n >= max ? ' · top level' : ''}</span>` : ''}`;
     if (lock === 'Top level') return `<div class="row slim"><div><div class="name">${name}</div><div class="meta">${what}</div></div><span class="good">${max > 1 ? 'Top level' : 'Built'}</span></div>`;
     const cost = storeCost(state, b.id);
-    return `<div class="row slim"><div><div class="name">${name}</div><div class="meta">${what}</div><div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>
+    return `<div class="row slim"><div><div class="name">${name}</div><div class="meta">${what}</div><div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing(`storeb:${b.id}`, `the ${b.name.toLowerCase()}${n ? ` level ${n + 1}` : ''}`, cost, !!lock)}</div>
       ${btn(`storeb:${b.id}`, n ? 'Upgrade' : 'Build', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
   }).join('');
   return rows ? `<div class="section-label">Storage buildings</div>${rows}` : '';

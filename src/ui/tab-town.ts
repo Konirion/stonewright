@@ -31,7 +31,7 @@ function peltRow(o: (typeof OUTPOSTS)[number]): string {
   const c = peltCost(state, o.area);
   const ok = !lock && canAfford(state, c);
   return `<div class="row"><div><div class="name">${ic('bearPelt')} Line the tents with pelts${lv ? ` (level ${lv})` : ''}</div><div class="meta">Warm tents keep the crew working longer: each level, they carry ${Math.round(PELT_STEP * 100)}% more.</div>
-    <div class="cost">${costHtml(c)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}</div>${btn(`pelts:${o.area}`, 'Upgrade', { disabled: !ok })}</div>`;
+    <div class="cost">${costHtml(c)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing(`pelts:${o.area}`, `the pelt-lined tents at the ${o.name}`, c, !!lock)}</div>${btn(`pelts:${o.area}`, 'Upgrade', { disabled: !ok })}</div>`;
 }
 
 /**
@@ -77,7 +77,7 @@ function builtOutpost(o: (typeof OUTPOSTS)[number], crew: string): string {
       <div class="op-stat"><span class="lg-label">Crew</span><b>${fmt(haulRate(state, o))}/h</b><span class="meta">${upkeepFor(state, o)} crowns a day</span></div></div>`;
   return `<div class="op-card open">${head}<div class="op-body">${tiles}
     <div class="op-sec">Waiting to be carried home</div>${items || '<div class="meta">Nothing waiting. Your trips ' + areaPlace(o.area) + ' end here.</div>'}
-    ${op.unpaid ? '<div class="lock">The crew is unpaid and has stopped carrying. They start again the next morning you can pay them.</div>' : ''}
+    ${op.unpaid ? '<div class="lock">The crew is unpaid and has stopped carrying, so your trips go all the way home. They start again the next morning you can pay them.</div>' : ''}
     <div class="meta op-crew">The crew is paid each morning. Unpaid, they stop carrying.</div>
     <div class="op-sec">Upgrades</div><div class="op-ups">${enlarge}${outpostBuildingRow(o)}${peltRow(o)}</div></div></div>`;
 }

@@ -133,9 +133,13 @@ export function upgradeOutpost(s: GameState, area: number): string | null {
   log(s, `The ${outpostDef(area)!.name} is bigger (level ${op.level}). The crew carries more, and the walk is shorter.`);
   return null;
 }
-/** Is there a working outpost in this area (built and its crew paid)? Trips there end at it. */
-/** Is there an outpost your trips end at? (On an On Foot run they don't: trips go all the way home.) */
+/** Is there an outpost in this area? (On an On Foot run it does nothing: trips go all the way home.) */
 export const outpostAt = (s: GameState, area: number): boolean => !!s.outposts?.[area] && !challengeOn(s, 'light');
+/**
+ * Do trips to this area end at its outpost? Only while its crew is paid. Unpaid, nobody would carry home what you leave
+ * there, so trips go all the way home (2026-12-16: goods piled up there and whoever needed them waited for good).
+ */
+export const outpostWorks = (s: GameState, area: number): boolean => outpostAt(s, area) && !s.outposts[area]!.unpaid;
 /** Items waiting at an outpost for the crew to carry home. */
 export const outpostStock = (s: GameState, area: number): number =>
   Object.values(s.outposts?.[area]?.stock ?? {}).reduce((a, b) => a + (b ?? 0), 0);
