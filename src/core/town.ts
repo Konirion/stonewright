@@ -7,7 +7,7 @@ import { headedFor, beforeRaise, addLeadership, addToStorehouse, addXp, canAffor
 import { harbourSlots, haulOutposts, payOutposts, OUTPOSTS } from './outposts';
 import { checkAchievements, checkApplicant, payWages, remindApplicant } from './hirelings';
 import { tally, QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmount, rollMorning, season, stepDone } from './journal';
-import { cutCost, cutCrowns, legacyOffline } from './legacy';
+import { cutCost, cutCrowns, heirloomOffline, heirloomOrders, legacyOffline } from './legacy';
 import { runWorks } from './works';
 import { BASE_ACTION, OFFLINE_LIMIT_S, actionTime, cookBaseTime, foodPerFish, gatherBaseTime, rungForLevel, xpPerAction } from './formulas';
 import { Commission, GameState } from './state';
@@ -306,7 +306,7 @@ export function deliverLock(s: GameState, c: Commission): string | null {
 /** Lean Times (a challenge run): commissions and bounties pay half. Its reward: they pay 5% more for good. */
 const purseMult = (s: GameState): number => (challengeOn(s, 'purses') ? 0.5 : 1);
 /** ...and town monuments bring better customers: 0.2% more each (2026-12-15). */
-const purseBonus = (s: GameState): number => (challengeDone(s, 'purses') ? CHALLENGE_REWARD.purses : 0) + monumentBonus(s.monuments);
+const purseBonus = (s: GameState): number => (challengeDone(s, 'purses') ? CHALLENGE_REWARD.purses : 0) + monumentBonus(s.monuments) + heirloomOrders(s);
 
 /** Hand over a commission's goods and collect `share` of its reward. */
 function settle(s: GameState, c: Commission, share: number): number {
@@ -617,7 +617,7 @@ export const taproomIncome = (s: GameState): number => TAPROOM_PER_LEVEL * s.inn
 
 /** Storage and offline: 4 hours, plus 20 minutes per Inn level (2026-12-02; was 6). */
 export const offlineLimit = (s: GameState): number => (challengeOn(s, 'hardcore') ? HARDCORE.offlineS // Hardcore ironman: 1 hour at most
-  : Math.min(24 * 3600, OFFLINE_LIMIT_S + s.inn * INN_OFFLINE_S + legacyOffline(s) + (challengeDone(s, 'hardcore') ? CHALLENGE_REWARD.hardcoreOffline : 0)));
+  : Math.min(24 * 3600, OFFLINE_LIMIT_S + s.inn * INN_OFFLINE_S + legacyOffline(s) + heirloomOffline(s) + (challengeDone(s, 'hardcore') ? CHALLENGE_REWARD.hardcoreOffline : 0)));
 
 /** Training yard levels (2026-12-03). */
 export function yardLevelLock(s: GameState): string | null {

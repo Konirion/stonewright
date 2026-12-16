@@ -64,6 +64,7 @@ describe('Challenge runs', () => {
     rollMorning(s, () => 0.99);
     expect(eventOn(s, 'storm')).toBe(true);
     s.challenge = 'purses';
+    s.legacy.heirloomLevels = {}; // an inheritance pays a little more for orders
     s.board.list = [{ id: 1, item: 'planks', qty: 1, reward: 100, until: 99 }];
     s.bank = { planks: 1 };
     s.crowns = 0;

@@ -6,7 +6,7 @@ import { BUILDINGS, BuildingId, Cost, ItemId, ageProjectName, METALS, NODES, PAR
 import { oreWall } from './star';
 import { recipeWall, ANVIL_SPEED, SMELT_SPEED, addXp, canAfford, crewBoss, have, inputsOf, isSmelt, itemCap, leadershipLevel, level, log, pay, recipeLock, roomLock, softRate } from './engine';
 import { areaName } from './explore';
-import { cutCost } from './legacy';
+import { cutCost, heirloomWorks } from './legacy';
 import { itemValueSeconds } from './town';
 import type { GameState } from './state';
 import { goalOf, reserveOf } from './trades';
@@ -214,7 +214,7 @@ export const worksBaseRate = (s: GameState): number => softRate(0.2 + 0.001 * le
 export const worksRate = (s: GameState, id: string): number => {
   const w = s.works?.[id];
   if (!w) return 0;
-  return WORKS_SHARE * worksBaseRate(s) * (1 + WORKS_STEP * (w.level - 1) + (s.projects.includes('foreman') ? WORKS_FOREMAN : 0));
+  return WORKS_SHARE * worksBaseRate(s) * (1 + WORKS_STEP * (w.level - 1) + (s.projects.includes('foreman') ? WORKS_FOREMAN : 0) + heirloomWorks(s));
 };
 /** Seconds of base work for one gather or one recipe step (no tools, buildings or potions: a Works has none). */
 function stepSeconds(s: GameState, w: WorksDef, pick: string): number {

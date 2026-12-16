@@ -75,7 +75,7 @@ describe('Retirement', () => {
     expect(s.xp.mining - x0).toBeCloseTo(105, 6); // 1% × √25
     expect(itemCap(s, 'stone')).toBe(Math.floor(storageCap(s.storehouse.ore) * 1.1)); // 2% × √25
     expect(buyHeirloom(s, 'satchel')).toBeNull();
-    expect(s.legacy.held).toBe(23);
+    expect(s.legacy.held).toBe(17);
     expect(legacyBonus(s)).toBeLessThan(0.16);
   });
 
@@ -96,7 +96,7 @@ describe('Retirement', () => {
 
   it('heirlooms: a starting Satchel, a loyal hand who keeps their level, a free first hire', () => {
     const s = midRun();
-    s.legacy.held = 20;
+    s.legacy.held = 40;
     expect(buyHeirloom(s, 'satchel')).toBeNull();
     expect(buyHeirloom(s, 'keepHireling')).toBeNull();
     expect(buyHeirloom(s, 'freeHire')).toBeNull();
@@ -152,13 +152,13 @@ describe('Heirloom levels', () => {
     s.legacy.held = 1000;
     for (let i = 0; i < 4; i++) expect(buyHeirloom(s, 'satchel')).toBeNull();
     expect(buyHeirloom(s, 'satchel')).toBe('Top level');
-    expect(s.legacy.held).toBe(1000 - (2 + 5 + 10 + 20));
+    expect(s.legacy.held).toBe(1000 - (8 + 14 + 22 + 32));
     for (let i = 0; i < 4; i++) buyHeirloom(s, 'extraBed');
     expect(goodSoil(s)).toBe(2); // 2 more at harvest
     buyHeirloom(s, 'keepHireling'); buyHeirloom(s, 'keepHireling');
     expect(heirloomLevel(s, 'keepHireling')).toBe(2);
     buyHeirloom(s, 'freeHire'); buyHeirloom(s, 'freeHire');
-    expect(heirloomNextCost(s, 'freeHire')).toBe(12);
+    expect(heirloomNextCost(s, 'freeHire')).toBe(22);
     s.trials.push('titanium');
     s.hirelings = [1, 2, 3].map((id) => ({ id, name: `Hand ${id}`, story: '', job: null, pack: {}, unpaid: false, workHours: id * 10 }));
     const n = retire(s, 0);
@@ -181,7 +181,7 @@ describe('Heirlooms that give a better start, not more speed', () => {
     const { storageCap } = await import('../src/core/formulas');
     const s = newGame(0);
     const base = itemCap(s, 'stone')!;
-    s.legacy.held = 9; // exactly the two first levels, so no held Legacy is left to add its own storage
+    s.legacy.held = 20; // exactly the two first levels, so no held Legacy is left to add its own storage
     buyHeirloom(s, 'cellars'); buyHeirloom(s, 'yard');
     expect(itemCap(s, 'stone')).toBe(Math.floor((storageCap(s.storehouse.ore) + 25) * 1.1));
     expect(itemCap(s, 'stone')!).toBeGreaterThan(base);
@@ -208,5 +208,81 @@ describe('Heirlooms that give a better start, not more speed', () => {
     expect(n.discovered).not.toContain('titaniumOre'); // the coast is level 2
     expect(n.agility).toBeGreaterThan(0);
     expect(n.crowns).toBe(2000);
+  });
+});
+
+describe('Heirlooms revised for trades, stages and the purse (2026-12-15)', () => {
+  const rich = () => { const s = newGame(0); s.legacy.held = 1000; return s; };
+
+  it('an inheritance fits in your purse, with the usual room left for orders', async () => {
+    const { PURSE_BASE, purseCap } = await import('../src/core/engine');
+    const s = rich();
+    for (let i = 0; i < 3; i++) expect(buyHeirloom(s, 'inheritance')).toBeNull();
+    expect(s.crowns).toBe(6000);
+    expect(purseCap(s) - s.crowns).toBe(PURSE_BASE);
+    s.stores = { treasury: 1 };
+    expect(purseCap(s)).toBe(PURSE_BASE * 1.25 + 6000); // the Treasury doesn't multiply it
+  });
+
+  it('a loyal hand takes no wage until the smithy is built', async () => {
+    const { payWages, wageFor } = await import('../src/core/hirelings');
+    const s = rich();
+    s.legacy.lastCrew = [{ id: 0, name: 'Ada', story: '', job: null, pack: {}, unpaid: false, workHours: 100 }];
+    buyHeirloom(s, 'keepHireling');
+    s.crowns = 0;
+    payWages(s);
+    expect(s.hirelings[0].unpaid).toBe(false);
+    s.trials.push('bronze');
+    expect(wageFor(s, s.hirelings[0])).toBeGreaterThan(0);
+    payWages(s);
+    expect(s.hirelings[0].unpaid).toBe(true);
+  });
+
+  it('a family plot bought once the Farm is built is dug there and then', () => {
+    const s = rich();
+    s.buildings.plot = true;
+    s.beds = [1, 2, 3].map(() => ({ crop: 'potato' as const, plantedAt: null, left: 0 }));
+    for (let i = 0; i < 4; i++) buyHeirloom(s, 'extraBed');
+    expect(s.beds).toHaveLength(6); // three more; the fourth level is good soil
+  });
+
+  it('pays through the whole run: carry, trips, wages, orders, works and your crew', async () => {
+    const { packCapacity, hirelingRateFor, speedFor } = await import('../src/core/engine');
+    const { areaTripMult } = await import('../src/core/journal');
+    const { dailyWage, wageFor } = await import('../src/core/hirelings');
+    const { familyTeaching, heirloomOrders } = await import('../src/core/legacy');
+    const { worksRate } = await import('../src/core/works');
+    const { PACKS } = await import('../src/core/data');
+    const s = rich();
+    s.works = { 'crew-1': { level: 1, on: true } };
+    const works = worksRate(s, 'crew-1'), trips = areaTripMult(s, 5);
+    for (const id of ['satchel', 'familyMap', 'freeHire', 'inheritance', 'yard', 'familyWay']) while (buyHeirloom(s, id) === null);
+    s.carts = 0; s.cartHolders = [];
+    expect(packCapacity(s)).toBe(Math.floor(PACKS.find((p) => p.id === 'packFrame')!.carry * 1.16));
+    expect(areaTripMult(s, 5)).toBeCloseTo(trips - 0.08);
+    expect(wageFor(s, { id: 1, name: '', story: '', job: null, pack: {}, unpaid: false })).toBe(Math.round(dailyWage(s) * 0.8));
+    expect(heirloomOrders(s)).toBeCloseTo(0.09);
+    expect(worksRate(s, 'crew-1')).toBeCloseTo(works * 1.45);
+    expect(familyTeaching(s)).toBeCloseTo(0.1);
+    expect(hirelingRateFor(s, { kept: true })).toBeCloseTo(hirelingRateFor(s, {}) + 0.05);
+    s.legacy.held = 0;
+    const before = speedFor(s, 'mining');
+    s.legacy.held = 1000;
+    while (buyHeirloom(s, 'masons') === null);
+    s.legacy.held = 0;
+    expect(speedFor(s, 'mining')).toBeCloseTo(before); // no age finished yet
+    s.trials.push('bronze', 'iron', 'steel', 'titanium', 'lastSeam');
+    expect(speedFor(s, 'mining')).toBeCloseTo(before * 1.06, 2); // four ages at 1.5%
+  });
+
+  it("the family plot's plots are on top of the ones you can dig", async () => {
+    const { bedLock, bedPrice } = await import('../src/core/engine');
+    const { bedCost } = await import('../src/core/data');
+    const s = rich();
+    for (let i = 0; i < 3; i++) buyHeirloom(s, 'extraBed');
+    s.buildings.plot = true;
+    s.beds = Array.from({ length: 6 }, () => ({ crop: 'potato' as const, plantedAt: null, left: 0 }));
+    expect(bedLock(s)).toBe('Next plot at Farming 8');
+    expect(bedPrice(s)).toEqual(bedCost(3));
   });
 });

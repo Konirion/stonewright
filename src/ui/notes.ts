@@ -6,6 +6,14 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.13', date: '15 December 2026', title: 'Heirlooms that last the whole run', lines: [
+      ['Heirlooms', 'Every heirloom now helps through the whole run as well as at the start. A good bag lets you carry more, the family map shortens trips, an inheritance makes orders pay more, and a bigger yard speeds up your works. You keep every level you own.'],
+      ['Masons\' marks', 'Your work gets a little faster for every age you finish in a run.'],
+      ['Prices', 'First levels cost more. After a first retirement it usually pays to hold your Legacy, and heirlooms are worth it from the second or third.'],
+      ['Fixes', 'An inheritance no longer fills your purse so full that you can\'t deliver orders. A loyal hand asks no wage until your smithy is built.'],
+    ],
+  },
+  {
     version: '1.0.12', date: '15 December 2026', title: 'A clearer Works page', lines: [
       ['Works', 'Each works now has a card like the hirelings\'. The badge\'s ring shows how near each thing is to the amount you keep, and the card says how much it makes an hour. On a phone each one is a single row that you tap to open.'],
       ['Faster works', 'Every works is 30% faster, at any level.'],

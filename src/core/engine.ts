@@ -20,7 +20,7 @@ import { orderHooks } from './hooks';
 import { addStrength, autoEquip, fightJob, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel, walkLeg } from './combat';
 import { cartShedRoom, fittingBonus, storeBonus } from './works';
 import { DISCS, STAR_XP, discLock, discMult, nextPart, oreWall, wallMult, discDone, partIn } from './star';
-import { cellarsBonus, cutCost, priceCut, goodSoil, checkMastery, heirloomLevel, yardBase, legacyBonus, legacyStorage, legacyXp, masteryXpMult, oldSmithsMult } from './legacy';
+import { cellarsBonus, cutCost, priceCut, goodSoil, checkMastery, familyTeaching, inheritedPurse, heirloomCarry, heirloomCrew, extraPlots, masonsSpeed, HEIRLOOM_STEP, heirloomLevel, yardBase, legacyBonus, legacyStorage, legacyXp, masteryXpMult, oldSmithsMult } from './legacy';
 import { areaPlace, areaTo, eatRation, expedition, exploreLock, exploreParts, exploreSeconds, exploredCount, finishStretch } from './explore';
 import { depositAtOutpost, outpostAt, outpostWalk } from './outposts';
 import { craftMult, SECRET_EFFECT, hasSecret, secretSeen, areaBuilt, areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult, hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp } from './journal';
@@ -72,7 +72,7 @@ export const CREW_XP = { share: 0.25 };
 function workXp(s: GameState, rules: WorkerRules, skill: SkillId, amount: number): void {
   if (rules.player) { addXp(s, skill, amount); return; }
   const before = s.xp[skill];
-  addXp(s, skill, amount * CREW_XP.share);
+  addXp(s, skill, amount * (CREW_XP.share && CREW_XP.share + familyTeaching(s)));
   const h = s.hirelings.find((x) => x.id === rules.id);
   if (h) (h.taught ??= {})[skill] = (h.taught[skill] ?? 0) + s.xp[skill] - before;
 }
@@ -97,7 +97,7 @@ export const itemCap = (s: GameState, item: ItemId): number | null => {
 };
 
 export const packCapacity = (s: GameState): number => Math.min(challengeOn(s, 'light') ? LIGHT_PACK_CARRY : Infinity, // On Foot (a challenge run)
-  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0, hasOxcart(s, 'you') ? OXCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (Math.min(99, strengthLevel(s)) - 1) + STRAP_CARRY * s.straps + researchAmount(s, 'carry') + perk(s, 'craft'))));
+  Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0, hasOxcart(s, 'you') ? OXCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (Math.min(99, strengthLevel(s)) - 1) + STRAP_CARRY * s.straps + researchAmount(s, 'carry') + perk(s, 'craft') + heirloomCarry(s))));
 
 /** Strength: +0.5% pack capacity per level (Attributes). */
 /** Roads (2026-12-06): each level cuts every trip leg by 1% of what's left, so 25 levels is −22%, 50 is −39%, 100 is −63%. */
@@ -110,7 +110,7 @@ export const roadMult = (s: GameState): number => (1 - ROAD_STEP) ** s.roads;
  */
 export const PURSE_BASE = 3000;
 export const PURSE_STEP = 1.25;
-export const purseCap = (s: GameState): number => Math.floor(PURSE_BASE * PURSE_STEP ** (s.stores?.treasury ?? 0));
+export const purseCap = (s: GameState): number => Math.floor(PURSE_BASE * PURSE_STEP ** (s.stores?.treasury ?? 0)) + inheritedPurse(s);
 /** Add crowns up to the purse; returns how many went in. */
 export function addCrowns(s: GameState, n: number): number {
   const room = Math.max(0, purseCap(s) - s.crowns);
@@ -348,6 +348,7 @@ function speedTerms(s: GameState, skill: SkillId, area: number | undefined, buil
   add(() => 'One Pair of Hands (a challenge)', challengeDone(s, 'lone') ? CHALLENGE_REWARD.loneSpeed : 0);
   add(() => 'Hardcore Ironman (a challenge)', challengeDone(s, 'hardcore') ? CHALLENGE_REWARD.hardcoreSpeed : 0);
   add(() => 'A Quiet Life (a challenge)', challengeDone(s, 'peaceful') && (skill === 'smithing' || skill === 'crafting') ? CHALLENGE_REWARD.craftSpeed : 0);
+  add(() => "Masons' marks (an heirloom)", masonsSpeed(s)); // 2026-12-15
   add(() => 'Town monuments', monumentBonus(s.monuments)); // 2026-12-15
   // An area build makes gathering in its own area faster (Town: Area builds). A node's rung is its area.
   if (area !== undefined) add(() => 'Area build', areaBuilt(s, area) ? AREA_BUILD_SPEED : 0);
@@ -1850,16 +1851,19 @@ export function setBedCrop(s: GameState, i: number, crop: ItemId): string | null
 
 export function bedLock(s: GameState): string | null {
   if (!s.buildings.plot) return 'Needs the Farm';
-  if (s.beds.length >= maxBeds(level(s, 'farming'))) {
-    return s.beds.length >= 12 ? 'All 12 plots dug' : `Next plot at Farming ${(s.beds.length - 2) * 8}`;
+  const own = s.beds.length - extraPlots(s); // the family plot's are on top of these
+  if (own >= maxBeds(level(s, 'farming'))) {
+    return own >= 12 ? `All ${s.beds.length} plots dug` : `Next plot at Farming ${(own - 2) * 8}`;
   }
   return null;
 }
 
+/** The next plot's price; the family plot's don't make it dearer. */
+export const bedPrice = (s: GameState): Cost => bedCost(s.beds.length - extraPlots(s));
 export function buyBed(s: GameState): string | null {
   const lock = bedLock(s);
   if (lock) return lock;
-  const cost = bedCost(s.beds.length);
+  const cost = bedPrice(s);
   if (!canAfford(s, cost)) return 'Not enough materials';
   pay(s, cost);
   s.beds.push({ crop: 'potato', plantedAt: null, left: 0 });
@@ -2075,8 +2079,8 @@ export const softRate = (r: number): number => (r <= RATE_SOFT_CAP ? r : Math.mi
  * (Shrimp Hash +4, Shrimp Dumplings +6, salmon dishes +8, tomato dishes +10). Still capped at 40%. Tuned by tests/hireling-sim.test.ts.
  */
 export const fedBonusFor = (d: DishDef): number => 0.04 + 0.02 * (rungForLevel(d.level) - 1);
-export const hirelingRateFor = (s: GameState, h: { fedBonus?: number; workHours?: number }): number =>
-  softRate(rawHirelingRate(s) + (h.fedBonus ?? 0) + HIRELING_LEVEL_RATE * (hirelingLevel(h, hirelingGrowth(s)) - 1)) * (1 + riteEffect(s, 'crew'));
+export const hirelingRateFor = (s: GameState, h: { fedBonus?: number; workHours?: number; kept?: boolean }): number =>
+  softRate(rawHirelingRate(s) + heirloomCrew(s) + (h.kept ? HEIRLOOM_STEP.loyal : 0) + (h.fedBonus ?? 0) + HIRELING_LEVEL_RATE * (hirelingLevel(h, hirelingGrowth(s)) - 1)) * (1 + riteEffect(s, 'crew'));
 /** The hireling rate before the soft cap (so per-hireling bonuses stack before it's applied once). */
 const rawHirelingRate = (s: GameState): number =>
   0.2 + 0.001 * leadershipLevel(s) + WORKSHOP_STEP * s.workshop.mentors + researchAmount(s, 'hireRate') + diaryHireRate(s);
@@ -2485,7 +2489,7 @@ export function build(s: GameState, id: BuildingId): string | null {
   if (id === 'sanctum' && !s.rings.hauler) return fail("Needs a Hauler's Ring");
   pay(s, b.cost);
   s.buildings[id] = true;
-  if (id === 'plot') s.beds = Array.from({ length: 3 + Math.min(3, heirloomLevel(s, 'extraBed')) }, () => ({ crop: 'potato' as ItemId, plantedAt: null, left: 0 }));
+  if (id === 'plot') s.beds = Array.from({ length: 3 + extraPlots(s) }, () => ({ crop: 'potato' as ItemId, plantedAt: null, left: 0 }));
   addXp(s, 'construction', 20 * xpPerAction(1));
   log(s, `Built the ${b.name}.${id === 'plot' ? ' It comes with a worn hoe.' : ''}`);
   return null;

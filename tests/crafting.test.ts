@@ -281,7 +281,7 @@ describe('Upgrade costs (2026-12-06)', () => {
     expect(buyHeirloom(s, 'knowhow')).toBeNull();
     const after = workshopCost_(s, 'harness');
     const sum = (c: object) => Object.values(c).reduce((a: number, b) => a + (b as number), 0);
-    expect(sum(after) / sum(before)).toBeCloseTo(0.995 ** 15, 2);
+    expect(sum(after) / sum(before)).toBeCloseTo(0.9925 ** 15, 2);
     s.workshop.harness = 0;
     expect(workshopCost_(s, 'harness')).toEqual({ cord: 120, flax: 20 }); // level 1 is the same
   });

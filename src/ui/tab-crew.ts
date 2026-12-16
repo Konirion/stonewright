@@ -13,7 +13,7 @@ import { crewEtas, crewXpRates, hirelingOutput } from '../core/skillinfo';
 import { areaPlace } from '../core/explore';
 import { BUFFS, ENCHANT_TARGETS, POTION_FULL_H, GEAR_TARGET, CHAINS, DISHES, ITEMS, itemName, ItemId, NODES, RECIPES, SKILLS } from '../core/data';
 import { altarReady, potionSeconds, withArticle, TRADE_SPEED, WORKSHOP_STEP, have, crewLock, nodeLock, freeCarts, hirelingGrowth, hirelingHasCart, hirelingLevel, hirelingLevelProgress, hirelingTitle, plotCrop, plotsOf, makeTarget, hirelingRateFor, hirelingCarryNow, packCount, nodeById, recipeById } from '../core/engine';
-import { SLOTS, dailyWage, wageTier, mealFor, hireLock, applicantShown, hirelingJobs, jobId, queuedJob, slotGates, type Gate } from '../core/hirelings';
+import { SLOTS, dailyWage, wageFor, worksFree, mealFor, hireLock, applicantShown, hirelingJobs, jobId, queuedJob, slotGates, type Gate } from '../core/hirelings';
 import { GameState } from '../core/state';
 import { btn, fmt, hrs, lcFirst, tabGrid } from './helpers';
 import { itemMedal, uiMedal } from './medal';
@@ -203,7 +203,7 @@ export function renderHirelings(): string {
     const st = crewStatus(h);
     const cart = hirelingHasCart(state, state.hirelings.indexOf(h));
     const fed = h.fedBonus && h.lastMeal ? `ate your ${ITEMS[h.lastMeal].name.toLowerCase()}` : state.buildings.kitchen ? 'ate at the Inn' : '';
-    const wageNow = dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h));
+    const wageNow = wageFor(state, h, !!h.fedBonus || !!mealFor(state));
     const carry = state.oxHolders.includes(h.id) ? ['Ox cart', hirelingCarryNow(state, h)] : cart ? ['Handcart', hirelingCarryNow(state, h)] : ['On foot', hirelingCarryNow(state, h)];
     const g = hirelingGrowth(state);
     const lv = hirelingLevel(h, g);
@@ -212,11 +212,11 @@ export function renderHirelings(): string {
     const tiles = `<div class="cr-stats">
         <div class="cr-stat"><span class="lg-label">Speed</span><b>${Math.round(hirelingRateFor(state, h) * (1 + WORKSHOP_STEP * state.workshop.racks) * (h.job?.kind === 'chain' && isTrade(h.job.chain) ? TRADE_SPEED : 1) * 100)}%</b><span class="meta">of yours</span></div>
         <div class="cr-stat"><span class="lg-label">Carries</span><b>${carry[1]}</b><span class="meta">${carry[0]}</span></div>
-        <div class="cr-stat"><span class="lg-label">Wage</span><b>${gi('crown')} ${wageNow}</b><span class="meta" title="The average of the work they've done today">today</span></div></div>`;
+        <div class="cr-stat"><span class="lg-label">Wage</span><b>${gi('crown')} ${wageNow}</b><span class="meta" title="The average of the work they've done today">${worksFree(state, h) ? 'until the smithy' : 'today'}</span></div></div>`;
     const cartBtn = state.carts > 0 ? cart ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : '';
     const trade = h.job?.kind === 'chain' && isTrade(h.job.chain) ? h.job.chain : null;
     const out = trade ? '' : crewOutput(h); // a trade moves between things: its list says how it stands
-    const pay = h.unpaid ? btn(`paynow:${h.id}`, `Pay ${dailyWage(state, !!mealFor(state), wageTier(h))}`, { disabled: state.crowns < dailyWage(state, !!mealFor(state), wageTier(h)), primary: state.crowns >= dailyWage(state, !!mealFor(state), wageTier(h)) }) : '';
+    const pay = h.unpaid ? btn(`paynow:${h.id}`, `Pay ${wageFor(state, h, !!mealFor(state))}`, { disabled: state.crowns < wageFor(state, h, !!mealFor(state)), primary: state.crowns >= wageFor(state, h, !!mealFor(state)) }) : '';
     const open = ui.openHand === h.id;
     const facts = fact('Making', makeEta(h.id)) + fact('Next', h.make ? '' : etaLine(h)) + fact('Pack', packLine(h)) + fact('Brings in', out) + fact('You earn', xpLine(h)) + fact('Passive', perkLine(h)) + fact('Fed', fed ? `${fed[0].toUpperCase()}${fed.slice(1)}` : '');
     const cooks = cooksNow(h) ? fuelPicker('Cooking fire') : '';
@@ -230,7 +230,7 @@ export function renderHirelings(): string {
   }).join('');
   // Pay all (2026-12-01): with two or more waiting on their wage, one button pays everyone you can afford.
   const unpaid = state.hirelings.filter((h) => h.unpaid);
-  const owed = unpaid.reduce((n, h) => n + dailyWage(state, !!mealFor(state), wageTier(h)), 0);
+  const owed = unpaid.reduce((n, h) => n + wageFor(state, h, !!mealFor(state)), 0);
   const payAll = unpaid.length >= 2
     ? `<div class="board-head"><span>${unpaid.length} waiting on their wage</span>${btn('payall', `Pay all ${fmt(owed)}`, { disabled: state.crowns < owed, primary: state.crowns >= owed })}</div>` : '';
   let applicant = '';
@@ -252,7 +252,7 @@ export function renderHirelings(): string {
     return `<div class="row"><div><div class="name">Slot ${i + 1}</div><ul class="gates">${list}</ul></div></div>`;
   }).join('');
   // No intro line (2026-12-02; the Guide explains hirelings). The Workshop's upgrades for the crew are here.
-  return `<div class="rows">${applicant}${crew ? `<div class="section-label">Your hirelings</div><div class="cr-sum">${state.hirelings.length} hired, ${fmt(state.hirelings.reduce((n, h) => n + dailyWage(state, !!h.fedBonus || !!mealFor(state), wageTier(h)), 0))} crowns in wages today</div>${payAll}${crew}` : ''}${renderWorkshop()}${slots ? `<div class="section-label">Next hireling</div>${slots}` : ''}</div>`;
+  return `<div class="rows">${applicant}${crew ? `<div class="section-label">Your hirelings</div><div class="cr-sum">${state.hirelings.length} hired, ${fmt(state.hirelings.reduce((n, h) => n + wageFor(state, h, !!h.fedBonus || !!mealFor(state)), 0))} crowns in wages today</div>${payAll}${crew}` : ''}${renderWorkshop()}${slots ? `<div class="section-label">Next hireling</div>${slots}` : ''}</div>`;
 }
 
 /** The heading a hireling job sits under in the Job dropdown. */

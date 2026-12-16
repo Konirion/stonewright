@@ -60,40 +60,44 @@ export function checkMastery(s: GameState, skill: SkillId): void {
 /**
  * Heirlooms (levelled 2026-12-01): each is a ladder, bought one level at a time at a rising price. `levels[i]` says
  * what level i+1 gives. Bought with Legacy held, so every level lowers the bonus a little.
+ * Reworked 2026-12-15: early ages go by fast, so every heirloom now gives something that lasts the whole run. Prices are
+ * set against the bonus: after a first retirement (20 to 35 Legacy) holding is about as good or better, and from the
+ * second or third on (60 and up), where each point held adds less, the heirlooms win.
  */
-export interface HeirloomDef { id: string; name: string; costs: number[]; levels: string[] }
+export interface HeirloomDef { id: string; name: string; group: HeirloomGroup; costs: number[]; levels: string[] }
+/** How the Legacy page sorts them: a better start, something in every run, or only for show. */
+export type HeirloomGroup = 'start' | 'run' | 'show';
 export const HEIRLOOMS: HeirloomDef[] = [
-  { id: 'satchel', name: 'A good bag', costs: [2, 5, 10, 20],
-    levels: ['Start every run with a Satchel.', 'Start with a Backpack.', 'Start with a Pack Frame.', 'Start with a Handcart as well.'] },
-  { id: 'extraBed', name: 'A family plot', costs: [2, 4, 8, 16],
-    levels: ['The Farm comes with one more plot.', 'Two more plots.', 'Three more plots.', 'Good soil: every plot gives 2 more at harvest.'] },
-  { id: 'freeHire', name: 'A word at the Inn', costs: [3, 6, 12, 24, 48],
-    levels: ['Your first hireling of each run waives the fee.', 'The first two hirelings.', 'The first three.', 'The first four.', 'Every hireling.'] },
-  { id: 'keepHireling', name: 'A loyal hand', costs: [8, 30],
-    levels: ['Your best hireling stays with you through each retirement, level and all.', 'Your two best hirelings stay.'] },
-  // Added 2026-12-02: hirelings level on a flatter curve (engine.ts hirelingGrowth). Worth most with A loyal hand.
-  { id: 'familyWay', name: 'The family way of working', costs: [4, 8, 15, 25, 40],
-    levels: ['Each hireling level takes 19% more work than the last, not 20%.', '18% more.', '17% more.', '16% more.', '15% more.'] },
+  { id: 'satchel', name: 'A good bag', group: 'start', costs: [8, 14, 22, 32],
+    levels: ['Start every run with a Satchel. You carry 4% more.', 'Start with a Backpack, and carry 8% more.', 'Start with a Pack Frame, and carry 12% more.', 'Start with a Handcart as well, and carry 16% more.'] },
+  { id: 'extraBed', name: 'A family plot', group: 'start', costs: [8, 14, 22, 32],
+    levels: ['The Farm has one more plot, on top of the ones you can dig.', 'Two more plots.', 'Three more plots.', 'Good soil: every plot gives 2 more at harvest.'] },
+  { id: 'freeHire', name: 'A word at the Inn', group: 'start', costs: [8, 14, 22, 32, 45],
+    levels: ['Your first hireling of each run waives the fee. Every wage is 4% lower.', 'The first two waive it, and wages are 8% lower.', 'The first three, and 12% lower.', 'The first four, and 16% lower.', 'Every hireling, and 20% lower.'] },
+  { id: 'keepHireling', name: 'A loyal hand', group: 'start', costs: [15, 35],
+    levels: ['Your best hireling stays with you through each retirement, level and all. They take no wage until your smithy is built, and their work rate is 5 points higher than another hireling\'s.', 'Your two best hirelings stay.'] },
+  { id: 'familyMap', name: 'The family map', group: 'start', costs: [10, 25],
+    levels: ['Start every run with the valley explored (Kettle Hollow, Greyback Hills, Valley Head), and the Agility that took. Every trip is 4% shorter.', 'The coast too (the Saltreach and Bluewater Isle), and trips are 8% shorter.'] },
+  { id: 'inheritance', name: 'An inheritance', group: 'start', costs: [8, 16, 28],
+    levels: ['Start every run with 500 crowns, and your purse holds 500 more. Orders pay 3% more.', '2,000 crowns, a purse that holds 2,000 more, and orders pay 6% more.', '6,000 crowns, a purse that holds 6,000 more, and orders pay 9% more.'] },
+  // Grows with the run: nothing at the start, most at the end.
+  { id: 'masons', name: "Masons' marks", group: 'run', costs: [15, 30, 50],
+    levels: ['For every age you finish in a run, your work is 0.5% faster until you retire. Strongroom upgrades take 20% fewer materials.', '1% faster for every age, and 40% fewer materials.', '1.5% faster for every age, and 60% fewer materials.'] },
+  { id: 'familyWay', name: 'The family way of working', group: 'run', costs: [10, 16, 24, 32, 42],
+    levels: ['Hirelings level up a little faster and their work rate is 1 point higher. Their work gives you 27% of its XP, not 25%.', '2 points higher, and 29% of the XP.', '3 points higher, and 31% of the XP.', '4 points higher, and 33% of the XP.', '5 points higher, and 35% of the XP.'] },
+  // The Kittens reset hook (2026-12-06): every upgrade you buy again and again rises a little less in price.
+  { id: 'knowhow', name: 'Family know-how', group: 'run', costs: [12, 24, 40],
+    levels: ['Anything you upgrade level by level rises in price a little slower: level 20 costs about 14% less.', 'Level 20 costs about 26% less.', 'Level 20 costs about 37% less.'] },
+  { id: 'cellars', name: 'Deep cellars', group: 'run', costs: [10, 18, 28, 40],
+    levels: ['Every store holds 10% more, and time away counts for 30 minutes longer.', '20% more, and an hour longer.', '30% more, and an hour and a half longer.', '40% more, and two hours longer.'] },
+  { id: 'yard', name: 'A bigger yard', group: 'run', costs: [10, 20, 35],
+    levels: ['Works run 15% faster, and every store starts 25 bigger.', 'Works run 30% faster, and stores start 50 bigger.', 'Works run 45% faster, and stores start 100 bigger.'] },
   // 15 (was 5): not something a first retirement can easily buy.
-  { id: 'strongroom', name: 'The Strongroom deed', costs: [15],
+  { id: 'strongroom', name: 'The Strongroom deed', group: 'run', costs: [15],
     levels: ['You may build a Strongroom. What it holds when you retire is waiting next time.'] },
-  // Added 2026-12-01: a better start that isn't more speed.
-  { id: 'cellars', name: 'Deep cellars', costs: [5, 12, 25, 50],
-    levels: ['Every store holds 10% more.', '20% more.', '30% more.', '40% more.'] },
-  { id: 'yard', name: 'A bigger yard', costs: [4, 10, 20],
-    levels: ['Every store starts 25 bigger.', '50 bigger.', '100 bigger.'] },
-  { id: 'masons', name: "Masons' marks", costs: [8, 20, 40],
-    levels: ['Strongroom upgrades take 20% fewer materials.', '40% fewer.', '60% fewer.'] },
-  // Added 2026-12-06, the Kittens reset hook: every upgrade you buy again and again rises a little less in price.
-  { id: 'knowhow', name: 'Family know-how', costs: [6, 15, 30],
-    levels: ['Each upgrade level costs 0.5% less than the one before would have (level 20: about 10% less).', '1% less a level (level 20: about 18% less).', '1.5% less a level (level 20: about 26% less).'] },
-  { id: 'familyMap', name: 'The family map', costs: [4, 12],
-    levels: ['Start every run with the valley explored (Kettle Hollow, Greyback Hills, Valley Head), and the Agility that took.', 'The coast too (the Saltreach and Bluewater Isle).'] },
-  { id: 'inheritance', name: 'An inheritance', costs: [3, 8, 20],
-    levels: ['Start every run with 500 crowns.', '2,000 crowns.', '6,000 crowns.'] },
-  { id: 'name', name: 'A name over the door', costs: [10],
+  { id: 'name', name: 'A name over the door', group: 'show', costs: [10],
     levels: ['Your forge takes a family name, shown in the header and the log.'] },
-  { id: 'statue', name: 'A statue in the square', costs: [25],
+  { id: 'statue', name: 'A statue in the square', group: 'show', costs: [25],
     levels: ['The town puts up a statue of you, and remembers every retirement since.'] },
 ];
 /** Deep cellars: +10% to every store a level. */
@@ -101,7 +105,7 @@ export const cellarsBonus = (s: GameState): number => 0.1 * heirloomLevel(s, 'ce
 /** A bigger yard: every store's base size is 25, 50 or 100 bigger. */
 export const yardBase = (s: GameState): number => [0, 25, 50, 100][heirloomLevel(s, 'yard')] ?? 100;
 /** Family know-how: each level of a repeat upgrade costs KNOWHOW_STEP less a heirloom level, compounding over the track's levels. */
-export const KNOWHOW_STEP = 0.005;
+export const KNOWHOW_STEP = 0.0075;
 export const priceCut = (s: GameState, n: number): number => (1 - KNOWHOW_STEP * heirloomLevel(s, 'knowhow')) ** n;
 /** A cost with Family know-how taken off, for level n + 1 of a repeat upgrade. */
 export function cutCost<T extends Partial<Record<ItemId, number>>>(s: GameState, cost: T, n: number): T {
@@ -111,6 +115,25 @@ export function cutCost<T extends Partial<Record<ItemId, number>>>(s: GameState,
 }
 /** Crowns with Family know-how taken off. */
 export const cutCrowns = (s: GameState, crowns: number, n: number): number => Math.round(crowns * priceCut(s, n));
+/** An inheritance: your purse holds this much more (2026-12-15: 6,000 crowns overfilled a new run's purse of 3,000, and a full purse can't take an order's pay). */
+export const inheritedPurse = (s: GameState): number => INHERITANCE[heirloomLevel(s, 'inheritance')];
+/** The family way of working: two points more of the XP your hirelings' work gives you, a level (2026-12-15). */
+export const familyTeaching = (s: GameState): number => 0.02 * heirloomLevel(s, 'familyWay');
+/** What each heirloom level adds for the whole run (2026-12-15). `masons` is for every age finished this run. */
+export const HEIRLOOM_STEP = { carry: 0.04, wage: 0.04, loyal: 0.05, trips: 0.04, orders: 0.03, masons: 0.005, works: 0.15, crew: 0.01, offline: 1800 };
+export const heirloomCarry = (s: GameState): number => HEIRLOOM_STEP.carry * heirloomLevel(s, 'satchel');
+export const heirloomWage = (s: GameState): number => 1 - HEIRLOOM_STEP.wage * heirloomLevel(s, 'freeHire');
+export const heirloomTrips = (s: GameState): number => HEIRLOOM_STEP.trips * heirloomLevel(s, 'familyMap');
+export const heirloomOrders = (s: GameState): number => HEIRLOOM_STEP.orders * heirloomLevel(s, 'inheritance');
+/** The family way of working: every hireling's work rate, before the soft cap. */
+export const heirloomCrew = (s: GameState): number => HEIRLOOM_STEP.crew * heirloomLevel(s, 'familyWay');
+/** Deep cellars: seconds more that time away counts for. */
+export const heirloomOffline = (s: GameState): number => HEIRLOOM_STEP.offline * heirloomLevel(s, 'cellars');
+export const heirloomWorks = (s: GameState): number => HEIRLOOM_STEP.works * heirloomLevel(s, 'yard');
+/** Plots the Farm has on top of the ones Farming levels open. */
+export const extraPlots = (s: GameState): number => Math.min(3, heirloomLevel(s, 'extraBed'));
+/** Masons' marks: your speed from the ages finished this run (the Masterwork isn't an age). */
+export const masonsSpeed = (s: GameState): number => { const lv = heirloomLevel(s, 'masons'); return lv ? HEIRLOOM_STEP.masons * lv * s.trials.filter((x) => x !== 'lastSeam').length : 0; };
 /** Masons' marks: Strongroom upgrades take 20% fewer materials a level. */
 export const masonsCut = (s: GameState): number => 0.2 * heirloomLevel(s, 'masons');
 /** The forge's family name, once bought ("Ashgrove's Forge"), or null. */
@@ -246,11 +269,13 @@ function giveStart(s: GameState, id: string, from: number, to: number): void {
     s.discovered.push(...found.map((d) => d.id));
     for (const d of found) s.agility += EXPLORE.agilityActions * xpPerAction(Math.max(1, d.a));
   }
+  // New plots in a Farm that's already built (2026-12-15); one built later comes with them (engine.ts buildBuilding).
+  if (id === 'extraBed' && s.buildings.plot) for (let i = Math.min(3, from); i < Math.min(3, to); i++) s.beds.push({ crop: 'potato', plantedAt: null, left: 0 });
   if (id === 'inheritance') s.crowns += INHERITANCE[to] - INHERITANCE[from];
   if (id === 'keepHireling' && !challengeOn(s, 'lone')) { // your best hireling (two at level 2) stays, level and all
     for (const b of (s.legacy.lastCrew ?? []).slice(from, to)) {
       if (s.hirelings.length >= 5) break;
-      s.hirelings.push({ ...b, pack: {}, id: s.nextHirelingId++ });
+      s.hirelings.push({ ...b, pack: {}, id: s.nextHirelingId++, kept: true });
     }
   }
 }

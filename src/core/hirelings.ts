@@ -4,7 +4,7 @@ import { DISHES, ITEMS, ItemId, METALS, NODES, PROJECTS, RECIPES, SKILLS, itemNa
 import { canAfford, addLeadership, chainLock, crewLock, hint, itemKnown, cookLock, fedBonusFor, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob, WAGE_TIER_STEP, type Worker } from './engine';
 import { GameState, Hireling, Job } from './state';
 import { TRADES } from './trades';
-import { hasHeirloom, heirloomLevel } from './legacy';
+import { hasHeirloom, heirloomLevel, heirloomWage } from './legacy';
 import { SECRETS } from './journal';
 import { challengeOn } from './challenges';
 
@@ -331,6 +331,10 @@ export function mealFor(s: GameState, last?: ItemId): ItemId | null {
 export const VARIETY_BONUS = 0.02;
 
 /** Pay every hireling's wage for one day, each morning: each eats one of your dishes if there is one. */
+/** A loyal hand (an heirloom) takes no wage until the smithy is built (2026-12-15): a new run has no crowns yet, and their wage held it back. */
+export const worksFree = (s: GameState, h: Hireling): boolean => !!h.kept && !s.trials.includes('bronze');
+/** What this hireling costs today. */
+export const wageFor = (s: GameState, h: Hireling, fed = false, tier = wageTier(h)): number => (worksFree(s, h) ? 0 : Math.round(dailyWage(s, fed, tier) * heirloomWage(s)));
 export function payWages(s: GameState): void {
   let hungry = 0;
   const sameDish: string[] = []; // who ate the same dish again: one line for all of them (2026-12-02)
@@ -339,18 +343,18 @@ export function payWages(s: GameState): void {
     const tier = wageTier(h);
     h.dayTier = h.dayS = h.dayPay = undefined; // a new day's bill starts from the next job they work
     if ((h.fedDays ?? 0) > 1 - 1e-9 && h.fedBonus) {
-      const wage = dailyWage(s, true, tier);
+      const wage = wageFor(s, h, true, tier);
       if (s.crowns >= wage) {
         s.crowns -= wage;
         h.fedDays = (h.fedDays ?? 0) - 1;
-        s.stats.mealSavings = (s.stats.mealSavings ?? 0) + dailyWage(s, false, tier) - wage;
+        s.stats.mealSavings = (s.stats.mealSavings ?? 0) + wageFor(s, h, false, tier) - wage;
         if (h.unpaid) log(s, `${h.name} is paid and back at work.`);
         h.unpaid = false;
         continue;
       }
     }
     const meal = mealFor(s, h.lastMeal);
-    const wage = dailyWage(s, !!meal, tier);
+    const wage = wageFor(s, h, !!meal, tier);
     if (s.crowns >= wage) {
       const varied = !!meal && !!h.lastMeal && meal !== h.lastMeal;
       const wasFed = !!h.fedBonus;
@@ -364,7 +368,7 @@ export function payWages(s: GameState): void {
       if (meal) {
         pay(s, { [meal]: 1 });
         s.stats.meals = (s.stats.meals ?? 0) + 1;
-        s.stats.mealSavings = (s.stats.mealSavings ?? 0) + dailyWage(s, false, tier) - wage;
+        s.stats.mealSavings = (s.stats.mealSavings ?? 0) + wageFor(s, h, false, tier) - wage;
       }
       else if (s.buildings.kitchen) hungry++;
       s.crowns -= wage;
@@ -387,7 +391,7 @@ export function payWages(s: GameState): void {
 
 /** Pay every unpaid hireling, cheapest first, while the crowns last. */
 export function payAll(s: GameState): string | null {
-  const unpaid = s.hirelings.filter((h) => h.unpaid).sort((a, b) => dailyWage(s, !!mealFor(s), wageTier(a)) - dailyWage(s, !!mealFor(s), wageTier(b)));
+  const unpaid = s.hirelings.filter((h) => h.unpaid).sort((a, b) => wageFor(s, a, !!mealFor(s)) - wageFor(s, b, !!mealFor(s)));
   if (!unpaid.length) return null;
   for (const h of unpaid) if (payNow(s, h.id)) break;
   return unpaid.some((h) => h.unpaid) ? 'Not enough crowns for everyone' : null;
@@ -395,7 +399,7 @@ export function payAll(s: GameState): string | null {
 export function payNow(s: GameState, hirelingId: number): string | null {
   const h = s.hirelings.find((x) => x.id === hirelingId);
   if (!h || !h.unpaid) return null;
-  const wage = dailyWage(s, !!mealFor(s), wageTier(h));
+  const wage = wageFor(s, h, !!mealFor(s));
   if (s.crowns < wage) return `Needs ${wage} crowns`;
   s.crowns -= wage;
   h.dayTier = undefined;

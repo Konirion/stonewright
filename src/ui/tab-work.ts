@@ -1,9 +1,11 @@
 // The Work tab: each skill's page (gathering, smithing, farming, cooking, crafting, herblore, magic, combat) and exploring.
+import { extraPlots } from '../core/legacy';
+import { bedPrice } from '../core/engine';
 import { choice } from './choice';
 import { ic, gi, glyphIcon, itemGlyph, METAL_TINT, uiGlyph } from './icons';
 import { medal, tenths } from './medal';
 import { castToday, mana, manaFrom, manaMax, overflowWorth, spellOn, spellSlots } from '../core/spells';
-import { SPELLS, SPELL_SLOTS, altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, buffTier, ENCHANT_ITEMS, POTION_FULL_H, POTION_LOW_H, RITE_STREAK_DAYS, POTION_EXTRA, POTION_HERBS, potionRecipeId, RITES, STRENGTHS, RINGS, RING_PLUS_STEP, RingId, BUILDINGS, CROPS, DISHES, GEAR_PIECES, bedCost, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , type DishDef } from '../core/data';
+import { SPELLS, SPELL_SLOTS, altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, buffTier, ENCHANT_ITEMS, POTION_FULL_H, POTION_LOW_H, RITE_STREAK_DAYS, POTION_EXTRA, POTION_HERBS, potionRecipeId, RITES, STRENGTHS, RINGS, RING_PLUS_STEP, RingId, BUILDINGS, CROPS, DISHES, GEAR_PIECES, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , type DishDef } from '../core/data';
 import { UNDER_TIER_PENALTY, cropFound, cropToolTier, hoeLock, hoeShort, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLimit, enchantMissing, enchantLock, magicTier, rawOfTier, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, itemCap, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBedCrop, log, neededToolTier } from '../core/engine';
 import { MAGIC_XP_MULT, cookXp, gatherXp, xpPerAction } from '../core/formulas';
 
@@ -115,11 +117,11 @@ export function renderFarming(): string {
       <div class="assign side">${choice(`crop:${i}`, `Crop for plot ${i + 1}`, b.next ?? b.crop, opts, (v) => { const err = setBedCrop(state, i, v as ItemId); if (err) log(state, err, Date.now()); })}</div></div>`;
   }).join('');
   const bl = bedLock(state);
-  const bc = bedCost(state.beds.length);
+  const bc = bedPrice(state);
   const tending = isActive('farm', '');
   return `<div class="rows">
     <div class="job-btns">${tending ? '<span class="meta">Tending the farm</span>' : btn('farm', 'Tend the farm', { primary: true })}</div>
-    <div class="section-label">Plots (${state.beds.length} of ${maxBeds(fl)})</div>${beds}
+    <div class="section-label">Plots (${state.beds.length} of ${maxBeds(fl) + extraPlots(state)})</div>${beds}
     ${opts(found(state, 'bones') ? optToggle('bonemeal', state.useBonemeal, `${gi('bonemeal')} Bonemeal when planting`, 'A plot planted with bonemeal gives a little more.', `${fmt(have(state, 'bonemeal'))} left`) : '')}
     <div class="row"><div><div class="name">Dig a new plot</div><div class="cost">${bl === 'All 12 plots dug' ? '' : costHtml(bc)}</div>${bl ? `<div class="lock">${bl}</div>` : ''}${makeMissing('bed', 'a new plot', bc, !!bl)}</div>
       ${btn('bed', 'Dig', { disabled: !!bl || !canAfford(state, bc) })}</div>

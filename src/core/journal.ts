@@ -2,6 +2,7 @@
 // Every bonus here is small and additive, and most stay hidden until you've earned the knowledge to see them.
 import { AREA_BUILD_TRIP, type BuildingId, ENEMIES, HUNT, ItemId, METALS, MetalDef, NodeDef, ProjectId, SkillId, areaBuild } from './data';
 import { GameState } from './state';
+import { heirloomTrips } from './legacy';
 import { addXp, canAfford, hint, leadershipLevel, level, log, pay, addCrowns } from './engine';
 import { xpPerAction } from './formulas';
 import { noteMilestone } from './runlog';
@@ -502,7 +503,7 @@ export const secretChance = (s: GameState, id: string): number => 1 / SECRET_ODD
 // Diary boons are account-wide (small, and kept through retirement); research adds to them.
 /** Is this area's area build built? */
 export const areaBuilt = (s: GameState, area: number): boolean => { const p = areaBuild(area); return !!p && s.projects.includes(p.id); };
-export const areaTripMult = (s: GameState, area: number): number => 1 - researchAmount(s, 'trips') - (diaryDone(s, 1) ? 0.02 : 0) - (areaBuilt(s, area) ? AREA_BUILD_TRIP : 0) - (huntDone(s, area) ? HUNT.trip : 0) - (challengeDone(s, 'light') ? CHALLENGE_REWARD.lightTrips : 0) + (area === 7 && eventOn(s, 'ashfall') ? 0.1 : 0);
+export const areaTripMult = (s: GameState, area: number): number => 1 - researchAmount(s, 'trips') - heirloomTrips(s) - (diaryDone(s, 1) ? 0.02 : 0) - (areaBuilt(s, area) ? AREA_BUILD_TRIP : 0) - (huntDone(s, area) ? HUNT.trip : 0) - (challengeDone(s, 'light') ? CHALLENGE_REWARD.lightTrips : 0) + (area === 7 && eventOn(s, 'ashfall') ? 0.1 : 0);
 /** The Ashen Steps diary's boon: every smelt is 2% faster. */
 export const diarySmeltMult = (s: GameState): number => (diaryDone(s, 7) ? 1.02 : 1);
 /** The Hollowcrown diary's boon: 2% more planks from sawing. The Emberfall diary's: Smithing XP 3% higher. */

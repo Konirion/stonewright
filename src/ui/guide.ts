@@ -70,7 +70,7 @@ const TOPICS: [string, string, string[]][] = [
   ['retire', 'Retiring and Legacy', [
     'Once the island ferry is built, you can retire from the Journal\'s Legacy tab. You start again with Legacy points, which make every later run faster.',
     'Diaries, secrets, achievements, masteries and Legacy stay. Almost everything else starts over.',
-    'Spend Legacy on heirlooms for a better start, or keep it for a bigger bonus.',
+    'Keep Legacy for its bonus, or spend it on heirlooms that help in every run. After a first retirement it usually pays to keep it.',
     'When you retire you can pick a challenge for the next run: one rule, one project to finish, and a reward kept for good.',
   ]],
   ['secrets', 'Secrets', [

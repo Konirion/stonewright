@@ -58,6 +58,8 @@ export interface Hireling {
   restS?: number;
   /** Experience, in hours of work: each hour counts a little more on harder jobs (engine.ts hirelingXpMult). Their level comes from this. */
   workHours?: number;
+  /** Stayed on through a retirement (A loyal hand): no wage until the smithy is built. */
+  kept?: boolean;
   /** Skill XP their work has given you (2026-12-15; engine.ts workXp). */
   taught?: Partial<Record<SkillId, number>>;
   /** Hours of work by kind (mining, smithing, trading...), for their title. */
@@ -631,6 +633,9 @@ export function deserialize(raw: string): GameState | null {
       out.effV = 1;
     }
     if (data.convV === undefined) convertSave(out);
+    // Loyal hands already here from the last retirement (2026-12-15: they work faster, engine.ts hirelingRateFor).
+    const loyal = (out.legacy.lastCrew ?? []).slice(0, out.legacy.heirloomLevels?.keepHireling ?? (out.legacy.heirlooms.includes('keepHireling') ? 1 : 0)).map((h) => h.name);
+    if (loyal.length) out.hirelings = out.hirelings.map((h) => (h.kept || !loyal.includes(h.name) ? h : { ...h, kept: true }));
     // The star (2026-12-15): anyone who relit the old forge before it was there has found it, and it's home already if
     // that was in an earlier run.
     out.projects = out.projects.filter((p) => (p as string) !== 'masterwork');

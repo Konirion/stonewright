@@ -352,7 +352,7 @@ Review of 2026-12-06, in hours of base work (the game's own item values, a crown
 
 Two things help with every track:
 - **A full store says so.** When a raw store is full and you can pay for its next Storehouse level, the Work screen says so, on every run (nudges.ts storehouseNudge). Players had lost thousands of items to full stores with cheap levels unbought.
-- **Family know-how** (a Legacy heirloom, 6, 15 and 30 points): each level of a repeat upgrade costs 0.5% less per heirloom level than it would have, compounding. At heirloom level 1 a track's 20th level costs about 10% less and its 40th about 18% less; at level 3, about 26% and 45% less. It covers Workshop, building, Storehouse, tool, Tackle, ring, Road, Inn and Strongroom levels. This is the Kittens reset hook: resets lower the price ratio.
+- **Family know-how** (a Legacy heirloom, 12, 24 and 40 points): each level of a repeat upgrade costs 0.75% less per heirloom level than it would have, compounding. At heirloom level 1 a track's 20th level costs about 14% less and its 40th about 26% less; at level 3, about 37% and 60% less. It covers Workshop, building, Storehouse, storage building, Treasury, Works, monument, tool, Tackle, ring, Road, Inn and Strongroom levels. This is the Kittens reset hook: resets lower the price ratio.
 
 ## Areas and exploration (built 2026-11-28)
 
@@ -1492,21 +1492,26 @@ speed = 3.2\% \times \sqrt{held} \quad storage = 2\% \times \sqrt{held} \quad XP
 
 It applies after every other bonus. Held points also add 10 minutes of offline time per 10 held, up to the 24-hour cap.
 
-**Spending Legacy (heirlooms).** Points you spend are gone, so your bonus drops. Every heirloom is a trade: a better start, or a faster middle and end. Each heirloom is a ladder bought one level at a time, at a rising price (levelled 2026-12-01):
-- **A good bag** (2, 5, 10, 20): start every run with a Satchel, then a Backpack, then a Pack Frame, then a Handcart as well.
-- **A family plot** (2, 4, 8, 16): one, two, then three more farm plots; level 4 is good soil, every plot gives 2 more at harvest (farming has enough speed already).
-- **A word at the Inn** (3, 6, 12, 24, 48): the first one, two, three or four hirelings of each run come without a fee; level 5 waives every fee.
-- **A loyal hand** (8, 30): your best hireling stays through retirement with their level; level 2 keeps your two best.
-- **The family way of working** (4, 8, 15, 25, 40; added 2026-12-02): each hireling level takes 19%, 18%, 17%, 16%, then 15% more work than the last, instead of 20%. In a run of about 300 hours a hireling reaches level 19 at 20%, and 20, 21, 21, 22 and 23 with each step; one kept through retirements for 3,000 hours reaches 32 at 20% and 39 at 15%. At half a point of rate a level, the top step is worth about +2% rate in a run and +3.5% for a long-kept hireling. Levels are worked out from hours, so hirelings move up at once when it's bought.
-- **The Strongroom deed** (15, was 5, so a first retirement can't easily buy it). See below.
-- **Deep cellars** (5, 12, 25, 50): every store holds 10% more a level.
-- **A bigger yard** (4, 10, 20): every store's base size is 25, 50, then 100 bigger.
-- **Masons' marks** (8, 20, 40): Strongroom upgrades take 20% fewer materials a level.
-- **Family know-how** (6, 15, 30; added 2026-12-06): every repeat upgrade level costs 0.5% less per heirloom level, compounding. See Upgrade costs.
-- **The family map** (4, 12): start with the valley explored (Kettle Hollow, Greyback Hills, Valley Head) and the Agility XP that exploring would have given; level 2 adds the coast (the Saltreach and Bluewater Isle).
-- **An inheritance** (3, 8, 20): start with 500, 2,000, then 6,000 crowns.
-- **A name over the door** (10): your forge takes a family name ("Ashgrove's Forge"), shown in the header and the log.
-- **A statue in the square** (25): cosmetic; the Town page shows it with your retirements and Legacy earned.
+**Spending Legacy (heirlooms; reworked 2026-12-15).** Points you spend are gone, so your bonus drops. Each heirloom is a ladder bought one level at a time, at a rising price. Two rules since the rework: every heirloom gives something that lasts the whole run, because the early ages go by too fast for a better start to matter, and prices are set against the bonus. After a first retirement (20 to 35 Legacy) holding is about as good or better. From the second or third on (60 and up) each point held adds less, and heirlooms win. The Legacy page shows what each purchase does to your speed.
+
+A better start, and something after it:
+- **A good bag** (8, 14, 22, 32): start with a Satchel, a Backpack, a Pack Frame, then a Handcart as well. You carry 4% more a level.
+- **A family plot** (8, 14, 22, 32): one, two, then three plots on top of the ones Farming levels open (up to 15, not 12; they don't make the next one dearer); level 4 is good soil, every plot gives 2 more at harvest. Bought once the Farm is built, they're dug there and then.
+- **A word at the Inn** (8, 14, 22, 32, 45): the first one, two, three, four, then every hireling comes without a fee. Wages are 4% lower a level.
+- **A loyal hand** (15, 35): your best hireling, then your two best, stay through retirement with their level. They take no wage until the smithy is built (a new run has no crowns, and their wage held it back) and work 5 points faster than another hireling, inside the soft cap.
+- **The family map** (10, 25): start with the valley explored and the Agility XP that gives; level 2 adds the coast. Trips are 4% shorter a level.
+- **An inheritance** (8, 16, 28): start with 500, 2,000, then 6,000 crowns, and a purse that holds that much more (6,000 crowns used to overfill the 3,000 purse, and a full purse can't take an order's pay). Orders pay 3% more a level.
+
+Through every run:
+- **Masons' marks** (15, 30, 50): your work is 0.5% faster a level for every age finished in the run, so it's worth nothing at the start and up to 12% in the last age. It adds with the town's bonuses. Strongroom upgrades also take 20% fewer materials a level.
+- **The family way of working** (10, 16, 24, 32, 42): every hireling's work rate is 1 point higher a level (inside the soft cap), each hireling level takes 19%, 18%, 17%, 16%, then 15% more work than the last, not 20%, and their work gives you 2 points more of its XP a level (25% to 35%).
+- **Family know-how** (12, 24, 40): every repeat upgrade level costs 0.75% less (0.5% until the rework) per heirloom level, compounding. See Upgrade costs.
+- **Deep cellars** (10, 18, 28, 40): every store holds 10% more a level, and time away counts for 30 minutes longer.
+- **A bigger yard** (10, 20, 35): Works run 15% faster a level (of their base), and every store's base size is 25, 50, then 100 bigger.
+- **The Strongroom deed** (15). See below.
+
+For show: **A name over the door** (10), your forge's family name in the header and the log, and **A statue in the square** (25).
+
 - **Keep a book of research for good:** the price triples each research tier: 2, 6, 18 and 54 points. Tier 1 books (the Almanac, Whetstones, Better Bellows) cost 2, and tier 4 (Storehouse Shelving, Deep-Mine Charts) cost 54. You must have studied it this run. A kept book is known at the start of every future run, so over several retirements you build up a library and start each run further along.
 
 **Carrying stock forward: the Strongroom.** With the deed, you can build a Strongroom in each new run. Anything you put in it before you retire is waiting in the next run. This is meant to be real work:
@@ -1596,7 +1601,18 @@ In real time that's about 67 days for Regular and 80 for Casual. Ten times the t
 | At The Old Smiths' end (1,062) | 185 | 1,210 | +902 h |
 | After the Masterwork (1,442) | 264 | 1,054 | a second game, 27% shorter |
 
-Single games vary by some hundreds of hours, so differences under about 100 hours between rows mean little. Held Legacy speeds up gathering, making, cooking and farming, but not fighting, exploring, walking or crowns. With 300 points (+55% speed) the hours spent on bosses barely move and the wait for hirelings goes from 127 to 120. A start with 1,000 points (+101%) still takes about 1,000 hours. This goes against the 2026-12-01 decision that retiring is the way through the late ages. Some heirlooms (the bag, the map, the inheritance, the loyal hand) are only handed out at the moment of retiring, so points from a first retirement can't buy them for the run that follows.
+Single games vary by some hundreds of hours, so differences under about 100 hours between rows mean little. Held Legacy speeds up gathering, making, cooking and farming, but not fighting, exploring, walking or crowns. With 300 points (+55% speed) the hours spent on bosses barely move and the wait for hirelings goes from 127 to 120. A start with 1,000 points (+101%) still takes about 1,000 hours. This goes against the 2026-12-01 decision that retiring is the way through the late ages. (Measured with the heirlooms from before their rework.)
+
+**What the reworked heirlooms do (2026-12-15).** Regular, 12 games a row from the start of a run, hours to each age's end against the same seeds holding every point. The late metals' slowness was set by Legacy earned.
+
+| Run after | Earned | Spent | Out to Sea | Over the Pass | The Ashen Steps |
+|---|---|---|---|---|---|
+| First retirement | 28 | 16 | -7% | +10% | +1% |
+| Second | 63 | 41 | 0% | -4% | -8% |
+| Third | 130 | 91 | -9% | -8% | -11% |
+| Several | 300 | 210 | -18% | -15% | -9% |
+
+Give or take 3 to 5 points. The last row was run before the family way, know-how, cellars and the yard were made a little stronger. One heirloom at its top level, with the same points held, takes 5 to 19% off the hours to Over the Pass, except the family plot (3%), a bigger yard (4%), the family map (4%) and Deep cellars (3%, but 10% of the real days, since time away counts for longer). Before the rework an inheritance at its top level made a run 10 to 24% slower, and the family way, Deep cellars and a loyal hand did nothing measurable.
 
 **What the small bonuses add up to (2026-12-15).** At each age's end, the same player's rate with the bonuses against without (Regular, 12 games): gathering ore +32% after Out to Sea, +42% after Into the Deep, +62% after The Ashen Steps, +86% at the end; smelting speed +17%, +19%, +50%, +62%; materials saved by research +25% to +43%; stores +9% to +55%. Nearly all of it is tool levels (+69% at the end), building levels and fittings (+57% on smelting) and research's material savings. Secrets and diaries together give about 1%, eight monuments 1 to 2%, and Strength and Agility 2 to 3%. The simulated player doesn't use rings, enchants, potions, rites or the Workshop: at middling levels the first four would add about 27% more gathering, and Workshop 20 would raise hirelings' work rate by 22 to 45%, so real pace can beat the tables. A player who buys no optional upgrades at all takes 605 hours to finish Over the Pass, not 455, and none of 8 had built the Masterwork by hour 4,500.
 
