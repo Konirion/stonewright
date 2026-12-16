@@ -4,9 +4,10 @@ import { findCrop } from '../core/lookup';
 import { ITEMS, itemName, type ItemId } from '../core/data';
 import { worksMaking } from '../core/works';
 import { have, itemCap } from '../core/engine';
-import { PRIORITIES, goalOf, keepOf, priorityOf, shareOf, stockLock, stockWait, tradeDef, tradeItems, tradeOf, tradeQueue, tradesOf, type TradeId } from '../core/trades';
+import { PRIORITIES, setKeep, goalOf, keepOf, priorityOf, shareOf, stockLock, stockWait, tradeDef, tradeItems, tradeOf, tradeQueue, tradesOf, type TradeId } from '../core/trades';
 import { fmt, heldText } from './helpers';
 import { ic } from './icons';
+import { STORE_GROUPS, groupItems } from './store-groups';
 import { state, ui } from './store';
 
 const first = (h: { name: string }) => h.name.split(' ')[0];
@@ -56,7 +57,31 @@ function stepped(k: ItemId, up: boolean): number {
   return Math.max(0, up ? Math.floor(n / by) * by + by : Math.ceil(n / by) * by - by);
 }
 
-function itemSheet(k: ItemId, from: TradeId | null): string {
+/** An item the crew doesn't stock: its name and how many you have. */
+const plainSheet = (k: ItemId): string => {
+  const cap = itemCap(state, k), kept = heldText(k);
+  return sheet(ITEMS[k].name, `<p class="hint">You have ${fmt(have(state, k))}${cap !== null ? ` of ${fmt(cap)}` : ''}.${kept ? ` ${kept}.` : ''}</p>`, '<button data-act="pickclose" class="on">Done</button>', `${ic(k)} `);
+};
+
+/** What the crew can stock in a Storage section: raw items fill a store, made ones don't. */
+const sectionItems = (id: string, kind: 'raw' | 'made'): ItemId[] => groupItems(STORE_GROUPS.find((g) => g.id === id)!).filter((k) => state.bank[k] !== undefined && stockable(k) && (itemCap(state, k) !== null) === (kind === 'raw'));
+/** Set one amount for all of them (2026-12-16). Raw items take a share of the store, as their stores differ. */
+export function keepAll(id: string, kind: 'raw' | 'made', n: number): void {
+  for (const k of sectionItems(id, kind)) setKeep(state, k, kind === 'raw' ? n * itemCap(state, k)! : n);
+}
+function sectionSheet(id: string): string {
+  const part = (kind: 'raw' | 'made', label: string, picks: [number, string][]): string => {
+    const items = sectionItems(id, kind);
+    if (!items.length) return '';
+    const on = (v: number) => items.every((k) => (kind === 'raw' ? keptN(k) === Math.round(v * itemCap(state, k)!) || (v === 1 && isFull(k)) : keepOf(state, k) === v));
+    return `<h4>${label}</h4><div class="stk-picks">${picks.map(([v, l]) => `<button data-act="keepall:${id}:${kind}:${v}" class="${on(v) ? 'on' : ''}" aria-pressed="${on(v)}">${l}</button>`).join('')}</div>
+      <div class="stk-sec">${items.map((k) => `<button data-act="stock:${k}::${id}">${ic(k)}<span>${ITEMS[k].name}</span><small>${keepText(k)}${priTag(k)}</small></button>`).join('')}</div>`;
+  };
+  return sheet(`${STORE_GROUPS.find((g) => g.id === id)!.name}: amounts to keep`, `<p class="hint">Set them all at once, or tap one to change it and its priority.</p>
+    ${part('raw', 'All raw materials', [[0, 'None'], [0.5, 'Half'], [1, 'Full']])}${part('made', 'Everything made', [[0, 'None'], [20, '20'], [50, '50'], [100, '100'], [250, '250']])}`, '<button data-act="pickclose" class="on">Done</button>');
+}
+
+function itemSheet(k: ItemId, from: TradeId | null, section: string | null): string {
   const ts = tradesOf(k);
   const cap = itemCap(state, k);
   const n = keptN(k);
@@ -71,16 +96,16 @@ function itemSheet(k: ItemId, from: TradeId | null): string {
     <div class="stk-picks">${picks.map(([v, l]) => set(v, l)).join('')}</div>
     <h4>Priority</h4><div class="stk-picks">${PRIORITIES.map(([p, l]) => `<button data-act="pri:${k}:${p}" class="${priorityOf(state, k) === p ? 'on' : ''}" aria-pressed="${priorityOf(state, k) === p}"${n <= 0 ? ' disabled' : ''}>${l}</button>`).join('')}</div>
     <p class="hint">High is worked on before medium, and medium before low. Your crew leaves half of what you keep alone when they make other things${ITEMS[k].pool === 'farm' ? ', but crops are always theirs to use' : ''}.</p>`,
-    `<button data-act="${from ? `stocklist:${from}` : 'pickclose'}" class="on">Done</button>`, `${ic(k)} `);
+    `<button data-act="${from ? `stocklist:${from}` : section ? `stocksec:${section}` : 'pickclose'}" class="on">Done</button>`, `${ic(k)} `);
 }
 
 export function renderStockSheet(): string {
   const s = ui.stock;
-  return !s ? '' : s.item ? itemSheet(s.item, s.trade) : s.trade ? listSheet(s.trade) : '';
+  return !s ? '' : s.item ? (stockable(s.item) || s.trade ? itemSheet(s.item, s.trade, s.section) : plainSheet(s.item)) : s.trade ? listSheet(s.trade) : s.section ? sectionSheet(s.section) : '';
 }
-export function openStock(item: ItemId | null, trade: TradeId | null): void {
+export function openStock(item: ItemId | null, trade: TradeId | null, section: string | null = null): void {
   const was = !!ui.stock;
-  ui.stock = { item, trade };
+  ui.stock = { item, trade, section };
   if (was) { document.querySelector('.sheet-list')?.scrollTo({ top: 0 }); return; }
   history.pushState({ picker: true }, '');
   document.body.classList.add('sheet-open');

@@ -10,7 +10,7 @@ import { monumentCost_, monumentLock, monumentShown, TREASURY, treasuryCost, tre
 
 import { areaPlace } from '../core/explore';
 import { forgeName, hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
-import { hrs, ordered, btn, etaNote, handOrder, makingCrew, makeMissing, costHtml, dur, fmt, priceHtml, section, tabGrid } from './helpers';
+import { hrs, ordered, btn, etaNote, handOrder, makingCrew, makeMissing, makingNow, withMake, costHtml, dur, fmt, priceHtml, section, tabGrid } from './helpers';
 import { hasNew, nc, nt, townProjects } from './reveals';
 import { state, ui } from './store';
 import { renderResearch } from './tab-journal';
@@ -31,7 +31,7 @@ function peltRow(o: (typeof OUTPOSTS)[number]): string {
   const c = peltCost(state, o.area);
   const ok = !lock && canAfford(state, c);
   return `<div class="row"><div><div class="name">${ic('bearPelt')} Line the tents with pelts${lv ? ` (level ${lv})` : ''}</div><div class="meta">Warm tents keep the crew working longer: each level, they carry ${Math.round(PELT_STEP * 100)}% more.</div>
-    <div class="cost">${costHtml(c)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing(`pelts:${o.area}`, `the pelt-lined tents at the ${o.name}`, c, !!lock)}</div>${btn(`pelts:${o.area}`, 'Upgrade', { disabled: !ok })}</div>`;
+    <div class="cost">${costHtml(c)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow(`pelts:${o.area}`)}</div>${withMake(btn(`pelts:${o.area}`, 'Upgrade', { disabled: !ok }), `pelts:${o.area}`, `the pelt-lined tents at the ${o.name}`, c, !!lock)}</div>`;
 }
 
 /**
@@ -67,8 +67,8 @@ function builtOutpost(o: (typeof OUTPOSTS)[number], crew: string): string {
   const enlarge = ul === 'Top level'
     ? `<div class="row done"><div><div class="name">${gi('built')} ${o.name} <span class="meta">· level ${lv}</span></div></div><span class="good">Top level</span></div>`
     : `<div class="row"><div><div class="name">${gi('built')} Enlarge to level ${lv + 1}</div><div class="meta">The crew carries ${fmt(o.haulPerHour / 2)} more an hour, and the walk is a little shorter.</div>
-      <div class="cost">${priceHtml(uc.crowns, uc.items)}</div>${ul ? `<div class="lock">${ul}</div>` : ''}${makeMissing(`outpostup:${o.area}`, `${o.name} level ${lv + 1}`, uc.items, !!ul || state.crowns < uc.crowns)}</div>
-      ${btn(`outpostup:${o.area}`, 'Upgrade', { disabled: !canUp })}</div>`;
+      <div class="cost">${priceHtml(uc.crowns, uc.items)}</div>${ul ? `<div class="lock">${ul}</div>` : ''}${makingNow(`outpostup:${o.area}`)}</div>
+      ${withMake(btn(`outpostup:${o.area}`, 'Upgrade', { disabled: !canUp }), `outpostup:${o.area}`, `${o.name} level ${lv + 1}`, uc.items, !!ul || state.crowns < uc.crowns)}</div>`;
   // Stat tiles like the Legacy page (2026-12-05): waiting, time to clear, and the crew's rate and wage.
   const home = op.unpaid ? '<b class="bad">Stopped</b>' : waiting < 1 ? '<b>—</b>' : stuck ? '<b class="warn">Stores full</b>' : `<b>${hrs(w.mins! * 60)}</b>`;
   const tiles = `<div class="op-stats">
@@ -91,8 +91,8 @@ export function outpostBuildingRow(o: (typeof OUTPOSTS)[number]): string {
   const ok = !lock && state.crowns >= c.crowns && canAfford(state, c.items);
   const now = lv ? `Pays ${crewOffset(state, o)} of the crew's ${upkeepFor(state, o)} crowns a day.` : `Each level pays ${b.perLevel} crowns a day toward the crew (up to 80% of their wage).`;
   return `<div class="row"><div><div class="name">${gi('built')} ${b.name}${lv ? ` (level ${lv})` : ''}</div><div class="meta">${b.desc} ${now} ${b.extra}</div>
-    ${lock === 'Top level' ? '' : `<div class="cost">${priceHtml(c.crowns, c.items)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing(`obuild:${o.area}`, lv ? `${b.name} level ${lv + 1}` : `the ${b.name}`, c.items, !!lock || state.crowns < c.crowns)}`}</div>
-    ${lock === 'Top level' ? '<span class="good">Top level</span>' : btn(`obuild:${o.area}`, lv ? 'Upgrade' : 'Build', { disabled: !ok, primary: ok && !lv })}</div>`;
+    ${lock === 'Top level' ? '' : `<div class="cost">${priceHtml(c.crowns, c.items)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow(`obuild:${o.area}`)}`}</div>
+    ${lock === 'Top level' ? '<span class="good">Top level</span>' : withMake(btn(`obuild:${o.area}`, lv ? 'Upgrade' : 'Build', { disabled: !ok, primary: ok && !lv }), `obuild:${o.area}`, lv ? `${b.name} level ${lv + 1}` : `the ${b.name}`, c.items, !!lock || state.crowns < c.crowns)}</div>`;
 }
 
 export function renderCommissions(): string {
@@ -208,8 +208,8 @@ function monumentRow(): string {
   const name = `${monumentMetal(n).name} monument`;
   return `<div class="section-label">Monuments</div><div class="row${nc('monument')}"><div><div class="name">${gi('project')} ${name} <span class="meta">· ${n % MONUMENT.perMetal + 1} of ${MONUMENT.perMetal}</span>${nt('monument')}</div>
     <div class="meta">Each one: all work ${pct(1)} faster, ${pct(1)} more XP in every skill, and commissions pay ${pct(1)} more.</div>${now ? `<div class="meta">${now}</div>` : ''}
-    <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing('monument', `the ${name}`, cost, !!lock)}</div>
-    ${btn('monument', 'Build', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
+    <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow('monument')}</div>
+    ${withMake(btn('monument', 'Build', { disabled: !!lock || !canAfford(state, cost) }), 'monument', `the ${name}`, cost, !!lock)}</div>`;
 }
 
 function treasuryRow(): string {
@@ -220,8 +220,8 @@ function treasuryRow(): string {
   const next = Math.floor(purseCap(state) * PURSE_STEP);
   return `<div class="section-label">Treasury</div><div class="row${nc('treasury')}"><div><div class="name">${gi('crown')} Treasury${n ? ` <span class="meta">· level ${n}</span>` : ''}${nt('treasury')}</div>
     <div class="meta">Your purse holds ${fmt(purseCap(state))} crowns → ${fmt(next)}. Crowns past it are lost.</div>
-    <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing('treasury', `Treasury level ${n + 1}`, cost, !!lock)}</div>
-    ${btn('treasury', n ? 'Upgrade' : 'Build', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
+    <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow('treasury')}</div>
+    ${withMake(btn('treasury', n ? 'Upgrade' : 'Build', { disabled: !!lock || !canAfford(state, cost) }), 'treasury', `Treasury level ${n + 1}`, cost, !!lock)}</div>`;
 }
 
 export function innCostView(): string {
@@ -234,8 +234,8 @@ export function innCostView(): string {
     <div class="meta">Taproom: ${taproomIncome(state)} crowns a day · time away ${dur(offlineLimit(state))}</div></div></div>`;
   return `<div class="row"><div><div class="name">${n === 0 ? 'Build the Inn' : `Inn <span class="meta">· level ${n}</span>`}</div>
     <div class="meta">Taproom: ${taproomIncome(state)} crowns a day${n ? '' : ' once built'} · next level: ${slotGain}+20 min time away (now ${dur(offlineLimit(state))}), +${TAPROOM_PER_LEVEL} crowns a day</div>
-    <div class="cost">${priceHtml(cost.crowns, cost.items)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing('inn', n ? `Inn level ${n + 1}` : 'the Inn', cost.items, !!lock || state.crowns < cost.crowns)}</div>
-    ${btn('inn', n === 0 ? 'Build' : 'Upgrade', { disabled: !ok, primary: ok })}</div>`;
+    <div class="cost">${priceHtml(cost.crowns, cost.items)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow('inn')}</div>
+    ${withMake(btn('inn', n === 0 ? 'Build' : 'Upgrade', { disabled: !ok, primary: ok }), 'inn', n ? `Inn level ${n + 1}` : 'the Inn', cost.items, !!lock || state.crowns < cost.crowns)}</div>`;
 }
 
 /** A build's price (paid all at once since 2026-12-06), red where you're short. Anything waived for an older save counts as paid. */
@@ -299,8 +299,8 @@ export function renderTown(): { projects: string; outposts: string; strong: stri
       const c = yardCost(yl);
       return `<div class="row"><div><div class="name">${gi('project')} Training yard <span class="meta">· level ${yl}</span></div>
         <div class="meta">Fight drops ${pct(yl, YARD_DROP_STEP)} → ${pct(yl + 1, YARD_DROP_STEP)} more often, resting ${pct(yl, YARD_REST_STEP)} → ${pct(yl + 1, YARD_REST_STEP)} faster</div>
-        <div class="cost">${costHtml(c.items)}</div>${ylock ? `<div class="lock">${ylock}</div>` : ''}${makeMissing('yardup', `Training yard level ${yl + 1}`, c.items, !!ylock)}</div>
-        ${btn('yardup', 'Upgrade', { disabled: !!ylock || !canAfford(state, c.items) })}</div>`;
+        <div class="cost">${costHtml(c.items)}</div>${ylock ? `<div class="lock">${ylock}</div>` : ''}${makingNow('yardup')}</div>
+        ${withMake(btn('yardup', 'Upgrade', { disabled: !!ylock || !canAfford(state, c.items) }), 'yardup', `Training yard level ${yl + 1}`, c.items, !!ylock)}</div>`;
     })()) : '';
   // A statue in the square (an heirloom): it remembers every retirement.
   const L = state.legacy;
@@ -311,8 +311,8 @@ export function renderTown(): { projects: string; outposts: string; strong: stri
   const rc = roadCost_(state);
   const roads = state.trials.includes('titanium') || state.roads > 0
     ? `<div class="section-label">Roads</div><div class="row"><div><div class="name">${gi('road')} Roads <span class="meta">· level ${state.roads}</span></div>
-      <div class="meta">Paved roads make every trip shorter, for you and your crew: ${Math.round((1 - roadMult(state)) * 100)}% now, each level 1% of what's left.</div>${rl === 'Top level' ? '' : `<div class="cost">${priceHtml(rc.crowns, rc.items)}</div>`}${rl && rl !== 'Top level' ? `<div class="lock">${rl}</div>` : ''}${makeMissing('road', `roads level ${state.roads + 1}`, rc.items, !!rl || state.crowns < rc.crowns)}</div>
-      ${rl === 'Top level' ? '<span class="good">Top level</span>' : btn('road', 'Upgrade', { disabled: !!rl || state.crowns < rc.crowns || !canAfford(state, rc.items) })}</div>` : '';
+      <div class="meta">Paved roads make every trip shorter, for you and your crew: ${Math.round((1 - roadMult(state)) * 100)}% now, each level 1% of what's left.</div>${rl === 'Top level' ? '' : `<div class="cost">${priceHtml(rc.crowns, rc.items)}</div>`}${rl && rl !== 'Top level' ? `<div class="lock">${rl}</div>` : ''}${makingNow('road')}</div>
+      ${rl === 'Top level' ? '<span class="good">Top level</span>' : withMake(btn('road', 'Upgrade', { disabled: !!rl || state.crowns < rc.crowns || !canAfford(state, rc.items) }), 'road', `roads level ${state.roads + 1}`, rc.items, !!rl || state.crowns < rc.crowns)}</div>` : '';
   const outposts = OUTPOSTS.filter((o) => outpostVisible(state, o)).map((o) => {
     const op = state.outposts[o.area];
     const crew = `A crew carries about ${fmt(haulRate(state, o))} items an hour home for ${upkeepFor(state, o)} crowns a day, paid each morning.`;
@@ -328,8 +328,8 @@ export function renderTown(): { projects: string; outposts: string; strong: stri
   const sc = strongroomCost(state.strongroom, state);
   const strong = hasHeirloom(state, 'strongroom')
     ? `<div class="section-label">Strongroom</div><div class="row"><div><div class="name">${gi('strongroom')} Strongroom${state.strongroom ? ` (level ${state.strongroom}, holds ${fmt(strongroomCap(state.strongroom))})` : ''}</div>
-      <div class="meta">When you retire, it keeps bars and parts first, then raw items, most valuable first. No gear, tools or crowns.</div>${sl === 'Top level' ? '' : `<div class="cost">${priceHtml(sc.crowns, sc.items)}</div>`}${sl && sl !== 'Top level' ? `<div class="lock">${sl}</div>` : ''}${makeMissing('strongroom', 'the Strongroom', sc.items, !!sl || state.crowns < sc.crowns)}</div>
-      ${sl === 'Top level' ? '<span class="good">Top level</span>' : btn('strongroom', state.strongroom ? 'Upgrade' : 'Build', { disabled: !!sl || state.crowns < sc.crowns || !canAfford(state, sc.items) })}</div>` : '';
+      <div class="meta">When you retire, it keeps bars and parts first, then raw items, most valuable first. No gear, tools or crowns.</div>${sl === 'Top level' ? '' : `<div class="cost">${priceHtml(sc.crowns, sc.items)}</div>`}${sl && sl !== 'Top level' ? `<div class="lock">${sl}</div>` : ''}${makingNow('strongroom')}</div>
+      ${sl === 'Top level' ? '<span class="good">Top level</span>' : withMake(btn('strongroom', state.strongroom ? 'Upgrade' : 'Build', { disabled: !!sl || state.crowns < sc.crowns || !canAfford(state, sc.items) }), 'strongroom', 'the Strongroom', sc.items, !!sl || state.crowns < sc.crowns)}</div>` : '';
   return {
     projects: `<p class="hint">Town projects are one-time builds paid in crowns and materials.</p>
     ${projects || placeholder ? projects + placeholder : '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}`,

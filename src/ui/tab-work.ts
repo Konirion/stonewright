@@ -12,7 +12,7 @@ import { MAGIC_XP_MULT, cookXp, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
 import { STYLES, areaMetal, armourShort, bossReadyLevel, combatLevel, foods, dishHeal, equipLock, fightLock, hitChance, maxHit, maxHp, theirHitChance, theirHitChanceInSet, Style } from '../core/combat';
-import { SKILL_BUILDING, VAGUE, btn, makeMissing, costHtml, fmt, hrs, tabGrid, pctBonus, isActive, lcFirst, learnLast, learnLastHtml, lockTeaser, moreToLearn, teaser, exploreTeaser, findHint, pickRecipe, iconAmounts, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
+import { SKILL_BUILDING, VAGUE, btn, makeMissing, makingNow, withMake, costHtml, fmt, hrs, tabGrid, pctBonus, isActive, lcFirst, isLearn, learnLast, learnLastHtml, lockTeaser, moreToLearn, teaser, exploreTeaser, findHint, pickRecipe, iconAmounts, nextLockedOnly, optToggle, opts, recipeRow, section } from './helpers';
 import { nc, nt, skillOpen } from './reveals';
 import { skillHead } from './skills';
 import { wallNote } from './speed-breakdown';
@@ -34,6 +34,12 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
   const older = (n: (typeof NODES)[number]) => !nodeLock(state, n) && !isActive('gather', n.id)
     && open.some((m) => m.item === n.item && m.rung > n.rung);
   const wants = projectWants(state);
+  // Full stores go to the foot of the list (2026-12-16), unless you're dropping as you go or at work there. "Full" has some
+  // slack, so a spot doesn't jump about while your smelter takes a little ore out.
+  const full = (n: (typeof NODES)[number]): boolean => {
+    const cap = itemCap(state, n.item);
+    return !state.dropMode && !nodeLock(state, n) && !isActive('gather', n.id) && cap !== null && have(state, n.item) >= cap * 0.98;
+  };
   const group = (list: (typeof NODES)[number][]) =>
     list.map((n) => {
       const lock = nodeLock(state, n);
@@ -60,12 +66,13 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
       const about = (v: number) => fmt(v >= 100 ? Math.round(v / 10) * 10 : Math.round(v));
       const cap = itemCap(state, n.item);
       const got = Math.floor(have(state, n.item) + 1e-9);
-      const store = cap ? `<span class="${got >= cap - 1 ? 'store-full' : ''}">${fmt(got)} of ${fmt(cap)}</span>` : `have ${fmt(got)}`;
-      const perHour = state.dropMode ? `About ${about(rate.xp)} XP an hour` : `About ${about(rate.items)} an hour · ${store}`;
+      const isFull = full(n);
+      const perHour = state.dropMode ? `About ${about(rate.xp)} XP an hour` : `About ${about(rate.items)} an hour${isFull ? ` · ${nodeXp(state, n).toFixed(1)} XP` : ` · have ${fmt(got)}`}`;
+      const bar = cap && !state.dropMode ? `<div class="bar store${got >= cap * 0.98 ? ' full' : ''}" title="${fmt(got)} of ${fmt(cap)}"><i style="width:${Math.min(100, (got / cap) * 100).toFixed(1)}%"></i></div>` : '';
       const need = wants?.items.has(n.item) ? ` <span class="tag-need" title="${wants.name[0].toUpperCase()}${wants.name.slice(1)} needs this, or something made from it.">Needed</span>` : '';
       const tip = `${areaName(n.rung)} · ${nodeXp(state, n).toFixed(1)} XP each · yield ×${gatherYield(state, n).toFixed(3)}${n.bite ? ` · bites best in the ${n.bite.toLowerCase()}` : ''}`;
       return `<div class="row slim${active ? ' active' : ''}${nc(`node:${n.id}`)}" title="${tip}"><div><div class="name">${ic(n.item)} ${n.name}${nt(`node:${n.id}`)}${need}</div>
-        <div class="meta gather-rate">${perHour}</div><div class="meta">${meta}</div>${lock ? `<div class="lock">${lock}</div>` : slow}</div>
+        <div class="meta gather-rate">${perHour}</div>${isFull ? '' : `<div class="meta">${meta}</div>`}${bar}${lock ? `<div class="lock">${lock}</div>` : slow}</div>
         ${active ? btn('stop', 'Stop') : btn(`gather:${n.id}`, 'Gather', { disabled: !!lock, primary: !lock })}</div>`;
     }).join('');
   // Training trade-off: drop as you go (more XP, no items) or haul home. A small switch at the foot of the list.
@@ -81,7 +88,9 @@ export function renderGather(skill: 'mining' | 'woodcutting' | 'fishing'): strin
   const lures = skill === 'fishing' && state.bank.lures !== undefined
     ? optToggle('lures', state.useLures !== false, `${ic('lures')} Silver lures`, `More frenzies at bite time, and longer: 1 catch in ${Math.round(1 / FRENZY.lureChance)} starts one (not 1 in ${Math.round(1 / FRENZY.chance)}) and it lasts ${FRENZY.lureCatches} catches (not ${FRENZY.catches}). Each frenzy uses a lure.`, `${fmt(have(state, 'lures'))} left`)
     : '';
-  return `<div class="rows">${group(shown.filter((n) => !older(n)))}${oldHtml}${opts(lures)}${drop}</div>`;
+  const now = shown.filter((n) => !older(n)), stuffed = now.filter(full);
+  const fullHtml = stuffed.length ? `<div class="section-label">Store full</div>${group(stuffed)}` : '';
+  return `<div class="rows">${learnLastHtml(group(now.filter((n) => !full(n))) + fullHtml)}${oldHtml}${opts(lures)}${drop}</div>`;
 }
 
 export function renderFarming(): string {
@@ -90,32 +99,53 @@ export function renderFarming(): string {
     return `<div class="rows"><p class="hint">Build the Farm to start Farming${lock ? `: ${lcFirst(lock)}` : ''}. It comes with 3 plots.</p></div>`;
   }
   const fl = level(state, 'farming');
-  const beds = state.beds.map((b, i) => {
-    const crop = cropById(b.crop);
-    // Only crops you can grow now (and whatever is in the plot), so the list doesn't show what's ahead.
-    // Grouped: food, then herbs, then crops for crafting (flax and hemp), each by level (2026-12-03).
-    const cropGroup = (c: (typeof CROPS)[number]) => (c.use === 'Food' ? 0 : c.use === 'Potions' ? 1 : 2);
-    const opts = CROPS.filter((c) => (fl >= c.level && cropFound(state, c.id)) || c.id === b.crop || c.id === b.next)
-      .sort((x, y) => cropGroup(x) - cropGroup(y) || x.level - y.level)
-      .map((c) => ({ value: c.id, label: c.name, icon: ic(c.id), note: hoeLock(state, c.id) ?? c.use, group: ['Food', 'Herbs', 'Crafting'][cropGroup(c)] }));
-    // The hoe (2026-12-10): one tier low, harvesting is ×4; too low, the plot won't be sown.
-    const hoeWarn = hoeLock(state, b.crop) ? `<div class="warn">${hoeLock(state, b.crop)} to sow ${lcFirst(itemName(b.crop, 2))}.</div>`
-      : hoeShort(state, b.crop) === 1 ? `<div class="warn">×${UNDER_TIER_PENALTY} slower to harvest: your hoe is one tier low. ${withArticle(TOOL_TIERS[cropToolTier(b.crop)])[0].toUpperCase()}${withArticle(TOOL_TIERS[cropToolTier(b.crop)]).slice(1)} one harvests at full speed.</div>` : '';
-    const ready = bedReadyAt(b);
-    const status = b.plantedAt === null ? '<span class="meta">Empty</span>'
-      : state.farmTime >= ready! ? `<span class="good">Ready: ${b.left} picks</span>`
-        : `<span class="meta">Growing · <span data-bed-left="${i}"></span></span>`;
+  // Only crops you can grow now (and whatever is in the plot), so the list doesn't show what's ahead.
+  // Grouped: food, then herbs, then crops for crafting (flax and hemp), each by level (2026-12-03).
+  const cropGroup = (c: (typeof CROPS)[number]) => (c.use === 'Food' ? 0 : c.use === 'Potions' ? 1 : 2);
+  const cropOpts = (mine: (ItemId | undefined)[]) => CROPS.filter((c) => (fl >= c.level && cropFound(state, c.id)) || mine.includes(c.id))
+    .sort((x, y) => cropGroup(x) - cropGroup(y) || x.level - y.level)
+    .map((c) => ({ value: c.id, label: c.name, icon: ic(c.id), note: hoeLock(state, c.id) ?? c.use, group: ['Food', 'Herbs', 'Crafting'][cropGroup(c)] }));
+  const pickCrop = (key: string, title: string, plots: number[]): string => {
+    const b = state.beds[plots[0]];
+    return choice(`crop:${key}`, title, b.next ?? b.crop, cropOpts([b.crop, b.next]), (v) => { for (const i of plots) { const err = setBedCrop(state, i, v as ItemId); if (err) { log(state, err, Date.now()); break; } } });
+  };
+  // The hoe (2026-12-10): one tier low, harvesting is ×4; too low, the plot won't be sown.
+  const hoeWarn = (crop: ItemId): string => hoeLock(state, crop) ? `<div class="warn">${hoeLock(state, crop)} to sow ${lcFirst(itemName(crop, 2))}.</div>`
+    : hoeShort(state, crop) === 1 ? `<div class="warn">×${UNDER_TIER_PENALTY} slower to harvest: your hoe is one tier low. ${withArticle(TOOL_TIERS[cropToolTier(crop)])[0].toUpperCase()}${withArticle(TOOL_TIERS[cropToolTier(crop)]).slice(1)} one harvests at full speed.</div>` : '';
+  const isReady = (i: number): boolean => { const b = state.beds[i]; return b.plantedAt !== null && state.farmTime >= bedReadyAt(b)!; };
+  /** What a set of plots is doing: "3 ready: 36 picks · 9 growing, ready in 4 min" (the soonest of them). */
+  const status = (plots: number[]): string => {
+    const many = plots.length > 1, ready = plots.filter(isReady), empty = plots.filter((i) => state.beds[i].plantedAt === null);
+    const growing = plots.filter((i) => !ready.includes(i) && !empty.includes(i)).sort((x, y) => bedReadyAt(state.beds[x])! - bedReadyAt(state.beds[y])!);
+    return [
+      ready.length ? `<span class="good">${many ? `${ready.length} ready` : 'Ready'}: ${ready.reduce((n, i) => n + state.beds[i].left, 0)} picks</span>` : '',
+      growing.length ? `<span class="meta">${many ? `${growing.length} growing` : 'Growing'}${many ? ', ' : ' · '}<span data-bed-left="${growing[0]}"></span></span>` : '',
+      empty.length ? `<span class="meta">${many ? `${empty.length} empty` : 'Empty'}</span>` : '',
+    ].filter(Boolean).join(' · ');
+  };
+  // Plots growing the same crop share a row (2026-12-16), with one picker for all of them; "Each plot" opens them out.
+  const sets = new Map<string, number[]>();
+  state.beds.forEach((b, i) => { const key = `${b.owner ?? 'you'}-${b.crop}`; sets.set(key, [...(sets.get(key) ?? []), i]); });
+  const beds = [...sets].map(([key, plots]) => {
+    const b = state.beds[plots[0]], crop = cropById(b.crop), many = plots.length > 1;
+    const name = many ? `${crop.name} <span class="meta">· ${plots.length} plots` : `Plot ${plots[0] + 1} <span class="meta">· ${crop.name}`;
     const owner = b.owner !== undefined ? state.hirelings.find((h) => h.id === b.owner) : undefined;
-    if (owner) { // a hireling's plot: they pick the crop for their job
-      const want = plotCrop(state, owner.id);
-      const job = owner.job ? jobTitleFor(owner.job) : 'no job';
-      const who = owner.name.split(' ')[0];
-      return `<div class="row slim" title="${who} picks this plot's crop for their job. Change their job on their card to change it."><div><div class="name">${ic(crop.id)} Plot ${i + 1} <span class="meta">· ${who}</span></div>
-        <div class="meta io">${status} · ${b.plantedAt !== null && state.farmTime >= ready! && !crewPicks(state, i, owner.id) ? 'waiting until there\'s room' : want ? `for ${job.toLowerCase()}` : 'nothing to grow'}</div></div></div>`;
+    if (owner) { // a hireling's plots: they pick the crop for their job
+      const job = owner.job ? jobTitleFor(owner.job) : 'no job', who = owner.name.split(' ')[0];
+      const waits = plots.some((i) => isReady(i) && !crewPicks(state, i, owner.id));
+      return `<div class="row slim" title="${who} picks this crop for their job. Change their job on their card to change it."><div><div class="name">${ic(crop.id)} ${name} · ${who}</span></div>
+        <div class="meta io">${status(plots)} · ${waits ? 'waiting until there\'s room' : plotCrop(state, owner.id) ? `for ${job.toLowerCase()}` : 'nothing to grow'}</div></div></div>`;
     }
-    const next = b.next && b.plantedAt !== null ? `<div class="meta">Then ${lcFirst(itemName(b.next, 2))}</div>` : '';
-    return `<div class="row"><div><div class="name">${ic(crop.id)} Plot ${i + 1} <span class="meta">· ${crop.name}</span></div><div>${status}</div>${next}${hoeWarn}</div>
-      <div class="assign side">${choice(`crop:${i}`, `Crop for plot ${i + 1}`, b.next ?? b.crop, opts, (v) => { const err = setBedCrop(state, i, v as ItemId); if (err) log(state, err, Date.now()); })}</div></div>`;
+    const then = (list: number[]): string => {
+      const next = new Map<ItemId, number>();
+      for (const i of list) { const { next: x, plantedAt } = state.beds[i]; if (x && plantedAt !== null) next.set(x, (next.get(x) ?? 0) + 1); }
+      return next.size ? `<div class="meta">Then ${[...next].map(([x, n]) => `${lcFirst(itemName(x, 2))}${n < list.length ? ` in ${n === 1 ? '1 plot' : `${n} plots`}` : ''}`).join(', ')}</div>` : '';
+    };
+    const open = many && !!ui.open[`plots-${key}`];
+    const each = open ? plots.map((i) => `<div class="row slim plot-one"><div><div class="name">Plot ${i + 1}</div><div class="meta">${status([i])}</div>${then([i])}</div>
+      <div class="assign side">${pickCrop(String(i), `Crop for plot ${i + 1}`, [i])}</div></div>`).join('') : '';
+    return `<div class="row"><div><div class="name">${ic(crop.id)} ${name}</span></div><div>${status(plots)}</div>${then(plots)}${hoeWarn(b.crop)}${many ? `<button class="choice link" data-act="sect:plots-${key}:${open ? 1 : 0}" aria-expanded="${open}">${open ? 'Hide plots' : 'Each plot'}</button>` : ''}</div>
+      <div class="assign side">${pickCrop(key, many ? `Crop for these ${plots.length} plots` : `Crop for plot ${plots[0] + 1}`, plots)}</div></div>${each}`;
   }).join('');
   const bl = bedLock(state);
   const bc = bedPrice(state);
@@ -124,8 +154,8 @@ export function renderFarming(): string {
     <div class="job-btns">${tending ? '<span class="meta">Tending the farm</span>' : btn('farm', 'Tend the farm', { primary: true })}</div>
     <div class="section-label">Plots (${state.beds.length} of ${maxBeds(fl) + extraPlots(state)})</div>${beds}
     ${opts(found(state, 'bones') ? optToggle('bonemeal', state.useBonemeal, `${gi('bonemeal')} Bonemeal when planting`, 'A plot planted with bonemeal gives a little more.', `${fmt(have(state, 'bonemeal'))} left`) : '')}
-    <div class="row"><div><div class="name">Dig a new plot</div><div class="cost">${bl === 'All 12 plots dug' ? '' : costHtml(bc)}</div>${bl ? `<div class="lock">${bl}</div>` : ''}${makeMissing('bed', 'a new plot', bc, !!bl)}</div>
-      ${btn('bed', 'Dig', { disabled: !!bl || !canAfford(state, bc) })}</div>
+    <div class="row"><div><div class="name">Dig a new plot</div><div class="cost">${bl === 'All 12 plots dug' ? '' : costHtml(bc)}</div>${bl ? `<div class="lock">${bl}</div>` : ''}${makingNow('bed')}</div>
+      ${withMake(btn('bed', 'Dig', { disabled: !!bl || !canAfford(state, bc) }), 'bed', 'a new plot', bc, !!bl)}</div>
     <div class="section-label">At the farm</div>${learnLast(RECIPES.filter((r) => r.skill === 'farming' && (!r.needsFound || found(state, r.needsFound))).sort((a, b) => a.level - b.level).map(recipeRow))}</div>`;
 }
 
@@ -283,7 +313,14 @@ export function renderCrafting(): string {
     const lock = buildingLock(state, 'bench');
     return `<div class="rows"><p class="hint">Build the Bench to start Crafting${lock ? `: ${lcFirst(lock)}` : ''}.</p></div>`;
   }
-  const recipes = nextLockedOnly(RECIPES.filter((r) => r.skill === 'crafting' && (!r.needsFound || found(state, r.needsFound))), (r) => !!recipeLock(state, r), (r) => r.level).map(recipeRow);
+  const recipes = nextLockedOnly(RECIPES.filter((r) => r.skill === 'crafting' && (!r.needsFound || found(state, r.needsFound))), (r) => !!recipeLock(state, r), (r) => r.level);
+  // In groups, each from the lowest level up (2026-12-16): one long list had no order you could follow.
+  const kind = (r: RecipeDef): number => (/^cut-/.test(r.id) ? 1 : 'silverBar' in r.inputs || 'goldBar' in r.inputs ? 2 : 0);
+  const drawn = [...recipes].sort((a, b) => a.level - b.level).map((r) => ({ kind: kind(r), html: recipeRow(r) }));
+  const lists = ['Cord and leather', 'Gems', 'Silver and gold'].map((label, k) => {
+    const rows = drawn.filter((x) => x.kind === k && !isLearn(x.html));
+    return rows.length ? `<div class="section-label">${label}</div>${rows.map((x) => x.html).join('')}` : '';
+  }).join('') + (drawn.find((x) => isLearn(x.html))?.html ?? '');
   const rings = nextLockedOnly(RINGS, (r) => !state.rings[r.id] && !!ringLock(state, r.id)).map((r) => {
     const made = state.rings[r.id];
     const worn = state.ringOn === r.id;
@@ -293,22 +330,22 @@ export function renderCrafting(): string {
       if (lock) return lockTeaser(lock); // never the ring's name (2026-12-05)
       const ok = !lock && canAfford(state, r.cost);
       return `<div class="row"><div><div class="name">${gi('ring')} ${r.name}</div><div class="meta">+${(r.base * 100).toFixed(1)}% ${r.effect} · Crafting ${r.crafting}</div>
-        <div class="cost">${costHtml(r.cost)}</div>${makeMissing(`ring:${r.id}`, `the ${r.name}`, r.cost, false)}</div>${btn(`ring:${r.id}`, 'Make', { disabled: !ok, primary: ok })}</div>`;
+        <div class="cost">${costHtml(r.cost)}</div>${makingNow(`ring:${r.id}`)}</div>${withMake(btn(`ring:${r.id}`, 'Make', { disabled: !ok, primary: ok }), `ring:${r.id}`, `the ${r.name}`, r.cost, false)}</div>`;
     }
     const up = ringUpgradeLock(state, r.id);
     const upCost = ringPlusCost_(state, r, made.plus);
     return `<div class="row${worn ? ' active' : ''}"><div><div class="name">${gi('ring')} ${r.name}${made.plus ? ` +${made.plus}` : ''}${worn ? ' <span class="good">Worn</span>' : ''}</div>
       <div class="meta">+${(eff * 100).toFixed(1)}% ${r.effect}${up ? '' : ` → +${((eff + r.base * RING_PLUS_STEP) * 100).toFixed(1)}%`}</div>
-      ${up ? '' : `<div class="cost">${costHtml(upCost)}</div>${makeMissing(`ringup:${r.id}`, `the ${r.name} +${made.plus + 1}`, upCost, false)}`}</div>
-      <div class="job-btns">${worn ? '' : btn(`wear:${r.id}`, 'Wear', { primary: true })}${btn(`ringup:${r.id}`, 'Upgrade', { disabled: !!up || !canAfford(state, upCost) })}</div></div>`;
+      ${up ? '' : `<div class="cost">${costHtml(upCost)}</div>${makingNow(`ringup:${r.id}`)}`}</div>
+      <div class="job-btns">${worn ? '' : btn(`wear:${r.id}`, 'Wear', { primary: true })}${withMake(btn(`ringup:${r.id}`, 'Upgrade', { disabled: !!up || !canAfford(state, upCost) }), `ringup:${r.id}`, `the ${r.name} +${made.plus + 1}`, upCost, !!up)}</div></div>`;
   }).join('');
   const sl = strapLock(state);
   const straps = found(state, 'boarHide') || state.straps > 0
     ? `<div class="section-label">Pack straps</div><div class="row"><div><div class="name">${gi('straps')} Leather straps${state.straps ? ` ×${state.straps}` : ''}</div>
-      <div class="meta">Each one helps your pack carry a little more.</div>${sl === 'Top level' ? '' : `<div class="cost">${costHtml(strapCost(state.straps))}</div>`}${sl && sl !== 'Top level' ? `<div class="lock">${sl}</div>` : ''}${sl === 'Top level' ? '' : makeMissing('strap', 'the leather straps', strapCost(state.straps), !!sl)}</div>
-      ${sl === 'Top level' ? '<span class="good">Top level</span>' : btn('strap', 'Upgrade', { disabled: !!sl || !canAfford(state, strapCost(state.straps)) })}</div>` : '';
-  return `<div class="rows">${learnLast(recipes)}
-    <div class="section-label">Rings</div>${learnLastHtml(rings)}${straps}</div>`;
+      <div class="meta">Each one helps your pack carry a little more.</div>${sl === 'Top level' ? '' : `<div class="cost">${costHtml(strapCost(state.straps))}</div>`}${sl && sl !== 'Top level' ? `<div class="lock">${sl}</div>` : ''}${makingNow('strap')}</div>
+      ${sl === 'Top level' ? '<span class="good">Top level</span>' : withMake(btn('strap', 'Upgrade', { disabled: !!sl || !canAfford(state, strapCost(state.straps)) }), 'strap', 'the leather straps', strapCost(state.straps), !!sl)}</div>` : '';
+  const made = Object.keys(state.rings).length;
+  return `<div class="rows">${lists}${straps}${section('rings', `Rings (${made} of ${RINGS.length} made)`, learnLastHtml(rings), made === 0)}</div>`;
 }
 
 export function renderMagic(): string {

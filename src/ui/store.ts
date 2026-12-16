@@ -24,7 +24,7 @@ export const ui = {
   enchPearl: false,
   enchTarget: 'tool:pickaxe' as EnchantTarget, enchPool: 'ore' as PoolId, enchTier: 1,
   /** Top tab: work (the selected skill), build, town, crew or achievements. */
-  actionsTab: 'work', skill: 'mining' as SkillId, bankTab: 'metals' as string, search: '',
+  actionsTab: 'work', skill: 'mining' as SkillId, bankTab: 'metals' as string, /** The cost showing names instead of icons (helpers.ts costHtml). */ costNames: '', search: '',
   /** Collapsible sections the player has toggled (id → open). */
   open: {} as Record<string, boolean>,
   menuOpen: false,
@@ -45,7 +45,7 @@ export const ui = {
   /** What the crew keeps stocked (stock-sheet.ts): a trade's list, or one item's sheet (opened from that list or Storage). */
   /** Levels picked in the Get it made sheet (helpers.ts). */
   levels: 1,
-  stock: null as { item: ItemId | null; trade: TradeId | null } | null,
+  stock: null as { item: ItemId | null; trade: TradeId | null; /** The Storage section it was opened from. */ section: string | null } | null,
   /** Phones: the Storehouse is its own section of the bottom bar. */
   mobileStore: false,
   logFilter: 'all' as 'all' | 'events' | 'hints',

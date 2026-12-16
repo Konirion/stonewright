@@ -7,9 +7,8 @@ import { DISHES, ITEMS, METALS, gearItem, type ItemId } from '../core/data';
 const FOOD_FISH: ItemId[] = ['shrimp', 'salmon', 'tuna', 'lakeChar', 'crayfish', 'shark'];
 const CROP_ORDER: ItemId[] = ['potato', 'wheat', 'tomato', 'cloudberries'];
 
-/** A row: a chain (raw → made, with a label) or loose items shown as tiles. */
-/** A row: a chain (raw → made), a set on one line (a metal's gear), or loose items, one row each. */
-export type StoreRow = { label: string; chain: ItemId[] } | { label: string; line: ItemId[] } | { label?: string; tiles: ItemId[] };
+/** A row: a chain (raw → made, with a label), a set in columns (a metal's gear), or loose items as tiles (`icons`: five across, no names). */
+export type StoreRow = { label: string; chain: ItemId[] } | { label: string; line: ItemId[] } | { label?: string; tiles: ItemId[]; icons?: boolean };
 export interface StoreGroup { id: string; name: string; icon: string; rows: StoreRow[] }
 
 const metal = (id: string) => findMetal(id)!;
@@ -27,12 +26,16 @@ export const STORE_GROUPS: StoreGroup[] = [
     ],
   },
   {
-    id: 'gear', name: 'Parts and gear', icon: 'skSmithing',
+    id: 'parts', name: 'Parts', icon: 'skSmithing',
     rows: [
-      // Every metal's part on one line, like the gear rows (names in the tooltips).
-      { label: 'Parts', line: ['rivets', 'nails', 'pipes', 'hinges', 'gears', 'bearings', 'springs', 'plates', 'sigils'] },
+      { icons: true, tiles: ['rivets', 'nails', 'pipes', 'hinges', 'gears', 'bearings', 'springs', 'plates', 'sigils'] },
+    ],
+  },
+  {
+    id: 'gear', name: 'Gear', icon: 'skAttack',
+    rows: [
       // One row per metal: sword, helm, platebody and shield side by side (head to toe, then the shield).
-      ...METALS.map((m): StoreRow => ({ label: `${metal(m.id).name} gear`, line: ['Weapon', 'Helm', 'Body', 'Shield'].map((slot) => gearItem(m.id, slot)) })),
+      ...METALS.map((m): StoreRow => ({ label: metal(m.id).name, line: ['Weapon', 'Helm', 'Body', 'Shield'].map((slot) => gearItem(m.id, slot)) })),
     ],
   },
   {
@@ -47,7 +50,7 @@ export const STORE_GROUPS: StoreGroup[] = [
     ],
   },
   {
-    id: 'stone', name: 'Stone and fuel', icon: 'skConstruction',
+    id: 'stone', name: 'Stone', icon: 'skConstruction',
     rows: [
       chain('Clay', 'clay', 'bricks'),
       chain('Fire clay', 'fireClay', 'firebricks'),
@@ -78,7 +81,7 @@ export const STORE_GROUPS: StoreGroup[] = [
     ],
   },
   {
-    id: 'farm', name: 'Farm and herbs', icon: 'skFarming',
+    id: 'farm', name: 'Farm', icon: 'skFarming',
     rows: [
       tiles(['potato', 'wheat', 'tomato'], 'Crops'),
       chain('Flax', 'flax', 'cord'),

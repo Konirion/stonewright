@@ -67,15 +67,22 @@ const FUEL = new Set<ItemId>(['coal', 'charcoal']);
 /** A cost's items, highest tier first (iron bars before bronze bars), then in the usual item order; fuel last. */
 export const ordered = (c: Cost) => (Object.entries(c) as [ItemId, number][])
   .sort(([a], [b]) => Number(FUEL.has(a)) - Number(FUEL.has(b)) || (ITEM_TIER.get(b) ?? 0) - (ITEM_TIER.get(a) ?? 0) || (ITEM_ORDER.get(a) ?? 0) - (ITEM_ORDER.get(b) ?? 0));
-export function costHtml(c: Cost): string {
-  return ordered(c)
-    // Every item by name, lowercase as in a sentence (2026-12-06: unseen items used to show as ???, which hid what to make).
+/**
+ * A cost: how many of each and its icon, as on a recipe's row (2026-12-16; names until then). There's no hover on a phone,
+ * so a tap shows this cost's names in place, and another tap goes back.
+ */
+export function costHtml(c: Cost, crowns = ''): string {
+  const items = ordered(c);
+  if (!items.length) return crowns;
+  const key = items.map(([k, v]) => `${k}.${v}`).join('_'), names = ui.costNames === key;
+  const said = items.map(([k, v]) => `${fmt(v, isBar(k) ? 2 : 0)} ${itemName(k, v).toLowerCase()}${have(state, k) < v ? ` (you have ${fmt(have(state, k))})` : ''}`).join(', ');
+  return `<button class="cost-tap${names ? ' names' : ''}" data-act="cost:${key}" title="${said}" aria-label="${said}">${crowns}${crowns && names ? ', ' : ''}${items
     // Enough in the Storehouse, but a Make has first call on it (2026-12-16): "40 stone (held)".
     .map(([k, v]) => {
       const kept = held(state, k, false, { cost: c }), short = have(state, k) - kept + 1e-9 < v;
-      return `<span class="${short ? 'short' : ''}">${fmt(v, isBar(k) ? 2 : 0)} ${itemName(k, v).toLowerCase()}${short && have(state, k) + 1e-9 >= v ? ' (held)' : ''}</span>`;
+      return `<span class="${short ? 'short' : ''}">${fmt(v, isBar(k) ? 2 : 0)} ${names ? itemName(k, v).toLowerCase() : ic(k)}${short && have(state, k) + 1e-9 >= v ? ' (held)' : ''}</span>`;
     })
-    .join(', ');
+    .join(names ? ', ' : '')}</button>`;
 }
 /** "40 held for the Furnace": how much of an item Makes under way keep for themselves, or ''. */
 export function heldText(k: ItemId): string {
@@ -90,11 +97,21 @@ export function heldText(k: ItemId): string {
  * how many (core/levels.ts). Shown when materials are all that's in the way and every one can be made or gathered.
  * `blocked`: something else is (a level, a lock, crowns).
  */
-export function makeMissing(act: string, label: string, items: Cost, blocked: boolean, text = 'Get it made'): string {
+export const makeMissing = (act: string, label: string, items: Cost, blocked: boolean, text = 'Get it made'): string =>
+  makingNow(act, text === 'Get it made' ? 'it' : label) || makeLink(act, label, items, blocked, text);
+/** On a row with a Build or Upgrade button, Get it made goes under that button and who's making it stays with the text (2026-12-16). */
+export function withMake(button: string, act: string, label: string, items: Cost, blocked: boolean): string {
+  const link = makingNow(act) ? '' : makeLink(act, label, items, blocked, 'Get it made');
+  return link ? `<div class="row-acts">${button}${link}</div>` : button;
+}
+/** Who's making it now, or ''. */
+export function makingNow(act: string, what = 'it'): string {
   const g = state.order;
-  if (g?.act === act) return makeStrip(`You're making ${text === 'Get it made' ? 'it' : label}`, g.to, act, 'you', 'stop');
+  if (g?.act === act) return makeStrip(`You're making ${what}`, g.to, act, 'you', 'stop');
   const h = state.hirelings.find((x) => x.make?.act === act);
-  if (h) return makeStrip(`${h.name.split(' ')[0]} is making it`, h.make!.to, act, h.id, `crewstop:${h.id}`);
+  return h ? makeStrip(`${h.name.split(' ')[0]} is making it`, h.make!.to, act, h.id, `crewstop:${h.id}`) : '';
+}
+function makeLink(act: string, label: string, items: Cost, blocked: boolean, text: string): string {
   if (blocked || !goalAct(act)) return '';
   // With everything in hand there's only something to hand over when more levels follow.
   const ready = canAfford(state, items), levels = nextLevel(state, act);
@@ -175,8 +192,7 @@ export const pctBonus = (x: number): string => `${x >= 1 ? '+' : '−'}${Math.ro
 /** A price with crowns: always the crown icon and amount first, then the items (2026-12-06, one style everywhere). */
 export function priceHtml(crowns: number, items: Cost = {}): string {
   const c = crowns ? `<span class="${state.crowns < crowns ? 'short' : ''}">${gi('crown')} ${fmt(crowns)}</span>` : '';
-  const its = costHtml(items);
-  return [c, its].filter(Boolean).join(', ');
+  return costHtml(items, c);
 }
 /** A small on/off switch for a setting (coal fuel, magma crystals, troll fat, bonemeal); group them in <div class="opts">. */
 export const optToggle = (act: string, on: boolean, label: string, tip: string, note = '') =>

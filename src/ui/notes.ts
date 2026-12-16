@@ -6,6 +6,22 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.15', date: '16 December 2026', title: 'Shorter pages', lines: [
+      ['Storage', 'The page shows amounts only. A thin bar under each item fills toward the amount you keep: orange means its store is full, red means you have less than half. Tap an item for its settings.'],
+      ['Store limits', 'What each store holds is shown once at the top, with how many of its items are full. Tap one to go to its upgrade.'],
+      ['Still short', 'A list at the top shows what is held for an upgrade or order that you don\'t have enough of yet.'],
+      ['Sections', 'On a phone the section buttons stay on screen as you scroll, and jump to a section. Search is the icon beside them.'],
+      ['Keep amounts', 'Each section has a Keep amounts button that sets everything in it at once, such as 20 of all gear.'],
+      ['Get it made', 'The button now sits under Upgrade or Build, so each box is shorter.'],
+      ['Costs', 'What a build or upgrade takes is shown with icons, as on a recipe. Tap the cost to see the names.'],
+      ['Farming', 'Plots growing the same crop share a row, with one picker for all of them. Each plot opens them out.'],
+      ['Gathering', 'A thin bar shows how full the store is, and spots whose store is full go to the bottom of the list.'],
+      ['Crafting', 'Recipes are grouped into cord and leather, gems, and silver and gold. Rings fold away once you\'ve made one.'],
+      ['Fittings', 'Each building has one row, with a dot for each fitting.'],
+      ['Achievements', 'What\'s left comes first. The ones you\'ve done are folded away below.'],
+    ],
+  },
+  {
     version: '1.0.14', date: '16 December 2026', title: 'Cheaper storage and a smarter crew', lines: [
       ['Get it made', 'Anything you can build or upgrade has a Get it made button when you\'re short of materials. Pick yourself or a hireling. They gather and make what\'s missing, build it, then go back to their own job. It replaces Make what\'s missing and Hand to…, and works for Storehouse levels, storage buildings, fittings, tools, tackle, works, research, rings and the rest too.'],
       ['Several levels', 'For anything with levels you can ask for up to 10 at once: raise the ore crates to level 9, then go back to work.'],

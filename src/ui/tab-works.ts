@@ -4,7 +4,7 @@ import { ic } from './icons';
 import { METALS, itemName } from '../core/data';
 import { canAfford, have } from '../core/engine';
 import { areaName } from '../core/explore';
-import { btn, makeMissing, costHtml, fmt, optToggle } from './helpers';
+import { btn, makingNow, withMake, costHtml, fmt, optToggle } from './helpers';
 import { AREA_GLYPH, itemMedal, medal } from './medal';
 import { nc, nt } from './reveals';
 import { state, ui } from './store';
@@ -35,7 +35,7 @@ function worksCard(w: WorksDef): string {
   const now = !b ? (can ? ['Ready to build', 'good'] : [lock ?? 'Not built yet', 'meta'])
     : why ? [why, !b.on || why === 'Everything is stocked' ? 'meta' : 'warn'] : [`Making ${rate(hour)} things an hour`, 'good'];
   const head = `<button class="cr-head" data-act="workcard:${w.id}" aria-expanded="${open}">${worksMedal(w)}<span class="cr-who"><span class="name">${w.name}${nt(`works:${w.id}`)}</span><span class="cr-now ${now[1]}">${now[0]}${b && can ? ' · <span class="good">can upgrade</span>' : ''}</span></span>${b ? `<span class="cr-lv">Lv ${b.level}</span>` : '<span></span>'}<span class="caret" aria-hidden="true">▾</span></button>`;
-  const buy = (label: string, text: string) => `<div class="wk-buy"><div><div class="meta">${text}</div><div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing(`works:${w.id}`, `the ${w.name}${b ? ` level ${b.level + 1}` : ''}`, cost, !!lock)}</div>${btn(`works:${w.id}`, label, { disabled: !can, primary: can })}</div>`;
+  const buy = (label: string, text: string) => `<div class="wk-buy"><div><div class="meta">${text}</div><div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow(`works:${w.id}`)}</div>${withMake(btn(`works:${w.id}`, label, { disabled: !can, primary: can }), `works:${w.id}`, `the ${w.name}${b ? ` level ${b.level + 1}` : ''}`, cost, !!lock)}</div>`;
   const body = !b
     ? buy('Build', `${w.kind === 'gather' ? `Gathers in ${areaName(w.rung)} by itself` : `Smelts, forges and saws ${METALS[w.rung - 1].name.toLowerCase()}-age goods by itself, with its own fuel`}, at ${Math.round(WORKS_SHARE * worksBaseRate(state) * 100)}% of your speed. No wage, no food.`)
     : `<div class="cr-stats">${tile('Speed', `${fmt(worksRate(state, w.id) * 100, 1)}%`, 'of yours')}${tile('Making', `${b.on && !why ? going.length : 0} of ${parts.length}`, 'things')}${tile('Output', rate(hour), 'an hour')}</div>

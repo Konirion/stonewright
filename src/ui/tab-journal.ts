@@ -5,7 +5,7 @@ import { canAfford, nodeLock } from '../core/engine';
 import { ACHIEVEMENTS } from '../core/hirelings';
 import { DIARIES, HUNTS, huntDone, QUESTS, RESEARCH, RESEARCH_BRANCHES, SECRETS, nextBook, openResearch, researchCrowns, nextSecretLead, Step, currentQuest, diaryDone, questDone, researchLock, researched } from '../core/journal';
 import { HEIRLOOMS, type HeirloomGroup, LEGACY_PER_ROOT, ownedHeirloomLevel, heirloomNextCost, keepBookCost, legacyBonus, legacyStorage, legacyXp, retireLock, retirePoints } from '../core/legacy';
-import { VAGUE, btn, makeMissing, fmt, goAct, priceHtml, section, tabGrid, teaser } from './helpers';
+import { VAGUE, btn, makingNow, withMake, fmt, goAct, priceHtml, section, tabGrid, teaser } from './helpers';
 import { achievementShown, isNew, nc, newKeys, nt } from './reveals';
 import { renderLog } from './tab-store';
 
@@ -93,7 +93,7 @@ export function renderJournal(): string {
   const strip = tabGrid(tabs.map(([id, label, dot]) => ({ id, label, act: `jtab:${id}`, on: t === id, dot: t !== id && dot })));
   const body = t === 'diaries' ? diaries
     : t === 'legacy' ? renderLegacy()
-    : t === 'achievements' ? `<div class="section-label">Achievements (${state.achievements.length} done)</div>${renderAchievements()}`
+    : t === 'achievements' ? `<div class="section-label">To do</div>${renderAchievements()}`
     : t === 'secrets' ? secrets
     : t === 'log' ? `<div class="journal-log">${renderLog().replace('<h2>Log</h2>', '')}</div>`
     : t === 'settings' ? renderSettings()
@@ -199,31 +199,24 @@ const ACH_GROUPS: [string, (id: string) => boolean][] = [
   ['Work', () => true],
 ];
 
+/** What's left, closest to done first, then everything done folded into one line each (2026-12-16). */
 export function renderAchievements(): string {
   const shown = ACHIEVEMENTS.filter(achievementShown);
   const isDone = (id: string) => state.achievements.includes(id);
   const frac = (a: (typeof ACHIEVEMENTS)[number]) => { if (a.id === 'allSecrets') return 0; const [cur, goal] = a.progress(state); return Math.min(1, cur / goal); };
-  const row = (a: (typeof ACHIEVEMENTS)[number]) => {
-    const done = isDone(a.id);
+  const going = shown.filter((a) => !isDone(a.id)).sort((a, b) => frac(b) - frac(a)).map((a) => {
     const [cur, goal] = a.progress(state);
-    const pct = Math.min(100, (cur / goal) * 100);
-    return `<div class="row${done ? ' done slim' : ''}${nc(`ach:${a.id}`)}"><div><div class="name">${done ? gi('trophy') : '·'} ${a.name}${nt(`ach:${a.id}`)}</div>
-      <div class="meta">${a.desc}</div>
-      ${done || a.id === 'allSecrets' ? '' : `<div class="bar ach"><i style="width:${pct}%"></i></div><div class="meta">${fmt(Math.min(cur, goal))} / ${fmt(goal)}</div>`}</div>
-      ${done ? '<span class="good">Done</span>' : ''}</div>`;
-  };
-  // Each group: what's in progress first (closest to done at the top), then what's done.
+    return `<div class="row slim${nc(`ach:${a.id}`)}"><div><div class="name">${a.name}${nt(`ach:${a.id}`)}${a.id === 'allSecrets' ? '' : ` <span class="meta">· ${fmt(Math.min(cur, goal))} of ${fmt(goal)}</span>`}</div>
+      <div class="meta">${a.desc}</div>${a.id === 'allSecrets' ? '' : `<div class="bar ach"><i style="width:${frac(a) * 100}%"></i></div>`}</div></div>`;
+  }).join('');
   const placed = new Set<string>();
   const groups = ACH_GROUPS.map(([label, test]) => {
-    const list = shown.filter((a) => !placed.has(a.id) && test(a.id));
+    const list = shown.filter((a) => isDone(a.id) && !placed.has(a.id) && test(a.id));
     list.forEach((a) => placed.add(a.id));
-    if (!list.length) return '';
-    const going = list.filter((a) => !isDone(a.id)).sort((a, b) => frac(b) - frac(a));
-    const done = list.filter((a) => isDone(a.id));
-    return section(`ach-${label.toLowerCase().replace(/ /g, "-")}`, `${label} (${done.length} of ${list.length} done)`, [...going, ...done].map(row).join(''));
+    return list.length ? `<div class="section-label">${label}</div><div class="ach-done">${list.map((a) => `<div>${gi('trophy')}<b>${a.name}</b><span>${a.desc}</span></div>`).join('')}</div>` : '';
   }).join('');
   const hidden = ACHIEVEMENTS.length - shown.length;
-  return `<div class="rows">${groups}${hidden ? '<p class="hint">More appear as you make a start on them.</p>' : ''}</div>`;
+  return `<div class="rows">${going || '<p class="hint">Nothing in progress.</p>'}${hidden ? '<p class="hint">More appear as you make a start on them.</p>' : ''}${placed.size ? section('ach-done', `Done (${placed.size})`, groups, false) : ''}</div>`;
 }
 
 /**
@@ -245,7 +238,7 @@ export function renderResearch(): string {
     if (next && can.has(next.id)) {
       const ok = !researchLock(state, next) && state.crowns >= researchCrowns(state, next) && canAfford(state, next.items);
       body = `<div class="row${nc(`study:${next.id}`)}"><div><div class="name">${gi('book')} ${next.name}${nt(`study:${next.id}`)}</div><div class="meta">${next.desc}</div>
-      <div class="cost">${priceHtml(researchCrowns(state, next), next.items)}</div>${makeMissing(`study:${next.id}`, next.name, next.items, !!researchLock(state, next) || state.crowns < researchCrowns(state, next))}</div>${btn(`study:${next.id}`, 'Study', { disabled: !ok, primary: ok })}</div>`;
+      <div class="cost">${priceHtml(researchCrowns(state, next), next.items)}</div>${makingNow(`study:${next.id}`)}</div>${withMake(btn(`study:${next.id}`, 'Study', { disabled: !ok, primary: ok }), `study:${next.id}`, next.name, next.items, !!researchLock(state, next) || state.crowns < researchCrowns(state, next))}</div>`;
     } else body = `<p class="hint">${next ? `Next: ${next.gate.label}` : 'All studied'}</p>`;
     return `<div class="branch">${head}${body}</div>`;
   }).join('');

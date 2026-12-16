@@ -3,7 +3,7 @@ import './style.css';
 import { openHelp, renderHelp } from './help';
 import { openEffects, renderEffects } from './effects';
 import { openSecret, renderSecretSheet } from './secret-sheet';
-import { installIconSprite } from './icons';
+import { gi, installIconSprite } from './icons';
 import { fillMana, setSpell } from '../core/spells';
 import type { SpellId, StorePlank } from '../core/data';
 import { openChoice, pickChoice, renderChoice } from './choice';
@@ -36,9 +36,9 @@ import { builtFx, toggleFx, trackFx } from './fx';
 import { closePicker, openPicker, renderPicker } from './tab-crew';
 import { cookFishes, cookPick } from './tab-work';
 import { notesSeen, openNotes, renderNotes } from './notes';
-import { openStock, renderStockSheet } from './stock-sheet';
+import { keepAll, openStock, renderStockSheet } from './stock-sheet';
 import { keepPotion, setKeep, setPriority, type Priority, type TradeId } from '../core/trades';
-import { renderActions, renderBank, renderLog, renderMobileNav } from './tab-store';
+import { renderActions, renderBank, renderBankNav, renderBankTop, renderLog, renderMobileNav } from './tab-store';
 import { forgeName } from '../core/legacy';
 import { applyTheme, nextTheme } from './theme';
 import { runLogText } from '../core/runlog';
@@ -80,7 +80,27 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (ui.pick
 // ---------- Render loop ----------
 
 const $ = (id: string) => document.getElementById(id)!;
-$('bank').innerHTML = '<h2>Storage</h2><input class="search" type="search" placeholder="Search items" aria-label="Search items" id="bank-search"><div id="bank-body"></div>';
+// The search box is made once, so a redraw never takes it away while you type.
+$('bank').innerHTML = `<h2>Storage</h2><div id="bank-top"></div><div class="st-nav"><div id="bank-nav"></div><button class="st-find" data-act="storefind" aria-label="Search items">${gi('search')}</button><input class="search" type="search" placeholder="Search items" aria-label="Search items" id="bank-search"></div><div id="bank-body"></div>`;
+/** Phones: the section buttons stay under the job bar, whose height changes with what it says. */
+new ResizeObserver(() => document.documentElement.style.setProperty('--mtop-h', `${$('mtop').offsetHeight}px`)).observe($('mtop'));
+/** The section you've scrolled to is the one lit. */
+const storeSections = (): HTMLElement[] => [...$('bank-body').querySelectorAll<HTMLElement>('[data-sec]')];
+/** Where a section's top goes: just under the section buttons once they've stuck below the job bar. */
+const underNav = (): number => $('mtop').offsetHeight + document.querySelector<HTMLElement>('.st-nav')!.offsetHeight;
+window.addEventListener('scroll', () => {
+  if (!ui.mobileStore || ui.search) return;
+  const secs = storeSections(), line = underNav() + 8;
+  const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+  const at = atEnd ? secs[secs.length - 1] : secs.filter((x) => x.getBoundingClientRect().top <= line).pop() ?? secs[0];
+  if (!at || at.dataset.sec === ui.bankTab || performance.now() < jumping) return;
+  ui.bankTab = at.dataset.sec!;
+  put('bank-nav', renderBankNav());
+  showTab();
+}, { passive: true });
+/** While a tap on a section button is being carried out, the scrolling it causes doesn't light another. */
+let jumping = 0;
+const showTab = (): void => { const on = $('bank-nav').querySelector<HTMLElement>('.on'), row = on?.parentElement; if (on && row) row.scrollLeft = on.offsetLeft - row.offsetLeft - 40; };
 ($('bank-search') as HTMLInputElement).addEventListener('input', (e) => { ui.search = (e.target as HTMLInputElement).value; render(); });
 
 const cache: Record<string, string> = {};
@@ -119,7 +139,9 @@ function render(): void {
   put('skills', renderSkills());
   put('job', renderJob());
   put('actions', renderActions());
-  put('bank-body', renderTip('storage') + renderBank());
+  put('bank-top', renderTip('storage') + renderBankTop());
+  put('bank-nav', renderBankNav());
+  put('bank-body', renderBank());
   put('log', renderLog());
   put('mnav', renderMobileNav());
   put('mtop', renderMobileTop());
@@ -321,7 +343,9 @@ function act(a: string): void {
     case 'works': err = buildWorks(state, x); break;
     case 'workson': toggleWorks(state, x); break;
     // What the crew keeps stocked (trades, 2026-12-14).
-    case 'stock': openStock(x as ItemId, (y || null) as TradeId | null); break;
+    case 'stock': openStock(x as ItemId, (y || null) as TradeId | null, a.split(':')[3] ?? null); break;
+    case 'stocksec': openStock(null, null, x); break;
+    case 'keepall': keepAll(x, y as 'raw' | 'made', Number(a.split(':')[3])); break;
     case 'stocklist': openStock(null, x as TradeId); break;
     case 'keep': setKeep(state, x as ItemId, Number(y)); break;
     case 'pri': setPriority(state, x as ItemId, Number(y) as Priority); break;
@@ -356,6 +380,7 @@ function act(a: string): void {
         if (screen === 'journal' && sub) ui.journalTab = sub;
         if (screen === 'crew') ui.crewTab = sub ?? 'hirelings';
       }
+      if (target?.startsWith('ring')) ui.open.rings = true; // folded away once you've made one
       if (target?.startsWith('works:')) ui.openWork = target.slice('works:'.length); // on a phone its button is inside the card
       scrollToAct = target;
       break;
@@ -371,7 +396,21 @@ function act(a: string): void {
       window.scrollTo({ top: 0 });
       break;
     case 'sect': ui.open[x] = y !== '1'; break; // y is whether it was open
-    case 'btab': ui.bankTab = x; break;
+    case 'cost': { const key = a.slice('cost:'.length); ui.costNames = ui.costNames === key ? '' : key; break; }
+    case 'btab': {
+      ui.bankTab = x;
+      if (!ui.mobileStore) break;
+      jumping = performance.now() + 400;
+      put('bank-nav', renderBankNav()); showTab();
+      const sec = storeSections().find((e) => e.dataset.sec === x);
+      if (sec) window.scrollBy({ top: sec.getBoundingClientRect().top - underNav() });
+      break;
+    }
+    case 'storefind': {
+      const box = $('bank-search') as HTMLInputElement, open = document.querySelector('.st-nav')!.classList.toggle('finding');
+      if (open) box.focus(); else { box.value = ''; ui.search = ''; }
+      break;
+    }
     case 'dismiss': setBanner(''); if (reloadAfterBanner) { saveGame(state); location.reload(); return; } break;
     case 'laterupdate': setUpdateReady(false); break;
     case 'makeorders': state.makeOrders = !state.makeOrders; break;

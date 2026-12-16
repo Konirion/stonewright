@@ -5,7 +5,7 @@ import { IRRIGATION_MAX, IRRIGATION_STEP, irrigationCost, FERTILE_MAX, FERTILE_S
 import { itemCap, level, fertileLock, irrigationLock, cartLock, buildingLevel, buildingLevelLock, freeCarts, nextCartHolder, youHaveCart, workshopLock, fishToolLock, tackleInfo, buildingLock, canAfford, have, nodeLock, recipeLock, packLock, toolCraftCost, toolCraftLock, toolUpgradeInfo, oxcartLock, nextOxHolder, toolRung } from '../core/engine';
 import { storageCap, tackleMult, toolPower, workbenchSpeed, TACKLE_PER_METAL } from '../core/formulas';
 import { AREAS, areaPlace } from '../core/explore';
-import { ageRow, btn, makeMissing, lcFirst, costHtml, fmt, pctBonus, learnLast, learnLastHtml, lockTeaser, moreToLearn, nextLockedOnly, section, tabGrid, teaser as learnTeaser } from './helpers';
+import { ageRow, btn, makingNow, withMake, lcFirst, costHtml, fmt, pctBonus, learnLast, learnLastHtml, lockTeaser, moreToLearn, nextLockedOnly, section, tabGrid, teaser as learnTeaser } from './helpers';
 import { campBuildings, campCart, campFittings, campPools, hasNew, heldAll, nc, nt } from './reveals';
 import { state, ui } from './store';
 import { WORKSHOP_STEP, buildingLevelCost_, storehouseCost_, storePlanksOpen, workshopCost_ } from '../core/engine';
@@ -20,8 +20,8 @@ export function renderTools(): string {
     const h = `<div class="row"><div><div class="name">${gi(slot === 'hoe' ? 'skFarming' : slot === 'pickaxe' ? 'pickaxe' : 'axe')} ${name}</div>
       <div class="meta">Power ${pctBonus(toolPower(toolRung(t.tier), t.plus))}${up.lock ? '' : ` → ${pctBonus(toolPower(toolRung(t.tier), t.plus + 1))}`}</div>
       ${up.lock ? '' : `<div class="meta"><span class="cost">${costHtml(up.cost)}</span></div>`}
-      ${up.lock && t.tier > 0 ? `<div class="lock">${up.lock}</div>` : ''}${t.tier > 0 && !up.lock ? makeMissing(`upg:${slot}`, `your ${name.replace(/ \+\d+$/, '')} +${t.plus + 1}`, up.cost, false) : ''}</div>
-      ${t.tier > 0 ? btn(`upg:${slot}`, 'Upgrade', { disabled: !!up.lock || !canAfford(state, up.cost) }) : ''}</div>`;
+      ${up.lock && t.tier > 0 ? `<div class="lock">${up.lock}</div>` : ''}${t.tier > 0 && !up.lock ? makingNow(`upg:${slot}`) : ''}</div>
+      ${t.tier > 0 ? withMake(btn(`upg:${slot}`, 'Upgrade', { disabled: !!up.lock || !canAfford(state, up.cost) }), `upg:${slot}`, `your ${name.replace(/ \+\d+$/, '')} +${t.plus + 1}`, up.cost, !!up.lock) : ''}</div>`;
     const next = t.tier + 1;
     const toolGate = next <= METALS.length && state.buildings.anvil ? moreToLearn([['smithing', METALS[next - 1].level]]) : null;
     if (toolGate) forge.push([next, toolGate]);
@@ -33,8 +33,8 @@ export function renderTools(): string {
       const carry = t.tier > 0 ? t.plus : 0; // a new tool keeps its levels (2026-12-10)
       forge.push([next, `<div class="row"><div><div class="name">Forge ${/^[AEIOU]/.test(TOOL_TIERS[next]) ? 'an' : 'a'} ${TOOL_TIERS[next]} ${TOOL_NAMES[slot].toLowerCase()}${carry ? ` +${carry}` : ''}</div>
         <div class="meta">Power ${pctBonus(toolPower(toolRung(next), carry))}${carry ? ` · keeps your +${carry}` : ''}${slot === 'pickaxe' && toolRung(next) <= AREAS.length ? ` · full speed ${areaPlace(toolRung(next))}` : ''}</div>
-        <div class="meta"><span class="cost">${costHtml(cost)}</span></div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing(`tool:${slot}:${next}`, `a ${TOOL_TIERS[next]} ${TOOL_NAMES[slot].toLowerCase()}`, cost, !!lock)}</div>
-        ${btn(`tool:${slot}:${next}`, 'Forge', { disabled: !!lock || !canAfford(state, cost), primary: !lock && canAfford(state, cost) })}</div>`]);
+        <div class="meta"><span class="cost">${costHtml(cost)}</span></div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow(`tool:${slot}:${next}`)}</div>
+        ${withMake(btn(`tool:${slot}:${next}`, 'Forge', { disabled: !!lock || !canAfford(state, cost), primary: !lock && canAfford(state, cost) }), `tool:${slot}:${next}`, `a ${TOOL_TIERS[next]} ${TOOL_NAMES[slot].toLowerCase()}`, cost, !!lock)}</div>`]);
     }
     return h;
   }).join('');
@@ -44,8 +44,8 @@ export function renderTools(): string {
     const gate = lock ? moreToLearn([['smithing', p.smithing], ['crafting', p.crafting], ['construction', p.construction]]) ?? lockTeaser(lock) : null;
     if (gate) return gate;
     return `<div class="row"><div><div class="name">${gi('pack')} ${p.name} (carry ${p.carry})</div>
-      <div class="meta"><span class="cost">${costHtml(p.cost!)}</span></div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing(`pack:${p.id}`, `the ${p.name.toLowerCase()}`, p.cost!, !!lock)}</div>
-      ${btn(`pack:${p.id}`, 'Make', { disabled: !!lock || !canAfford(state, p.cost!), primary: !lock && canAfford(state, p.cost!) })}</div>`;
+      <div class="meta"><span class="cost">${costHtml(p.cost!)}</span></div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow(`pack:${p.id}`)}</div>
+      ${withMake(btn(`pack:${p.id}`, 'Make', { disabled: !!lock || !canAfford(state, p.cost!), primary: !lock && canAfford(state, p.cost!) }), `pack:${p.id}`, `the ${p.name.toLowerCase()}`, p.cost!, !!lock)}</div>`;
   }).join('');
   let fishGated = false;
   // Tackle: one row for every fishing tool you own, two levels per metal (Tools).
@@ -61,8 +61,8 @@ export function renderTools(): string {
       <div class="meta">Fishing ${pctBonus(tackleMult(state.tackle))} faster${tk.metal ? ` → ${pctBonus(tackleMult(state.tackle + 1))}` : ''} · ${belt.map((t) => t.name).join(', ')}</div>
       <div class="tackle-dots" aria-hidden="true">${dots}</div>
       ${tk.metal && !tk.lock ? `<div class="meta"><span class="cost">${costHtml(tk.cost)}</span></div>` : ''}
-      ${tk.lock && tk.lock !== 'Top level' ? `<div class="lock">${tk.metal ? `${tk.metal.name} tackle: ` : ''}${tk.lock}</div>` : ''}${tk.metal ? makeMissing('tackle', `tackle +${state.tackle + 1}`, tk.cost, !!tk.lock) : ''}</div>
-      ${tk.metal ? btn('tackle', 'Upgrade', { disabled: !!tk.lock || !canAfford(state, tk.cost) }) : ''}</div>`;
+      ${tk.lock && tk.lock !== 'Top level' ? `<div class="lock">${tk.metal ? `${tk.metal.name} tackle: ` : ''}${tk.lock}</div>` : ''}${tk.metal ? makingNow('tackle') : ''}</div>
+      ${tk.metal ? withMake(btn('tackle', 'Upgrade', { disabled: !!tk.lock || !canAfford(state, tk.cost) }), 'tackle', `tackle +${state.tackle + 1}`, tk.cost, !!tk.lock) : ''}</div>`;
   }
   const fishTools = tackle + FISH_TOOLS.map((t) => {
     const lock = fishToolLock(state, t.id);
@@ -70,8 +70,8 @@ export function renderTools(): string {
     const gate = lock ? moreToLearn([['smithing', t.smithing]]) ?? (t.trial && !state.trials.includes(t.trial) ? ageRow(t.trial) : lockTeaser(lock)) : null;
     if (gate) { if (fishGated) return ''; fishGated = true; return gate; } // only the nearest one
     const ok = !lock && canAfford(state, t.cost);
-    return `<div class="row"><div><div class="name">${gi('rod')} ${t.name}</div><div class="cost">${costHtml(t.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing(`fishtool:${t.id}`, `the ${t.name.toLowerCase()}`, t.cost, !!lock)}</div>
-      ${btn(`fishtool:${t.id}`, 'Make', { disabled: !ok, primary: ok })}</div>`;
+    return `<div class="row"><div><div class="name">${gi('rod')} ${t.name}</div><div class="cost">${costHtml(t.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow(`fishtool:${t.id}`)}</div>
+      ${withMake(btn(`fishtool:${t.id}`, 'Make', { disabled: !ok, primary: ok }), `fishtool:${t.id}`, `the ${t.name.toLowerCase()}`, t.cost, !!lock)}</div>`;
   }).join('');
   return `<div class="rows">${section('tools', 'Tools', rows)}${state.buildings.dock ? section('fishtools', 'Fishing tool belt', learnLastHtml(fishTools)) : ''}${packs ? section('packs', 'Packs', learnLastHtml(packs)) : ''}</div>`;
 }
@@ -82,8 +82,8 @@ export function buildRow(x: (typeof BUILDINGS)[number]): string {
   const ok = !lock && canAfford(state, x.cost);
   if (lock) return `<div class="row slim${nc(`bld:${x.id}`)}" title="${x.desc}"><div><div class="name">${x.name}${nt(`bld:${x.id}`)} <span class="lock">· ${lock}</span></div></div></div>`;
   return `<div class="row${nc(`bld:${x.id}`)}"><div><div class="name">${x.name}${nt(`bld:${x.id}`)}</div><div class="meta">${x.desc}</div>
-    <div class="cost">${costHtml(x.cost)}</div>${makeMissing(`build:${x.id}`, `the ${x.name}`, x.cost, false)}</div>
-    ${btn(`build:${x.id}`, 'Build', { disabled: !ok, primary: ok })}</div>`;
+    <div class="cost">${costHtml(x.cost)}</div>${makingNow(`build:${x.id}`)}</div>
+    ${withMake(btn(`build:${x.id}`, 'Build', { disabled: !ok, primary: ok }), `build:${x.id}`, `the ${x.name}`, x.cost, false)}</div>`;
 }
 
 export function renderConstruction(): string {
@@ -101,8 +101,8 @@ export function renderConstruction(): string {
       <div class="meta">${workLine(x.id, pct(n))}</div></div></div>`;
     return `<div class="row slim"><div><div class="name">${x.name} <span class="meta">· level ${n}</span></div>
       <div class="meta">${n ? `${workLine(x.id, pct(n))} → ${pct(n + 1)}` : `${workLine(x.id, pct(1))} at level 1`}</div>
-      <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing(`blvl:${x.id}`, `${x.name} level ${n + 1}`, cost, !!lock)}</div>
-      ${btn(`blvl:${x.id}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
+      <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow(`blvl:${x.id}`)}</div>
+      ${withMake(btn(`blvl:${x.id}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) }), `blvl:${x.id}`, `${x.name} level ${n + 1}`, cost, !!lock)}</div>`;
   };
   // The Farm's Fertilised beds (2026-12-03) sit under its level.
   const buildingRows = levelled.map((x) => levelRow(x) + (x.id === 'plot' ? fertileRow() + irrigationRow() : '')).join('');
@@ -115,8 +115,8 @@ export function renderConstruction(): string {
     const now = itemCap(state, item) ?? storageCap(n);
     state.storehouse[p] = n + 1; const next = itemCap(state, item) ?? storageCap(n + 1); state.storehouse[p] = n;
     return `<div class="row slim${nc(`store:${p}`)}"><div><div class="name">${name} <span class="meta">· level ${n} · ${fmt(now)} → ${fmt(next)} each</span>${nt(`store:${p}`)}</div>
-      <div class="cost">${costHtml(cost)}</div>${makeMissing(`store:${p}`, `the ${name.toLowerCase()} level ${n + 1}`, cost, false)}</div>
-      ${btn(`store:${p}`, 'Upgrade', { disabled: !canAfford(state, cost) })}</div>`;
+      <div class="cost">${costHtml(cost)}</div>${makingNow(`store:${p}`)}</div>
+      ${withMake(btn(`store:${p}`, 'Upgrade', { disabled: !canAfford(state, cost) }), `store:${p}`, `the ${name.toLowerCase()} level ${n + 1}`, cost, false)}</div>`;
   }).join('');
   // Which planks (and logs, for the lumber racks) the levels are paid in (2026-12-16), once there's more than softwood to choose from.
   const kinds = storePlanksOpen(state);
@@ -152,18 +152,22 @@ export function renderConstruction(): string {
   return `${tabs}<div class="rows">${shown.find(([id]) => id === cur)?.[2] ?? ''}</div>`;
 }
 /** Fittings (2026-12-06, docs/PLAN_BUILDINGS.md; own tab 2026-12-08): one per age after a building's own, +3% each to
- *  its work. A building's next fitting shows once you've held some of everything it costs; then the ones you've built. */
+ *  its work. One row a building (2026-12-16): a dot per fitting, and the next one once you've held some of all it costs. */
 function renderFittings(): string {
-  const next = campFittings().map(({ x, m }) => {
-    const cost = fittingCost(m), key = `fit:${x.id}:${m.id}`;
-    const ok = canAfford(state, cost);
-    return `<div class="row slim${nc(key)}"><div><div class="name">${m.name} fittings for the ${x.name}${nt(key)} <span class="meta">· ${fittingsBuilt(state, x.id)} of ${fittingMetals(x.id).length}</span></div>
-      <div class="meta">${workLine(x.id, `${Math.round(FITTING_STEP * 100)}%`)}, for good</div><div class="cost">${costHtml(cost)}</div>${makeMissing(`fit:${x.id}`, `the ${x.name}'s ${m.name.toLowerCase()} fittings`, cost, false)}</div>
-      ${btn(`fit:${x.id}`, 'Build', { disabled: !ok, primary: ok })}</div>`;
+  const next = new Map(campFittings().map(({ x, m }) => [x.id, m]));
+  const rows = BUILDINGS.filter((x) => state.buildings[x.id] && BUILDING_WORK[x.id] && !(x.id === 'firepit' && state.buildings.kitchen)).map((x) => {
+    const m = next.get(x.id), n = fittingsBuilt(state, x.id), of = fittingMetals(x.id).length;
+    if (!m && !n) return '';
+    const pct = (k: number) => `${Math.round(k * 100)}%`, bonus = fittingBonus(state, x.id);
+    const dots = `<span class="dots" role="img" aria-label="${n} of ${of} fitted">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'read' : i === n && m ? 'now' : ''}"></i>`).join('')}</span>`;
+    const name = (key = '') => `<div class="name">${x.name}${key} ${dots}</div>`;
+    if (!m) return `<div class="row slim"><div>${name()}<div class="meta">${workLine(x.id, pct(bonus))}${n === of ? ', all fitted' : ''}</div></div></div>`;
+    const cost = fittingCost(m), key = `fit:${x.id}:${m.id}`, ok = canAfford(state, cost);
+    return `<div class="row slim${nc(key)}"><div>${name(nt(key))}
+      <div class="meta">${m.name}: ${n ? `${lcFirst(workLine(x.id, pct(bonus)))} → ${pct(bonus + FITTING_STEP)}` : lcFirst(workLine(x.id, pct(FITTING_STEP)))}</div><div class="cost">${costHtml(cost)}</div>${makingNow(`fit:${x.id}`)}</div>
+      ${withMake(btn(`fit:${x.id}`, 'Build', { disabled: !ok, primary: ok }), `fit:${x.id}`, `the ${x.name}'s ${m.name.toLowerCase()} fittings`, cost, false)}</div>`;
   }).join('');
-  const done = BUILDINGS.filter((x) => state.buildings[x.id] && BUILDING_WORK[x.id] && fittingsBuilt(state, x.id) > 0).map((x) =>
-    `<div class="row slim"><div><div class="meta">${x.name}: ${fittingsBuilt(state, x.id)} of ${fittingMetals(x.id).length} fittings, ${lcFirst(workLine(x.id, `${Math.round(fittingBonus(state, x.id) * 100)}%`))}</div></div></div>`).join('');
-  return `${next ? `<div class="section-label">To fit</div>${next}` : ''}${done ? `<div class="section-label">Fitted</div>${done}` : ''}`;
+  return rows ? `<p class="hint">Each fitting makes its building ${Math.round(FITTING_STEP * 100)}% better, for good.</p>${rows}` : '';
 }
 /** The Camp page (Work's neighbour on the bottom bar). */
 export const renderCampPage = (): string => renderConstruction();
@@ -181,8 +185,8 @@ export function renderVehicles(): string {
     : '';
   return `<div class="section-label">Vehicles</div><div class="row${nc('cart')}"><div><div class="name">${gi('cart')} Handcart × ${state.carts}${nt('cart')}</div>
     <div class="meta">Carry ${HANDCART.carry}, trips −${Math.round((1 - HANDCART.tripMult) * 100)}%. In use by ${who}${free > 0 ? ` · ${free} free in the shed` : ''}. A new one goes to ${next}. Give or take carts on hireling cards.</div>
-    <div class="cost">${costHtml(HANDCART.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing('cart', 'a Handcart', HANDCART.cost, !!lock)}</div>
-    <div class="job-btns">${mine}${btn('cart', 'Build', { disabled: !ok, primary: ok })}</div></div>${oxcartRow()}`;
+    <div class="cost">${costHtml(HANDCART.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow('cart')}</div>
+    <div class="job-btns">${mine}${withMake(btn('cart', 'Build', { disabled: !ok, primary: ok }), 'cart', 'a Handcart', HANDCART.cost, !!lock)}</div></div>${oxcartRow()}`;
 }
 
 /** The Ox cart: shown once you have a Handcart. It goes to you first, then hirelings in order. */
@@ -195,8 +199,8 @@ function oxcartRow(): string {
   const next = nh === null ? 'the shed' : nh === 'you' ? 'you' : state.hirelings.find((h) => h.id === nh)!.name;
   return `<div class="row"><div><div class="name">${gi('cart')} Ox cart${state.oxcarts ? ` × ${state.oxcarts}` : ''}</div>
     <div class="meta">Carry ${OXCART.carry}, trips −${Math.round((1 - OXCART.tripMult) * 100)}%, used instead of a Handcart. ${names.length ? `In use by ${names.join(', ')}. ` : ''}A new one goes to ${next}.</div>
-    <div class="cost">${costHtml(OXCART.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing('oxcart', 'an Ox cart', OXCART.cost, !!lock)}</div>
-    ${btn('oxcart', 'Build', { disabled: !ok, primary: ok })}</div>`;
+    <div class="cost">${costHtml(OXCART.cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow('oxcart')}</div>
+    ${withMake(btn('oxcart', 'Build', { disabled: !ok, primary: ok }), 'oxcart', 'an Ox cart', OXCART.cost, !!lock)}</div>`;
 }
 
 /** Fertilised beds (2026-12-03): crops grow 3% faster a level, paid in bonemeal and old crops. */
@@ -209,8 +213,8 @@ function fertileRow(): string {
   const lock = fertileLock(state);
   return `<div class="row slim"><div><div class="name">Fertilised beds <span class="meta">· level ${n}</span></div>
     <div class="meta">${n ? `Crops grow ${pctG(n)} faster → ${pctG(n + 1)}` : `Crops grow ${pctG(1)} faster at level 1`}</div>
-    <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing('fertile', `Fertilised beds level ${n + 1}`, cost, !!lock)}</div>
-    ${btn('fertile', 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
+    <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow('fertile')}</div>
+    ${withMake(btn('fertile', 'Upgrade', { disabled: !!lock || !canAfford(state, cost) }), 'fertile', `Fertilised beds level ${n + 1}`, cost, !!lock)}</div>`;
 }
 
 /** Irrigation (2026-12-15): crops grow 1% faster a level, paid in iron pipes and bricks. It shows from the Iron age, with pipes. */
@@ -225,8 +229,8 @@ function irrigationRow(): string {
   const lock = irrigationLock(state);
   return `<div class="row slim"><div>${name}
     <div class="meta">${n ? `Crops grow ${pctG(n)} faster → ${pctG(n + 1)}` : `Crops grow ${pctG(1)} faster at level 1`}, added to Fertilised beds</div>
-    <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing('irrigation', `Irrigation level ${n + 1}`, cost, !!lock)}</div>
-    ${btn('irrigation', 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
+    <div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow('irrigation')}</div>
+    ${withMake(btn('irrigation', 'Upgrade', { disabled: !!lock || !canAfford(state, cost) }), 'irrigation', `Irrigation level ${n + 1}`, cost, !!lock)}</div>`;
 }
 
 export function renderWorkshop(): string {
@@ -238,8 +242,8 @@ export function renderWorkshop(): string {
     const step = WORKSHOP_STEP * 100;
     const now = t.id === 'mentors' ? `+${(n * step).toFixed(1)} points` : `+${(n * step).toFixed(1)}%`;
     return `<div class="row"><div><div class="name">${t.name} · level ${n}</div>
-      <div class="meta">${t.effect}: ${now}, +${step} per level</div>${lock === 'Top level' ? '' : `<div class="cost">${costHtml(cost)}</div>`}${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing(`workshop:${t.id}`, `${t.name} level ${n + 1}`, cost, !!lock)}</div>
-      ${btn(`workshop:${t.id}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
+      <div class="meta">${t.effect}: ${now}, +${step} per level</div>${lock === 'Top level' ? '' : `<div class="cost">${costHtml(cost)}</div>`}${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow(`workshop:${t.id}`)}</div>
+      ${withMake(btn(`workshop:${t.id}`, 'Upgrade', { disabled: !!lock || !canAfford(state, cost) }), `workshop:${t.id}`, `${t.name} level ${n + 1}`, cost, !!lock)}</div>`;
   }).join('');
   return `<div class="section-label">Workshop</div>${rows}`;
 }
@@ -258,8 +262,8 @@ function renderStoreBuildings(): string {
     const name = `${gi('storage')} ${b.name}${nt(`storeb:${b.id}`)}${n && max > 1 ? ` <span class="meta">· level ${n}${n >= max ? ' · top level' : ''}</span>` : ''}`;
     if (lock === 'Top level') return `<div class="row slim"><div><div class="name">${name}</div><div class="meta">${what}</div></div><span class="good">${max > 1 ? 'Top level' : 'Built'}</span></div>`;
     const cost = storeCost(state, b.id);
-    return `<div class="row slim"><div><div class="name">${name}</div><div class="meta">${what}</div><div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makeMissing(`storeb:${b.id}`, `the ${b.name.toLowerCase()}${n ? ` level ${n + 1}` : ''}`, cost, !!lock)}</div>
-      ${btn(`storeb:${b.id}`, n ? 'Upgrade' : 'Build', { disabled: !!lock || !canAfford(state, cost) })}</div>`;
+    return `<div class="row slim"><div><div class="name">${name}</div><div class="meta">${what}</div><div class="cost">${costHtml(cost)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow(`storeb:${b.id}`)}</div>
+      ${withMake(btn(`storeb:${b.id}`, n ? 'Upgrade' : 'Build', { disabled: !!lock || !canAfford(state, cost) }), `storeb:${b.id}`, `the ${b.name.toLowerCase()}${n ? ` level ${n + 1}` : ''}`, cost, !!lock)}</div>`;
   }).join('');
   return rows ? `<div class="section-label">Storage buildings</div>${rows}` : '';
 }

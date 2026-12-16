@@ -159,6 +159,13 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .row .warn { color: var(--bar-2); font-size: 12px; }
 .row .cost { font-size: 12px; }
 .cost .short { color: var(--bad); }
+.cost { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.cost > span { white-space: nowrap; }
+.cost-tap, .row .cost-tap { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 24px !important; padding: 0 !important; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.cost-tap span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.cost-tap .gi { width: 17px; height: 17px; margin: 0; }
+.cost-tap.names { display: inline; white-space: normal; }
+.cost-tap.names span { display: inline; white-space: normal; }
 .section-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; margin: 10px 0 2px; }
 
 .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
@@ -212,6 +219,15 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .gates li.met { color: var(--good); }
 .row.done { opacity: 0.75; }
 .bar.ach { margin-top: 6px; }
+.bar.store { height: 3px; margin-top: 5px; }
+.bar.store.full > i { background: var(--bar-2); }
+.plot-one { margin-left: 18px; }
+.ach-done { display: grid; gap: 5px; font-size: 13px; }
+.ach-done > div { display: grid; grid-template-columns: 20px auto minmax(0, 1fr); gap: 6px; align-items: baseline; }
+.ach-done .gi { align-self: center; }
+.ach-done b { font-weight: 600; }
+.ach-done span { color: var(--muted); font-size: 12px; }
+.row .name > .dots { margin-left: 4px; vertical-align: middle; }
 
 .sell-list { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; margin-bottom: 4px; }
 .sell-list .chip { font: inherit; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 12px;
@@ -631,17 +647,6 @@ button.chip { cursor: pointer; }
 .meta .short { color: var(--bad); }
 
 /* Storehouse groups (tab-store.ts): chain rows (ore → bar) and labelled tile grids. */
-.st-row { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 14px minmax(0, 0.8fr); align-items: center; gap: 6px; padding: 6px 2px; border-bottom: 1px solid var(--line); font-size: 13px; }
-.st-lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.st-none { color: var(--muted); font-weight: 400; font-size: 12px; }
-.st-lbl { color: var(--muted); }
-.st-chain { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
-.st-cell { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; white-space: nowrap; }
-.st-cell .gi { width: 18px; height: 18px; }
-.st-cell small { color: var(--muted); font-weight: 400; }
-.st-cell.full small, .st-cell.full { color: var(--bar-2); }
-.st-arrow { color: var(--muted); }
-.st-sub { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; margin: 8px 2px 4px; }
 
 /* Phones: the header row never grows past the screen. The clock gives way first (its text is cut short with an
    ellipsis); on narrow phones the logo and gaps shrink too. */
@@ -716,8 +721,6 @@ button.chip { cursor: pointer; }
 @media (max-width: 640px) { .forge-name { display: none; } }
 
 /* A metal's gear on one row (tab-store.ts): the pieces side by side. */
-.st-line .st-set { grid-column: 2 / -1; } /* same columns as the other rows: the pieces start under the raw items */
-.st-set { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 
 /* Combat kit (tab-work.ts renderCombat): style, gear and food, one compact line each. */
 .combat-kit .kit-line { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 8px; padding: 3px 0; }
@@ -999,11 +1002,6 @@ button.need { cursor: pointer; }
 .stk-picks button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 4px; }
 .stk-picks .on, .sheet-foot button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .stk-open { width: 100%; min-height: 40px; }
-.st-tap { display: inline-grid; gap: 0; justify-items: start; min-height: 40px; padding: 2px 6px; margin-left: -6px; border: 0; background: none; text-align: left; }
-.st-tap > span { display: inline-flex; align-items: center; gap: 5px; }
-.st-held { display: block; font-size: 11px; line-height: 1.3; color: var(--warn, inherit); }
-.st-tap .st-keep { font-size: 11px; line-height: 1.3; color: var(--accent); }
-.st-tap.full .st-keep { color: var(--accent); }
 .wk-parts { margin: 0; }
 .cr-card.new { border-color: var(--good); box-shadow: 0 0 0 1px var(--good) inset; }
 .cr-card .opt { justify-self: start; }
@@ -1049,7 +1047,6 @@ button.need { cursor: pointer; }
 .row.potion-row > .job-btns > button { width: 100%; padding-inline: 4px; white-space: nowrap; }
 /* Gathering rows (2026-12-14): items an hour, the store against its cap, and what the age project needs. */
 .gather-rate { color: var(--ink); }
-.store-full { color: var(--bad); font-weight: 600; }
 .tag-need { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 8px; font-size: 10px; font-weight: 700; line-height: 16px; vertical-align: 1px; background: var(--bar-2); color: var(--bg); text-transform: uppercase; letter-spacing: 0.04em; }
 /* Smithing (2026-12-14): how many you can make, and "Smelt n, then forge". */
 .smith-enough { margin: 2px 4px 6px; }
@@ -1069,6 +1066,15 @@ button.need { cursor: pointer; }
 .choice.link, .make-missing .choice.link { position: relative; min-height: 24px !important; padding: 0; border: 0; background: none; color: var(--accent); font-size: 13px; gap: 4px; }
 .choice.link::after { content: ''; position: absolute; inset: -8px -10px; }
 .make-missing:has(> .link) { margin-top: 2px; }
+/* Get it made under a row's Build or Upgrade button (2026-12-16). */
+.row-acts { display: grid; gap: 5px; justify-items: stretch; }
+.row-acts .make-missing { margin: 0; display: grid; }
+.row-acts button, .row.slim .row-acts button, .wk-buy .row-acts button { min-height: 34px; padding: 4px 10px; }
+.row-acts .choice.link { min-height: 30px !important; justify-content: center; border: 1px solid var(--line); padding: 2px 8px; font-size: 12px; white-space: nowrap; }
+.row-acts .choice.link::after { inset: -2px 0 -6px; }
+.row-acts .choice.link .caret { display: none; }
+.op-ups .row-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 640px) { .wk-buy .row-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .make-missing.busy { flex-wrap: nowrap; justify-content: space-between; padding: 2px 4px 2px 10px; border-left: 2px solid var(--accent); font-size: 12px; }
 .make-missing.busy button { min-height: 30px; padding: 2px 10px; flex: none; }
 .made-top { display: grid; gap: 8px; padding: 0 16px 12px; border-bottom: 1px solid var(--line); flex: none; }
@@ -1200,3 +1206,57 @@ svg.medal { display: block; width: 100%; height: auto; overflow: visible; }
 .fl { animation: plan-flame .9s ease-in-out infinite alternate; }
 @keyframes plan-flame { to { transform: scale(.94, 1.08); } }
 @media (prefers-reduced-motion: reduce) { .smoke, .fl { animation: none; } }
+
+/* Storage (2026-12-16): amounts only, a thin bar for how near each is to what you keep. */
+.st-limits { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 10px; }
+.st-limits button { display: grid; justify-items: start; gap: 0; padding: 6px 7px; min-height: 0; font-size: 11px; line-height: 1.45; text-align: left; color: var(--muted); background: none; }
+.st-limits b { font-size: 14px; color: var(--ink); }
+.st-limits .full { color: var(--bar-2); }
+.st-short { display: grid; margin-bottom: 10px; padding: 3px 0; border: 1px solid var(--line); border-left: 3px solid var(--bad); }
+.st-short button { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 6px; align-items: center; min-height: 30px; padding: 2px 10px; border: 0; background: none; text-align: left; font-size: 13px; white-space: normal; }
+.st-short small { color: var(--muted); font-size: 12px; }
+.st-short > small { padding: 2px 10px 4px 36px; }
+.st-nav { display: flex; align-items: flex-start; gap: 6px; margin: 0 -12px 4px; padding: 6px 12px; }
+#bank-nav { flex: 1; min-width: 0; }
+#bank-nav .tabs { margin: 0; }
+.st-nav.finding #bank-nav, .st-nav:not(.finding) .search { display: none; }
+.st-nav .search { order: -1; flex: 1; min-width: 0; margin: 0; }
+.st-find { flex: none; min-width: 36px; padding: 4px; display: grid; place-items: center; }
+.st-tabs { gap: 3px; }
+.st-tabs button { padding: 4px 6px; }
+.st-find .gi { width: 18px; height: 18px; margin: 0; }
+.st-head { display: flex; justify-content: space-between; align-items: center; min-height: 28px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.st-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; min-height: 38px; padding: 2px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.st-line { grid-template-columns: 84px repeat(4, minmax(0, 1fr)); gap: 5px; min-height: 0; border: 0; }
+.st-lbl { color: var(--muted); min-width: 0; line-height: 1.2; }
+.st-sub { color: var(--muted); font-size: 11px; margin: 8px 0 2px; }
+.st-none { color: var(--muted); font-size: 12px; padding-left: 4px; }
+.st-line .st-none { text-align: center; padding: 0; }
+.st-cell { position: relative; display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; min-height: 34px; padding: 2px 0 6px; border: 0; border-radius: 0; background: none; font-size: 14px; text-align: left; white-space: nowrap; overflow: hidden; }
+.st-cell .gi { width: 18px; height: 18px; margin: 0; flex: none; }
+.st-cell b { font-weight: 600; }
+.st-cell.zero b { color: var(--muted); font-weight: 400; }
+.st-cell small { font-size: 11px; color: var(--muted); }
+.st-cell i { position: absolute; left: 0; right: 0; bottom: 1px; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.st-cell u { display: block; height: 100%; background: var(--accent); }
+.st-cell.full u { background: var(--bar-2); }
+.st-cell.low u { background: var(--bad); }
+.st-line .st-cell, .st-tiles .st-cell { min-height: 38px; padding: 4px 6px 7px; border: 1px solid var(--line); border-radius: var(--radius); }
+.st-line .st-cell i, .st-tiles .st-cell i { bottom: 0; border-radius: 0; }
+.st-tiles.icons { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.st-tiles.icons .st-cell, .st-line .st-cell { gap: 4px; padding-left: 5px; padding-right: 2px; }
+.st-tiles.icons .st-cell { font-size: 13px; }
+.st-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-bottom: 4px; }
+.st-cell.named span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: var(--muted); }
+.stk-sec { display: grid; gap: 0; margin-bottom: 6px; }
+.stk-sec button { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 40px; padding: 2px 4px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; text-align: left; }
+.stk-sec small { color: var(--muted); }
+@media (max-width: 640px) {
+  .st-nav { position: sticky; top: var(--mtop-h, 0px); z-index: 5; background: var(--panel); }
+  .st-nav .st-find { min-height: 40px; }
+  .st-tabs { gap: 5px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .st-tabs::-webkit-scrollbar { display: none; }
+  .st-tabs button { flex: none; min-height: 40px !important; padding: 4px 12px; border-color: var(--line); }
+  .st-tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .st-nav .search { min-height: 40px; }
+}
