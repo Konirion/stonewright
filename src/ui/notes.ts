@@ -6,6 +6,11 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.19', date: '16 December 2026', title: 'Combat dot fixed', lines: [
+      ['Combat', 'On a phone, the dot on Combat stayed on after you opened the page. It now goes away once you\'ve looked.'],
+    ],
+  },
+  {
     version: '1.0.18', date: '16 December 2026', title: 'Faster outposts', lines: [
       ['Crews', 'Outpost crews now carry 200 items an hour, plus 2 for each item your own pack holds. Each outpost level adds another 100, plus 1 more for each item your pack holds.'],
       ['Walking home', 'When an outpost crew falls behind, you carry your own packs home. Once it has caught up, you leave your packs at the outpost again.'],

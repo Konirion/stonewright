@@ -185,7 +185,7 @@ export function renderSkillChips(): string {
     tiles.push({
       act: `skill:${s.id}`, icon: uiMedal(combat ? 'combat' : skUi(s.id), levelRing(s.id)), lv: combat ? combatLevel(state) : level(state, s.id), name: combat ? 'Combat' : s.name,
       on: !ui.explorePage && ui.actionsTab === 'work' && (combat ? ui.skill === 'attack' || ui.skill === 'defence' : ui.skill === s.id),
-      dot: hasNew((v) => v === skillView(s.id) || (combat && v === skillView('defence'))),
+      dot: hasNew((v) => v === skillView(s.id)),
     });
   }
   tiles.push({ act: 'explorepage', icon: uiMedal('compass', levelRing('agility')), lv: agilityLevel(state), name: 'Explore', on: ui.explorePage, dot: hasNew((v) => v === 'explore') });

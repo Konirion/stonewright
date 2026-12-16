@@ -39,12 +39,13 @@ export const ACH_START = new Map(ACHIEVEMENTS.map((a) => [a.id, a.progress(newGa
 export const achievementShown = (a: (typeof ACHIEVEMENTS)[number]) => state.achievements.includes(a.id) || a.progress(state)[0] > (ACH_START.get(a.id) ?? 0);
 
 /** Which screen you're on, for New marks: 'work:mining', 'explore', 'build', 'town', 'crew', 'crew:works', 'journal', 'store'. */
-export const viewOf = (): string => ui.mobileStore ? 'store' : ui.actionsTab === 'work' ? (ui.explorePage ? 'explore' : `work:${ui.skill}`)
+export const viewOf = (): string => ui.mobileStore ? 'store' : ui.actionsTab === 'work' ? (ui.explorePage ? 'explore' : skillView(ui.skill))
   : ui.actionsTab === 'build' ? `build:${ui.campTab}` : ui.actionsTab === 'town' ? `town:${ui.townTab}`
     : ui.actionsTab === 'crew' && ui.crewTab === 'works' ? 'crew:works' : ui.actionsTab;
 /** Does a screen (or one of its tabs) have something new? `build` matches `build:storage` too. */
 export const viewIs = (v: string, screen: string): boolean => v === screen || v.startsWith(`${screen}:`);
-export const skillView = (k: SkillId) => `work:${k}`;
+/** Attack and Defence share the Combat page. (2026-12-16: Defence had its own view, which a phone never opens, so its dot stayed.) */
+export const skillView = (k: SkillId) => `work:${k === 'defence' ? 'attack' : k}`;
 /** Everything that can carry a New mark right now, and the screen it's on. Leaving a screen marks its things seen. */
 export function liveKeys(): [string, string][] {
   const out: [string, string][] = [];
