@@ -8,9 +8,8 @@ import { spareOf, addXp, buffEffect, deposit, tripFor, enchantBonus, have, hint,
 import { AGILITY_ACTIONS_PER_TRIP } from './data';
 import { areaTripMult, checkHunt, eventOn, researchAmount, secretChance, secretFound, tally } from './journal';
 import { areaPlace, areaTo } from './explore';
-import { buildingLevel, outpostAt } from './outposts';
+import { bathHeal, campHeal } from './outposts';
 /** The Bathhouse's extra: from level 3, fighting on the Ashen Steps, you're whole again after every trip. */
-const bathheals = (s: GameState, area: number): boolean => area === 7 && outpostAt(s, 7) && !s.outposts[7]?.unpaid && buildingLevel(s, 7) >= 3;
 import { xpPerAction } from './formulas';
 import { cast } from './spells';
 import { challengeOn } from './challenges';
@@ -289,12 +288,12 @@ function giveXp(s: GameState, dmg: number, area: number): void {
   }
 }
 
-function eat(s: GameState): boolean {
+function eat(s: GameState, area: number): boolean {
   for (const f of foods()) {
     if ((s.pack[f] ?? 0) >= 1) {
       s.pack[f] = (s.pack[f] ?? 0) - 1;
       if ((s.pack[f] ?? 0) <= 1e-9) delete s.pack[f];
-      s.hp = Math.min(maxHp(s), s.hp + dishHeal(f));
+      s.hp = Math.min(maxHp(s), s.hp + dishHeal(f) * (1 + campHeal(s, area))); // cooked at the camp
       s.stats.eaten = (s.stats.eaten ?? 0) + 1;
       return true;
     }
@@ -433,8 +432,8 @@ export function runFight(s: GameState, dt: number): number {
       } else {
         deposit(s, s, { name: null, carry: packCapacity(s), player: true });
         addAgility(s, AGILITY_ACTIONS_PER_TRIP * xpPerAction(j.area));
-        // The Bathhouse at the Ashen Steps outpost (level 3+): you soak in the hot spring and come out whole.
-        if (bathheals(s, j.area)) s.hp = maxHp(s);
+        // The Bathhouse at the Ashen Steps outpost: a soak in the hot spring on the way back, from anywhere (2026-12-19).
+        s.hp = Math.min(maxHp(s), s.hp + bathHeal(s) * maxHp(s));
       }
       if (j.then !== undefined) { const next = j.then; s.job = null; setWorkerJob(s, next); continue; }
       // Rest at home until you're whole again (slow without food; the Training Yard's cots halve it).
@@ -476,7 +475,7 @@ export function runFight(s: GameState, dt: number): number {
       continue;
     }
     if (s.hp < maxHp(s) / 2) {
-      if (eat(s)) j.eating = true;
+      if (eat(s, j.area)) j.eating = true;
       else { hint(s, "You've run out of food and head home."); goHome(j, s); }
     }
   }

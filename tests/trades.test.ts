@@ -191,6 +191,7 @@ describe('Full crops (2026-12-16)', () => {
   const mine = (crop: string, ripe = false) => ({ crop, plantedAt: ripe ? -1e9 : null, left: ripe ? 12 : 0, owner: 1 });
   const cook = (beds: unknown[]) => {
     const s = base();
+    s.projects.push('bridge'); // tomatoes grow past it
     s.beds = beds as never;
     assign(s, 1, 'chain:food');
     for (const k of tradeItems(s, 'food')) if ((FOOD as readonly string[]).includes(k)) s.bank[k] = itemCap(s, k)!; else setKeep(s, k, 0);

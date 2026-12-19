@@ -118,19 +118,17 @@ describe('Emberfall and orichalcum', () => {
     expect(s.log.some((l) => /^Quest complete: The Old Smiths\. .*never reached\.$/.test(l.msg))).toBe(true);
   });
 
-  it('the Coal Wharf sends coal from level 3', async () => {
-    const { upgradeBuilding } = await import('../src/core/outposts');
-    const { advance, DAY_S } = await import('../src/core/town');
+  it('the Coal Wharf cuts the fuel a smelt burns by 1% a level', async () => {
+    const { upgradeOutpost } = await import('../src/core/outposts');
+    const { inputsOf, recipeById } = await import('../src/core/engine');
     const s = atEmberfall();
     s.crowns = 1e7;
+    const fuel = () => { const c = inputsOf(s, recipeById('smelt-orichalcum')); return (c.coal ?? 0) + (c.charcoal ?? 0); }, was = fuel();
     for (const [k, v] of Object.entries(outpostDef(9)!.items)) s.bank[k as ItemId] = v;
     expect(buildOutpost(s, 9)).toBeNull();
-    s.bank.ironwoodPlanks = 999; s.bank.plates = 999;
-    for (let i = 0; i < 3; i++) expect(upgradeBuilding(s, 9)).toBeNull();
-    s.bank.coal = 0;
-    s.storehouse.ore = 20;
-    advance(s, 2 * DAY_S);
-    expect(have(s, 'coal')).toBeGreaterThanOrEqual(100);
+    s.bank.ironwoodPlanks = 999; s.bank.plates = 999; s.bank.bearPelt = 99;
+    for (let i = 0; i < 3; i++) expect(upgradeOutpost(s, 9)).toBeNull();
+    expect(fuel() / was).toBeCloseTo(0.97, 9);
   });
 });
 

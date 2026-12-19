@@ -6,7 +6,7 @@ import { orderHooks } from './hooks';
 import './levels';
 import { doResearch } from './journal';
 import { buildStrongroom } from './legacy';
-import { buildOutpost, linePelts, upgradeBuilding, upgradeOutpost } from './outposts';
+import { buildOutpost, upgradeOutpost } from './outposts';
 import type { GameState } from './state';
 import { buildMonument, buildProject, buildRoad, upgradeInn, upgradeTreasury, upgradeYard } from './town';
 import { buildFitting, buildStore, buildWorks } from './works';
@@ -29,7 +29,6 @@ const ACTS: Record<string, Run> = {
   project: (s, x, _y, who) => buildProject(s, x as ProjectId, who === undefined ? 'you' : who === null ? 'make' : who),
   outpost: (s, x) => buildOutpost(s, Number(x)),
   outpostup: (s, x) => upgradeOutpost(s, Number(x)),
-  obuild: (s, x) => upgradeBuilding(s, Number(x)),
   inn: (s) => upgradeInn(s),
   treasury: (s) => upgradeTreasury(s),
   strongroom: (s) => buildStrongroom(s),
@@ -46,7 +45,6 @@ const ACTS: Record<string, Run> = {
   ring: (s, x) => craftRing(s, x as never),
   ringup: (s, x) => upgradeRing(s, x as never),
   strap: (s) => addStrap(s),
-  pelts: (s, x) => linePelts(s, Number(x)),
 };
 
 /** Whether a build's action can be made for (the UI shows "Make what's missing" only on these). */

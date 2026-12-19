@@ -8,7 +8,7 @@ import { ic, gi, glyphIcon, itemGlyph, METAL_TINT, uiGlyph } from './icons';
 import { medal, tenths } from './medal';
 import { castToday, mana, manaFrom, manaMax, overflowWorth, spellOn, spellSlots } from '../core/spells';
 import { SPELLS, SPELL_SLOTS, altarCost, ENEMIES, gearItem, strapCost, ENCHANT_TARGETS, BUFFS, buffTier, ENCHANT_ITEMS, POTION_FULL_H, POTION_LOW_H, RITE_STREAK_DAYS, POTION_EXTRA, POTION_HERBS, potionRecipeId, RITES, STRENGTHS, RINGS, RING_PLUS_STEP, RingId, BUILDINGS, CROPS, DISHES, GEAR_PIECES, maxBeds, ITEMS, itemName, METALS, NODES, PoolId, RECIPES, RecipeDef, TOOL_NAMES, TOOL_TIERS, ToolSlot, EnchantTarget, ItemId, MAGMA, FRENZY, TROLL_FAT , type DishDef } from '../core/data';
-import { spareOf, crewPicks, UNDER_TIER_PENALTY, cropFound, cropToolTier, hoeLock, hoeShort, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLimit, enchantMissing, enchantLock, magicTier, rawOfTier, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, itemCap, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBedCrop, log, neededToolTier } from '../core/engine';
+import { spareOf, crewPicks, UNDER_TIER_PENALTY, cropFound, cropLock, cropToolTier, hoeLock, hoeShort, biting, altarReady, altarLock, strapLock, found, enchantBonus, enchantLimit, enchantMissing, enchantLock, magicTier, rawOfTier, ringLock, ringUpgradeLock, bedLock, bedReadyAt, cookLock, cookShort, cookTime, cropById, itemCap, buildingLock, canAfford, plotCrop, gatherTime, gatherYield, have, MIN_ACTION_S, floorMult, level, withArticle, nodeLock, recipeLock, trialProgress, tiersShort, setAltar, setBedCrop, log, neededToolTier } from '../core/engine';
 import { MAGIC_XP_MULT, cookXp, xpPerAction } from '../core/formulas';
 
 import { DISCOVERIES, areaName, canFind, discovered, expedition, exploreLock, exploredCount, foraging, knownAreas } from '../core/explore';
@@ -110,6 +110,8 @@ export function renderFarming(): string {
     const b = state.beds[plots[0]];
     return choice(`crop:${key}`, title, b.lent?.back ?? b.next ?? b.crop, cropOpts([b.lent?.back ?? b.crop, b.next]), (v) => { for (const i of plots) { const err = setBedCrop(state, i, v as ItemId); if (err) { log(state, err, Date.now()); break; } } });
   };
+  // Crops your level allows that wait on an area (2026-12-18), said without naming the crop.
+  const waits = [...new Set(CROPS.filter((c) => fl >= c.level).map((c) => cropLock(state, c.id)).filter((x): x is string => !!x))];
   // The hoe (2026-12-10): one tier low, harvesting is ×4; too low, the plot won't be sown.
   const hoeWarn = (crop: ItemId): string => hoeLock(state, crop) ? `<div class="warn">${hoeLock(state, crop)} to sow ${lcFirst(itemName(crop, 2))}.</div>`
     : hoeShort(state, crop) === 1 ? `<div class="warn">×${UNDER_TIER_PENALTY} slower to harvest: your hoe is one tier low. ${withArticle(TOOL_TIERS[cropToolTier(crop)])[0].toUpperCase()}${withArticle(TOOL_TIERS[cropToolTier(crop)]).slice(1)} one harvests at full speed.</div>` : '';
@@ -162,6 +164,7 @@ export function renderFarming(): string {
   return `<div class="rows">
     <div class="job-btns">${tending ? '<span class="meta">Tending the farm</span>' : btn('farm', 'Tend the farm', { primary: true })}</div>
     <div class="section-label">Plots (${state.beds.length} of ${maxBeds(fl) + extraPlots(state)})</div>${beds}
+    ${waits[0] ? `<p class="hint">Your level allows another crop. ${waits[0]}.</p>` : ''}
     ${opts(found(state, 'bones') ? optToggle('bonemeal', state.useBonemeal, `${gi('bonemeal')} Bonemeal when planting`, 'A plot planted with bonemeal gives a little more.', `${fmt(have(state, 'bonemeal'))} left`) : '')}
     <div class="row"><div><div class="name">Dig a new plot</div><div class="cost">${bl === 'All 12 plots dug' ? '' : costHtml(bc)}</div>${bl ? `<div class="lock">${bl}</div>` : ''}${makingNow('bed')}</div>
       ${withMake(btn('bed', 'Dig', { disabled: !!bl || !canAfford(state, bc) }), 'bed', 'a new plot', bc, !!bl)}</div>

@@ -6,6 +6,23 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.21', date: '19 December 2026', title: 'New outposts', lines: [
+      ['Crews', 'An outpost\'s crew now carries home everything you and your hirelings gather there, straight away. Nothing waits at an outpost any more. You pay the crew only after a day somebody gathered there.'],
+      ['Levels', 'Each outpost now has one upgrade with five levels, in place of its levels, its building and the pelt linings. Every level shortens the walk, helps hirelings there and makes the building\'s bonus bigger. From Mistmere on, levels also take fell bear pelts.'],
+      ['Rich spots', 'At level 3 you pick a spot in the area that gives you and your hirelings 10% more. At level 5 you pick again.'],
+      ['Bonuses', 'Each building now has a bonus that works everywhere, such as better pay for commissions or more gems. These replace the free goods some outposts sent each morning.'],
+      ['Orders', 'Once you finish an area\'s age, its outpost asks for a few of its goods each morning and pays for them. Look under the orders on the Board. Traders can fill them too.'],
+      ['Your save', 'You keep the higher of each outpost\'s two levels. What you spent on the other one and on pelts is back in your Storehouse and purse.'],
+    ],
+  },
+  {
+    version: '1.0.20', date: '18 December 2026', title: 'Crops come from places', lines: [
+      ['Crops', 'Each crop past the first three now needs its area explored as well as the Farming level. Wheat comes from Greyback Hills and marshmint from Valley Head. Tomatoes, emberthyme and hemp need the river bridge, and cloudberries need the high pass.'],
+      ['Farming page', 'When your level allows a crop you can\'t grow yet, the page says what opens it.'],
+      ['Hirelings', 'The fourth hireling now costs 8,000 crowns to hire, down from 12,000. You still need the high pass, Leadership 50 and the Bunkhouse extension.'],
+    ],
+  },
+  {
     version: '1.0.19', date: '16 December 2026', title: 'Combat dot fixed', lines: [
       ['Combat', 'On a phone, the dot on Combat stayed on after you opened the page. It now goes away once you\'ve looked.'],
     ],

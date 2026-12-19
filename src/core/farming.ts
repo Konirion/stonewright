@@ -3,7 +3,7 @@ import { fail, tackleInfo } from './builds';
 import { cookLock } from './cooking';
 import { Cost, DISHES, FERTILE_FARMING, FERTILE_MAX, FERTILE_STEP, FOOD_CROP_PER_PICK, IRRIGATION_FARMING, IRRIGATION_MAX, IRRIGATION_STEP, ItemId, METALS, TOOL_TIERS, bedCost, fertileCost, irrigationCost, maxBeds } from './data';
 import { accessTier, buildingLevel, canAfford, have, itemCap, level, log, overflow, pay, recipeById, withArticle } from './engine';
-import { exploredCount } from './explore';
+import { areaOpen, areaTo, exploreLock, exploredCount } from './explore';
 import { growthHours, workbenchSpeed } from './formulas';
 import { researchAmount } from './journal';
 import { extraPlots } from './legacy';
@@ -30,16 +30,19 @@ export const cropToolTier = (crop: ItemId): number => METALS.filter((m) => m.run
 export const hoeShort = (s: GameState, crop: ItemId): number => Math.max(0, cropToolTier(crop) - accessTier(s.tools.hoe.tier));
 export const hoeLock = (s: GameState, crop: ItemId): string | null =>
   hoeShort(s, crop) >= 2 ? `Needs at least ${withArticle(TOOL_TIERS[cropToolTier(crop) - 1])} hoe` : null;
-/** Crops that grow wild in a far area, and that area (Farming). */
-const WILD_CROP_AREA: Partial<Record<ItemId, number>> = { cloudberries: 6, starfennel: 7, dragonroot: 9 };
 /**
- * A far area's crop can be grown once you've found something in that area or held some (2026-12-04): Farming
- * level alone showed cloudberries before anyone had reached Mistmere.
+ * Where each crop comes from (Farming; every crop but the first three since 2026-12-18, only the far areas' before).
+ * It can be grown once that area is open and you've found something there. Holding some isn't enough.
  */
-export function cropFound(s: GameState, id: ItemId): boolean {
-  const area = WILD_CROP_AREA[id];
-  return area === undefined || have(s, id) > 0 || (s.tally[id] ?? 0) > 0 || exploredCount(s, area)[0] > 0;
+export const CROP_AREA: Partial<Record<ItemId, number>> = { wheat: 2, marshmint: 3, tomato: 4, emberthyme: 4, hemp: 4, cloudberries: 6, starfennel: 7, dragonroot: 9 };
+/** Why a crop's area keeps you from growing it, or null: the way there isn't built, or nothing's been found there yet. */
+export function cropLock(s: GameState, id: ItemId): string | null {
+  const area = CROP_AREA[id];
+  if (area === undefined) return null;
+  if (!areaOpen(s, area)) return exploreLock(s, area);
+  return exploredCount(s, area)[0] > 0 ? null : `Explore ${areaTo(area)} first`;
 }
+export const cropFound = (s: GameState, id: ItemId): boolean => cropLock(s, id) === null;
 export const growthSeconds = (crop: ItemId): number => growthHours(cropById(crop).rung) * 3600;
 export const bedReadyAt = (b: { crop: ItemId; plantedAt: number | null }): number | null =>
   b.plantedAt === null ? null : b.plantedAt + growthSeconds(b.crop);
@@ -129,7 +132,7 @@ export function plotCrop(s: GameState, owner: number): ItemId | null {
   if (j.kind === 'cook') return findDish(j.dish)?.crop ?? null;
   if (j.kind === 'craft') return cropIn(Object.keys(recipeById(j.recipe).outputs)[0] as ItemId);
   if (j.kind === 'chain' && j.chain === 'kitchen') {
-    const crops = [...new Set(DISHES.filter((d) => d.crop && !cookLock(s, d)).map((d) => d.crop!))];
+    const crops = [...new Set(DISHES.filter((d) => d.crop && !cookLock(s, d) && cropFound(s, d.crop)).map((d) => d.crop!))];
     return crops.sort((a, b) => have(s, a) - have(s, b))[0] ?? null;
   }
   return null;
@@ -152,7 +155,8 @@ export function setBedCrop(s: GameState, i: number, crop: ItemId): string | null
   const c = cropById(crop);
   if (!c) return 'Unknown crop';
   if (level(s, 'farming') < c.level) return `Needs Farming ${c.level}`;
-  if (!cropFound(s, crop)) return 'Not found yet';
+  const al = cropLock(s, crop);
+  if (al) return al;
   const hl = hoeLock(s, crop);
   if (hl) return hl;
   if (b.lent) { b.lent.back = crop; if (b.next !== b.lent.crop && b.plantedAt !== null) b.next = crop; return null; } // once the Make is done with it

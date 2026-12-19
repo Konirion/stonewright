@@ -20,13 +20,15 @@ export interface Profile {
   fallback: number;
   /** Chance each look of taking up a board order when crowns aren't what's holding them up. */
   orders: number;
+  /** Chance, at a look with no Make under way, of a turn at a side skill: fishing tools, Herblore or Magic (2026-12-18). */
+  side: number;
   /** How many things they'll change in one look: purchases, hirelings' Makes. */
   fixes: number;
   persona: Persona;
 }
 const persona = (name: string): Persona => PERSONAS.find((p) => p.name === name)!;
 export const PROFILES: Record<string, Profile> = {
-  regular: { name: 'Regular', awakeH: 17, gapMin: 65, lookMin: 3, answers: 0.7, answerMin: 12, fallback: 0.85, orders: 0.5, fixes: 4, persona: persona('Balanced') },
-  casual: { name: 'Casual', awakeH: 16, gapMin: 105, lookMin: 2, answers: 0.35, answerMin: 25, fallback: 0.3, orders: 0.35, fixes: 2, persona: persona('Impulsive') },
-  active: { name: 'Active (a guess)', awakeH: 17, gapMin: 25, lookMin: 10, answers: 0.95, answerMin: 5, fallback: 1, orders: 0.7, fixes: 8, persona: persona('Planner') },
+  regular: { name: 'Regular', awakeH: 17, gapMin: 65, lookMin: 3, answers: 0.7, answerMin: 12, fallback: 0.85, orders: 0.5, side: 0.15, fixes: 4, persona: persona('Balanced') },
+  casual: { name: 'Casual', awakeH: 16, gapMin: 105, lookMin: 2, answers: 0.35, answerMin: 25, fallback: 0.3, orders: 0.35, side: 0.08, fixes: 2, persona: persona('Impulsive') },
+  active: { name: 'Active (a guess)', awakeH: 17, gapMin: 25, lookMin: 10, answers: 0.95, answerMin: 5, fallback: 1, orders: 0.7, side: 0.2, fixes: 8, persona: persona('Planner') },
 };

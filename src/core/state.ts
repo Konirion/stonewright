@@ -6,10 +6,11 @@ import { TOOL_MAX_PLUS, TOOL_PER_METAL, TOOL_STEP, levelFromXp } from './formula
 import { type StorePlank, BUFFS, BUFF_TIERS, RiteId, SpellId, BuffId, BuildingId, EnchantTarget, MetalDef, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId,  SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
 import type { ChallengeId } from './challenges';
 import { newStar, type Star } from './star';
+import { migrateOutposts, type OutpostOrder } from './outposts';
 
 export type Job =
   /** Gathering: walk out (half the round trip), gather until the pack is full, walk back and deposit. */
-  | { kind: 'gather'; node: string; phase: 'out' | 'gather' | 'back'; t: number; then?: Job | null; /** This leg found a shortcut (half time); undefined until rolled. */ short?: boolean; /** Fishing: the fish were biting on the last catch. */ biting?: boolean; /** Fishing: catches left in a frenzy. */ frenzy?: number; /** Hirelings: waiting at home because the Storehouse is full of this item. */ resting?: boolean; /** You: this round goes all the way home, not to the outpost, because its crew is behind (walksHome). */ home?: boolean; /** You: your pack is full and there's no room at home for it, so you drop as you go until there is. */ dropping?: boolean }
+  | { kind: 'gather'; node: string; phase: 'out' | 'gather' | 'back'; t: number; then?: Job | null; /** This leg found a shortcut (half time); undefined until rolled. */ short?: boolean; /** Fishing: the fish were biting on the last catch. */ biting?: boolean; /** Fishing: catches left in a frenzy. */ frenzy?: number; /** Hirelings: waiting at home because the Storehouse is full of this item. */ resting?: boolean; /** You: your pack is full and there's no room at home for it, so you drop as you go until there is. */ dropping?: boolean }
   /** A repeatable action at a station (smelt, forge, saw, charcoal). */
   | { kind: 'craft'; recipe: string; t: number;
       /** You: "Smelt n, then forge" (2026-12-14). Stop once you have this many, then start `then`. */ until?: { item: ItemId; qty: number }; then?: Job | null }
@@ -346,8 +347,9 @@ export interface GameState {
   roads: number;
   /** Journal: how much of each thing you've gathered, made, cooked or beaten (quests and diaries read it). */
   tally: Record<string, number>;
-  /** Outposts by area: stock waiting for the crew to carry home, and whether today's wage went unpaid. */
-  outposts: Record<number, { stock: Partial<Record<ItemId, number>>; unpaid?: boolean; /** Upgrades past the first build, 0 to 5. */ level?: number; /** The outpost's own building (Harbour, Dive Crew, Smokehouse), 0 to 5. */ building?: number; /** Fell bear pelts lining the tents, 0 to 5. */ pelts?: number }>;
+  /** Outposts by area (outposts.ts), and whether saves from before 2026-12-19 have been brought up to date. */
+  outpostsV?: number;
+  outposts: Record<number, { /** 0 to 5. */ level?: number; /** Rich spots picked, by node id; the same one twice counts twice. */ rich?: string[]; /** Somebody gathered there today, so the crew is owed a day. */ used?: boolean; /** The last wage went unpaid. */ unpaid?: boolean; /** What it has on order. */ order?: OutpostOrder }>;
   /** Journal: research done, area diaries finished, secrets found. */
   research: string[];
   diaries: number[];
@@ -487,6 +489,7 @@ export function newGame(now = Date.now()): GameState {
     roads: 0,
     tally: {},
     outposts: {},
+    outpostsV: 1,
     research: [],
     diaries: [],
     secrets: [],
@@ -644,6 +647,7 @@ export function deserialize(raw: string): GameState | null {
       out.effV = 1;
     }
     if (data.convV === undefined) convertSave(out);
+    if (data.outpostsV === undefined) { migrateOutposts(out); out.outpostsV = 1; }
     // Loyal hands already here from the last retirement (2026-12-15: they work faster, engine.ts hirelingRateFor).
     const loyal = (out.legacy.lastCrew ?? []).slice(0, out.legacy.heirloomLevels?.keepHireling ?? (out.legacy.heirlooms.includes('keepHireling') ? 1 : 0)).map((h) => h.name);
     if (loyal.length) out.hirelings = out.hirelings.map((h) => (h.kept || !loyal.includes(h.name) ? h : { ...h, kept: true }));

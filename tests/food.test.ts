@@ -358,6 +358,21 @@ it('nothing burns 20 levels above the dish, on the Firepit too; before that it n
   expect(dishBurn(s, dishById('grilledSalmon'))).toBeCloseTo(0.6 * 0.35, 9); // Firepit, level 12, 13 above
 });
 
+it('every crop past the first three waits for its area to open and be explored (2026-12-18)', async () => {
+  const { CROP_AREA, cropLock } = await import('../src/core/farming');
+  const { ALL_DISCOVERIES } = await import('../src/core/explore');
+  const { CROPS } = await import('../src/core/data');
+  const { newGame } = await import('../src/core/state');
+  const s = newGame(0);
+  expect(CROPS.filter((c) => !cropLock(s, c.id)).map((c) => c.id)).toEqual(['potato', 'flax', 'glimmerleaf']);
+  s.discovered = [...ALL_DISCOVERIES]; // the family map finds the coast before there's a bridge to it
+  expect(cropLock(s, 'wheat')).toBeNull();
+  expect(cropLock(s, 'tomato')).toBe('Needs the river bridge');
+  expect(cropLock(s, 'dragonroot')).toBe('Needs the old way cleared');
+  s.projects = ['bridge', 'highPass', 'ashRoad', 'oldWay'];
+  expect(Object.keys(CROP_AREA).filter((k) => cropLock(s, k as 'wheat'))).toEqual([]);
+});
+
 it('cooking gives 1.4x the level curve\'s XP per cook (2026-12-15)', async () => {
   const { cookXp, levelCost, COOK_XP_MULT } = await import('../src/core/formulas');
   expect(COOK_XP_MULT).toBe(1.4);
@@ -374,7 +389,11 @@ it("a far area's crop needs that area found, not only the Farming level (2026-12
   s.beds = [{ crop: 'potato', plantedAt: null, left: 0 }];
   expect(cropFound(s, 'potato')).toBe(true);
   expect(cropFound(s, 'cloudberries')).toBe(false);
-  expect(setBedCrop(s, 0, 'cloudberries')).toBe('Not found yet');
+  expect(setBedCrop(s, 0, 'cloudberries')).toBe('Needs the high pass stabilised');
+  s.bank.cloudberries = 5; // holding some isn't enough (2026-12-18)
+  expect(cropFound(s, 'cloudberries')).toBe(false);
+  s.projects.push('highPass');
+  expect(setBedCrop(s, 0, 'cloudberries')).toBe('Explore Mistmere first');
   s.discovered.push('mithrilOre'); // something found at Mistmere
   expect(cropFound(s, 'cloudberries')).toBe(true);
   expect(setBedCrop(s, 0, 'cloudberries')).toBe('Needs at least a Cobalt hoe'); // the hoe (2026-12-10)

@@ -15,13 +15,25 @@ import { autoEquip, combatLevel } from '../../src/core/combat';
 import { tradeOf, type TradeId } from '../../src/core/trades';
 import { seeded, shop, type Shopper } from '../players';
 import { Planner } from './planner';
+import { Appraiser, shopByWorth, type Line } from './worth';
 import type { Profile } from './profiles';
 
 /** Who does what, in hiring order: a smith and builder make what builds are short of, then food, raw stock and herbs. */
-const CREW: TradeId[] = ['metal', 'wood', 'food', 'gather', 'herb'];
+/** CREW=gather,food,metal npm run sim: another order (2026-12-18); any trades left out follow in the usual order. */
 /** NO_SPELLS=1 npm run sim: the same games with the Sanctum built and nothing cast, to compare. */
 const SIM_ENV = (globalThis as unknown as { process: { env: Record<string, string> } }).process.env;
+const USUAL: TradeId[] = ['metal', 'wood', 'food', 'gather', 'herb'];
+const FIRST = (SIM_ENV.CREW ?? '').split(',').filter(Boolean) as TradeId[];
+const CREW: TradeId[] = [...FIRST, ...USUAL.filter((x) => !FIRST.includes(x))];
 const NO_SPELLS = !!SIM_ENV.NO_SPELLS;
+/** SIDE=rods,potions,magic,rites (any of them, or none): which side skills they take up. Rites are left out by default: they cost a first run about 94 h. */
+const SIDE = new Set((SIM_ENV.SIDE ?? 'rods,potions,magic,rites').split(','));
+/**
+ * How they choose bonuses (2026-12-18). By default they work out what each would add and how long it takes to pay back
+ * (worth.ts), and buy what pays back within PAYBACK of the hours played so far. BONUS=taste: by whim, as before.
+ */
+const BY_WORTH = SIM_ENV.BONUS !== 'taste';
+const PAYBACK = Number(SIM_ENV.PAYBACK ?? 0.5);
 /** ACOLYTE=1: the fifth hireling is an acolyte from Magic 40, feeding the pickaxe. ALTAR=1: the altar only, to compare. */
 const ACOLYTE_ON = !!SIM_ENV.ACOLYTE, ALTAR_ON = !!SIM_ENV.ALTAR;
 const H = 3600;
@@ -33,8 +45,10 @@ export interface RunResult {
   curve: { h: number; total: number; lv: Record<string, number>; crowns: number; delivered: number; crew: number }[];
   bought: Record<string, number>; crew: number; cpuMs: number; dead: [string, number][];
   jobs: Record<string, number>; doing: Record<string, number>;
+  /** What every bonus was worth as each age ended (--worth). */
+  worth: { age: string; h: number; lines: Line[] }[];
 }
-export interface RunOpts { maxHours?: number; from?: string; stallH?: number; trace?: (line: string) => void; saves?: (quest: string, save: string) => void; stopAt?: string; /** Ages to retire at, one a run ('cobalt'), then play on to the end. */ retireAt?: string[]; /** Heirlooms bought, in order, as each new run starts. */ spend?: string[]; /** Legacy points to start a new game with. */ held?: number }
+export interface RunOpts { /** Keep what every bonus was worth at each age's end. */ worth?: boolean; maxHours?: number; from?: string; stallH?: number; trace?: (line: string) => void; saves?: (quest: string, save: string) => void; stopAt?: string; /** Ages to retire at, one a run ('cobalt'), then play on to the end. */ retireAt?: string[]; /** Heirlooms bought, in order, as each new run starts. */ spend?: string[]; /** Legacy points to start a new game with. */ held?: number }
 
 export function play(p: Profile, seed: number, o: RunOpts = {}): RunResult {
   const t0 = performance.now();
@@ -46,8 +60,9 @@ export function play(p: Profile, seed: number, o: RunOpts = {}): RunResult {
   const rnd = seeded(seed * 7919 + 17);
   const exp = (mean: number) => -Math.log(1 - rnd()) * mean;
   let me: Shopper = { bought: {}, goal: null, goalSince: 0 };
-  let plan = new Planner(s, rnd);
-  const r: RunResult = { profile: p.name, seed, marks: [], stuck: null, hours: 0, realDays: 0, looks: 0, alerts: 0, presentH: 0, lostH: 0, idleShare: 0, curve: [], bought: me.bought, crew: 0, cpuMs: 0, dead: [], jobs: {}, doing: {} };
+  let judge = new Appraiser(s, PAYBACK);
+  let plan = new Planner(s, rnd, BY_WORTH ? judge : null);
+  const r: RunResult = { profile: p.name, seed, marks: [], stuck: null, hours: 0, realDays: 0, looks: 0, alerts: 0, presentH: 0, lostH: 0, idleShare: 0, curve: [], bought: me.bought, crew: 0, cpuMs: 0, dead: [], jobs: {}, doing: {}, worth: [] };
   const h = () => s.time / H;
   let real = 0; // real seconds since waking on the first day
   let nextCurve = 0, lastMove = h(), sig = '', seen = { quests: s.trials.length, crew: s.hirelings.length, projects: s.projects.length, outposts: Object.keys(s.outposts).length };
@@ -68,10 +83,11 @@ export function play(p: Profile, seed: number, o: RunOpts = {}): RunResult {
     const going = !!s.order && !alert && rnd() < 0.8; // a Make that's under way is mostly left to finish
     if (!going) {
       plan.hold = {}; plan.wantCrowns = 0;
-      plan.next();
+      if (s.order || rnd() >= p.side || !plan.side(SIDE)) plan.next();
       if (s.order) s.order.prev = rnd() < p.fallback ? plan.fallback() : null; // what they go back to when the Make ends
       r.doing[plan.why[0] ?? 'nothing'] = (r.doing[plan.why[0] ?? 'nothing'] ?? 0) + 1;
     }
+    plan.upkeep(SIDE);
     keepSpells(s);
     if (ALTAR_ON && s.buildings.sanctum) s.altar ??= 'tool:pickaxe';
     if (ACOLYTE_ON && s.hirelings.length >= 5 && !chainLock(s, 'magic')) { // the last one hired
@@ -83,7 +99,9 @@ export function play(p: Profile, seed: number, o: RunOpts = {}): RunResult {
     stockFor(s, plan.hold);
     me.hold = plan.hold;
     me.keep = plan.wantCrowns;
-    for (let i = 0; i < p.fixes; i++) shop(s, p.persona, rnd, me, (k, n) => { if (!plan.robs(k)) plan.crewMake({ [k]: n }, 'something to buy'); });
+    const make = (k: ItemId, n: number) => { if (!plan.robs(k)) plan.crewMake({ [k]: n }, 'something to buy'); };
+    if (BY_WORTH) { if (p.fixes) shopByWorth(s, judge, me, make, p.fixes); }
+    else for (let i = 0; i < p.fixes; i++) shop(s, p.persona, rnd, me, make);
     advance(s, secs); real += secs; r.presentH += secs / H;
     if (!s.job && !s.order) plan.next(); // it ended while they watched
   };
@@ -113,7 +131,8 @@ export function play(p: Profile, seed: number, o: RunOpts = {}): RunResult {
     for (const id of o.spend ?? []) buyHeirloom(s, id);
     mark(`RETIRED +${pts}, ${s.legacy.held} held`);
     run++;
-    plan = new Planner(s, rnd);
+    judge = new Appraiser(s, PAYBACK);
+    plan = new Planner(s, rnd, BY_WORTH ? judge : null);
     me = { bought: me.bought, goal: null, goalSince: 0 };
     sig = ''; lastMove = h();
     seen = { quests: s.trials.length, crew: s.hirelings.length, projects: s.projects.length, outposts: 0 };
@@ -166,7 +185,7 @@ export function play(p: Profile, seed: number, o: RunOpts = {}): RunResult {
     seen.projects = s.projects.length;
     const outs = Object.keys(s.outposts).length;
     if (outs > seen.outposts) { seen.outposts = outs; mark(`outpost ${Math.max(...Object.keys(s.outposts).map(Number))}`); }
-    for (const q of s.trials.slice(seen.quests)) { mark(`AGE ${QUESTS.find((x) => x.metal === q)!.name}`); o.saves?.(q, serialize(s)); }
+    for (const q of s.trials.slice(seen.quests)) { mark(`AGE ${QUESTS.find((x) => x.metal === q)!.name}`); o.saves?.(q, serialize(s)); if (o.worth) r.worth.push({ age: q, h: +h().toFixed(0), lines: judge.report() }); }
     seen.quests = s.trials.length;
     if (h() >= nextCurve) {
       nextCurve = h() + 12;
@@ -209,7 +228,7 @@ function stockFor(s: GameState, need: Cost): void {
 }
 
 
-/** With the Sanctum built (a save that has it: these players don't build one), keep on the spells
+/** With the Sanctum built, keep on the spells
  * that cast whatever they're doing, then the rest. */
 const LIKED = ['wind', 'ripen', 'bounty', 'divining', 'windfall', 'steady', 'banked', 'raise', 'cleancut', 'shoal', 'recall', 'steep', 'ward'];
 function keepSpells(s: GameState): void {

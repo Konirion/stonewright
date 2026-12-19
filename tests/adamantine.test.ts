@@ -9,7 +9,7 @@ import { ALL_DISCOVERIES, AREAS, exploreLock, finishStretch, knownAreas } from '
 import { actionTime, tripTime, xpForLevel } from '../src/core/formulas';
 import { ACHIEVEMENTS } from '../src/core/hirelings';
 import { areaTripMult, currentQuest, EVENTS } from '../src/core/journal';
-import { buildOutpost, outpostDef, upgradeBuilding } from '../src/core/outposts';
+import { buildOutpost, outpostDef, upgradeOutpost } from '../src/core/outposts';
 import { newGame } from '../src/core/state';
 import { itemValueSeconds, projectLock } from '../src/core/town';
 import { dishHeal, enemyByArea, fightLock } from '../src/core/combat';
@@ -200,8 +200,8 @@ describe('The Ashen Steps quest, outpost and the Gorge Bridge', () => {
     const o = outpostDef(7)!;
     for (const [k, v] of Object.entries(o.items)) s.bank[k as ItemId] = v;
     expect(buildOutpost(s, 7)).toBeNull();
-    s.bank.yewPlanks = 999; s.bank.plates = 999;
-    for (let i = 0; i < 3; i++) expect(upgradeBuilding(s, 7)).toBeNull();
+    s.bank.yewPlanks = 999; s.bank.plates = 999; s.bank.bearPelt = 99;
+    for (let i = 0; i < 3; i++) expect(upgradeOutpost(s, 7)).toBeNull();
     s.discovered.push('enemy:7');
     s.equip = { Weapon: 'mithril', Body: 'mithril', Shield: 'mithril', Helm: 'mithril' };
     s.bank.charCloudberry = 200;

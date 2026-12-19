@@ -923,6 +923,11 @@ button.need { cursor: pointer; }
 .op-stat .meta { color: var(--muted); font-size: 11px; }
 .op-item { margin-bottom: 2px; }
 .op-ups { display: grid; gap: 8px; }
+.op-spot { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 36px; }
+.op-card { min-width: 0; }
+.op-body { grid-template-columns: minmax(0, 1fr); }
+.op-body > .meta { color: var(--muted); font-size: 13px; }
+.op-body > .meta.good { color: var(--good); }
 .op-ups .row, .op-ups .row:first-child { grid-template-columns: minmax(0, 1fr); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 .op-ups .row.done { opacity: 0.8; }
 .op-ups .row > button { width: 100%; min-height: 40px; justify-content: center; }

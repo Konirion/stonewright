@@ -149,11 +149,9 @@ export function hirelingOutput(state: GameState, id: number, sampleS = 3600): { 
   for (const k of Object.keys(s.storehouse) as (keyof GameState['storehouse'])[]) s.storehouse[k] = 40;
   const product = h.job.kind === 'chain' && h.job.chain === 'make' ? h.job.item : undefined;
   if (product) sampleS = Math.max(sampleS, 4 * 3600); // a finished product can take a while: sample longer
-  // Count everything they've brought in, wherever it is: the Storehouse, an outpost's stock waiting for the crew,
-  // and what's in their pack when the hour ends (on a long trip that can be most of a pack).
-  const total = (k: ItemId): number => (s.bank[k] ?? 0) + (h.pack[k] ?? 0)
-    + Object.values(s.outposts ?? {}).reduce((a, o) => a + ((o?.stock as Partial<Record<ItemId, number>> | undefined)?.[k] ?? 0), 0);
-  const items = (): ItemId[] => [...new Set([...Object.keys(s.bank), ...Object.keys(h.pack), ...Object.values(s.outposts ?? {}).flatMap((o) => Object.keys(o?.stock ?? {}))])] as ItemId[];
+  // Count everything they've brought in: the Storehouse, and what's in their pack when the hour ends (on a long trip that can be most of a pack).
+  const total = (k: ItemId): number => (s.bank[k] ?? 0) + (h.pack[k] ?? 0);
+  const items = (): ItemId[] => [...new Set([...Object.keys(s.bank), ...Object.keys(h.pack)])] as ItemId[];
   const before = Object.fromEntries(items().map((k) => [k, total(k)])) as Partial<Record<ItemId, number>>;
   advance(s, sampleS);
   return items()

@@ -4,7 +4,7 @@ import { makerRecipe, spotFor } from './chains';
 import { cookFood, cookLock } from './cooking';
 import { BED_YIELD, Cost, FOOD_CROP_PER_PICK, ItemId, itemName } from './data';
 import { have, inputsOf, itemCap, level } from './engine';
-import { bedReadyAt, cropById, cropFound, farmPerPick, farmTaskValid, growthRate, growthSeconds, hoeLock } from './farming';
+import { bedReadyAt, cropById, cropLock, farmPerPick, farmTaskValid, growthRate, growthSeconds, hoeLock } from './farming';
 import { findCrop, findDish } from './lookup';
 import { spareOf } from './makes';
 import type { Bed, GameState } from './state';
@@ -45,7 +45,8 @@ export function growLock(s: GameState, crop: ItemId, crew: boolean, owner?: numb
   const name = itemName(crop, 2).toLowerCase(), lv = cropById(crop).level;
   if (!s.buildings.plot) return `Needs the Farm, to grow ${name}`;
   if (level(s, 'farming') < lv) return `Needs Farming ${lv}, to grow ${name}`;
-  if (!cropFound(s, crop)) return `You haven't found ${name} yet`;
+  const area = cropLock(s, crop);
+  if (area) return `${area}, to grow ${name}`;
   const hoe = hoeLock(s, crop);
   if (hoe) return `${hoe}, to sow ${name}`;
   if (!s.beds.some((b) => tendable(b, owner) || (crew && owner === undefined))) return `No free plot for ${name}: every plot belongs to a hireling`;

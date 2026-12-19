@@ -217,7 +217,7 @@ export function renderHirelings(): string {
     // Cards like the Legacy page (2026-12-05): name and level, status, what they bring in, three stat tiles, then the
     // job and its settings. Their story is in the name's tooltip.
     const tiles = `<div class="cr-stats">
-        <div class="cr-stat"><span class="lg-label">Speed</span><b>${Math.round(hirelingRateFor(state, h) * (1 + WORKSHOP_STEP * state.workshop.racks) * (h.job?.kind === 'chain' && isTrade(h.job.chain) ? TRADE_SPEED : 1) * 100)}%</b><span class="meta">of yours</span></div>
+        <div class="cr-stat"><span class="lg-label">Speed</span><b>${Math.round(hirelingRateFor(state, h, h.job?.kind === 'gather' ? h.job : h.step) * (1 + WORKSHOP_STEP * state.workshop.racks) * (h.job?.kind === 'chain' && isTrade(h.job.chain) ? TRADE_SPEED : 1) * 100)}%</b><span class="meta">of yours</span></div>
         <div class="cr-stat"><span class="lg-label">Carries</span><b>${carry[1]}</b><span class="meta">${carry[0]}</span></div>
         <div class="cr-stat"><span class="lg-label">Wage</span><b>${gi('crown')} ${wageNow}</b><span class="meta" title="The average of the work they've done today">${worksFree(state, h) ? 'until the smithy' : 'today'}</span></div></div>`;
     const cartBtn = state.carts > 0 ? cart ? btn(`cartfor:${h.id}:take`, 'Take Handcart') : btn(`cartfor:${h.id}:give`, 'Give Handcart', { disabled: freeCarts(state) <= 0 }) : '';

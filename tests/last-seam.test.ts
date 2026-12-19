@@ -3,14 +3,15 @@
 import { DISCS, feedHeart, heartLock, newStar } from '../src/core/star';
 import { describe, expect, it } from 'vitest';
 import { ItemId, METALS, NODES } from '../src/core/data';
-import { have, nodeLock, recipeById, recipeLock } from '../src/core/engine';
+import { gatherTime, have, nodeLock, recipeById, recipeLock } from '../src/core/engine';
+import { findNode } from '../src/core/lookup';
 import { ALL_DISCOVERIES, exploreLock } from '../src/core/explore';
 import { xpForLevel } from '../src/core/formulas';
 import { currentQuest } from '../src/core/journal';
 import { retire, retirePoints } from '../src/core/legacy';
-import { buildOutpost, outpostDef, upgradeBuilding } from '../src/core/outposts';
+import { buildOutpost, outpostDef, upgradeOutpost } from '../src/core/outposts';
 import { newGame } from '../src/core/state';
-import { DAY_S, advance } from '../src/core/town';
+import { advance } from '../src/core/town';
 import { enemyByArea } from '../src/core/combat';
 
 /** Every age open through Orichalcum, the old forge relit, high skills and the buildings. */
@@ -54,16 +55,14 @@ describe('The Last Seam', () => {
     expect([e.name, e.drop, e.boss]).toEqual(['Seam crawler', 'heartstone', 'The Heart of the Mountain']);
   });
 
-  it('the Lift sends seam ore up each morning from level 3', () => {
+  it('the Lift makes seam ore quicker to mine, 1% a level', () => {
     const s = atTheSeam();
     for (const [k, v] of Object.entries(outpostDef(10)!.items)) s.bank[k as ItemId] = v;
     expect(buildOutpost(s, 10)).toBeNull();
-    s.bank.ironwoodPlanks = 999; s.bank.sigils = 999;
-    for (let i = 0; i < 3; i++) expect(upgradeBuilding(s, 10)).toBeNull();
-    s.bank.seamOre = 0;
-    s.storehouse.ore = 20;
-    advance(s, 2 * DAY_S);
-    expect(have(s, 'seamOre')).toBeGreaterThanOrEqual(40);
+    s.bank.ironwoodPlanks = 999; s.bank.sigils = 999; s.bank.bearPelt = 99;
+    const was = gatherTime(s, findNode('seamOre')!);
+    for (let i = 0; i < 3; i++) expect(upgradeOutpost(s, 10)).toBeNull();
+    expect(gatherTime(s, findNode('seamOre')!) / was).toBeCloseTo(0.97, 9);
   });
 
   it('the star needs every disc, gear set, the diary and Crafting 90; its heart ends the game and pays 30 Legacy once', () => {

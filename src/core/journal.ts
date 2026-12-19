@@ -1,5 +1,6 @@
 // The Journal (design doc: Journal): tier quests, area diaries, research, seasons, town events and secrets. No DOM.
 // Every bonus here is small and additive, and most stay hidden until you've earned the knowledge to see them.
+import { diveGems } from './outposts';
 import { AREA_BUILD_TRIP, type BuildingId, ENEMIES, HUNT, ItemId, METALS, MetalDef, NodeDef, ProjectId, SkillId, areaBuild } from './data';
 import { GameState } from './state';
 import { heirloomTrips } from './legacy';
@@ -208,7 +209,7 @@ export const DIARIES: DiaryDef[] = [
     tasks: [made('Mine 200 titanium ore', ['titaniumOre'], 200), made('Harvest 100 tomatoes', ['tomato'], 100), beat(4, 'Chief Skabble'), rare('Win a fight on the Saltreach during a storm', 'storm:4')] },
   { area: 5, name: 'Bluewater Isle', reward: 'Gems turn up 10% more often, everywhere.',
     tasks: [made('Mine 200 cobalt ore', ['cobaltOre'], 200), made('Catch 100 tuna', ['tuna'], 100), beat(5, 'The Pale Lurker'), rare('Find a ruby on Bluewater Isle', 'gem:ruby:5')] },
-  { area: 6, name: 'Mistmere', reward: 'Every outpost crew carries 10% more.',
+  { area: 6, name: 'Mistmere', reward: 'The outposts\' orders pay 10% more.',
     tasks: [made('Mine 500 mithril ore', ['mithrilOre'], 500), made('Chop 300 yew logs', ['yew'], 300), beat(6, 'Old Greyfoot'), rare('Catch char in the fog', 'fog:lakeChar')] },
   { area: 7, name: 'The Ashen Steps', reward: 'Every smelt, of every metal, is 2% faster.',
     tasks: [made('Mine 500 adamantine ore', ['adamantineOre'], 500), made('Catch 100 crayfish', ['crayfish'], 100), beat(7, 'The Ash Wyrm'), rare('See salamanders in the hot springs', 'secret:salamanders')] },
@@ -531,6 +532,6 @@ export const diarySmithXp = (s: GameState): number => (diaryDone(s, 9) ? 1.03 : 
 export const areaYieldMult = (s: GameState, _n: NodeDef): number => (diaryDone(s, 2) ? 1.01 : 1);
 export const diaryXpMult = (s: GameState): number => (diaryDone(s, 3) ? 1.01 : 1) * (diaryDone(s, 10) ? 1.03 : 1);
 export const diaryHireRate = (s: GameState): number => (diaryDone(s, 4) ? 0.01 : 0);
-export const gemMult = (s: GameState, _rung: number, _gem: 'sapphire' | 'ruby'): number => 1 + researchAmount(s, 'gems') + (diaryDone(s, 5) ? 0.1 : 0) + (hasSecret(s, 'ringingStone') ? SECRET_EFFECT.gems : 0);
+export const gemMult = (s: GameState, _rung: number, _gem: 'sapphire' | 'ruby'): number => 1 + researchAmount(s, 'gems') + (diaryDone(s, 5) ? 0.1 : 0) + (hasSecret(s, 'ringingStone') ? SECRET_EFFECT.gems : 0) + diveGems(s); // and the Dive Crew
 export const hirelingAreaMult = (_s: GameState, _rung: number): number => 1;
 export const frenzyMult = (s: GameState, _n: NodeDef): number => (hasSecret(s, 'drownedBell') ? SECRET_EFFECT.frenzy : 1) * (1 + researchAmount(s, 'frenzy'));

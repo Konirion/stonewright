@@ -3,16 +3,17 @@
 // the save as it is: work back from the quest's next step to one job that can start now, set it, and return. Nothing
 // here moves the clock. Builds go through the game's own Make (startGoal), the way a player taps it.
 import {
-  buildingLock, buyBed, canAfford, cookLock, cropFound, craftFishTool, craftPack, fishToolLock, gatherRate, goalLock, have, inputsOf, itemCap, leadershipLevel, level,
+  buildingLock, buyBed, CROP_AREA, canAfford, cookLock, cropFound, cropLock, craftFishTool, craftPack, fishToolLock, gatherRate, goalLock, have, inputsOf, itemCap, leadershipLevel, level,
   neededToolTier, nodeLock, packLock, purseCap, recipeLock, setBedCrop, setJob, startCrewGoal, startGoal, startOrder, makeLock, storehouseCost_,
   toolCraftCost, toolCraftLock, upgradeStorehouse,
+  altarLock, altarReady, buffOpen, craftRing, enchantLock, magicTier, potionSeconds, rawOfTier, ringLock, setAltar, setBuff, setRite, riteCost, riteLock, spareOf, upgradeAltar, wearRing,
 } from '../../src/core/engine';
-import { BODY_LEATHER,
+import { BODY_LEATHER, BUFFS, ENCHANT_ITEMS, RINGS, type EnchantTarget, type PoolId, type RingId,
   BUILDINGS, CROPS, DISHES, ENEMIES, FISH_TOOLS, ITEMS, METALS, NODES, PACKS, PROJECTS, RECIPES,
   TROPHY_CROWNS,   type BuildingId, type Cost, type ItemId, type NodeDef, type ProjectId, type RecipeDef, type SkillId,
 } from '../../src/core/data';
 import { DIARIES, currentQuest, stepDone, type Step } from '../../src/core/journal';
-import { discovered, discoveryArea, exploreLock, expedition, nextDiscovery, rationFor } from '../../src/core/explore';
+import { areaOpen, discovered, discoveryArea, exploreLock, expedition, nextDiscovery, rationFor } from '../../src/core/explore';
 import { deliverLock, innCost_, displayTrophy, projectLock, treasuryCost, treasuryLock } from '../../src/core/town';
 import { outpostDef, outpostLock } from '../../src/core/outposts';
 import { SLOTS, hiddenSlotProject } from '../../src/core/hirelings';
@@ -24,6 +25,7 @@ import { orderHooks } from '../../src/core/hooks';
 import '../../src/core/goals'; // fills in orderHooks.act
 import { tradeOf } from '../../src/core/trades';
 import type { GameState, Job } from '../../src/core/state';
+import type { Appraiser } from './worth';
 
 const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
 const entries = (c: Cost): [ItemId, number][] => Object.entries(c) as [ItemId, number][];
@@ -36,7 +38,8 @@ export class Planner {
   private depth = 0;
   /** What went nowhere, with how often: the first thing to read when a run stalls. */
   dead: Record<string, number> = {};
-  constructor(public s: GameState, private rnd: () => number) {}
+  /** With one, side skills, rings and rites go by what pays back (worth.ts); without, by turns. */
+  constructor(public s: GameState, private rnd: () => number, private worth: Appraiser | null = null) {}
 
   private no(why: string): false { this.dead[why] = (this.dead[why] ?? 0) + 1; return false; }
   private deeper(label: string, f: () => boolean): boolean {
@@ -213,7 +216,8 @@ export class Planner {
       }
       if (skill === 'attack' || skill === 'defence') return this.hunt(this.bestArea());
       if (skill === 'farming') return this.farm();
-      if (skill === 'magic') return this.no('magic');
+      if (skill === 'magic') return this.magic();
+      if (skill === 'herblore') return this.brew();
       if (skill === 'cooking') {
         const ds = DISHES.filter((d) => !cookLock(s, d)).sort((a, b) => b.level - a.level);
         for (const d of ds) if (!goalLock(s, { [d.id]: have(s, d.id) + 40 })) return this.get({ [d.id]: have(s, d.id) + 40 }, 'cooking practice');
@@ -257,8 +261,14 @@ export class Planner {
     const want = crop ? CROPS.find((c) => c.id === crop)! : CROPS.filter((c) => level(s, 'farming') >= c.level).sort((a, b) => b.level - a.level).find((c) => setBedCrop(s, 0, c.id) === null);
     if (!want) return this.no('no crop');
     if (level(s, 'farming') < want.level) return this.train('farming', want.level);
-    if (crop && !cropFound(s, crop)) return this.find(crop);
-    s.beds.forEach((b, i) => { if (b.owner === undefined) setBedCrop(s, i, want.id); });
+    if (crop && !cropFound(s, crop)) { // its area first (2026-12-18)
+      const area = CROP_AREA[crop]!;
+      if (!areaOpen(s, area)) return this.no(`${crop}: ${cropLock(s, crop)}`);
+      if (expedition(s, area) && !rationFor(s)) return this.eat(20);
+      return nextDiscovery(s, area) ? this.job({ kind: 'explore', area, t: 0 }) : this.no(`${crop}: nothing to find in ${area}`);
+    }
+    // Herbs take every other plot, so there are still crops for meals and cord.
+    s.beds.forEach((b, i) => { if (b.owner === undefined && (want.use !== 'Potions' || i % 2 === 0)) setBedCrop(s, i, want.id); });
     buyBed(s);
     return this.job({ kind: 'farm', t: 0 });
   }
@@ -501,6 +511,130 @@ export class Planner {
     }
     if (level(s, 'crafting') < 90) return this.train('crafting', 90);
     return null;
+  }
+
+  // ---------- Fishing tools, potions and Magic (2026-12-18) ----------
+
+  /** A turn at what no quest asks for: the next fishing tool, then Herblore or Magic, the lower of the two more often. */
+  side(on: Set<string>): boolean {
+    this.why = []; this.depth = 0;
+    const s = this.s;
+    if (!s.trials.includes('iron')) return false; // pipes for the Still, and the rod's steel, come with the Steel age
+    return this.deeper('a side skill', () => {
+      if (on.has('rods') && this.rod()) return true;
+      if (this.worth) return this.sideByWorth(on, this.worth);
+      const herb = on.has('potions') ? 1 / (5 + level(s, 'herblore')) : 0, magic = on.has('magic') && s.trials.includes('steel') ? 1 / (5 + level(s, 'magic')) : 0;
+      if (herb + magic <= 0) return false;
+      return this.rnd() * (herb + magic) < herb ? this.brew() : this.magic();
+    });
+  }
+
+  /** Brew or enchant, whichever pays, if either does. The Still and the Sanctum themselves are judged by what they'd open. */
+  private sideByWorth(on: Set<string>, w: Appraiser): boolean {
+    const s = this.s;
+    if (on.has('potions')) {
+      const best = w.potions()[0]; // judged with the Still or without it
+      if (best && best.net > 0) {
+        const low = potionSeconds(s, best.buff) < 12 * 3600;
+        if (!s.buildings.still || low) {
+          const r = best.recipe;
+          if (!s.buildings.still) return this.building('still');
+          if (entries(inputsOf(s, r)).every(([k, v]) => spareOf(s, k) >= v * 10)) return this.job({ kind: 'craft', recipe: r.id, t: 0 });
+          const herb = (Object.keys(r.inputs) as ItemId[]).find((k) => CROPS.some((c) => c.id === k))!;
+          if (spareOf(s, herb) < 10 && this.farm(herb)) return true;
+        }
+      }
+    }
+    if (!on.has('magic') || !s.trials.includes('steel')) return false;
+    if (!s.buildings.sanctum) return s.rings.hauler ? this.building('sanctum') : this.ring('hauler'); // spells alone are worth it: measured 2026-12-15
+    let best: { target: EnchantTarget; pool: PoolId; tier: number; payback: number } | null = null;
+    for (const pool of ['ore', 'timber', 'fish', 'farm'] as PoolId[]) for (let tier = w.topTier(); tier > Math.max(0, w.topTier() - 3); tier--) {
+      if (!rawOfTier(s, pool, tier).some((x) => !this.hold[x.item] && x.have >= 10 * ENCHANT_ITEMS)) continue;
+      const e = w.enchants(pool, tier)[0];
+      if (e && e.payback < (best?.payback ?? w.within())) best = { ...e, pool, tier };
+    }
+    return !!best && this.job({ kind: 'enchant', target: best.target, pool: best.pool, tier: best.tier, t: 0 });
+  }
+
+  /** The tool for the best fish you have the level for and have found. */
+  private rod(): boolean {
+    const s = this.s;
+    const ns = NODES.filter((n) => n.skill === 'fishing' && level(s, 'fishing') >= n.level && discovered(s, n.id) && (!n.project || s.projects.includes(n.project))).sort((a, b) => b.level - a.level);
+    for (const n of ns) {
+      const t = FISH_TOOLS.find((x) => x.id === n.tool)!;
+      if (s.fishTools.includes(t.id)) return false; // the best one's in hand
+      if (fishToolLock(s, t.id)) continue;
+      if (canAfford(s, t.cost)) { craftFishTool(s, t.id); return this.gather(n); }
+      if (!goalLock(s, t.cost)) return this.get(t.cost, t.name);
+      const miss = entries(t.cost).find(([k, v]) => have(s, k) < v && goalLock(s, { [k]: v }));
+      if (miss && this.deeper(t.name, () => this.open(miss[0], miss[1]))) return true;
+    }
+    return false;
+  }
+
+  /** Brew the potion you have least of, the strongest you can; short of its extra ingredient, plain doses; short of herbs, grow some. */
+  private brew(): boolean {
+    const s = this.s;
+    if (!s.buildings.still) return this.building('still');
+    const ok = (r: RecipeDef, n: number) => !recipeLock(s, r) && entries(inputsOf(s, r)).every(([k, v]) => spareOf(s, k) >= v * n);
+    const rs = RECIPES.filter((r) => r.skill === 'herblore' && r.brewTier).sort((a, b) => b.rung - a.rung);
+    for (const b of BUFFS.filter((x) => buffOpen(s, x.id)).sort((x, y) => potionSeconds(s, x.id) - potionSeconds(s, y.id))) {
+      const r = rs.find((x) => x.potion === b.id && ok(x, 10));
+      if (r) return this.job({ kind: 'craft', recipe: r.id, t: 0 });
+    }
+    const plain = rs.find((r) => !r.potion && ok(r, 20));
+    if (plain) return this.job({ kind: 'craft', recipe: plain.id, t: 0 });
+    const herb = CROPS.filter((c) => c.use === 'Potions' && level(s, 'farming') >= c.level && cropFound(s, c.id) && rs.some((r) => !r.potion && !recipeLock(s, r) && c.id in r.inputs)).sort((a, b) => b.level - a.level)
+      .find((c) => setBedCrop(s, 0, c.id) === null);
+    return this.farm(herb?.id ?? 'glimmerleaf');
+  }
+
+  private ring(id: RingId): boolean {
+    const s = this.s, r = RINGS.find((x) => x.id === id)!, lock = ringLock(s, id);
+    if (lock === 'Needs the Bench') return this.building('bench');
+    if (lock?.startsWith('Needs Crafting')) return this.train('crafting', r.crafting);
+    if (lock) return this.no(`${id}: ${lock}`);
+    if (!canAfford(s, r.cost)) return this.get(r.cost, r.name);
+    craftRing(s, id);
+    return this.next0();
+  }
+
+  /** The Sanctum (and the ring it asks for), then enchant with the fullest store: tools, pack and combat gear in turn. */
+  private magic(): boolean {
+    const s = this.s;
+    if (!s.buildings.sanctum) return s.rings.hauler ? this.building('sanctum') : this.ring('hauler');
+    const targets: EnchantTarget[] = ['tool:pickaxe', 'tool:axe', 'tackle', 'pack', 'weapon', 'armour'];
+    const target = targets.sort((a, b) => (s.enchant[a] ?? 0) - (s.enchant[b] ?? 0));
+    for (let tier = magicTier(s); tier > 0; tier--) {
+      let best: { pool: PoolId; n: number } | null = null;
+      for (const pool of ['ore', 'timber', 'fish', 'farm'] as PoolId[]) {
+        const n = sum(rawOfTier(s, pool, tier).filter((x) => !this.hold[x.item]).map((x) => x.have));
+        if (n >= 10 * ENCHANT_ITEMS && n > (best?.n ?? 0) && rawOfTier(s, pool, tier).some((x) => x.have >= 0.6 * (itemCap(s, x.item) ?? Infinity))) best = { pool, n }; // only from a store that's filling up
+      }
+      if (!best) continue;
+      const t = target.find((x) => !enchantLock(s, x, best!.pool, tier));
+      if (t) return this.job({ kind: 'enchant', target: t, pool: best.pool, tier, t: 0 });
+    }
+    return this.no('nothing to enchant with');
+  }
+
+  /** At each look: drink what there is, wear the best ring, and keep the altar and a rite going. */
+  upkeep(on: Set<string>): void {
+    const s = this.s;
+    if (s.buildings.still) for (const b of BUFFS) if (s.buffs[b.id] === undefined) setBuff(s, b.id, true); // does nothing while locked or empty
+    const ring = this.worth ? this.worth.ring() : (['prospector', 'wayfarer', 'hauler'] as RingId[]).find((x) => s.rings[x]);
+    if (ring && s.ringOn !== ring) wearRing(s, ring);
+    if (!s.buildings.sanctum) return;
+    if (!altarReady(s)) setAltar(s, 'tool:pickaxe');
+    if (!altarLock(s)) upgradeAltar(s);
+    if (!on.has('rites')) return;
+    if (this.worth) {
+      const rite = this.worth.rite(this.wantCrowns > s.crowns);
+      if (rite !== (s.rite ?? null)) setRite(s, rite);
+      return;
+    }
+    const rite = (['crew', 'plenty', 'road'] as const).find((x) => !riteLock(s, x));
+    if (rite && s.rite !== rite && s.crowns > Math.max(this.wantCrowns, 5 * riteCost(s))) setRite(s, rite);
   }
 
   // ---------- In between ----------

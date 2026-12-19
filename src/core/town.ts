@@ -4,9 +4,9 @@ import { findCrop, findDish, findMetal, findNode, findRecipe, nodeOf, recipesFor
 import { perk } from './perks';
 import { type Cost, MONUMENT, MONUMENTS_MAX, monumentBonus, ageProjectName, monumentCost, monumentMetal, PRICE_RATIO, STORE_OWN_GROWTH, YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD,  GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS,  PROJECTS, ProjectDef, ProjectId, projectRef, projectThing,  TROPHY_CROWNS, gearItem, innCost, ITEMS, PARTS } from './data';
 import { orderHooks } from './hooks';
-import { headedFor, beforeRaise, addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, held, holders, hint, hirelingCarry, itemCap, leadershipLevel, level, log, pay, rand01, roomLock, setWorkerJob, tick, addCrowns, purseCap, payRite } from './engine';
+import { headedFor, beforeRaise, addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, held, holders, hint, hirelingCarry, itemCap, leadershipLevel, level, log, pay, roomLock, setWorkerJob, tick, addCrowns, purseCap, payRite } from './engine';
 import { active } from './makecrops';
-import { harbourSlots, haulOutposts, payOutposts, OUTPOSTS } from './outposts';
+import { fillOutpostOrder, harbourPay, harbourSlots, payOutposts, postOutpostOrders, OUTPOSTS } from './outposts';
 import { checkAchievements, checkApplicant, payWages, remindApplicant } from './hirelings';
 import { tally, QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, researchAmount, rollMorning, season, stepDone } from './journal';
 import { cutCost, cutCrowns, heirloomOffline, heirloomOrders, legacyOffline } from './legacy';
@@ -319,7 +319,7 @@ const purseBonus = (s: GameState): number => (challengeDone(s, 'purses') ? CHALL
 /** Hand over a commission's goods and collect `share` of its reward. */
 function settle(s: GameState, c: Commission, share: number): number {
   // Journal: Ledgers research and fair days pay a little more.
-  const paid = Math.round(c.reward * share * purseMult(s) * (1 + researchAmount(s, 'commissions') + (eventOn(s, 'fair') ? 0.15 : 0) + purseBonus(s)));
+  const paid = Math.round(c.reward * share * purseMult(s) * (1 + researchAmount(s, 'commissions') + (eventOn(s, 'fair') ? 0.15 : 0) + harbourPay(s) + purseBonus(s)));
   pay(s, { [c.item]: c.qty });
   addCrowns(s, paid);
   s.stats.commissions += 1;
@@ -358,6 +358,7 @@ export function deliver(s: GameState, id: number): string | null {
 export function deliverAll(s: GameState): number {
   let n = 0;
   for (const c of [...s.board.list]) if (!deliverLock(s, c) && !deliver(s, c.id)) n++;
+  for (const o of OUTPOSTS) if (s.outposts[o.area]?.order && !fillOutpostOrder(s, o.area)) n++;
   return n;
 }
 // A Make for a board order hands in through here (engine.ts runOrder).
@@ -420,6 +421,11 @@ export function runTraders(s: GameState, away: boolean): void {
       s.stats.traderOrders = (s.stats.traderOrders ?? 0) + 1; // the crowns are in crownsEarned, like any commission
       log(s, `${ts[0].name.split(' ')[0]} filled an order for ${c.qty} ${itemName(c.item, c.qty).toLowerCase()} while you were away: ${paid} crowns.`);
     }
+  }
+  // The outposts' orders, at any time: they ask for a little of something old (outposts.ts, 2026-12-19).
+  for (const o of OUTPOSTS) {
+    const want = s.outposts[o.area]?.order, was = s.crowns;
+    if (want && have(s, want.item) - keptBack(s)(want.item) >= want.qty && !fillOutpostOrder(s, o.area, true)) today.orders += s.crowns - was;
   }
   for (const h of ts) {
     void h;
@@ -733,7 +739,6 @@ export function advance(s: GameState, dt: number): void {
     const js = (s.stats.jobS ??= {}); js[jb] = (js[jb] ?? 0) + step; // anonymous stats: where your time goes
     if (catchingUp) { const ja = (s.stats.jobAwayS ??= {}); ja[jb] = (ja[jb] ?? 0) + step; } // ...and how much of it was time away
     tick(s, step);
-    haulOutposts(s, step);
     runWorks(s, step); // Works (2026-12-06): automation of resources two ages behind
     s.time += step;
     s.farmTime += step * growthRate(s); // Bonemeal Beds and Fertilised beds: the farm's clock runs a little faster
@@ -750,11 +755,12 @@ export function advance(s: GameState, dt: number): void {
         const trade = closeTradingDay(s);
         addCrowns(s, taproomIncome(s) * (eventOn(s, 'caravan') ? 2 : 1) * (season(s) === 'Winter' ? 1.5 : 1));
         const taproom = step();
+        postOutpostOrders(s, rng(s.seed ^ Math.imul(d + 1, 7919)));
         rollMorning(s, rng(s.seed ^ Math.imul(d + 1, 40503)));
         const other = step();
         payWages(s);
         const wages = -step();
-        payOutposts(s, () => rand01(s));
+        payOutposts(s);
         const crews = -step();
         payRite(s);
         const rites = -step();

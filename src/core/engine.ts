@@ -1,7 +1,7 @@
 // Game rules that change state. No DOM.
 import { countCrew, crewJobKey, fullKeepGoing, runChain } from './chains';
 import { FUEL_CAP, FUEL_SECONDS, addFuel, cookFood, cookLock, cookShort, cookTime, dishById, fuelCooks, fuelIn, fuelSource, needsFuel, rand01, rollUnder } from './cooking';
-import { addToStorehouse, cropById, farmTaskValid, growthSeconds, hoeShort, nextPick, pickFarmTask, plotCrop } from './farming';
+import { addToStorehouse, cropById, cropFound, farmTaskValid, growthSeconds, hoeShort, nextPick, pickFarmTask, plotCrop } from './farming';
 import { enchantExtra, enchantGain, enchantLock, magicTier, rawRung, riteEffect, spendForEnchant } from './magic';
 import { active, freePlots, makeTask } from './makecrops';
 import { held, heldWhy, runCrewGoal, runOrder, spareOf, startGoal, wakeCrew } from './makes';
@@ -31,7 +31,7 @@ import {
   legacyStorage, legacyXp, masteryXpMult, oldSmithsMult,
 } from './legacy';
 import { areaPlace, areaTo, eatRation, expedition, exploreLock, exploreParts, exploreSeconds, finishStretch } from './explore';
-import { crewBusyFor, depositAtOutpost, haulRate, outpostDef, outpostWorks, outpostWalk } from './outposts';
+import { campRate, liftTime, lodgePlanks, outpostWalk, outpostWorks, richBonus, useOutpost, wharfFuel } from './outposts';
 import {
   craftMult, SECRET_EFFECT, hasSecret, secretSeen, areaBuilt, areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult,
   hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp,
@@ -298,12 +298,12 @@ export function gatherTime(s: GameState, n: NodeDef): number {
   const penalty = tiersShort(s, n) === 1 ? UNDER_TIER_PENALTY : 1;
   const enchanted = 1 + enchantBonus(s, `tool:${n.tool}` as EnchantTarget);
   const ash = n.rung === 7 && n.skill === 'mining' && eventOn(s, 'ashfall') ? 1.1 : 1; // ashfall loosens the seams on the Steps
-  const wall = oreWall(s, n); // the late metals (star.ts WALL)
+  const wall = oreWall(s, n) * (n.item === 'seamOre' ? 1 - liftTime(s) : 1); // the late metals (star.ts WALL), and the Lift
   return (gatherBaseTime(n) * penalty * wall) / (toolPower(toolRung(tool.tier), tool.plus) * enchanted * ash) / speedFor(s, n.skill, n.rung);
 }
 
 export const gatherYield = (s: GameState, n: NodeDef): number =>
-  (1 + yieldBonus(level(s, n.skill)) + ringEffect(s, 'gather yield') + buffEffect(s, 'harvest') + riteEffect(s, 'plenty') + researchAmount(s, 'yield', n.skill)) * areaYieldMult(s, n);
+  (1 + yieldBonus(level(s, n.skill)) + ringEffect(s, 'gather yield') + buffEffect(s, 'harvest') + riteEffect(s, 'plenty') + researchAmount(s, 'yield', n.skill) + richBonus(s, n)) * areaYieldMult(s, n);
 
 /**
  * Speed bonuses (regrouped 2026-12-01; design doc: Bonuses). Three groups, applied the same way everywhere:
@@ -425,7 +425,7 @@ export function inputsOf(s: GameState, r: RecipeDef): Cost {
   const fueled = !s.coalFuel || base.charcoal === undefined || r.id === 'charcoal' ? base
     : (({ charcoal, ...rest }) => ({ ...rest, coal: (rest.coal ?? 0) + charcoal! }))(base);
   // Better Bellows (research, 2026-12-02): smelting burns less fuel.
-  const less = isSmelt(r) ? researchAmount(s, 'fuel') : 0;
+  const less = isSmelt(r) ? researchAmount(s, 'fuel') + wharfFuel(s) : 0; // and the Coal Wharf (outposts.ts)
   if (!less) return fueled;
   return Object.fromEntries((Object.entries(fueled) as [ItemId, number][]).map(([k, v]) => [k, k === 'charcoal' || k === 'coal' ? v * (1 - less) : v]));
 }
@@ -620,36 +620,19 @@ export function overflow(s: GameState, item: ItemId, n: number): number {
 /** A round trip to an area: to the outpost (a valley-head walk) where there is one, or all the way home. */
 export const tripFor = (s: GameState, rung: number): number => (outpostWorks(s, rung) ? tripTime(VALLEY_AREAS) * outpostWalk(s, rung) : tripTime(rung));
 
-/** The same for a gathering round, which may go all the way home past an outpost (walksHome). */
-export const roundTrip = (s: GameState, j: Extract<Job, { kind: 'gather' }>): number => (j.home ? tripTime(nodeById(j.node).rung) : tripFor(s, nodeById(j.node).rung));
+export const roundTrip = (s: GameState, j: Extract<Job, { kind: 'gather' }>): number => tripFor(s, nodeById(j.node).rung);
 
-/** One of your rounds at a spot: seconds and items. `home`: all the way home, not to the outpost. No shortcuts. */
-function gatherRound(s: GameState, n: NodeDef, home: boolean): { t: number; items: number; swings: number } {
+/** One of your rounds at a spot: seconds and items. No shortcuts. */
+function gatherRound(s: GameState, n: NodeDef): { t: number; items: number; swings: number } {
   const swing = stepDurationFor(s, { kind: 'gather', node: n.id, phase: 'gather', t: 0 }, true);
   const per = gatherYield(s, n) * floorMult(gatherTime(s, n)) * (n.perSwing ?? 1);
-  const leg = stepDurationFor(s, { kind: 'gather', node: n.id, phase: 'out', t: 0, home }, true, vehicleTripMult(s, 'you'));
+  const leg = stepDurationFor(s, { kind: 'gather', node: n.id, phase: 'out', t: 0 }, true, vehicleTripMult(s, 'you'));
   const swings = Math.max(1, Math.ceil(packCapacity(s) / per - 1e-9));
   return { t: swings * swing + 2 * leg, items: swings * per, swings };
 }
 
-/**
- * Past an outpost with your pack (you only, 2026-12-16): carry it home yourself when the crew already has enough waiting
- * to keep it busy until you could be back with another. The crew never stands idle, and what it couldn't keep up with
- * comes home with you. Not when the Storehouse has no room for the pack, or when you're changing jobs.
- */
-function walksHome(s: GameState, n: NodeDef, j: Extract<Job, { kind: 'gather' }>): boolean {
-  if (!outpostWorks(s, n.rung) || packCount(s) < 1 || (j.then !== undefined && !active(s.order))) return false;
-  if (have(s, n.item) + (s.pack[n.item] ?? 0) > (itemCap(s, n.item) ?? Infinity) + 1e-9) return false;
-  return crewBusyFor(s, n.rung) >= gatherRound(s, n, true).t;
-}
-
 export function deposit(s: GameState, w: Worker, rules: WorkerRules, area?: number): void {
-  if (area !== undefined && outpostWorks(s, area)) {
-    depositAtOutpost(s, area, w.pack);
-    w.pack = {};
-    if (rules.player) s.stats.trips += 1;
-    return;
-  }
+  if (area !== undefined) useOutpost(s, area); // its crew carries the pack home from there, so they're paid for today
   let lost = 0;
   let drawn = 0;
   const left: ItemId[] = [];
@@ -855,7 +838,7 @@ export function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: numbe
         const want = bed.lent && !bed.lent.done ? null : bed.owner !== undefined ? plotCrop(s, bed.owner) : bed.next ?? null;
         delete bed.next;
         if (bed.lent?.done) delete bed.lent;
-        if (want && want !== bed.crop && level(s, 'farming') >= cropById(want).level && hoeShort(s, want) < 2) { bed.crop = want; crop = cropById(want); }
+        if (want && want !== bed.crop && cropFound(s, want) && level(s, 'farming') >= cropById(want).level && hoeShort(s, want) < 2) { bed.crop = want; crop = cropById(want); }
         bed.plantedAt = s.farmTime;
         // Seasons: spring gives one more; good soil (an heirloom) two; a fairy ring one; bonemeal one. Since 2026-12-10
         // these come as more crops per pick, not more picks: the same crops for the same 12 harvest actions.
@@ -1029,9 +1012,8 @@ export function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: numbe
         const lock = nodeLock(s, n);
         if (lock) { stop(s, w, rules, `Stopped: ${lock}.`); break; }
       }
-      if (rules.player && j.phase === 'back' && j.t === 0 && j.home === undefined) j.home = walksHome(s, n, j) || undefined;
       // Recall: your pack goes home and you walk straight back out. Past the valley only, where the pack isn't left at an outpost.
-      if (rules.player && j.phase === 'back' && j.t === 0 && n.rung > VALLEY_AREAS && packCount(w) >= 1 && (j.home || !outpostWorks(s, n.rung)) && cast(s, 'recall')) {
+      if (rules.player && j.phase === 'back' && j.t === 0 && n.rung > VALLEY_AREAS && packCount(w) >= 1 && !outpostWorks(s, n.rung) && cast(s, 'recall')) {
         deposit(s, w, rules);
         if (j.then !== undefined) w.job = startJob(j.then);
         else { j.phase = 'out'; j.short = undefined; }
@@ -1052,11 +1034,10 @@ export function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: numbe
       if (j.phase === 'out') {
         j.phase = 'gather';
         j.short = undefined;
-        j.home = undefined;
       } else if (j.phase === 'gather') {
         // Hirelings don't use your levels, so no yield bonus (Hirelings: what they do).
         const extra = floorMult(gatherRaw(s, n, j)); // past the 2 s floor, speed becomes yield
-        const got = (rules.player ? gatherYield(s, n) : 1 + buffEffect(s, 'harvest') * perk(s, 'herb')) * extra * (n.perSwing ?? 1);
+        const got = (rules.player ? gatherYield(s, n) : 1 + richBonus(s, n) + buffEffect(s, 'harvest') * perk(s, 'herb')) * extra * (n.perSwing ?? 1);
         // Drop as you go (you only): no hauling, so no trips home, just XP. A full pack waiting for room drops the rest too.
         if (!(rules.player && ((s.dropMode && !active(s.order)) || (j.dropping && packCount(w) >= rules.carry)))) w.pack[n.item] = (w.pack[n.item] ?? 0) + got;
         tally(s, n.item, got);
@@ -1159,9 +1140,9 @@ export function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: numbe
         const mine = w.pack[n.item] ?? 0;
         if (rules.player && !altarTakes && !j.dropping && room > 1e-9 && mine >= room - 1e-9 && packCount(w) < rules.carry) {
           j.phase = 'back'; j.short = undefined;
-        } else if (!rules.player && !altarTakes && !outpostWorks(s, n.rung) && (rules.make ? mine >= crewRoom(s, n.item, rules.id) - 1e-9 : mine + got > crewRoom(s, n.item, rules.id) + 1e-9)) {
+        } else if (!rules.player && !altarTakes && (rules.make ? mine >= crewRoom(s, n.item, rules.id) - 1e-9 : mine + got > crewRoom(s, n.item, rules.id) + 1e-9)) {
           // A hireling goes home before another swing would be more than the Storehouse can take (2026-12-16; they filled
-          // the pack and threw the rest away). At an outpost the rest waits there.
+          // the pack and threw the rest away).
           j.phase = 'back'; j.short = undefined;
         } else if (packCount(w) >= rules.carry) {
           // Pack full. Any room at home: go and fill it. None (and the overflow altar can't take it): keep the pack,
@@ -1174,7 +1155,7 @@ export function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: numbe
           }
         }
       } else {
-        deposit(s, w, rules, j.home ? undefined : n.rung);
+        deposit(s, w, rules, n.rung);
         if (rules.player) addAgility(s, AGILITY_ACTIONS_PER_TRIP * xpPerAction(n.rung));
         if (j.then !== undefined) w.job = startJob(j.then);
         else { j.phase = 'out'; j.short = undefined; }
@@ -1215,7 +1196,7 @@ export function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: numbe
       }
       const one = brewOutputs(s, r);
       if (rules.player && r.brewTier && cast(s, 'steep')) for (const k of Object.keys(one) as ItemId[]) one[k] = one[k]! * 2;
-      const planks = r.id.startsWith('saw-') ? diaryPlankMult(s) : 1; // the Hollowcrown diary's boon
+      const planks = r.id.startsWith('saw-') ? diaryPlankMult(s) + lodgePlanks(s) : 1; // and the Woodsmen's Lodge; // the Hollowcrown diary's boon
       // Research (2026-12-02): the Crystal-Lined Furnace gives more bars; Leather Aprons sometimes a second craft.
       const bars = isSmelt(r) ? 1 + researchAmount(s, 'bars') : 1;
       // Crafting levels and Leather Aprons: sometimes a craft makes twice as much, for twice the XP.
@@ -1279,19 +1260,14 @@ export function smeltThen(s: GameState, id: string): string | null {
 
 /**
  * Items an hour at a spot for you, trips home included (2026-12-14), and XP an hour. No shortcuts, frenzies or bites.
- * Dropping as you go there are no trips and nothing kept. Where an outpost's crew can't keep up, you walk some packs home.
+ * Dropping as you go there are no trips and nothing kept.
  */
 export function gatherRate(s: GameState, n: NodeDef): { items: number; xp: number } {
   const swing = stepDurationFor(s, { kind: 'gather', node: n.id, phase: 'gather', t: 0 }, true);
   const extra = floorMult(gatherTime(s, n));
   if (s.dropMode) return { items: 0, xp: (nodeXp(s, n) * extra * 3600) / swing };
-  const near = gatherRound(s, n, false);
-  let rounds = 3600 / near.t;
-  const o = outpostWorks(s, n.rung) ? outpostDef(n.rung) : undefined;
-  if (o && rounds * near.items > haulRate(s, o)) { // the crew's share goes by the outpost, you walk the rest home
-    const left = haulRate(s, o) / near.items;
-    rounds = left + (3600 - left * near.t) / gatherRound(s, n, true).t;
-  }
+  const near = gatherRound(s, n);
+  const rounds = 3600 / near.t;
   return { items: rounds * near.items, xp: rounds * near.swings * nodeXp(s, n) * extra };
 }
 
@@ -1326,8 +1302,9 @@ export const softRate = (r: number): number => (r <= RATE_SOFT_CAP ? r : Math.mi
  * (Shrimp Hash +4, Shrimp Dumplings +6, salmon dishes +8, tomato dishes +10). Still capped at 40%. Tuned by tests/hireling-sim.test.ts.
  */
 export const fedBonusFor = (d: DishDef): number => 0.04 + 0.02 * (rungForLevel(d.level) - 1);
-export const hirelingRateFor = (s: GameState, h: { fedBonus?: number; workHours?: number; kept?: boolean }): number =>
-  softRate(rawHirelingRate(s) + heirloomCrew(s) + (h.kept ? HEIRLOOM_STEP.loyal : 0) + (h.fedBonus ?? 0) + HIRELING_LEVEL_RATE * (hirelingLevel(h, hirelingGrowth(s)) - 1)) * (1 + riteEffect(s, 'crew'));
+/** `job`: what they're on right now. Gathering in an outpost's area goes a little faster (outposts.ts campRate). */
+export const hirelingRateFor = (s: GameState, h: { fedBonus?: number; workHours?: number; kept?: boolean }, job?: Job | null): number =>
+  softRate(rawHirelingRate(s) + (job?.kind === 'gather' ? campRate(s, nodeById(job.node).rung) : 0) + heirloomCrew(s) + (h.kept ? HEIRLOOM_STEP.loyal : 0) + (h.fedBonus ?? 0) + HIRELING_LEVEL_RATE * (hirelingLevel(h, hirelingGrowth(s)) - 1)) * (1 + riteEffect(s, 'crew'));
 /** The hireling rate before the soft cap (so per-hireling bonuses stack before it's applied once). */
 const rawHirelingRate = (s: GameState): number =>
   0.2 + 0.001 * leadershipLevel(s) + WORKSHOP_STEP * s.workshop.mentors + researchAmount(s, 'hireRate') + diaryHireRate(s);
@@ -1530,13 +1507,13 @@ export function tick(s: GameState, dt: number): void {
     if (rungJob) addLeadership(s, (LEADERSHIP_ACTIONS_PER_HOUR * fedMult * xpPerAction(jobRung(rungJob)) * dt) / 3600);
     const key = crewJobKey(h), lostBefore = s.lostToCap;
     let waited = 0; // seconds of dt with nothing to do
-    if (make) runCrewGoal(s, h, dt * hirelingRateFor(s, h) * racks);
+    if (make) runCrewGoal(s, h, dt * hirelingRateFor(s, h, busy) * racks);
     else if (!h.job) continue;
     else if (h.job.kind === 'chain') {
-      const own = dt * hirelingRateFor(s, h) * racks * (isTrade(h.job.chain) ? TRADE_SPEED : 1); // a make job: no penalty
+      const own = dt * hirelingRateFor(s, h, busy) * racks * (isTrade(h.job.chain) ? TRADE_SPEED : 1); // a make job: no penalty
       waited = own > 0 ? (dt * runChain(s, h, own)) / own : 0;
     }
-    else runWorker(s, h, hirelingRules(s, s.hirelings.indexOf(h)), dt * hirelingRateFor(s, h) * racks * (h.job.kind === 'gather' ? hirelingAreaMult(s, nodeById(h.job.node).rung) : 1));
+    else runWorker(s, h, hirelingRules(s, s.hirelings.indexOf(h)), dt * hirelingRateFor(s, h, busy) * racks * (h.job.kind === 'gather' ? hirelingAreaMult(s, nodeById(h.job.node).rung) : 1));
     countCrew(s, key, dt - waited, waited, s.lostToCap - lostBefore);
   }
   drainBuffs(s, dt);

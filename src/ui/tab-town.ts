@@ -1,6 +1,6 @@
 // The Town tab: commissions, the Inn, town projects, outposts and roads.
 import { ic, gi } from './icons';
-import { OUTPOSTS, outpostWaiting, PELT_MAX, PELT_STEP, buildingCost, buildingLevel, buildingLock as outpostBuildingLock, crewOffset, haulRate, outpostLevel, outpostLock, outpostStock, outpostUpgradeCost, outpostVisible, packHaul, peltCost, peltLevel, peltLock, upgradeLock, upkeepFor } from '../core/outposts';
+import { CAMP_FOOD, CAMP_RATE, OUTPOSTS, RICH, WALK_STEP, crewWage, outpostLevel, outpostLock, outpostOrderLock, outpostOrderPay, outpostUpgradeCost, outpostVisible, richPicks, richSpots, richTimes, upgradeLock } from '../core/outposts';
 import { type Cost, itemName, projectThing, INN_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, METALS } from '../core/data';
 import { PURSE_STEP, canAfford, have, purseCap, roadMult, trialProgress } from '../core/engine';
 import { itemValueSeconds, tradeCat, tradeFill, tradersOnDuty } from '../core/town';
@@ -22,77 +22,57 @@ import { currentQuest } from '../core/journal';
 import { outpostKey, projectKey, stillNeeded } from '../core/funding';
 import { STAGES, projectNeed, underWay } from '../core/staged';
 import { projectArt, stagedCard } from './tab-project';
-/** Lining an outpost's tents with fell bear pelts: shown once you've had a pelt. */
-function peltRow(o: (typeof OUTPOSTS)[number]): string {
-  const lock = peltLock(state, o.area);
-  if (lock === 'Needs fell bear pelts' || lock === 'Needs the outpost') return '';
-  const lv = peltLevel(state, o.area);
-  if (lv >= PELT_MAX) return `<div class="row done"><div><div class="name">${ic('bearPelt')} Pelt-lined tents (level ${lv})</div><div class="meta">The crew carries ${Math.round(PELT_STEP * lv * 100)}% more.</div></div><span class="good">Done</span></div>`;
-  const c = peltCost(state, o.area);
-  const ok = !lock && canAfford(state, c);
-  return `<div class="row"><div><div class="name">${ic('bearPelt')} Line the tents with pelts${lv ? ` (level ${lv})` : ''}</div><div class="meta">Warm tents keep the crew working longer: each level, they carry ${Math.round(PELT_STEP * 100)}% more.</div>
-    <div class="cost">${costHtml(c)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow(`pelts:${o.area}`)}</div>${withMake(btn(`pelts:${o.area}`, 'Upgrade', { disabled: !ok }), `pelts:${o.area}`, `the pelt-lined tents at the ${o.name}`, c, !!lock)}</div>`;
-}
-
 /**
- * A built outpost (2026-12-03 redesign): one card that folds. Folded, it shows the level, whether the crew is carrying,
- * how much is waiting and when it will all be home. Open, each waiting item gets a bar, then the crew, then the upgrades.
+ * A built outpost (reworked 2026-12-19): one card that folds. Folded, it shows the level and whether its crew worked
+ * today. Open: the walk, the wage and the hirelings' bonus, what it gives, its rich spots, then the next level.
  */
-function builtOutpost(o: (typeof OUTPOSTS)[number], crew: string): string {
-  const op = state.outposts[o.area];
-  const lv = outpostLevel(state, o.area);
-  const w = outpostWaiting(state, o.area);
-  const waiting = outpostStock(state, o.area);
-  const stuck = waiting >= 1 && w.mins === null && !op.unpaid; // everything waiting is for a full store
-  const [label, tone] = op.unpaid ? ['Stopped', 'bad'] : waiting < 1 ? ['Idle', 'idle'] : stuck ? ['Waiting', 'warn'] : ['Carrying', 'good'];
-  const summary = waiting < 1 ? 'Nothing waiting'
-    : `${fmt(waiting)} waiting · ${op.unpaid ? 'crew unpaid' : stuck ? 'stores full' : `home in ${hrs(w.mins! * 60)}`}`;
-  // The header bar: time to clear against an hour (full at an hour or more); red while the crew is stopped.
-  const pct = waiting < 1 ? 0 : op.unpaid || stuck ? 100 : Math.min(100, (w.mins! / 60) * 100);
+function builtOutpost(o: (typeof OUTPOSTS)[number]): string {
+  const op = state.outposts[o.area], b = o.building;
+  const lv = outpostLevel(state, o.area), picks = richPicks(state, o.area);
+  const [label, tone] = op.unpaid ? ['Unpaid', 'bad'] : picks ? ['Pick a spot', 'warn'] : op.used ? ['In use', 'good'] : ['Quiet', 'idle'];
+  const wage = crewWage(state, o);
+  const summary = op.unpaid ? `The crew waits for ${wage} crowns` : op.used ? `The crew is paid ${wage} crowns in the morning` : 'No wage to pay today';
   const id = `outpost-${o.area}`;
   const open = ui.open[id] ?? false;
   const head = `<button class="op-head" data-act="sect:${id}:${open ? 1 : 0}" aria-expanded="${open}">
     <span class="op-ic" aria-hidden="true">${gi('camp')}</span>
-    <span class="op-main"><span class="name">${o.name} <span class="meta">· level ${lv}</span></span>
-      <span class="meta">${summary}</span><span class="bar"><b class="${op.unpaid ? 'bad' : stuck ? 'warn' : ''}" style="width:${pct}%"></b></span></span>
+    <span class="op-main"><span class="name">${o.name} <span class="meta">· level ${lv}</span></span><span class="meta">${summary}</span></span>
     <span class="op-chip ${tone}">${label}</span><span class="op-caret" aria-hidden="true">▾</span></button>`;
   if (!open) return `<div class="op-card">${head}</div>`;
-  const most = Math.max(1, ...w.items.map((x) => x.n));
-  const items = w.items.map((x) => `<div class="op-item"><div><div class="op-item-top"><span>${ic(x.item)} ${itemName(x.item, 2)}</span><span class="meta">${fmt(x.n)}</span></div>
-    <span class="bar"><b class="${x.full ? 'warn' : ''}" style="width:${(x.n / most) * 100}%"></b></span></div>
-    <span class="meta${x.full ? ' warn' : ''}">${x.full ? 'Store full' : x.mins === null ? '' : hrs(x.mins * 60)}</span></div>`).join('');
-  const ul = upgradeLock(state, o.area);
-  const uc = outpostUpgradeCost(state, o.area);
-  const canUp = !ul && state.crowns >= uc.crowns && canAfford(state, uc.items);
-  const enlarge = ul === 'Top level'
-    ? `<div class="row done"><div><div class="name">${gi('built')} ${o.name} <span class="meta">· level ${lv}</span></div></div><span class="good">Top level</span></div>`
-    : `<div class="row"><div><div class="name">${gi('built')} Enlarge to level ${lv + 1}</div><div class="meta">The crew carries ${fmt(haulRate({ ...state, outposts: { ...state.outposts, [o.area]: { ...op, level: lv + 1 } } }, o) - haulRate(state, o))} more an hour, and the walk is a little shorter.</div>
-      <div class="cost">${priceHtml(uc.crowns, uc.items)}</div>${ul ? `<div class="lock">${ul}</div>` : ''}${makingNow(`outpostup:${o.area}`)}</div>
-      ${withMake(btn(`outpostup:${o.area}`, 'Upgrade', { disabled: !canUp }), `outpostup:${o.area}`, `${o.name} level ${lv + 1}`, uc.items, !!ul || state.crowns < uc.crowns)}</div>`;
-  // Stat tiles like the Legacy page (2026-12-05): waiting, time to clear, and the crew's rate and wage.
-  const home = op.unpaid ? '<b class="bad">Stopped</b>' : waiting < 1 ? '<b>—</b>' : stuck ? '<b class="warn">Stores full</b>' : `<b>${hrs(w.mins! * 60)}</b>`;
   const tiles = `<div class="op-stats">
-      <div class="op-stat"><span class="lg-label">Waiting</span><b>${fmt(waiting)}</b><span class="meta">items</span></div>
-      <div class="op-stat"><span class="lg-label">Home in</span>${home}<span class="meta">at this rate</span></div>
-      <div class="op-stat"><span class="lg-label">Crew</span><b>${fmt(haulRate(state, o))}/h</b><span class="meta">${upkeepFor(state, o)} crowns a day</span></div></div>`;
+      <div class="op-stat"><span class="lg-label">Walk</span><b>${Math.round(100 * WALK_STEP * lv)}%</b><span class="meta">shorter</span></div>
+      <div class="op-stat"><span class="lg-label">Crew</span><b>${wage}</b><span class="meta">crowns a day used</span></div>
+      <div class="op-stat"><span class="lg-label">Hirelings</span><b>+${(100 * CAMP_RATE * lv).toFixed(1)}%</b><span class="meta">work rate here</span></div></div>`;
+  // What each level opens, with the ones you have ticked.
+  const has = (n: number, text: string) => `<div class="meta ${lv >= n ? 'good' : ''}">${lv >= n ? '✓' : `Level ${n}:`} ${text}</div>`;
+  const gives = `<div class="op-sec">${b.name}</div><div class="meta">${b.desc} ${b.extra}</div>
+    ${has(CAMP_FOOD.level, `food heals ${Math.round(100 * CAMP_FOOD.heal)}% more in fights ${areaPlace(o.area)}`)}
+    ${RICH.at.map((n, i) => has(n, i ? 'a second rich spot, or the first one made twice as rich' : `a rich spot, which gives ${Math.round(100 * RICH.bonus)}% more`)).join('')}`;
+  const spots = richSpots(state, o.area).filter((n) => picks || richTimes(state, n));
+  const rich = spots.length ? `<div class="op-sec">Rich spots</div>${picks ? `<div class="meta">Pick a spot for you and your hirelings to gather ${Math.round(100 * RICH.bonus)}% more from. It can't be changed later.</div>` : ''}
+    ${spots.map((n) => { const k = richTimes(state, n); return `<div class="op-spot"><span>${ic(n.item)} ${n.name}${k ? ` <span class="good">+${Math.round(100 * RICH.bonus * k)}%</span>` : ''}</span>${picks ? btn(`rich:${o.area}:${n.id}`, 'Pick') : ''}</div>`; }).join('')}` : '';
+  const lock = upgradeLock(state, o.area);
+  const c = outpostUpgradeCost(state, o.area);
+  const act = `outpostup:${o.area}`, name = lv ? `${b.name} level ${lv + 1}` : b.name.replace(/^The/, 'the');
+  const up = lock === 'Top level' ? `<div class="row done"><div><div class="name">${gi('built')} ${b.name} <span class="meta">· level ${lv}</span></div></div><span class="good">Top level</span></div>`
+    : `<div class="row"><div><div class="name">${gi('built')} ${lv ? `${b.name} to level ${lv + 1}` : b.name}</div><div class="meta">The walk is ${Math.round(100 * WALK_STEP)}% shorter, and ${b.name.replace(/^The/, 'the')} does more.</div>
+      <div class="cost">${priceHtml(c.crowns, c.items)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow(act)}</div>
+      ${withMake(btn(act, lv ? 'Upgrade' : 'Build', { disabled: !!lock || state.crowns < c.crowns || !canAfford(state, c.items), primary: !lock && !lv }), act, name, c.items, !!lock || state.crowns < c.crowns)}</div>`;
   return `<div class="op-card open">${head}<div class="op-body">${tiles}
-    <div class="op-sec">Waiting to be carried home</div>${items || '<div class="meta">Nothing waiting. Your trips ' + areaPlace(o.area) + ' end here.</div>'}
     ${op.unpaid ? '<div class="lock">The crew is unpaid and has stopped carrying, so your trips go all the way home. They start again the next morning you can pay them.</div>' : ''}
-    <div class="meta op-crew">The crew is paid each morning. Unpaid, they stop carrying. ${fmt(packHaul(state, o.area))} of what they carry an hour comes from the size of your pack. When they fall behind, you carry your own packs home.</div>
-    <div class="op-sec">Upgrades</div><div class="op-ups">${enlarge}${outpostBuildingRow(o)}${peltRow(o)}</div></div></div>`;
+    <div class="meta op-crew">Your trips ${areaPlace(o.area)} end here, and the crew carries everything home. They're paid each morning after a day somebody gathered here.</div>
+    ${gives}${rich}<div class="op-sec">Next level</div><div class="op-ups">${up}</div></div></div>`;
 }
 
-/** An outpost's own building: what it pays toward the crew, its extra, and the next level. */
-export function outpostBuildingRow(o: (typeof OUTPOSTS)[number]): string {
-  const b = o.building;
-  const lv = buildingLevel(state, o.area);
-  const lock = outpostBuildingLock(state, o.area);
-  const c = buildingCost(state, o.area);
-  const ok = !lock && state.crowns >= c.crowns && canAfford(state, c.items);
-  const now = lv ? `Pays ${crewOffset(state, o)} of the crew's ${upkeepFor(state, o)} crowns a day.` : `Each level pays ${b.perLevel} crowns a day toward the crew (up to 80% of their wage).`;
-  return `<div class="row"><div><div class="name">${gi('built')} ${b.name}${lv ? ` (level ${lv})` : ''}</div><div class="meta">${b.desc} ${now} ${b.extra}</div>
-    ${lock === 'Top level' ? '' : `<div class="cost">${priceHtml(c.crowns, c.items)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow(`obuild:${o.area}`)}`}</div>
-    ${lock === 'Top level' ? '<span class="good">Top level</span>' : withMake(btn(`obuild:${o.area}`, lv ? 'Upgrade' : 'Build', { disabled: !ok, primary: ok && !lv }), `obuild:${o.area}`, lv ? `${b.name} level ${lv + 1}` : `the ${b.name}`, c.items, !!lock || state.crowns < c.crowns)}</div>`;
+/** What the outposts have on order (2026-12-19), under the board's own orders. */
+function outpostOrders(): string {
+  const rows = OUTPOSTS.filter((o) => state.outposts[o.area]?.order).map((o) => {
+    const w = state.outposts[o.area].order!, lock = outpostOrderLock(state, o.area), n = have(state, w.item);
+    return `<div class="row comm"><div class="comm-main"><div class="name"><span class="nm">${ic(w.item)} ${w.qty} ${shortItemName(w.item, w.qty).toLowerCase()}</span></div>
+      <div class="meta"><span class="${n < w.qty ? 'short' : 'good'}">${fmt(n)} of ${w.qty}</span> · ${o.name}</div></div>
+      <div class="comm-side"><span class="comm-pay">${gi('crown')} ${fmt(outpostOrderPay(state, w))}</span>${btn(`oporder:${o.area}`, 'Deliver', { disabled: !!lock, primary: !lock })}</div></div>`;
+  }).join('');
+  return rows ? `<div class="section-label">From your outposts</div>${rows}` : '';
 }
 
 export function renderCommissions(): string {
@@ -142,13 +122,14 @@ export function renderCommissions(): string {
   // Your purse (2026-12-14): a full purse greys out every Deliver, so say why at the top.
   const cap = purseCap(state);
   const purse = state.crowns >= cap ? `<p class="lock">Your purse is full (${fmt(state.crowns)} of ${fmt(cap)}), so nothing can be handed in. Build up the Treasury on the Upgrades tab.</p>` : '';
-  const nReady = ordered.filter(ready).length;
+  const nReady = ordered.filter(ready).length + OUTPOSTS.filter((o) => state.outposts[o.area]?.order && !outpostOrderLock(state, o.area)).length;
   const all = nReady >= 2 ? btn('deliverall', `Deliver all (${nReady})`, { primary: true }) : '';
   // One strip (2026-12-14 streamline): the next posting, slots and the day's net, with Deliver all beside it.
   return `<div class="rows"><div class="board-head">
       <span class="meta" title="New commissions at ${nextPhase.toLowerCase()}">New in <span data-refresh-left></span> · ${boardSlots(state)} slots${ledgerLine()}</span>${all}</div>
     ${purse}
     ${list}
+    ${outpostOrders()}
     ${ledgerHtml()}</div>`;
 }
 
@@ -307,8 +288,8 @@ export function renderTown(): { projects: string; outposts: string; strong: stri
       ${rl === 'Top level' ? '<span class="good">Top level</span>' : withMake(btn('road', 'Upgrade', { disabled: !!rl || state.crowns < rc.crowns || !canAfford(state, rc.items) }), 'road', `roads level ${state.roads + 1}`, rc.items, !!rl || state.crowns < rc.crowns)}</div>` : '';
   const outposts = OUTPOSTS.filter((o) => outpostVisible(state, o)).map((o) => {
     const op = state.outposts[o.area];
-    const crew = `A crew carries about ${fmt(haulRate(state, o))} items an hour home for ${upkeepFor(state, o)} crowns a day, paid each morning.`;
-    if (op) return builtOutpost(o, crew);
+    const crew = `A crew carries everything home from there, for ${o.upkeep} crowns each day somebody gathers there.`;
+    if (op) return builtOutpost(o);
     const lock = outpostLock(state, o.area);
     const key = outpostKey(o.area);
     return `<div class="row${readyClass(key, o.crowns, o.items, lock)}"><div><div class="name">${gi('camp')} ${o.name}</div><div class="meta">${o.desc} Your trips ${areaPlace(o.area)} would end here instead of at home. ${crew}</div>

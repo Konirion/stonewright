@@ -5,12 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { DISHES, ITEMS, ItemId, NODES, RECIPES, SELLABLE } from '../src/core/data';
 import { cookLock, have, nodeLock, recipeById, recipeLock, setJob, tick } from '../src/core/engine';
 import { ALL_DISCOVERIES, AREAS, exploreLock, knownAreas } from '../src/core/explore';
-import { actionTime, levelFromXp, tripTime, xpForLevel } from '../src/core/formulas';
+import { actionTime, tripTime, xpForLevel } from '../src/core/formulas';
+import { itemValueSeconds } from '../src/core/town';
 import { ACHIEVEMENTS } from '../src/core/hirelings';
 import { checkQuests, currentQuest, EVENTS, rollMorning } from '../src/core/journal';
-import { OUTPOSTS, buildOutpost, haulRate, linePelts, outpostDef, peltLock, upgradeBuilding } from '../src/core/outposts';
+import { buildOutpost, outpostDef, smokeDays, upgradeOutpost } from '../src/core/outposts';
 import { newGame } from '../src/core/state';
-import { advance, DAY_S, itemValueSeconds } from '../src/core/town';
 import { enemyByArea, fightLock } from '../src/core/combat';
 
 /** Just over the high pass: every age to Cobalt open, the skills for Mistmere, and the buildings to use it. */
@@ -170,7 +170,7 @@ describe('Over the Pass', () => {
     s.tools.pickaxe = { tier: 4, plus: 0 };
     s.xp.smithing = xpForLevel(40); s.xp.construction = xpForLevel(30);
     expect(projectLock(s, 'ferry')).toBe('Needs the Saltreach outpost');
-    s.outposts[4] = { stock: {} };
+    s.outposts[4] = {  };
     expect(projectLock(s, 'ferry')).toMatch(/Finish Out to Sea first/); // the Yard and Chief Skabble too (2026-12-07)
     s.bosses[4] = 1; s.projects.push('yard');
     expect(projectLock(s, 'ferry')).toMatch(/Needs a bigger Storehouse: it holds 200 hardwood logs, this needs 500/); // in one go (2026-12-06)
@@ -201,37 +201,19 @@ describe('Fog on Mistmere', () => {
   });
 });
 
-describe('The Mistmere outpost and pelts', () => {
-  it('can be built, lined with pelts for more carrying, and its Smokehouse sends char home', () => {
+describe('The Mistmere outpost', () => {
+  it('can be built, and its levels take pelts and make crew meals last longer', () => {
     const s = overThePass();
     const o = outpostDef(6)!;
-    expect(o).toBe(OUTPOSTS.find((x) => x.area === 6));
     s.crowns = 1e6;
     for (const [k, v] of Object.entries(o.items)) s.bank[k as ItemId] = v;
     expect(buildOutpost(s, 6)).toBeNull();
-    const base = haulRate(s, o);
-    expect(peltLock(s, 6)).toBe('Needs fell bear pelts');
-    s.bank.bearPelt = 100; s.bank.rope = 100;
-    expect(linePelts(s, 6)).toBeNull();
-    expect(haulRate(s, o) - base).toBeCloseTo(20, 9); // 10% of 200; your pack's share doesn't grow with it
-    // The Smokehouse at level 3 sends lake char each Morning.
-    s.bank.yewPlanks = 999; s.bank.springs = 999;
-    for (let i = 0; i < 3; i++) expect(upgradeBuilding(s, 6)).toBeNull();
-    s.bank.lakeChar = 0;
-    advance(s, 2 * DAY_S);
-    expect(have(s, 'lakeChar')).toBeGreaterThanOrEqual(4);
-  });
-
-  it('pelts work on the older outposts too', () => {
-    const s = overThePass();
-    const o = outpostDef(4)!;
-    s.crowns = 1e6;
-    for (const [k, v] of Object.entries(o.items)) s.bank[k as ItemId] = v;
-    expect(buildOutpost(s, 4)).toBeNull();
-    s.bank.bearPelt = 4; s.bank.rope = 5;
-    expect(linePelts(s, 4)).toBeNull();
+    s.bank.yewPlanks = 999; s.bank.springs = 999; s.bank.bearPelt = 1;
+    expect(upgradeOutpost(s, 6)).toBe('Not enough crowns or materials');
+    s.bank.bearPelt = 2;
+    expect(upgradeOutpost(s, 6)).toBeNull();
     expect(have(s, 'bearPelt')).toBe(0);
-    expect(levelFromXp(s.xp.construction)).toBeGreaterThanOrEqual(55);
+    expect(smokeDays(s)).toBeCloseTo(0.2, 9);
   });
 });
 

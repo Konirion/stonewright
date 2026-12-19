@@ -11,6 +11,7 @@ const farm = () => {
   s.xp.farming = xpForLevel(99);
   s.xp.smithing = xpForLevel(99);
   s.beds = [{ crop: 'potato', plantedAt: null, left: 0 }];
+  s.discovered.push('bronzeOre', 'ironOre', 'coal'); // up to Valley Head, where marshmint grows
   return s;
 };
 

@@ -95,7 +95,7 @@ export const canFind = (s: GameState, id: string): boolean => {
   return !!d && !discovered(s, id) && reachable(s, area, d) && !exploreLock(s, area);
 };
 /** Further areas open once you've found something of your own in the one before (copper and tin, in Kettle Hollow). */
-const openedFrom = (s: GameState, area: number): boolean =>
+export const areaOpen = (s: GameState, area: number): boolean =>
   // Mistmere is reached over the high pass from the valley head, not from the isle: the pass is what opens it.
   area === 4 ? s.projects.includes('bridge') : area === 5 ? s.projects.includes('ferry') : area === 6 ? s.projects.includes('highPass') : area === 7 ? s.projects.includes('ashRoad') : area === 8 ? s.projects.includes('gorgeBridge') : area === 9 ? s.projects.includes('oldWay') : area === 10 ? s.projects.includes('oldForge')
     : (DISCOVERIES[area - 1] ?? []).some((d) => !STARTING_DISCOVERIES.includes(d.id) && discovered(s, d.id));
@@ -111,7 +111,7 @@ export function exploreLock(s: GameState, area: number): string | null {
   if (area === 10 && !s.projects.includes('oldForge')) return 'Needs the old forge relit';
   if (area === 4 && !s.projects.includes('bridge')) return 'Needs the river bridge';
   if (area === 5 && !s.projects.includes('ferry')) return 'Needs the island ferry';
-  if (area > 1 && !openedFrom(s, area)) return 'Explore closer to home first';
+  if (area > 1 && !areaOpen(s, area)) return 'Explore closer to home first';
   if (expedition(s, area) && !rationFor(s)) return 'Bring food: outside the valley, each stretch takes one';
   return null; // with nothing new to find, exploring here is foraging
 }
@@ -139,7 +139,7 @@ export const exploredCount = (s: GameState, area: number): [number, number] => {
 };
 /** Areas on the Explore page: Kettle Hollow, plus any where you've found something or could find something now. */
 export const knownAreas = (s: GameState): number[] => AREAS.map((a) => a.rung)
-  .filter((r) => r === 1 || (openedFrom(s, r) && (exploredCount(s, r)[0] > 0 || !!nextDiscovery(s, r))));
+  .filter((r) => r === 1 || (areaOpen(s, r) && (exploredCount(s, r)[0] > 0 || !!nextDiscovery(s, r))));
 
 /** A stretch of exploring: 1, 1.5 and 2 minutes in the valley; outside it, 5 minutes on the Saltreach and 1.8x each area on. */
 export const exploreSeconds = (area: number): number => (area <= VALLEY_AREAS ? [60, 90, 120][Math.max(0, area - 1)] : 300 * 1.8 ** (area - VALLEY_AREAS - 1));

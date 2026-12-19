@@ -13,6 +13,7 @@ import { hasHerbalist, keepPotion, scavengeArea } from '../src/core/trades';
 function farm(lv = 35): GameState {
   const s = newGame(0);
   s.discovered = [...ALL_DISCOVERIES];
+  s.projects.push('bridge'); // emberthyme grows past it
   s.buildings = { still: true, plot: true, sanctum: true };
   s.xp.herblore = xpForLevel(lv); s.xp.farming = xpForLevel(lv);
   s.crowns = 1e6; s.leadership = 2500;
@@ -55,6 +56,7 @@ describe('Keep stocked', () => {
     expect(scavengeArea(s, 'wolfFang')).toBe(3);
     expect(scavengeArea(s, 'goblinEar')).toBeNull(); // not found
     s.found!.push('goblinEar');
+    s.projects = s.projects.filter((p) => p !== 'bridge');
     expect(scavengeArea(s, 'goblinEar')).toBeNull(); // no bridge to area 4
     expect(scavengeArea(s, 'berries')).toBeNull();
     s.tally.berries = 1;

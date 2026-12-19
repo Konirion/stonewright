@@ -5,7 +5,7 @@ import { buildingLevel, buildingLevelCost_, buildingLevelLock, altarLock, fertil
 import { altarCost, BUILDINGS, type BuildingId, type Cost, type ItemId, fertileCost, irrigationCost, levelKey, type PoolId, RINGS, type RingId, STORE_NAMES, strapCost, TOOL_NAMES, type ToolSlot, WORKSHOP_TRACKS, type WorkshopTrack, yardCost } from './data';
 import { orderHooks } from './hooks';
 import { strongroomCost, strongroomLock } from './legacy';
-import { buildingCost, buildingLock, outpostDef, outpostUpgradeCost, upgradeLock } from './outposts';
+import { outpostDef, outpostUpgradeCost, upgradeLock } from './outposts';
 import type { GameState } from './state';
 import { innCost_, innLock, roadCost_, roadLock, treasuryCost, treasuryLevel, treasuryLock, yardLevelLock } from './town';
 import { CART_SHED, STORE_BUILDINGS, storeCost, storeLevel, storeLock, worksCost, worksDef, worksLock } from './works';
@@ -22,7 +22,6 @@ interface Levelled {
   plus?: boolean;
 }
 const storeName = (id: string): string => `the ${(id === CART_SHED.id ? CART_SHED : STORE_BUILDINGS.find((b) => b.id === id)!).name.toLowerCase()}`;
-const outpostWith = (key: 'level' | 'building') => (s: GameState, x: string, n: number): Partial<GameState> => ({ outposts: { ...s.outposts, [x]: { ...s.outposts[Number(x)], [key]: n } } });
 const LEVELS: Record<string, Levelled> = {
   store: { at: (s, x) => s.storehouse[x as PoolId], with: (s, x, n) => ({ storehouse: { ...s.storehouse, [x]: n } }), items: (s, x) => storehouseCost_(s, x as PoolId), lock: (s, x) => roomLock(s, storehouseCost_(s, x as PoolId)), name: (_s, x) => `the ${STORE_NAMES[x as PoolId].toLowerCase()}` },
   storeb: { at: storeLevel, with: (s, x, n) => ({ stores: { ...s.stores, [x]: n } }), items: storeCost, lock: storeLock, name: (_s, x) => storeName(x) },
@@ -40,8 +39,7 @@ const LEVELS: Record<string, Levelled> = {
   road: { at: (s) => s.roads, with: (_s, _x, n) => ({ roads: n }), items: (s) => roadCost_(s).items, crowns: (s) => roadCost_(s).crowns, lock: roadLock, name: () => 'the roads' },
   yardup: { at: (s) => s.yardLevel ?? 0, with: (_s, _x, n) => ({ yardLevel: n }), items: (s) => yardCost(s.yardLevel ?? 0).items, lock: yardLevelLock, name: () => 'the Training yard' },
   strongroom: { at: (s) => s.strongroom, with: (_s, _x, n) => ({ strongroom: n }), items: (s) => strongroomCost(s.strongroom, s).items, crowns: (s) => strongroomCost(s.strongroom, s).crowns, lock: strongroomLock, name: () => 'the Strongroom' },
-  outpostup: { at: (s, x) => s.outposts[Number(x)]?.level ?? 0, with: outpostWith('level'), items: (s, x) => outpostUpgradeCost(s, Number(x)).items, crowns: (s, x) => outpostUpgradeCost(s, Number(x)).crowns, lock: (s, x) => upgradeLock(s, Number(x)), name: (_s, x) => `the ${outpostDef(Number(x))!.name}` },
-  obuild: { at: (s, x) => s.outposts[Number(x)]?.building ?? 0, with: outpostWith('building'), items: (s, x) => buildingCost(s, Number(x)).items, crowns: (s, x) => buildingCost(s, Number(x)).crowns, lock: (s, x) => buildingLock(s, Number(x)), name: (_s, x) => `the ${outpostDef(Number(x))!.building.name}` },
+  outpostup: { at: (s, x) => s.outposts[Number(x)]?.level ?? 0, with: (s, x, n) => ({ outposts: { ...s.outposts, [x]: { ...s.outposts[Number(x)], level: n } } }), items: (s, x) => outpostUpgradeCost(s, Number(x)).items, crowns: (s, x) => outpostUpgradeCost(s, Number(x)).crowns, lock: (s, x) => upgradeLock(s, Number(x)), name: (_s, x) => outpostDef(Number(x))!.building.name.replace(/^The/, 'the') },
   works: { at: (s, x) => s.works?.[x]?.level ?? 0, with: (s, x, n) => ({ works: { ...s.works, [x]: { on: true, ...s.works?.[x], level: n } } }), items: worksCost, lock: worksLock, name: (_s, x) => `the ${worksDef(x).name}` },
 };
 const find = (act: string): [Levelled | undefined, string] => { const [cmd, x = ''] = act.split(':'); return [LEVELS[cmd], x]; };

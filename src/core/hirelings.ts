@@ -8,6 +8,7 @@ import { TRADES } from './trades';
 import { hasHeirloom, heirloomLevel, heirloomWage } from './legacy';
 import { SECRETS } from './journal';
 import { challengeOn } from './challenges';
+import { smokeDays } from './outposts';
 
 // ---------- Achievements ----------
 
@@ -83,7 +84,9 @@ export const SLOTS: SlotDef[] = [
   // against a 3,000 purse, and the third hireling came anywhere from hour 68 to 172 in the sims.
   { achievement: 'trial-steel', achievementName: 'Build the river bridge', leadership: 30, fee: 2000, bunkhouse: 1 },
   // Slot 4 (balance review 2026-11-28): the Cobalt trial and the bunkhouse extension, instead of Journeyman and a Bunkhouse level that didn't exist.
-  { achievement: 'trial-cobalt', achievementName: 'Stabilise the high pass', leadership: 50, fee: 12000, bunkhouse: 2 },
+  // Fee 12,000 → 8,000 (2026-12-18): more than the purse held by then. In the sims the fourth hireling came about 150
+  // hours after the Bunkhouse extension; now about 30.
+  { achievement: 'trial-cobalt', achievementName: 'Stabilise the high pass', leadership: 50, fee: 8000, bunkhouse: 2 },
   { achievement: 'trial-mithril', achievementName: 'Build the ash road', leadership: 70, fee: 25000, bunkhouse: 3 },
 ];
 
@@ -360,7 +363,7 @@ export function payWages(s: GameState): void {
       const varied = !!meal && !!h.lastMeal && meal !== h.lastMeal;
       const wasFed = !!h.fedBonus;
       h.fedBonus = meal ? fedBonusFor(findDish(meal)!) + (varied ? VARIETY_BONUS : 0) : 0;
-      h.fedDays = meal ? Math.max(0, h.fedDays ?? 0) + MEAL_DAYS * (1 + perk(s, 'food')) - 1 : 0; // a cook stretches meals: the part of a day left over counts towards the next
+      h.fedDays = meal ? Math.max(0, h.fedDays ?? 0) + (MEAL_DAYS + smokeDays(s)) * (1 + perk(s, 'food')) - 1 : 0; // a cook stretches meals: the part of a day left over counts towards the next
       if (meal && !wasFed) hint(s, `${h.name} works harder after a proper meal.`);
       if (varied) hint(s, `${h.name} is excited to eat ${ITEMS[meal!].name.toLowerCase()} for a change.`);
       if (meal && h.lastMeal === meal) sameDish.push(h.name.split(' ')[0]);

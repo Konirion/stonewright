@@ -50,10 +50,10 @@ export function seeded(seed: number): () => number {
 }
 
 /** Something to buy: what kind it is (for the report), its price, a lock (or null), and how to buy it. */
-interface Buy { kind: string; label: string; crowns: number; items: Cost; lock: string | null; buy: () => string | null; long: boolean }
+export interface Buy { kind: string; label: string; crowns: number; items: Cost; lock: string | null; buy: () => string | null; long: boolean }
 
 /** Every upgrade a player could buy right now (locks included, so planners can aim at them). */
-function candidates(s: GameState): Buy[] {
+export function candidates(s: GameState): Buy[] {
   const out: Buy[] = [];
   for (const b of BUILDINGS) {
     if (!s.buildings[b.id] || !BUILDING_WORK[b.id] || (b.id === 'firepit' && s.buildings.kitchen)) continue;
@@ -95,7 +95,7 @@ function candidates(s: GameState): Buy[] {
 }
 
 /** Hours of base work a price is worth (crowns at 10 seconds each, like commissions). */
-const worth = (k: ItemId): number => { try { return itemValueSeconds(k); } catch { return 60; } }; // drops (wolf fangs) have no price: call them a minute each
+export const worth = (k: ItemId): number => { try { return itemValueSeconds(k); } catch { return 60; } }; // drops (wolf fangs) have no price: call them a minute each
 const hoursOf = (b: Buy) => (b.crowns * 10 + Object.entries(b.items).reduce((a, [k, v]) => a + (v as number) * worth(k as ItemId), 0)) / 3600;
 
 /** Crowns to keep back for the current age project (planners save; impulsive players spend). */

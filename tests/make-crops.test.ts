@@ -14,6 +14,7 @@ function farm(): GameState {
   s.storehouse = { ...s.storehouse, ore: 8, wood: 8, farm: 8 } as GameState['storehouse'];
   s.xp.farming = 100_000; s.xp.construction = 100_000; s.xp.crafting = 100_000;
   s.tools.hoe.tier = 3;
+  s.discovered.push('bronzeOre', 'ironOre'); // Greyback Hills, where wheat grows
   return s;
 }
 const NEED = { potato: 30, stone: 1 };

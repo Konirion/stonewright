@@ -233,7 +233,7 @@ it("a hireling's 'about N an hour' matches what they bring in over a long stretc
     const shown = hirelingOutput(s, 1).find((o) => o.item === 'titaniumOre')!.perHour;
     const before = s.bank.titaniumOre ?? 0;
     advance(s, 12 * 3600);
-    const real = ((s.bank.titaniumOre ?? 0) - before + (s.hirelings[0].pack.titaniumOre ?? 0) + (s.outposts[4]?.stock.titaniumOre ?? 0)) / 12;
+    const real = ((s.bank.titaniumOre ?? 0) - before + (s.hirelings[0].pack.titaniumOre ?? 0)) / 12;
     expect(shown / real).toBeGreaterThan(0.85);
     expect(shown / real).toBeLessThan(1.15);
   }
