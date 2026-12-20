@@ -39,7 +39,7 @@ export function renderEffects(): string {
   if (!on.length && state.buildings.still) rows.push('<p class="meta">No potions on. Switch them on from the Herblore page.</p>');
   if (state.rite && state.riteOk) {
     const x = RITES.find((y) => y.id === state.rite)!;
-    rows.push(`<div class="fx-row"><div>${gi('candle')} <b>${x.name}</b><div class="meta">${pct(riteSize(state) + riteStreak(state))} ${x.effect} · ${fmt(riteCost(state))} crowns each morning</div></div></div>`);
+    rows.push(`<div class="fx-row"><div>${gi('candle')} <b>${x.name}</b><div class="meta">${pct(riteSize(state, x.id) + riteStreak(state))} ${x.effect} · ${fmt(riteCost(state))} crowns each morning</div></div></div>`);
   }
   if (state.ringOn) {
     const r = RINGS.find((x) => x.id === state.ringOn)!;

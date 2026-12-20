@@ -1,6 +1,6 @@
 // Age projects built in stages (2026-12-15, design doc: Age projects). Each stage's materials go in all at once, then you
 // work on it for a while. The stages add up to the project's price in data.ts. No DOM.
-import { type Cost, type ItemId, type ProjectDef, type ProjectId, itemName } from './data';
+import { type Cost, HALLS, type ItemId, type ProjectDef, type ProjectId, itemName } from './data';
 import { fundOf, projectKey, stillNeeded } from './funding';
 import type { GameState } from './state';
 
@@ -17,11 +17,13 @@ export const STAGES: Partial<Record<ProjectId, Stage[]>> = {
   gorgeBridge: [st('Towers', 2000, { firebricks: 100 }, 18000), st('Cables', 3600, { adamantineBar: 30 }), st('Girders', 2400, { plates: 60 }), st('Deck', 2500, { yewPlanks: 100 }), st('Railing', 1500, { yewPlanks: 60 })],
   oldWay: [st('Props', 2800, { ironwoodPlanks: 80 }, 30000), st('Arch', 2400, { firebricks: 120 }), st('Plates', 3200, { plates: 80 }), st('Cart road', 1400, { ironwoodPlanks: 40 }), st('Gates', 3600, { adamantineBar: 30 })],
   oldForge: [st('Hearth', 2400, { firebricks: 120 }, 45000), st('Chimney', 1600, { firebricks: 80 }), st('Hall', 7000, { ironwoodPlanks: 200 }), st('Goldwork', 6800, { orichalcumBar: 8, sigils: 40 }), st('Cores', 2400, { guardianCore: 20 })],
+  // The halls of Emberfall (data.ts HALLS): one stage each, an hour of your own work. The stage's price is the hall's.
+  ...Object.fromEntries(HALLS.map((p) => [p.id, [st('Restoring', 3600, p.items, p.crowns)]])),
 };
 /** Raise the Frame (data.ts SPELLS): seconds off the stage you're on, once a day. */
 export const RAISE_CUT = 1800;
 /** How a project says it's under way and how far along it is. */
-const WORDS: Partial<Record<ProjectId, [string, string]>> = { oldWay: ['Clearing', 'cleared'], oldForge: ['Repairing', 'restored'] };
+const WORDS: Partial<Record<ProjectId, [string, string]>> = { oldWay: ['Clearing', 'cleared'], oldForge: ['Repairing', 'restored'], ...Object.fromEntries(HALLS.map((p) => [p.id, ['Restoring', 'restored']])) };
 export const workWords = (id: ProjectId): [string, string] => WORDS[id] ?? ['Building', 'built'];
 
 /** Stages finished, and seconds worked on the one that's paid for (undefined: its materials aren't in yet). */

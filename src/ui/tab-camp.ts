@@ -218,7 +218,7 @@ function fertileRow(): string {
     ${withMake(btn('fertile', 'Upgrade', { disabled: !!lock || !canAfford(state, cost) }), 'fertile', `Fertilised beds level ${n + 1}`, cost, !!lock)}</div>`;
 }
 
-/** Irrigation (2026-12-15): crops grow 1% faster a level, paid in iron pipes and bricks. It shows from the Iron age, with pipes. */
+/** Irrigation (2026-12-15): crops grow 2% faster a level, paid in iron pipes and bricks. It shows from the Iron age, with pipes. */
 function irrigationRow(): string {
   const n = state.irrigation ?? 0;
   if (!n && !state.trials.includes('bronze')) return '';

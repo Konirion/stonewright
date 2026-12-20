@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { craftFishTool, craftTool, have, nodeById, recipeById, recipeLock, setJob, stepDuration, tick, trialProgress } from '../src/core/engine';
-import { buildRoad, roadLock } from '../src/core/town';
-import { roadCost } from '../src/core/data';
-import { tripTime, xpForLevel } from '../src/core/formulas';
+import { craftFishTool, craftTool, have, nodeById, recipeById, recipeLock, setJob, tick, trialProgress } from '../src/core/engine';
+import { xpForLevel } from '../src/core/formulas';
 import { GameState, newGame as freshGame } from '../src/core/state';
 import { ALL_DISCOVERIES } from '../src/core/explore';
 /** These tests aren't about exploring: start with every spot already found. */
@@ -96,23 +94,6 @@ describe('Cobalt age', () => {
     expect(craftFishTool(s, 'driftNet')).toBeNull();
     expect(nodeById('tuna').tool).toBe('driftNet');
     expect(recipeById('twist-rope').outputs.rope! / recipeById('twist-rope').inputs.hemp!).toBeCloseTo(0.8, 9);
-  });
-
-  it('roads cost crowns and bearings, and cut every trip leg by 1% of what is left, with no cap (2026-12-06)', () => {
-    const s = smith();
-    s.stores = { treasury: 30 }; // a purse that holds a million crowns
-    s.crowns = 1e6;
-    s.bank = { bearings: 1000, stone: 10000 };
-    const job = { kind: 'gather' as const, node: 'stone', phase: 'out' as const, t: 0 };
-    const before = stepDuration(s, job);
-    expect(before).toBeCloseTo(tripTime(1) / 2, 6);
-    for (let i = 0; i < 25; i++) expect(buildRoad(s)).toBeNull();
-    expect(roadLock(s)).toBeNull(); // no top level any more
-    expect(stepDuration(s, job)).toBeCloseTo(before * 0.99 ** 25, 6); // about 22% shorter
-    const total = Array.from({ length: 25 }, (_, n) => roadCost(n).crowns).reduce((a, b) => a + b, 0);
-    expect(1e6 - s.crowns).toBe(total);
-    expect(total).toBeGreaterThan(25_000);
-    expect(total).toBeLessThan(35_000);
   });
 });
 

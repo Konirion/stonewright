@@ -3,7 +3,7 @@ import { gi, type UiIcon } from './icons';
 import { ATTRS, type AttrId, howToTrain, nextUnlockLevels, trainingNow } from '../core/skillinfo';
 import { PROJECTS, SKILLS, SkillId } from '../core/data';
 import { agilityLevel, shortcutChance, level, leadershipLevel } from '../core/engine';
-import { MAX_LEVEL, levelProgress, levelFromXp, xpForLevel } from '../core/formulas';
+import { LATE_FROM, MAX_LEVEL, levelProgress, levelFromXp, xpForLevel } from '../core/formulas';
 import { pickedNext } from '../core/forecast';
 import { SLOTS, queuedJob } from '../core/hirelings';
 import { combatLevel, strengthLevel } from '../core/combat';
@@ -14,6 +14,18 @@ import { hasNew, ndot, skillOpen, skillView } from './reveals';
 import { state, ui } from './store';
 import { speedBreakdown } from './speed-breakdown';
 import { balancedRows } from './helpers';
+
+/** What changes past level 80 (formulas.ts LATE_XP, star.ts LATE_METAL_XP), on the skill's page from then on. */
+const LATE_NOTE: Partial<Record<string, string>> = {
+  mining: 'Past level 80, metal ore teaches a fifth as much. Coal, gold and silver teach as much as ever.',
+  smithing: 'Past level 80, metal bars and what you forge from them teach a quarter less.',
+  woodcutting: 'Past level 80, Woodcutting teaches half as much.',
+  fishing: 'Past level 80, Fishing teaches half as much.',
+  cooking: 'Past level 80, Cooking teaches twice as much.',
+  farming: 'Past level 80, Farming teaches twice as much.',
+  herblore: 'Past level 80, Herblore teaches twice as much.',
+  magic: 'Past level 80, enchanting you do yourself teaches twice as much.',
+};
 /** The skills list in four groups (Gathering, Crafting, Combat, Attributes); attributes work differently from skills. */
 const GROUPS: [string, (SkillId | AttrId)[]][] = [
   ['Gathering', ['mining', 'woodcutting', 'fishing', 'farming']],
@@ -136,6 +148,7 @@ export function renderSkillSheet(): string {
         <div class="bar big"><i style="width:${Math.min(100, levelProgress(xp) * 100)}%"></i></div>
         <div class="sk-xp"><span>${fmt(xp - lo)} / ${fmt(hi - lo)} XP · ${pct(sk)}</span><span>${fmt(hi - xp)} to go</span></div>
         ${tiles}
+        ${lv >= LATE_FROM && lv < MAX_LEVEL && LATE_NOTE[sk] ? `<p class="meta">${LATE_NOTE[sk]}</p>` : ''}
         ${unlocks ? `<h4>Next unlocks</h4>${unlocks}` : ''}
         ${how}
         ${attr ? '' : speedBreakdown(sk as SkillId)}

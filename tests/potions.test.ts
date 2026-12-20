@@ -91,21 +91,21 @@ describe('Keep stocked', () => {
 });
 
 describe('Rite streaks', () => {
-  it('grow 0.1% a paid morning up to 1%, pause when unpaid, and start again with another rite', () => {
+  it('grow 0.2% a paid morning up to 2% (twice that for the Road), pause when unpaid, and start again with another rite', () => {
     const s = farm();
     s.xp.magic = xpForLevel(50); s.crowns = 1000;
     setRite(s, 'road');
-    const base = riteSize(s);
+    const base = riteSize(s, 'road');
     expect(riteEffect(s, 'road')).toBeCloseTo(base, 9);
     for (let i = 0; i < 4; i++) payRite(s);
-    expect(riteEffect(s, 'road')).toBeCloseTo(base + 0.004, 9);
+    expect(riteEffect(s, 'road')).toBeCloseTo(base + 0.016, 9);
     s.crowns = 0; payRite(s);
     expect(riteEffect(s, 'road')).toBe(0);
     s.crowns = 5000;
     for (let i = 0; i < 20; i++) payRite(s);
-    expect(riteEffect(s, 'road')).toBeCloseTo(base + 0.01, 9);
+    expect(riteEffect(s, 'road')).toBeCloseTo(base + 0.04, 9);
     setRite(s, 'plenty');
-    expect(riteEffect(s, 'plenty')).toBeCloseTo(base, 9);
+    expect(riteEffect(s, 'plenty')).toBeCloseTo(riteSize(s, 'plenty'), 9);
   });
 });
 

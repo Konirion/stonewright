@@ -2,6 +2,7 @@
 // Casting takes mana, and mana comes from overflow: raw items a full store can't hold. No DOM.
 import { ACOLYTE, ITEMS, SPELLS, SPELL_SLOTS, MANA_BASE, MANA_PER_LEVEL, SPELL_XP, ENCHANT_ITEMS, type ItemId, type SpellId } from './data';
 import { MAGIC_XP_MULT, xpPerAction } from './formulas';
+import { hallSpells } from './halls';
 import type { GameState } from './state';
 import { DAY_S } from './journal';
 import { keptBack, projectWants } from './nudges';
@@ -10,7 +11,7 @@ import { addXp, have, held, itemCap, level, magicTier } from './engine';
 
 export const spellById = (id: SpellId) => SPELLS.find((x) => x.id === id)!;
 /** How many spells you can keep on at your Magic level. */
-export const spellSlots = (s: GameState): number => SPELL_SLOTS.filter((lv) => level(s, 'magic') >= lv).length;
+export const spellSlots = (s: GameState): number => SPELL_SLOTS.filter((lv) => level(s, 'magic') >= lv).length + hallSpells(s);
 export function spellLock(s: GameState, id: SpellId): string | null {
   if (!s.buildings.sanctum) return 'Needs the Sanctum';
   const m = spellById(id).magic;

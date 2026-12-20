@@ -75,7 +75,6 @@ export function statsHave(s: GameState): string[] {
   for (const r of s.research) k.push(`research:${id(r)}`);
   for (let i = 1; i <= s.hirelings.length; i++) k.push(`crew:${i}`);
   for (let i = 1; i <= s.inn; i++) k.push(`inn:${i}`);
-  for (let i = 1; i <= s.roads; i++) k.push(`roads:${i}`);
   for (let i = 1; i <= s.altarLevel; i++) k.push(`altar:${i}`);
   for (const [a, o] of Object.entries(s.outposts)) {
     for (let i = 1; i <= (o.level ?? 0); i++) k.push(`outpost:${a}:${i}`);

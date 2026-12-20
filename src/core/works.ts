@@ -60,10 +60,10 @@ export const STORE_BUILDINGS: StoreBuildingDef[] = [
   // They come in slowly from the Steel age (2026-12-06), when the river bridge's 600 stone and the ferry's 500 logs make
   // the Storehouse a wall: the Ore yard first, then the Log shed and Smokehouse, the Granary in the Cobalt age.
   { id: 'oreYard', name: 'Ore yard', desc: 'A walled yard for ore and stone. The ore store holds 3% more a level.', pool: 'ore', step: 0.03, max: 10, trial: 'steel', construction: 12, cost: { stone: 20, planks: 7, ironBar: 8 } },
-  { id: 'logShed', name: 'Log shed', desc: 'A roofed shed for logs. The timber store holds 3% more a level.', pool: 'timber', step: 0.03, max: 10, trial: 'steel', construction: 18, cost: { hardwood: 20, hardPlanks: 15, cord: 8 } },
+  { id: 'logShed', name: 'Log shed', desc: 'A roofed shed for logs. The timber store holds 3% more a level.', pool: 'timber', step: 0.03, max: 10, trial: 'steel', construction: 18, cost: { hardwood: 20, hardPlanks: 10, cord: 5 } },
   { id: 'smokehouse', name: 'Smokehouse', desc: 'Fish keep longer smoked. The fish store holds 3% more a level.', pool: 'fish', step: 0.03, max: 10, trial: 'steel', construction: 18, cost: { salmon: 20, hardPlanks: 6, charcoal: 12 } },
-  { id: 'granary', name: 'Granary', desc: 'A dry floor off the ground for crops and herbs. The crop store holds 3% more a level.', pool: 'farm', step: 0.03, max: 10, trial: 'titanium', construction: 25, cost: { wheat: 30, hardPlanks: 10, bricks: 15 } },
-  { id: 'warehouse', name: 'Warehouse', desc: 'A big shared store. Every store holds 2% more a level.', pool: 'all', step: 0.02, max: 10, trial: 'titanium', construction: 30, cost: { stone: 40, exoticPlanks: 20, bearings: 6 } },
+  { id: 'granary', name: 'Granary', desc: 'A dry floor off the ground for crops and herbs. The crop store holds 3% more a level.', pool: 'farm', step: 0.03, max: 10, trial: 'titanium', construction: 25, cost: { wheat: 20, hardPlanks: 6, bricks: 8 } },
+  { id: 'warehouse', name: 'Warehouse', desc: 'A big shared store. Every store holds 2% more a level.', pool: 'all', step: 0.02, max: 10, trial: 'titanium', construction: 30, cost: { stone: 40, exoticPlanks: 8, bearings: 2 } },
 ];
 /** The Cart shed: every Handcart adds 50 to every store, every Ox cart 150 (Kittens' Harbour holds more for each ship). */
 export const CART_SHED = { id: 'cartShed', name: 'Cart shed', desc: 'Carts parked under cover hold goods too. Every store holds 50 more for each Handcart and 150 for each Ox cart.', trial: 'steel', construction: 20, cost: { hardPlanks: 20, hinges: 10, gears: 6 } as Cost, perCart: 50, perOx: 150 };

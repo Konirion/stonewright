@@ -94,8 +94,8 @@ it('Fertilised beds: 3% faster growth a level, bonemeal and crops, a level every
   s.buildings = { plot: true };
   expect(fertileLock(s)).toBe('Needs Farming 6');
   s.xp.farming = 1e7;
-  expect(fertileCost(0)).toEqual({ bonemeal: 10, potato: 30 });
-  expect(fertileCost(3)).toEqual({ bonemeal: 22, wheat: 66 });
+  expect(fertileCost(0)).toEqual({ bonemeal: 6, potato: 15 });
+  expect(fertileCost(3)).toEqual({ bonemeal: 11, wheat: 26 });
   expect(Object.keys(fertileCost(9))).toEqual(['bonemeal', 'tomato']);
   expect(upgradeFertile(s)).toBe('Not enough materials');
   s.bank = { bonemeal: 1000, potato: 1000, wheat: 1000, tomato: 1000 };

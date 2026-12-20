@@ -7,7 +7,7 @@ import { orderHooks } from './hooks';
 import { strongroomCost, strongroomLock } from './legacy';
 import { outpostDef, outpostUpgradeCost, upgradeLock } from './outposts';
 import type { GameState } from './state';
-import { innCost_, innLock, roadCost_, roadLock, treasuryCost, treasuryLevel, treasuryLock, yardLevelLock } from './town';
+import { innCost_, innLock, treasuryCost, treasuryLevel, treasuryLock, yardLevelLock } from './town';
 import { CART_SHED, STORE_BUILDINGS, storeCost, storeLevel, storeLock, worksCost, worksDef, worksLock } from './works';
 
 interface Levelled {
@@ -36,7 +36,6 @@ const LEVELS: Record<string, Levelled> = {
   strap: { at: (s) => s.straps, with: (_s, _x, n) => ({ straps: n }), items: (s) => strapCost(s.straps), lock: strapLock, name: () => 'your pack straps' },
   altarup: { at: (s) => s.altarLevel, with: (_s, _x, n) => ({ altarLevel: n }), items: (s) => altarCost(s.altarLevel), lock: altarLock, name: () => 'the overflow altar' },
   inn: { at: (s) => s.inn, with: (_s, _x, n) => ({ inn: n }), items: (s) => innCost_(s).items, crowns: (s) => innCost_(s).crowns, lock: innLock, name: () => 'the Inn' },
-  road: { at: (s) => s.roads, with: (_s, _x, n) => ({ roads: n }), items: (s) => roadCost_(s).items, crowns: (s) => roadCost_(s).crowns, lock: roadLock, name: () => 'the roads' },
   yardup: { at: (s) => s.yardLevel ?? 0, with: (_s, _x, n) => ({ yardLevel: n }), items: (s) => yardCost(s.yardLevel ?? 0).items, lock: yardLevelLock, name: () => 'the Training yard' },
   strongroom: { at: (s) => s.strongroom, with: (_s, _x, n) => ({ strongroom: n }), items: (s) => strongroomCost(s.strongroom, s).items, crowns: (s) => strongroomCost(s.strongroom, s).crowns, lock: strongroomLock, name: () => 'the Strongroom' },
   outpostup: { at: (s, x) => s.outposts[Number(x)]?.level ?? 0, with: (s, x, n) => ({ outposts: { ...s.outposts, [x]: { ...s.outposts[Number(x)], level: n } } }), items: (s, x) => outpostUpgradeCost(s, Number(x)).items, crowns: (s, x) => outpostUpgradeCost(s, Number(x)).crowns, lock: (s, x) => upgradeLock(s, Number(x)), name: (_s, x) => outpostDef(Number(x))!.building.name.replace(/^The/, 'the') },

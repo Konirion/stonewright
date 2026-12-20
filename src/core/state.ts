@@ -2,11 +2,12 @@ import { findNode, findRecipe } from './lookup';
 import type { PerkId } from './perks';
 import { refundFunding } from './funding';
 import { STARTING_DISCOVERIES, migrateDiscoveries } from './explore';
-import { TOOL_MAX_PLUS, TOOL_PER_METAL, TOOL_STEP, levelFromXp } from './formulas';
+import { TOOL_MAX_PLUS, TOOL_PER_METAL, TOOL_STEP, levelFromXp, toLateCurve } from './formulas';
 import { type StorePlank, BUFFS, BUFF_TIERS, RiteId, SpellId, BuffId, BuildingId, EnchantTarget, MetalDef, ChainId, FishToolId, ItemId, RingId, WorkshopTrack, NODES, PoolId, ProjectId,  SKILLS, SkillId, ToolSlot, WORKBENCH_SKILLS, WorkbenchSkill } from './data';
 import type { ChallengeId } from './challenges';
 import { newStar, type Star } from './star';
-import { migrateOutposts, type OutpostOrder } from './outposts';
+import { legacyRunXp } from './legacy';
+import { migrateOutposts, refundRoads, type OutpostOrder } from './outposts';
 
 export type Job =
   /** Gathering: walk out (half the round trip), gather until the pack is full, walk back and deposit. */
@@ -343,12 +344,14 @@ export interface GameState {
   /** What the fire is fed with. Unset: whichever wood's store is fullest. */
   fuelFrom?: ItemId;
   useFat: boolean;
-  /** Road levels (Construction): -1% trip time each. */
-  roads: number;
   /** Journal: how much of each thing you've gathered, made, cooked or beaten (quests and diaries read it). */
   tally: Record<string, number>;
   /** Outposts by area (outposts.ts), and whether saves from before 2026-12-19 have been brought up to date. */
   outpostsV?: number;
+  /** Set once its XP fits the curve from 2026-12-19 (formulas.ts toLateCurve). */
+  xpV?: number;
+  /** What converting this run's XP added, so it doesn't count toward Legacy (legacy.ts legacyRunXp). */
+  xpGift?: number;
   outposts: Record<number, { /** 0 to 5. */ level?: number; /** Rich spots picked, by node id; the same one twice counts twice. */ rich?: string[]; /** Somebody gathered there today, so the crew is owed a day. */ used?: boolean; /** The last wage went unpaid. */ unpaid?: boolean; /** What it has on order. */ order?: OutpostOrder }>;
   /** Journal: research done, area diaries finished, secrets found. */
   research: string[];
@@ -486,10 +489,10 @@ export function newGame(now = Date.now()): GameState {
     useCrystals: true,
     fatLeft: 0,
     useFat: true,
-    roads: 0,
     tally: {},
     outposts: {},
     outpostsV: 1,
+    xpV: 1,
     research: [],
     diaries: [],
     secrets: [],
@@ -565,6 +568,13 @@ export function deserialize(raw: string): GameState | null {
       // Saves from before the Journal: start the tally from what's in the Storehouse, so quests don't start from zero.
       tally: data.tally ?? Object.fromEntries(Object.entries(migrateBank(data.bank ?? {})).map(([k, v]) => [k, Math.floor(v as number)])),
     };
+    // The last levels take more XP since 2026-12-19: everyone keeps their levels.
+    if (data.xpV === undefined) {
+      const was = Object.values(out.xp).reduce((a, x) => a + x, 0);
+      for (const k of Object.keys(out.xp) as SkillId[]) out.xp[k] = toLateCurve(out.xp[k]);
+      out.xpGift = legacyRunXp(out) - was; // the next retirement pays what it would have
+      out.strength = toLateCurve(out.strength); out.agility = toLateCurve(out.agility); out.leadership = toLateCurve(out.leadership);
+    }
     // Saves with a chain running from before the foreman's office: they keep it, so the office counts as built.
     if ((data.hirelings ?? []).some((h: any) => h.job?.kind === 'chain' && !['metal', 'wood', 'food', 'craft', 'herb', 'gather', 'magic'].includes(h.job.chain)) && !out.projects.includes('foreman')) out.projects = [...out.projects, 'foreman'];
     // Saves from before potions had a second ingredient (2026-12-14): the doses go to the buffs that were on, at the
@@ -648,6 +658,7 @@ export function deserialize(raw: string): GameState | null {
     }
     if (data.convV === undefined) convertSave(out);
     if (data.outpostsV === undefined) { migrateOutposts(out); out.outpostsV = 1; }
+    refundRoads(out);
     // Loyal hands already here from the last retirement (2026-12-15: they work faster, engine.ts hirelingRateFor).
     const loyal = (out.legacy.lastCrew ?? []).slice(0, out.legacy.heirloomLevels?.keepHireling ?? (out.legacy.heirlooms.includes('keepHireling') ? 1 : 0)).map((h) => h.name);
     if (loyal.length) out.hirelings = out.hirelings.map((h) => (h.kept || !loyal.includes(h.name) ? h : { ...h, kept: true }));
@@ -671,7 +682,6 @@ export function deserialize(raw: string): GameState | null {
  * had is taken away, nothing they'd already earned gets weaker, and the new walls only apply from the next age on:
  * - Builds are paid all at once: what was put in toward one comes back to the Storehouse and the purse.
  * - The purse: the Treasury starts at the level that holds the crowns you have half as much again, free.
- * - Roads now cut 1% of what's left: you get the levels that keep your trips at least as short as before.
  * - The river bridge (600 stone in one go) and the island ferry (500 hardwood logs): if you were already in that age,
  *   the new raw part is waived, as if paid. It counts as put in, so the build asks only for what it asked before.
  * (Workshop levels halve and craft-efficiency books are given by level in deserialize, each with its own flag.)
@@ -683,12 +693,6 @@ function convertSave(out: GameState): void {
   let t = 0;
   while (3000 * 1.25 ** t < out.crowns * 1.5 && t < 60) t++;
   if (t > (out.stores?.treasury ?? 0)) { out.stores = { ...(out.stores ?? {}), treasury: t }; notes.push(`your Treasury starts at level ${t}, so your purse holds your crowns`); }
-  // Roads: the levels that keep trips at least as short (25 levels used to be −25%; now 29 levels are).
-  if (out.roads > 0) {
-    const was = Math.min(0.99, 0.01 * out.roads);
-    const n = Math.ceil(Math.log(1 - was) / Math.log(0.99) - 1e-9);
-    if (n > out.roads) { notes.push(`your roads go from level ${out.roads} to ${n}, so trips stay as short`); out.roads = n; }
-  }
   // The age you're in keeps its old raw cost: the new part counts as already put in.
   const waive = (proj: string, trial: string, item: ItemId, n: number) => {
     if (!out.projects.includes(proj as ProjectId) && out.trials.includes(trial) ) {

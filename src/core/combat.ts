@@ -4,11 +4,12 @@ import { findCrop, findDish, findMetal, nodeOf } from './lookup';
 import { ARMOUR_SHORT_STEP, BOSS, CREW_BOSS_FROM, ENEMIES, EnemyDef, SIGNATURE_DROP, YARD_DROP_STEP, YARD_REST_STEP, ITEMS, ItemId, METALS, MetalDef,  DISHES, GEAR_PIECES, gearItem, projectRef, PROJECTS } from './data';
 import { healFor, healGrilled, levelFromXp } from './formulas';
 import { GameState, Job } from './state';
-import { spareOf, addXp, buffEffect, deposit, tripFor, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility, vehicleTripMult, addCrowns, roadMult } from './engine';
+import { riteEffect, spareOf, addXp, buffEffect, deposit, tripFor, enchantBonus, have, hint, level, log, packCapacity, packCount, rand01, ringEffect, setWorkerJob, addAgility, vehicleTripMult, addCrowns } from './engine';
 import { AGILITY_ACTIONS_PER_TRIP } from './data';
 import { areaTripMult, checkHunt, eventOn, researchAmount, secretChance, secretFound, tally } from './journal';
 import { areaPlace, areaTo } from './explore';
-import { bathHeal, campHeal } from './outposts';
+import { hallCores } from './halls';
+import { bathHeal, campHeal, pavedMult } from './outposts';
 /** The Bathhouse's extra: from level 3, fighting on the Ashen Steps, you're whole again after every trip. */
 import { xpPerAction } from './formulas';
 import { cast } from './spells';
@@ -264,10 +265,10 @@ export const fightJob = (area: number): Job => ({ kind: 'fight', area, phase: 'o
 
 type FightJob = Extract<Job, { kind: 'fight' }>;
 
-/** One way to an area on foot, for fights and exploring: the same trips as gathering, with the Handcart, the Wayfarer's Ring and roads. */
+/** One way to an area on foot, for fights and exploring: the same trips as gathering, with the Handcart, the Wayfarer's Ring and the paved roads to outposts. */
 export function walkLeg(s: GameState, area: number): number {
   const cart = vehicleTripMult(s, 'you');
-  return (tripFor(s, area) / 2) * cart * (1 - ringEffect(s, 'trip time')) * roadMult(s) * areaTripMult(s, area);
+  return (tripFor(s, area) / 2) * cart * (1 - ringEffect(s, 'trip time')) * pavedMult(s) * areaTripMult(s, area) * (1 - riteEffect(s, 'road'));
 }
 const legTime = (s: GameState, j: FightJob): number => walkLeg(s, j.area);
 
@@ -371,7 +372,7 @@ function kill(s: GameState, j: FightJob, e: EnemyDef): void {
   }
   // Signature drop: 1 kill in 8, guaranteed by the 16th. It goes straight to the Storehouse (uncapped, like gems).
   s.dropPity[j.area] = (s.dropPity[j.area] ?? 0) + 1;
-  if (s.dropPity[j.area] >= SIGNATURE_DROP.pity || rand01(s) < SIGNATURE_DROP.chance * (1 + YARD_DROP_STEP * (s.yardLevel ?? 0))) { // Training yard levels
+  if (s.dropPity[j.area] >= SIGNATURE_DROP.pity || rand01(s) < SIGNATURE_DROP.chance * hallCores(s, j.area) * (1 + YARD_DROP_STEP * (s.yardLevel ?? 0))) { // Training yard levels
     s.dropPity[j.area] = 0;
     s.bank[e.drop] = have(s, e.drop) + 1;
     tally(s, e.drop); // the Last Seam diary counts heartstones (2026-12-15: it never could, so the Masterwork couldn't be built)

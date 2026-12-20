@@ -8,7 +8,7 @@ import { canAfford, hint, log, pay } from './engine';
 import { levelFromXp } from './formulas';
 import { itemValueSeconds } from './town';
 import { DISCOVERIES, EXPLORE } from './explore';
-import { xpPerAction } from './formulas';
+import { LATE_FROM, xpForLevel, xpPerAction } from './formulas';
 import { RUNS_KEPT, finishedRun, queueStat } from './runlog';
 import { CHALLENGE_REWARD, challengeDef, challengeDone, challengeOn } from './challenges';
 import { noteMilestone } from './runlog';
@@ -16,8 +16,15 @@ import { noteMilestone } from './runlog';
 // ---------- Legacy points ----------
 
 /** Points for a retirement: √(XP earned this run / 5,000) + 2 per age cleared + new diaries + 1 per 5 new achievements. */
+/** XP past level 80 counts this many times: metals teach less there (star.ts LATE_METAL_XP), and a long run should pay as before. */
+export const LATE_LEGACY = 2.3;
+/** A run's XP as Legacy counts it. A save converted to the new last levels has its extra taken off (state.ts xpGift). */
+export const legacyRunXp = (s: GameState): number => {
+  const late = xpForLevel(LATE_FROM);
+  return SKILLS.reduce((a, k) => a + s.xp[k.id] + (LATE_LEGACY - 1) * Math.max(0, s.xp[k.id] - late), 0);
+};
 export function retirePoints(s: GameState): { total: number; xp: number; ages: number; diaries: number; achievements: number } {
-  const runXp = SKILLS.reduce((a, k) => a + s.xp[k.id], 0);
+  const runXp = Math.max(0, legacyRunXp(s) - (s.xpGift ?? 0));
   const xp = Math.floor(Math.sqrt(runXp / 5000));
   // Later ages are worth more (2026-11-29), so a long run pays about as well per hour as a short one, and more in all.
   // The Masterwork (the last quest) is worth 30, paid once ever (plan: The Last Seam).

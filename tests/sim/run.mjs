@@ -8,6 +8,7 @@
 // SIDE=rods,potions,magic,rites npm run sim         which side skills they take up (rites are off by default; none for none)
 // PAYBACK=0.5 (bonuses are bought when they pay back within half the hours played), BONUS=taste (by whim instead), SKIP=cart,works, CREW=gather,food,metal
 //   npm run sim -- --worth                              what each kind of bonus is worth at each age's end (worth.ts)
+// FOCUS=cooking npm run sim -- --from <folder> --at orichalcum     how long one skill takes to reach 99, worked on alone
 // Also --spend knowhow,yard (heirlooms bought as each run starts), --held 60 (start with Legacy), --nobuy (no extras).
 // Other options: --hours 2500, --stop titanium (an age to end at), --jobs 8 (games at once), --json <file>.
 import { spawn } from 'node:child_process';

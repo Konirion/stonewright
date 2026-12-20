@@ -1,8 +1,9 @@
 // Hirelings, Leadership and achievements. Design doc: "Hirelings, Leadership and achievements". No DOM.
 import { findDish } from './lookup';
 import { perk } from './perks';
-import { DISHES, ITEMS, ItemId, METALS, NODES, PROJECTS, RECIPES, SKILLS, itemName } from './data';
+import { DISHES, ITEMS, ItemId, HALLS, METALS, NODES, PROJECTS, RECIPES, SKILLS, itemName } from './data';
 import { canAfford, held, addLeadership, chainLock, crewLock, hint, itemKnown, cookLock, fedBonusFor, have, hirelingRate, leadershipLevel, level, log, nodeLock, pay, recipeLock, setWorkerJob, WAGE_TIER_STEP, type Worker } from './engine';
+import { hallsDone } from './halls';
 import { GameState, Hireling, Job } from './state';
 import { TRADES } from './trades';
 import { hasHeirloom, heirloomLevel, heirloomWage } from './legacy';
@@ -26,6 +27,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'firstDeal', name: 'First Deal', desc: 'Deliver a commission', xp: 50, progress: (s) => [s.stats.commissions, 1] },
   { id: 'regularSupplier', name: 'Regular Supplier', desc: 'Deliver 25 commissions', xp: 300, progress: (s) => [s.stats.commissions, 25] },
   { id: 'trustedName', name: 'Trusted Name', desc: 'Deliver 250 commissions', xp: 3000, progress: (s) => [s.stats.commissions, 250] },
+  { id: 'hallkeeper', name: 'Keeper of the Halls', desc: 'Restore all six halls at Emberfall in one run', xp: 3000, progress: (s) => [hallsDone(s), HALLS.length] },
   ...METALS.map((m) => ({
     // The last metal has no next age: its achievement is for finishing its quest.
     id: `trial-${m.id}`, name: METALS[METALS.indexOf(m) + 1] ? `${METALS[METALS.indexOf(m) + 1].name} age` : 'The old forge', desc: METALS[METALS.indexOf(m) + 1] ? `Open the ${METALS[METALS.indexOf(m) + 1].name} age` : `Finish the ${m.name} quest`, xp: 100 * 2 ** (m.rung - 1),

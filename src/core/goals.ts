@@ -8,7 +8,7 @@ import { doResearch } from './journal';
 import { buildStrongroom } from './legacy';
 import { buildOutpost, upgradeOutpost } from './outposts';
 import type { GameState } from './state';
-import { buildMonument, buildProject, buildRoad, upgradeInn, upgradeTreasury, upgradeYard } from './town';
+import { buildMonument, buildProject, upgradeInn, upgradeTreasury, upgradeYard } from './town';
 import { buildFitting, buildStore, buildWorks } from './works';
 
 type Run = (s: GameState, x: string, y: string, who?: string | null) => string | null;
@@ -32,7 +32,6 @@ const ACTS: Record<string, Run> = {
   inn: (s) => upgradeInn(s),
   treasury: (s) => upgradeTreasury(s),
   strongroom: (s) => buildStrongroom(s),
-  road: (s) => buildRoad(s),
   yardup: (s) => upgradeYard(s),
   // Every upgrade since 2026-12-16.
   upg: (s, x) => upgradeTool(s, x as ToolSlot),

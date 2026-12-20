@@ -1,16 +1,16 @@
-// The Town tab: commissions, the Inn, town projects, outposts and roads.
+// The Town tab: commissions, the Inn, town projects, and outposts.
 import { ic, gi } from './icons';
-import { CAMP_FOOD, CAMP_RATE, OUTPOSTS, RICH, WALK_STEP, crewWage, outpostLevel, outpostLock, outpostOrderLock, outpostOrderPay, outpostUpgradeCost, outpostVisible, richPicks, richSpots, richTimes, upgradeLock } from '../core/outposts';
-import { type Cost, itemName, projectThing, INN_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, METALS } from '../core/data';
-import { PURSE_STEP, canAfford, have, purseCap, roadMult, trialProgress } from '../core/engine';
+import { CAMP_FOOD, CAMP_RATE, OUTPOSTS, PAVED_STEP, RICH, WALK_STEP, pavedMult, crewWage, outpostLevel, outpostLock, outpostOrderLock, outpostOrderPay, outpostUpgradeCost, outpostVisible, richPicks, richSpots, richTimes, upgradeLock } from '../core/outposts';
+import { type Cost, HALLS, HALL_BARS, itemName, projectThing, INN_SLOT_LEVELS, ITEMS, shortItemName, TROPHY_CROWNS, METALS } from '../core/data';
+import { PURSE_STEP, canAfford, have, purseCap, trialProgress } from '../core/engine';
 import { itemValueSeconds, tradeCat, tradeFill, tradersOnDuty } from '../core/town';
 import { gearItem, type ProjectId, MONUMENT, monumentBonus, monumentMetal, GEAR_PIECES, PROJECTS, YARD_DROP_STEP, YARD_REST_STEP, yardCost } from '../core/data';
 import { hiddenSlotProject, missingList } from '../core/hirelings';
-import { monumentCost_, monumentLock, monumentShown, TREASURY, treasuryCost, treasuryLevel, treasuryLock, innCost_, roadCost_, bountyProgress, bountyTask, roadLock, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, refreshIndex, REFRESH_S, trophyLock, calendar, deliverLock, innLock, yardLevelLock, offlineLimit, secondsToRefresh } from '../core/town';
+import { monumentCost_, monumentLock, monumentShown, TREASURY, treasuryCost, treasuryLevel, treasuryLock, innCost_, bountyProgress, bountyTask, TAPROOM_PER_LEVEL, boardSlots, taproomIncome, projectLock, commissionUntil, refreshIndex, REFRESH_S, trophyLock, calendar, deliverLock, innLock, yardLevelLock, offlineLimit, secondsToRefresh } from '../core/town';
 
 import { areaPlace } from '../core/explore';
 import { forgeName, hasHeirloom, strongroomCap, strongroomCost, strongroomLock } from '../core/legacy';
-import { hrs, ordered, btn, etaNote, orderActs, waitText, makeMissing, makingNow, withMake, costHtml, dur, fmt, priceHtml, section, tabGrid } from './helpers';
+import { hm, hrs, lcFirst, ordered, btn, etaNote, orderActs, waitText, makeMissing, makingNow, withMake, costHtml, dur, fmt, priceHtml, section, tabGrid } from './helpers';
 import { hasNew, nc, nt, townProjects } from './reveals';
 import { state, ui } from './store';
 import { renderResearch } from './tab-journal';
@@ -20,7 +20,8 @@ import { matRow, medal } from './medal';
 import { projectNudge } from '../core/nudges';
 import { currentQuest } from '../core/journal';
 import { outpostKey, projectKey, stillNeeded } from '../core/funding';
-import { STAGES, projectNeed, underWay } from '../core/staged';
+import { STAGES, projectNeed, underWay, workLeft, workShare } from '../core/staged';
+import { hallsDone, hallsFound } from '../core/halls';
 import { projectArt, stagedCard } from './tab-project';
 /**
  * A built outpost (reworked 2026-12-19): one card that folds. Folded, it shows the level and whether its crew worked
@@ -45,7 +46,7 @@ function builtOutpost(o: (typeof OUTPOSTS)[number]): string {
       <div class="op-stat"><span class="lg-label">Hirelings</span><b>+${(100 * CAMP_RATE * lv).toFixed(1)}%</b><span class="meta">work rate here</span></div></div>`;
   // What each level opens, with the ones you have ticked.
   const has = (n: number, text: string) => `<div class="meta ${lv >= n ? 'good' : ''}">${lv >= n ? '✓' : `Level ${n}:`} ${text}</div>`;
-  const gives = `<div class="op-sec">${b.name}</div><div class="meta">${b.desc} ${b.extra}</div>
+  const gives = `<div class="op-sec">${b.name}</div><div class="meta">${b.desc} ${b.extra}</div><div class="meta">The road there is paved: each level makes every trip ${Math.round(100 * PAVED_STEP)}% shorter, everywhere, for you and your hirelings. All your outposts together: ${Math.round(100 * (1 - pavedMult(state)))}%.</div>
     ${has(CAMP_FOOD.level, `food heals ${Math.round(100 * CAMP_FOOD.heal)}% more in fights ${areaPlace(o.area)}`)}
     ${RICH.at.map((n, i) => has(n, i ? 'a second rich spot, or the first one made twice as rich' : `a rich spot, which gives ${Math.round(100 * RICH.bonus)}% more`)).join('')}`;
   const spots = richSpots(state, o.area).filter((n) => picks || richTimes(state, n));
@@ -55,7 +56,7 @@ function builtOutpost(o: (typeof OUTPOSTS)[number]): string {
   const c = outpostUpgradeCost(state, o.area);
   const act = `outpostup:${o.area}`, name = lv ? `${b.name} level ${lv + 1}` : b.name.replace(/^The/, 'the');
   const up = lock === 'Top level' ? `<div class="row done"><div><div class="name">${gi('built')} ${b.name} <span class="meta">· level ${lv}</span></div></div><span class="good">Top level</span></div>`
-    : `<div class="row"><div><div class="name">${gi('built')} ${lv ? `${b.name} to level ${lv + 1}` : b.name}</div><div class="meta">The walk is ${Math.round(100 * WALK_STEP)}% shorter, and ${b.name.replace(/^The/, 'the')} does more.</div>
+    : `<div class="row"><div><div class="name">${gi('built')} ${lv ? `${b.name} to level ${lv + 1}` : b.name}</div><div class="meta">The walk is ${Math.round(100 * WALK_STEP)}% shorter, every trip is ${Math.round(100 * PAVED_STEP)}% shorter, and ${b.name.replace(/^The/, 'the')} does more.</div>
       <div class="cost">${priceHtml(c.crowns, c.items)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow(act)}</div>
       ${withMake(btn(act, lv ? 'Upgrade' : 'Build', { disabled: !!lock || state.crowns < c.crowns || !canAfford(state, c.items), primary: !lock && !lv }), act, name, c.items, !!lock || state.crowns < c.crowns)}</div>`;
   return `<div class="op-card open">${head}<div class="op-body">${tiles}
@@ -226,12 +227,36 @@ const fundButtons = (key: string, crowns: number, items: Cost, lock: string | nu
   return withMake(btn(buildAct, 'Build', { disabled: !ok, primary: ok }), buildAct, label, n.items, !!lock || state.crowns < n.crowns);
 };
 
+/** The halls of Emberfall (2026-12-19): one card, a row for each hall you've found. Rules in core/halls.ts. */
+function hallsCard(): string {
+  const found = hallsFound(state);
+  if (!found.length) return '';
+  const done = hallsDone(state);
+  const rows = found.map((p) => {
+    const act = `project:${p.id}`, title = `${p.name}${nt(`proj:${p.id}`)}`;
+    if (state.projects.includes(p.id)) return `<div class="row done"><div><div class="name">${gi('built')} ${p.name}</div><div class="meta">${p.hall!.gives}</div></div><span class="good">Restored</span></div>`;
+    const about = `<div class="meta">${p.desc}</div><div class="meta">Once restored: ${lcFirst(p.hall!.gives)}</div>`;
+    if (underWay(state, p.id)) {
+      const working = state.job?.kind === 'raise' && state.job.project === p.id;
+      return `<div class="row${working ? ' active' : ''}"><div><div class="name">${gi('project')} ${title}</div>${about}<div class="bar"><i style="width:${(workShare(state, p.id) * 100).toFixed(1)}%"></i></div><div class="meta">${hm(Math.max(60, workLeft(state, p.id)))} of your own work left</div></div>
+        ${working ? btn('stop', 'Stop') : btn(act, 'Carry on', { primary: true })}</div>`;
+    }
+    const need = projectNeed(state, p), lock = projectLock(state, p.id), ok = !lock && state.crowns >= need.crowns && canAfford(state, need.items);
+    return `<div class="row${nc(`proj:${p.id}`)}${ok ? ' ready' : ''}"><div><div class="name">${gi('project')} ${title}</div>${about}
+      <div class="cost">${priceHtml(need.crowns, need.items)}</div>${lock ? `<div class="lock">${lock}</div>` : ''}${makingNow(act)}</div>
+      ${withMake(btn(act, 'Restore', { disabled: !ok, primary: ok }), act, projectThing(p), need.items, !!lock || state.crowns < need.crowns)}</div>`;
+  }).join('');
+  const more = found.length < HALLS.length ? '<p class="hint">Keep exploring Emberfall to find the others.</p>' : '';
+  return `<div class="section-label">The halls of Emberfall · ${done} of ${HALLS.length}</div>
+    <p class="hint">Restore them in any order. Each takes an hour of your own work and has ${HALL_BARS} orichalcum bars under the rubble.</p>${rows}${more}`;
+}
+
 /** A project's picture: the place it opens for the ones that end an age, what it's for on the rest. In the metal of its age. */
 const AGE_PIC: Partial<Record<ProjectId, string>> = { smithy: 'metal-bar', blastFurnace: 'coal-pile', bridge: 'stone-path', ferry: 'double-fish', highPass: 'treasure-map', ashRoad: 'crystal-growth', gorgeBridge: 'stone-path', oldWay: 'rune-stone', oldForge: 'candle-flame' };
 const TOWN_PIC: Partial<Record<ProjectId, string>> = { foreman: 'scroll-unfurled', yard: 'crossed-swords', workshop: 'cog', trophyHall: 'trophy', marketHall: 'crown', bunkhouse: 'camping-tent', bunkhouse2: 'camping-tent', bunkhouse3: 'camping-tent' };
 const projectGlyph = (p: (typeof PROJECTS)[number]): [string, string] => [AGE_PIC[p.id] ?? TOWN_PIC[p.id] ?? 'crane', AGE_PIC[p.id] ? METAL_TINT[METALS[Math.min(METALS.length - 1, state.trials.length)].id] : '#e0a43a'];
 
-export function renderTown(): { projects: string; outposts: string; strong: string; yard: string; roads: string } {
+export function renderTown(): { projects: string; outposts: string; strong: string; yard: string } {
   const shownProjects = townProjects();
   const builtRows = shownProjects.filter((p) => state.projects.includes(p.id))
     .map((p) => `<div class="row done"><div><div class="name">${gi('built')} ${p.name}</div><div class="meta">${p.desc}</div></div>${STAGES[p.id] ? btn(`seeproj:${p.id}`, ui.seeProject === p.id ? 'Hide' : 'See it') : '<span class="good">Built</span>'}${STAGES[p.id] && ui.seeProject === p.id ? projectArt(p.id, `${p.name}, finished`) : ''}</div>`).join('');
@@ -280,12 +305,6 @@ export function renderTown(): { projects: string; outposts: string; strong: stri
   const statue = hasHeirloom(state, 'statue')
     ? `<div class="row done"><div><div class="name">${gi('trophy')} Your statue in the square</div><div class="meta">${forgeName(state) ? `${forgeName(state)}: ` : ''}${L.retirements} retirement${L.retirements === 1 ? '' : 's'} and ${fmt(L.earned)} Legacy earned, cut into the plinth. Someone keeps fresh flowers at its feet.</div></div></div>` : '';
   const trophies = statue; // the Trophy hall has its own Journal tab (renderTrophyHall)
-  const rl = roadLock(state);
-  const rc = roadCost_(state);
-  const roads = state.trials.includes('titanium') || state.roads > 0
-    ? `<div class="section-label">Roads</div><div class="row"><div><div class="name">${gi('road')} Roads <span class="meta">· level ${state.roads}</span></div>
-      <div class="meta">Paved roads make every trip shorter, for you and your crew: ${Math.round((1 - roadMult(state)) * 100)}% now, each level 1% of what's left.</div>${rl === 'Top level' ? '' : `<div class="cost">${priceHtml(rc.crowns, rc.items)}</div>`}${rl && rl !== 'Top level' ? `<div class="lock">${rl}</div>` : ''}${makingNow('road')}</div>
-      ${rl === 'Top level' ? '<span class="good">Top level</span>' : withMake(btn('road', 'Upgrade', { disabled: !!rl || state.crowns < rc.crowns || !canAfford(state, rc.items) }), 'road', `roads level ${state.roads + 1}`, rc.items, !!rl || state.crowns < rc.crowns)}</div>` : '';
   const outposts = OUTPOSTS.filter((o) => outpostVisible(state, o)).map((o) => {
     const op = state.outposts[o.area];
     const crew = `A crew carries everything home from there, for ${o.upkeep} crowns each day somebody gathers there.`;
@@ -305,14 +324,14 @@ export function renderTown(): { projects: string; outposts: string; strong: stri
       ${sl === 'Top level' ? '<span class="good">Top level</span>' : withMake(btn('strongroom', state.strongroom ? 'Upgrade' : 'Build', { disabled: !!sl || state.crowns < sc.crowns || !canAfford(state, sc.items) }), 'strongroom', 'the Strongroom', sc.items, !!sl || state.crowns < sc.crowns)}</div>` : '';
   return {
     projects: `<p class="hint">Town projects are one-time builds paid in crowns and materials.</p>
-    ${projects || placeholder ? projects + placeholder : '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${trophies}${builtRows ? section('built-projects', `Completed (${state.projects.length})`, builtRows, false) : ''}`,
-    outposts: outpostHtml, strong, yard: yardRow, roads, // built town things you upgrade sit on the Inn tab (2026-12-03)
+    ${projects || placeholder ? projects + placeholder : '<p class="hint">Nothing the town needs from you yet. Keep gathering and making things.</p>'}${hallsCard()}${trophies}${builtRows ? section('built-projects', `Completed (${shownProjects.filter((p) => state.projects.includes(p.id)).length})`, builtRows, false) : ''}`,
+    outposts: outpostHtml, strong, yard: yardRow, // built town things you upgrade sit on the Inn tab (2026-12-03)
   };
 }
 
 /**
  * The Town page (tabs since 2026-12-02): Board (commissions and the market stall), Projects (town projects, area builds,
- * roads, the statue), Outposts, Research (moved here from the Journal) and Inn (the Inn and the Strongroom). A tab
+ * the statue), Outposts, Research (moved here from the Journal) and Inn (the Inn and the Strongroom). A tab
  * shows once it has something in it; a dot marks one with something new.
  */
 export function renderTownPage(): string {
@@ -325,7 +344,7 @@ export function renderTownPage(): string {
     ['outposts', 'Outposts', parts.outposts ? `<div class="rows">${parts.outposts}</div>` : ''],
     ['research', 'Research', research ? `<div class="rows">${research}</div>` : ''],
     // 'Upgrades' (2026-12-06; was 'Inn'): every built town thing you level, the Inn among them.
-    ['inn', 'Upgrades', `<div class="rows">${renderInn()}${monumentRow()}${parts.yard}${parts.roads}${parts.strong}</div>`],
+    ['inn', 'Upgrades', `<div class="rows">${renderInn()}${monumentRow()}${parts.yard}${parts.strong}</div>`],
   ];
   const shown = pages.filter(([, , html]) => html.trim());
   const cur = shown.some(([id]) => id === ui.townTab) ? ui.townTab : 'board';

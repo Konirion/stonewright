@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { gatherYield, have, hirelingRateFor, itemCap, nodeById, setJob, tick, tripFor } from '../src/core/engine';
+import { gatherYield, have, hirelingRateFor, itemCap, nodeById, setJob, stepDuration, tick, tripFor } from '../src/core/engine';
 import { eatRation, expedition, exploreLock } from '../src/core/explore';
-import { OUTPOSTS, buildOutpost, outpostLock, outpostUpgradeCost, upgradeOutpost, pickRich, richPicks, richBonus, crewWage, upgradeLock, OUTPOST_MAX, migrateOutposts, campRate, outpostOrderLock } from '../src/core/outposts';
+import { OUTPOSTS, buildOutpost, outpostLock, outpostUpgradeCost, upgradeOutpost, pickRich, richPicks, richBonus, crewWage, upgradeLock, OUTPOST_MAX, migrateOutposts, pavedMult, campRate, outpostOrderLock } from '../src/core/outposts';
 import { tripTime, xpForLevel } from '../src/core/formulas';
-import { newGame } from '../src/core/state';
+import { deserialize, newGame, serialize } from '../src/core/state';
 import { advance, DAY_S } from '../src/core/town';
 import { ALL_DISCOVERIES } from '../src/core/explore';
 
@@ -223,5 +223,28 @@ describe('Saves from before 2026-12-19', () => {
     migrateOutposts(t);
     expect(t.outposts[4].level).toBe(2);
     expect([t.crowns, t.bank.hardPlanks, t.bank.hinges]).toEqual([300, 15, 8]);
+  });
+});
+
+describe('Paved roads (2026-12-19)', () => {
+  it('make every trip 1% shorter for each level of each outpost, but not on an On Foot run', () => {
+    const s = saltreach(), stone = { kind: 'gather' as const, node: 'stone', phase: 'out' as const, t: 0 };
+    expect(pavedMult(s)).toBe(1);
+    const walk = stepDuration(s, stone);
+    s.outposts = { 4: { level: 5 }, 5: { level: 3 } };
+    expect(pavedMult(s)).toBeCloseTo(0.99 ** 8, 9);
+    expect(stepDuration(s, stone) / walk).toBeCloseTo(0.99 ** 8, 9);
+    s.challenge = 'light';
+    expect(pavedMult(s)).toBe(1);
+  });
+  it('give back what a save put into roads, once', () => {
+    const s = saltreach();
+    s.crowns = 100; s.bank.bearings = 1;
+    const raw = { ...JSON.parse(serialize(s)), roads: 3 };
+    const back = deserialize(JSON.stringify(raw))!;
+    expect(back.crowns).toBe(100 + 300 + 330 + 363);
+    expect(back.bank.bearings).toBe(1 + 5 + 6 + 7);
+    expect(back.log[0].msg).toMatch(/Roads are part of your outposts now/);
+    expect(deserialize(serialize(back))!.crowns).toBe(back.crowns);
   });
 });

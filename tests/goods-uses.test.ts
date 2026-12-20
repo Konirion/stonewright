@@ -8,18 +8,18 @@ import { setKeep } from '../src/core/trades';
 import { SECRETS, SECRET_ODDS, secretChance, secretFound } from '../src/core/journal';
 import { deserialize, newGame, serialize } from '../src/core/state';
 
-it('Irrigation: 1% faster growth a level for pipes and bricks, added to Fertilised beds', () => {
+it('Irrigation: 2% faster growth a level for pipes and bricks, added to Fertilised beds', () => {
   const s = newGame(0);
   expect(irrigationLock(s)).toBe('Needs the Farm');
   s.buildings = { plot: true };
   expect(irrigationLock(s)).toBe('Needs Farming 6');
   s.xp.farming = 1e7;
-  expect(irrigationCost(0)).toEqual({ pipes: 20, bricks: 10 });
+  expect(irrigationCost(0)).toEqual({ pipes: 12, bricks: 8 });
   expect(upgradeIrrigation(s)).toBe('Not enough materials');
   s.bank = { pipes: 2000, bricks: 2000 };
   s.fertile = 10;
   for (let i = 0; i < 10; i++) expect(upgradeIrrigation(s)).toBeNull();
-  expect(growthRate(s)).toBeCloseTo(1.4, 9);
+  expect(growthRate(s)).toBeCloseTo(1.5, 9);
   expect(irrigationLock(s)).toBe('Top level');
   expect(deserialize(serialize(s))!.irrigation).toBe(10);
 });

@@ -11,7 +11,7 @@ const TOPICS: [string, string, string[]][] = [
   ]],
   ['gathering', 'Gathering, trips and the Storehouse', [
     'Gathering fills your pack. When it\'s full you walk home and empty it into the Storehouse, then walk back out.',
-    'Spots further out take longer to reach. A bigger pack, a cart, Strength and roads all mean fewer trips.',
+    'Spots further out take longer to reach. A bigger pack, a cart and Strength all mean fewer trips, and outposts make them shorter.',
     'Raw things (ore, logs, fish, crops) have a limit in the Storehouse. Raise it on Camp\'s Storehouse tab. Things you make have no limit.',
     'Drop as you go skips the walk home: more XP, but you keep nothing.',
   ]],
@@ -35,7 +35,7 @@ const TOPICS: [string, string, string[]][] = [
   ['town', 'Town and crowns', [
     'Crowns come only from the commission board. Make what an order asks for and deliver it before it comes down.',
     'Now and then a tagged order turns up at the top of the board: a Rush (gone by evening), a Special order (big, and up for a week) or a Bounty (beat a number of one enemy, then hand it in).',
-    'Crowns pay for hirelings, the Inn, town projects, outposts, research and roads. They never buy materials.',
+    'Crowns pay for hirelings, the Inn, town projects, outposts and research. They never buy materials.',
     'The Inn adds board slots and time away. Research (Town\'s Research tab) gives small bonuses for the rest of the run.',
   ]],
   ['crew', 'Hirelings', [

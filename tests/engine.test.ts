@@ -20,7 +20,7 @@ describe('Bronze age bootstrap', () => {
     const s = newGame(0);
     s.buildings = { furnace: true, anvil: true, sawpit: true };
     s.tools.pickaxe = { tier: 1, plus: 0 }; // the First Forge quest also asks for a Bronze pickaxe
-    s.xp.smithing = 1e6; // Smithing well past 10
+    s.xp.smithing = 1e5; // Smithing well past 10
     s.bank = { bronzeBar: 24 };
     expect(recipeLock(s, recipeById('smelt-iron'))).toMatch(/smithy/);
     expect(toolCraftLock(s, 'pickaxe', 2)).toMatch(/smithy/);

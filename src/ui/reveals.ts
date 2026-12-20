@@ -1,4 +1,5 @@
 // Reveals and New marks: what to show yet, and what you have not looked at.
+import { hallsFound } from '../core/halls';
 import { CART_SHED, STORE_BUILDINGS, fittingCost, nextFitting, storeShown, worksShown } from '../core/works';
 import { HANDCART, BUILDINGS, BUILDING_WORK, Cost, PROJECTS, ItemId, NODES, RECIPES, SKILLS, SkillId } from '../core/data';
 import { buildingLock, have, level, nodeLock, recipeLock } from '../core/engine';
@@ -32,7 +33,7 @@ export const campFittings = () => BUILDINGS.filter((x) => state.buildings[x.id] 
 export const campCart = () => state.carts > 0 || (level(state, 'construction') >= 20 && revealedBy('cart', HANDCART.cost));
 /** The current quest asks for this project by name (the training yard), so Town shows it whatever you've held (2026-12-12). */
 const questWants = (id: string): boolean => !!currentQuest(state)?.steps.some((st) => st.need?.kind === 'project' && st.need.id === id);
-export const townProjects = () => PROJECTS.filter((p) => (!p.requires || state.projects.includes(p.requires)) && (!p.discovery || discovered(state, p.discovery))
+export const townProjects = () => PROJECTS.filter((p) => !p.hall && (!p.requires || state.projects.includes(p.requires)) && (!p.discovery || discovered(state, p.discovery))
   && (state.projects.includes(p.id) || (p.gate ? currentQuest(state)?.metal === p.gate && (!p.outpost || !!state.outposts?.[p.outpost]) : questWants(p.id) || revealedBy(`proj:${p.id}`, p.items))));
 /** Achievements show once you've made a start on them (past where a new game starts: total level 12 isn't a start). */
 export const ACH_START = new Map(ACHIEVEMENTS.map((a) => [a.id, a.progress(newGame(0))[0]]));
@@ -63,6 +64,7 @@ export function liveKeys(): [string, string][] {
   if (state.legacy.star) out.push([state.legacy.star.home ? 'star' : 'star:found', 'town:star']); // the Masterwork
   if (campCart()) out.push(['cart', 'build:tools']);
   if (state.board.unlocked) for (const p of townProjects()) out.push([`proj:${p.id}`, 'town:projects']);
+  for (const p of hallsFound(state)) out.push([`proj:${p.id}`, 'town:projects']); // the halls of Emberfall
   if (state.achievements.includes('regularSupplier')) out.push(['stall', 'crew']);
   for (const r of openResearch(state)) out.push([`study:${r.id}`, 'town:research']);
   for (const a of ACHIEVEMENTS) if (achievementShown(a)) out.push([`ach:${a.id}`, 'journal']);

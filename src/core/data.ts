@@ -328,7 +328,7 @@ export const NODES: NodeDef[] = [
   { id: 'tuna', name: 'Tuna grounds', skill: 'fishing', item: 'tuna', level: 40, rung: 5, tool: 'driftNet', building: 'dock', bite: 'Night', project: 'ferry', time: 0.9 },
   { id: 'lakeChar', name: 'Mistmere char', skill: 'fishing', item: 'lakeChar', level: 50, rung: 6, tool: 'harpoon', building: 'dock', bite: 'Evening', project: 'highPass', time: 1.2, xpMult: 1.3 },
   // Instead of the design doc's lobster, which doesn't fit hot springs: the same tier, a cage trap.
-  { id: 'shark', name: 'Old harbour sharks', skill: 'fishing', item: 'shark', level: 80, rung: 9, tool: 'sharkHarpoon', building: 'dock', bite: 'Morning', project: 'oldWay', time: 1.5, xpMult: 1.7 },
+  { id: 'shark', name: 'Old harbour sharks', skill: 'fishing', item: 'shark', level: 80, rung: 9, tool: 'sharkHarpoon', building: 'dock', bite: 'Morning', project: 'oldWay', time: 1.5, xpMult: 0.6 },
   { id: 'crayfish', name: 'Hot-spring crayfish', skill: 'fishing', item: 'crayfish', level: 60, rung: 7, tool: 'cageTrap', building: 'dock', bite: 'Night', project: 'ashRoad', time: 0.75, xpMult: 0.75 },
 ];
 
@@ -355,11 +355,11 @@ export const CROPS: CropDef[] = [
   { id: 'emberthyme', name: 'Emberthyme', level: 30, rung: 4, use: 'Potions', xpMult: 1.2 },
   { id: 'hemp', name: 'Hemp', level: 35, rung: 4, use: 'Rope', xpMult: 1.1 },
   // The Mithril age: grown at home, and found wild by foraging at Mistmere.
-  { id: 'cloudberries', name: 'Cloudberries', level: 45, rung: 6, use: 'Food', xpMult: 1.1 },
+  { id: 'cloudberries', name: 'Cloudberries', level: 45, rung: 6, use: 'Food', xpMult: 2.2 },
   // The Adamantine age's herb: grown at home, and found wild when foraging on the Ashen Steps.
-  { id: 'starfennel', name: 'Starfennel', level: 55, rung: 6, use: 'Potions', xpMult: 1.2 },
+  { id: 'starfennel', name: 'Starfennel', level: 55, rung: 6, use: 'Potions', xpMult: 2.4 },
   // The Orichalcum age's herb: grown at home, and found wild when foraging at Emberfall.
-  { id: 'dragonroot', name: 'Dragonroot', level: 80, rung: 9, use: 'Potions', xpMult: 1.2 },
+  { id: 'dragonroot', name: 'Dragonroot', level: 80, rung: 9, use: 'Potions', xpMult: 2.4 },
 ];
 
 /** Gems: a sapphire drops on 1 in 400 actions at tier-3+ mining nodes from Mining 26, guaranteed by the 800th (pity).
@@ -379,7 +379,7 @@ export const PLANT_SECONDS = 20;
 /**
  * Fertilised beds (2026-12-03): an upgrade track on the Farm. Each level makes crops grow 3% faster, up to level 10
  * (30%), on top of Bonemeal Beds and spring. Paid in bonemeal and crops dug back into the beds (potatoes for levels
- * 1 to 3, wheat 4 to 6, tomatoes 7 to 10), 30% more each level. A level opens every 6 Farming levels.
+ * 1 to 3, wheat 4 to 6, tomatoes 7 to 10), 20% more each level (2026-12-19; it was 30%, from a higher start). A level opens every 6 Farming levels.
  */
 export const FERTILE_MAX = 10;
 export const FERTILE_STEP = 0.03;
@@ -387,16 +387,16 @@ export const FERTILE_FARMING = 6;
 export function fertileCost(n: number): Cost {
   const L = n + 1;
   const crop: ItemId = L <= 3 ? 'potato' : L <= 6 ? 'wheat' : 'tomato';
-  return { bonemeal: Math.ceil(10 * 1.3 ** n), [crop]: Math.ceil(30 * 1.3 ** n) };
+  return { bonemeal: Math.ceil(6 * 1.2 ** n), [crop]: Math.ceil(15 * 1.2 ** n) };
 }
 /**
  * Irrigation (2026-12-15): a second upgrade track on the Farm, for iron pipes, which had only the Still. Each level
- * makes crops grow 1% faster, up to level 10, adding to Fertilised beds. 30% more a level; one opens every 6 Farming levels.
+ * makes crops grow 2% faster (1% until 2026-12-19), up to level 10, adding to Fertilised beds. 20% more a level; one opens every 6 Farming levels.
  */
 export const IRRIGATION_MAX = 10;
-export const IRRIGATION_STEP = 0.01;
+export const IRRIGATION_STEP = 0.02;
 export const IRRIGATION_FARMING = 6;
-export const irrigationCost = (n: number): Cost => ({ pipes: Math.ceil(20 * 1.3 ** n), bricks: Math.ceil(10 * 1.3 ** n) });
+export const irrigationCost = (n: number): Cost => ({ pipes: Math.ceil(12 * 1.2 ** n), bricks: Math.ceil(8 * 1.2 ** n) });
 /** The Plot comes with 3 beds; one more every 8 Farming levels, up to 12. */
 export const maxBeds = (farmingLevel: number): number => Math.min(12, 3 + Math.floor(farmingLevel / 8));
 export function bedCost(n: number): Cost {
@@ -777,9 +777,12 @@ export const SELLABLE: ItemId[] = [
 
 /** Town projects: one-time builds paid in crowns and materials (Town: town projects). */
 export type ProjectId = 'foreman' | 'yard' | 'workshop' | 'trophyHall' | 'marketHall' | 'smithy' | 'blastFurnace' | 'bridge' | 'bunkhouse' | 'bunkhouse2' | 'ferry' | 'highPass' | 'ashRoad' | 'gorgeBridge' | 'bunkhouse3' | 'oldWay' | 'oldForge'
-  | 'quarrySteps' | 'hillTrack' | 'coalChute' | 'cliffHoist' | 'slipway' | 'lakeJetty' | 'ventCovers' | 'ropeWalks' | 'harbourCrane' | 'shaftProps';
+  | 'quarrySteps' | 'hillTrack' | 'coalChute' | 'cliffHoist' | 'slipway' | 'lakeJetty' | 'ventCovers' | 'ropeWalks' | 'harbourCrane' | 'shaftProps'
+  | 'hallCook' | 'hallHerb' | 'hallNet' | 'hallRune' | 'hallGuard' | 'hallSlag';
 export interface ProjectDef { id: ProjectId; name: string; desc: string; crowns: number; items: Cost; construction: number; /** Another project that must come first. */ requires?: ProjectId; /** A tier trial that must be done first. */ trial?: MetalDef['id']; /** Something you must find by exploring first. */ discovery?: string; /** Leadership needed. */ leadership?: number; /** An age gate: building it finishes that metal's quest and opens the next age (design doc: Tiers, Age projects). */ gate?: MetalDef['id'] | 'lastSeam'; /** Smithing needed. */ smithing?: number; /** Outside the valley, an age project appears only once this area's outpost is built (2026-11-29). */ outpost?: number;
-  /** An area build (2026-12-01): gathering in this area is AREA_BUILD_SPEED faster and trips there AREA_BUILD_TRIP shorter. */ area?: number }
+  /** An area build (2026-12-01): gathering in this area is AREA_BUILD_SPEED faster and trips there AREA_BUILD_TRIP shorter. */ area?: number;
+  /** A hall of Emberfall (halls.ts, 2026-12-19): the skill level it asks for, or the guardians to beat, and what it does once restored. */
+  hall?: { skill?: [SkillId, number]; kills?: number; gives: string } }
 export const PROJECTS: ProjectDef[] = [
   // Hirelings: with a foreman, a hireling told to make something gathers and makes everything it needs.
   { id: 'foreman', name: "The foreman's office", desc: 'A foreman plans the work. A hireling told to make something now gathers and makes everything it needs, up to the stock you set.', crowns: 600, items: { planks: 60, bricks: 40, rivets: 40 }, construction: 5, leadership: 10 },
@@ -832,6 +835,29 @@ PROJECTS.push(...([
   { id: 'harbourCrane', area: 9, name: 'The harbour crane', desc: `A crane on the old stone quay at Emberfall, rebuilt to lift scrap and catches. ${AREA_EFFECT}`, crowns: 10000, items: { adamantineBar: 10, cutStone: 120, plates: 30, ironwoodPlanks: 40 }, construction: 70, discovery: 'orichalcumOre' },
   { id: 'shaftProps', area: 10, name: 'Shaft props', desc: `Ironwood props and stone footings down the Last Seam's shaft. ${AREA_EFFECT}`, crowns: 20000, items: { orichalcumBar: 2, ironwoodPlanks: 80, cutStone: 150, sigils: 10 }, construction: 80, discovery: 'seamOre' },
 ] as ProjectDef[]));
+/**
+ * The halls of Emberfall (docs/PLAN_LATE_GOALS.md, 2026-12-19): six ruined halls round the old forge, found one at a time
+ * by exploring and restored in any order. Optional. Each asks for a skill the long wait for orichalcum leaves alone,
+ * holds a couple of orichalcum bars (HALL_BARS), and gives a small bonus until you retire.
+ */
+export const HALL_BARS = 2;
+export const HALL = { crew: 0.05, crops: 0.05, cores: 2, scrap: 0.1, spells: 1 } as const;
+PROJECTS.push(...([
+  { id: 'hallCook', name: 'The cook hall', desc: 'Long ovens and a table for sixty. A tally of meals is scratched beside the door, and it stops halfway through a day.', crowns: 8000, items: { crayfishBoil: 20, crayfishTart: 20 }, construction: 65, discovery: 'hall:cook',
+    hall: { skill: ['cooking', 60], gives: 'Hirelings gathering at Emberfall work 5% faster.' } },
+  { id: 'hallHerb', name: 'The herb court', desc: 'Stone beds under a fallen roof, each with the name of a herb cut into it. Most were for burns, and a few were for ringing in the ears.', crowns: 8000, items: { starfennel: 60, cutStone: 40 }, construction: 65, discovery: 'hall:herb',
+    hall: { skill: ['farming', 65], gives: 'Crops grow 5% faster.' } },
+  { id: 'hallNet', name: 'The net loft', desc: 'A long room over the harbour, where nets were mended. One rope still hangs from the beam, thicker than any boat needs.', crowns: 8000, items: { rope: 40, leather: 30 }, construction: 65, discovery: 'hall:net',
+    hall: { skill: ['crafting', 50], gives: 'Sharks bite in the evening as well as the morning.' } },
+  { id: 'hallRune', name: 'The rune room', desc: 'The walls are covered in small marks, the same eight over and over. Someone was working out how long a note lasts.', crowns: 8000, items: { cutRuby: 6, cutEmerald: 10 }, construction: 65, discovery: 'hall:rune',
+    hall: { skill: ['magic', 40], gives: 'You can keep one more spell on at a time.' } },
+  { id: 'hallGuard', name: 'The guard room', desc: 'The guardians stood here when they were not on watch. Their orders are cut over the arch: let no one carry it out until it is finished.', crowns: 8000, items: { ironwoodPlanks: 40, plates: 20 }, construction: 65, discovery: 'hall:guard',
+    hall: { kills: 40, gives: 'Ruin guardians drop their cores twice as often.' } },
+  { id: 'hallSlag', name: 'The slag yard', desc: 'Heaps of slag behind the great furnace. One pit is dug in the shape of a cup, taller than a house.', crowns: 8000, items: { firebricks: 150, plates: 60 }, construction: 80, discovery: 'hall:slag',
+    hall: { gives: 'A bar smelted from orichalcum scrap takes 10% less scrap.' } },
+] as ProjectDef[]));
+export const HALLS: ProjectDef[] = PROJECTS.filter((p) => p.hall);
+
 /** The area build for an area, if any. */
 export const areaBuild = (area: number): ProjectDef | undefined => PROJECTS.find((p) => p.area === area);
 /** The age project that opens the age after `metal` (its "trial"), for lock text: "Needs the blast furnace". */
@@ -1221,15 +1247,6 @@ export const TROLL_FAT = { cooks: 10 };
 /** Bonemeal: a bed planted with it yields one more. Fury drains a goblin ear every 5 minutes. */
 export const BONEMEAL_EXTRA = 1;
 
-/**
- * Roads (Construction, Cobalt age): each level cuts every trip leg by 1% for you and your hirelings, up to 25 levels.
- * Level n + 1 costs 300 × 1.1^n crowns, 5 + n bearings and 50 stone (about 29,500 crowns for all 25): the late crown sink.
- */
-/** No cap since 2026-12-06: each level cuts 1% of what's left (0.99^n), so trips never reach nothing; the crowns (×1.1 a level) and the purse are the wall. */
-export const ROADS_MAX = Infinity;
-export const ROAD_STEP = 0.01;
-export const roadCost = (n: number): { crowns: number; items: Cost } => ({ crowns: Math.round(300 * 1.1 ** n), items: { bearings: 5 + n, stone: 50 } });
-export const ROADS_CONSTRUCTION = 25;
 /** Lurker scales (area 5): set one into an enchant to make it 50% stronger. */
 export const SCALE_ENCHANT_MULT = 1.5;
 /** A moonpearl set into an enchant makes it count as five (2026-12-15): at most one pearl every few hours of night fishing. */
@@ -1237,23 +1254,25 @@ export const PEARL_ENCHANT_MULT = 5;
 
 /**
  * Rites (2026-12-14): the crown sink in Magic. At the Sanctum you hold one rite at a time, paid for in crowns each
- * morning after the wages. Small, like everything earned: 3%, up to 5% at Magic 99. The price rises 30% with each age.
+ * morning after the wages: 6%, up to 10% at Magic 99. The price rises 15% with each age. Rebalanced on 2026-12-19 from
+ * 40 crowns (30% more an age) for 3% to 5%, when the best one cost about four times what it brought in. `times`: the two that bring
+ * in least for their size give more of it.
  */
 export type RiteId = 'road' | 'plenty' | 'maker' | 'lore' | 'crew';
-export const RITES: { id: RiteId; name: string; effect: string; magic: number }[] = [
-  { id: 'road', name: 'Rite of the Road', effect: 'trip speed', magic: 1 },
+export const RITES: { id: RiteId; name: string; effect: string; magic: number; times?: number }[] = [
+  { id: 'road', name: 'Rite of the Road', effect: 'trip speed, for you and your hirelings', magic: 1, times: 2 },
   { id: 'plenty', name: 'Rite of Plenty', effect: 'gathering yield', magic: 10 },
   { id: 'maker', name: 'Rite of the Maker', effect: 'speed at crafting and cooking', magic: 20 },
-  { id: 'lore', name: 'Rite of Lore', effect: 'XP in every skill', magic: 30 },
+  { id: 'lore', name: 'Rite of Lore', effect: 'XP in every skill', magic: 30, times: 1.5 },
   { id: 'crew', name: 'Rite of the Crew', effect: 'hireling work rate', magic: 45 },
 ];
-export const RITE_BASE = 0.03;
-export const RITE_TOP = 0.05;
-/** A rite you hold grows 0.1% each morning you pay for it, for 10 mornings. Changing rite starts again. */
-export const RITE_STREAK = 0.001;
+export const RITE_BASE = 0.06;
+export const RITE_TOP = 0.1;
+/** A rite you hold grows 0.2% each morning you pay for it, for 10 mornings. Changing rite starts again. */
+export const RITE_STREAK = 0.002;
 export const RITE_STREAK_DAYS = 10;
-export const RITE_COST = 40;
-export const RITE_COST_STEP = 1.3;
+export const RITE_COST = 8;
+export const RITE_COST_STEP = 1.15;
 
 /**
  * Spells (2026-12-15): each removes a wait, a waste or a walk, and casts itself while you keep it on. `daily` ones cast at

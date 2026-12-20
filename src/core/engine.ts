@@ -13,25 +13,26 @@ import { STAT_LEVELS, queueStat } from './runlog';
 import {
   ACOLYTE, ALTAR_XP, RIPEN, BOUNTY_EXTRA, WINDFALL_S, BANKED_S, CLEANCUT_EVERY, SECOND_WIND_S, DIVINING_ODDS, ageProjectName, AGILITY_ACTIONS_PER_TRIP, HANDCART,
   SHORTCUT_PER_LEVEL, BED_YIELD, buffTier, SCAVENGE_S, SCAVENGE_BERRIES, ALTAR_MAX, altarCost, altarEfficiency, ENCHANT_ITEMS, ENCHANT_TARGETS, EnchantTarget, BUILDINGS,
-  BuffId, BuildingId, RINGS, RING_PLUS_STEP, RingId, BITE_SPEED, FRENZY, BONEMEAL_EXTRA, STRAP_CARRY, SAPPHIRE, RUBY, EMERALD, ROAD_STEP, monumentBonus, Cost, DishDef,
+  BuffId, BuildingId, RINGS, RING_PLUS_STEP, RingId, BITE_SPEED, FRENZY, BONEMEAL_EXTRA, STRAP_CARRY, SAPPHIRE, RUBY, EMERALD, monumentBonus, Cost, DishDef,
   FISH_TOOLS, FishToolId, GEAR_PIECES, PLANT_SECONDS, SELLABLE, ITEMS, ItemId, METALS, gearItem, NODES, NodeDef, PACKS, RECIPES, RecipeDef, SkillId, TOOL_NAMES, TOOL_TIERS,
   BUILDING_WORK, levelKey, itemName,
 } from './data';
 import {
-  BASE_ACTION, earlyXpBoost, enchantReach, enchantShare, tackleMult, actionTime, BURNT_XP, burnLeft, cookXp, gatherBaseTime, gatherXp, MAGIC_XP_MULT, levelFromXp,
+  LATE_ENCHANT_XP, LATE_FROM, LATE_XP, BASE_ACTION, earlyXpBoost, enchantReach, enchantShare, tackleMult, actionTime, BURNT_XP, burnLeft, cookXp, gatherBaseTime, gatherXp, MAGIC_XP_MULT, levelFromXp,
   rungForLevel, storageCap, toolPower, tripTime, VALLEY_AREAS, FIREPIT_BURN, FIREPIT_BURN_CAP, workbenchSpeed, xpPerAction, yieldBonus,
 } from './formulas';
 import { GameState, Job } from './state';
 import { orderHooks } from './hooks';
 import { addStrength, autoEquip, fightStep, leaveFight, maxHp, restRate, runFight, strengthLevel, walkLeg } from './combat';
 import { cartShedRoom, fittingBonus, storeBonus } from './works';
-import { DISCS, STAR_XP, discLock, discMult, nextPart, oreWall, oreXp, wallMult, wallXp, discDone, partIn } from './star';
+import { DISCS, LATE_METAL_XP, metalOre, STAR_XP, discLock, discMult, nextPart, oreWall, oreXp, wallMult, wallXp, discDone, partIn } from './star';
 import {
   cellarsBonus, goodSoil, checkMastery, familyTeaching, inheritedPurse, heirloomCarry, heirloomCrew, masonsSpeed, HEIRLOOM_STEP, heirloomLevel, yardBase, legacyBonus,
   legacyStorage, legacyXp, masteryXpMult, oldSmithsMult,
 } from './legacy';
 import { areaPlace, areaTo, eatRation, expedition, exploreLock, exploreParts, exploreSeconds, finishStretch } from './explore';
-import { campRate, liftTime, lodgePlanks, outpostWalk, outpostWorks, richBonus, useOutpost, wharfFuel } from './outposts';
+import { hallBite, hallCrew, hallScrap } from './halls';
+import { campRate, liftTime, lodgePlanks, outpostWalk, outpostWorks, richBonus, useOutpost, wharfFuel, pavedMult } from './outposts';
 import {
   craftMult, SECRET_EFFECT, hasSecret, secretSeen, areaBuilt, areaTripMult, areaYieldMult, checkQuests, diaryHireRate, diaryXpMult, eventOn, eventSpeed, frenzyMult, gemMult,
   hirelingAreaMult, researchAmount, season, seasonSpeed, secretChance, secretFound, tally, diarySmeltMult, diaryPlankMult, diarySmithXp,
@@ -70,7 +71,7 @@ export const level = (s: GameState, skill: SkillId): number => levelFromXp(s.xp[
 export function addXp(s: GameState, skill: SkillId, amount: number): void {
   const before = level(s, skill);
   // The Scholar's Ring (2026-12-03) adds to the Learning buff.
-  s.xp[skill] += amount * (1 + buffEffect(s, 'learning') + ringEffect(s, 'XP in every skill') + riteEffect(s, 'lore') + monumentBonus(s.monuments)) * earlyXpBoost(before) * diaryXpMult(s) * masteryXpMult(s, skill) * (1 + legacyXp(s))
+  s.xp[skill] += amount * (1 + buffEffect(s, 'learning') + ringEffect(s, 'XP in every skill') + riteEffect(s, 'lore') + monumentBonus(s.monuments)) * earlyXpBoost(before) * diaryXpMult(s) * masteryXpMult(s, skill) * (1 + legacyXp(s)) * (before >= LATE_FROM ? LATE_XP[skill] ?? 1 : 1)
     * (before < 20 && challengeDone(s, 'clock') ? CHALLENGE_REWARD.earlyXp : 1); // Against the clock's reward
   checkMastery(s, skill);
   const after = level(s, skill);
@@ -119,8 +120,6 @@ export const packCapacity = (s: GameState): number => Math.min(challengeOn(s, 'l
   Math.floor(Math.max(PACKS.find((p) => p.id === s.packId)!.carry, youHaveCart(s) ? HANDCART.carry : 0, hasOxcart(s, 'you') ? OXCART.carry : 0) * (1 + ringEffect(s, 'carry') + buffEffect(s, 'burden') + enchantBonus(s, 'pack') + STRENGTH_CARRY * (Math.min(99, strengthLevel(s)) - 1) + STRAP_CARRY * s.straps + researchAmount(s, 'carry') + perk(s, 'craft') + heirloomCarry(s))));
 
 /** Strength: +0.5% pack capacity per level (Attributes). */
-/** Roads (2026-12-06): each level cuts every trip leg by 1% of what's left, so 25 levels is −22%, 50 is −39%, 100 is −63%. */
-export const roadMult = (s: GameState): number => (1 - ROAD_STEP) ** s.roads;
 
 /**
  * The purse (2026-12-06): crowns have a cap, like Kittens' gold. 3,000 to start, 25% more for each Treasury level.
@@ -256,7 +255,7 @@ export const dayPhase = (s: GameState): 'Morning' | 'Day' | 'Evening' | 'Night' 
   (['Morning', 'Day', 'Evening', 'Night'] as const)[Math.min(3, Math.floor(((s.time % 1200) / 1200) * 4))];
 
 /** Fishing: is this fish biting right now? */
-export const biting = (s: GameState, n: NodeDef): boolean => !!n.bite && dayPhase(s) === n.bite;
+export const biting = (s: GameState, n: NodeDef): boolean => !!n.bite && (dayPhase(s) === n.bite || hallBite(s, n, dayPhase(s)));
 
 /** Divining: the day's first ore comes with a gem your level and the rock allow, mostly the common ones. */
 function divine(s: GameState, n: NodeDef): void {
@@ -407,9 +406,9 @@ export function metalRung(r: RecipeDef): number {
 /** The wall on a late metal's recipes, and a finished disc's 5% (star.ts). Seam ore is harder than scrap: rung 10. */
 export const recipeWall = (s: GameState, r: RecipeDef): number => (metalRung(r) ? wallMult(s, Math.max(metalRung(r), r.rung)) : 1);
 /** XP for one action of a recipe, before your bonuses: a slowed metal gives more (star.ts wallXp). */
-export const recipeXp = (s: GameState, r: RecipeDef): number => xpPerAction(r.rung) * (r.xpMult ?? 1) * (metalRung(r) ? wallXp(s, Math.max(metalRung(r), r.rung)) : 1);
+export const recipeXp = (s: GameState, r: RecipeDef): number => xpPerAction(r.rung) * (r.xpMult ?? 1) * (metalRung(r) ? wallXp(s, Math.max(metalRung(r), r.rung)) * (level(s, r.skill) >= LATE_FROM ? LATE_METAL_XP.bars : 1) : 1);
 /** XP for one swing at a spot, before your bonuses. */
-export const nodeXp = (s: GameState, n: NodeDef): number => gatherXp(n) * oreXp(s, n);
+export const nodeXp = (s: GameState, n: NodeDef): number => gatherXp(n) * oreXp(s, n) * (metalOre(n) && level(s, n.skill) >= LATE_FROM ? LATE_METAL_XP.ore : 1);
 const recipeDisc = (s: GameState, r: RecipeDef): number => (metalRung(r) ? discMult(s, metalRung(r)) : 1);
 
 /**
@@ -419,7 +418,7 @@ const recipeDisc = (s: GameState, r: RecipeDef): number => (metalRung(r) ? discM
 export function inputsOf(s: GameState, r: RecipeDef): Cost {
   // Craft efficiency (2026-12-06, journal.ts craftMult): the raw items a recipe turns into goods cost up to twice as
   // much until the family's books are read. Fuel (charcoal, coal) and charcoal itself are left alone.
-  const m = r.id === 'charcoal' ? 1 : craftMult(s, r.station);
+  const m = (r.id === 'charcoal' ? 1 : craftMult(s, r.station)) * (r.id === 'smelt-orichalcum' ? hallScrap(s) : 1); // the slag yard (halls.ts)
   const base: Cost = m === 1 ? r.inputs : Object.fromEntries((Object.entries(r.inputs) as [ItemId, number][])
     .map(([k, v]) => [k, ITEMS[k].pool && k !== 'coal' && k !== 'charcoal' ? v * m : v]));
   const fueled = !s.coalFuel || base.charcoal === undefined || r.id === 'charcoal' ? base
@@ -681,9 +680,11 @@ function stepDurationFor(s: GameState, job: Job, player: boolean, tripMult = 1):
   if (job.kind === 'fight') return fightStep(s, job);
   if (job.kind === 'star' || job.kind === 'raise') return d; // the Masterwork: nothing makes it faster
   if (job.kind === 'explore' && (job.phase === 'out' || job.phase === 'back')) return walkLeg(s, job.area);
-  if (job.kind === 'gather' && job.phase !== 'gather') d *= tripMult * (job.short ? 0.5 : 1) * roadMult(s) * areaTripMult(s, nodeById(job.node).rung);
+  if (job.kind === 'gather' && job.phase !== 'gather') d *= tripMult * (job.short ? 0.5 : 1) * pavedMult(s) * areaTripMult(s, nodeById(job.node).rung);
+  // The Rite of the Road shortens everyone's walks (2026-12-19; it was only yours, and only for gathering).
+  if (job.kind === 'gather' && job.phase !== 'gather') d *= 1 - riteEffect(s, 'road');
   if (!player) return d / (1 + buffEffect(s, 'haste') * perk(s, 'herb')); // a herbalist shares your potions with the crew
-  const trip = job.kind === 'gather' && job.phase !== 'gather' ? 1 - ringEffect(s, 'trip time') - perk(s, 'gather') - riteEffect(s, 'road') : 1;
+  const trip = job.kind === 'gather' && job.phase !== 'gather' ? 1 - ringEffect(s, 'trip time') - perk(s, 'gather') : 1;
   return (d * trip) / (1 + buffEffect(s, 'haste') + perkSpeed(s, job) + (job.kind === 'craft' || job.kind === 'cook' ? riteEffect(s, 'maker') : 0));
 }
 /** A smith makes your smithing faster, a builder your sawing and stonework (perks.ts). */
@@ -966,7 +967,7 @@ export function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: numbe
       const extra = enchantExtra(s, !!j.scale, !!j.pearl);
       if (extra) s.bank[extra] = have(s, extra) - 1;
       s.enchant[j.target] = (s.enchant[j.target] ?? 0) + gain;
-      workXp(s, rules, 'magic', xpPerAction(j.tier) * MAGIC_XP_MULT);
+      workXp(s, rules, 'magic', xpPerAction(j.tier) * MAGIC_XP_MULT * (rules.player && level(s, 'magic') >= LATE_FROM ? LATE_ENCHANT_XP : 1));
       continue;
     }
     if (j.kind === 'cook') {
@@ -1304,7 +1305,7 @@ export const softRate = (r: number): number => (r <= RATE_SOFT_CAP ? r : Math.mi
 export const fedBonusFor = (d: DishDef): number => 0.04 + 0.02 * (rungForLevel(d.level) - 1);
 /** `job`: what they're on right now. Gathering in an outpost's area goes a little faster (outposts.ts campRate). */
 export const hirelingRateFor = (s: GameState, h: { fedBonus?: number; workHours?: number; kept?: boolean }, job?: Job | null): number =>
-  softRate(rawHirelingRate(s) + (job?.kind === 'gather' ? campRate(s, nodeById(job.node).rung) : 0) + heirloomCrew(s) + (h.kept ? HEIRLOOM_STEP.loyal : 0) + (h.fedBonus ?? 0) + HIRELING_LEVEL_RATE * (hirelingLevel(h, hirelingGrowth(s)) - 1)) * (1 + riteEffect(s, 'crew'));
+  softRate(rawHirelingRate(s) + (job?.kind === 'gather' ? campRate(s, nodeById(job.node).rung) + hallCrew(s, nodeById(job.node).rung) : 0) + heirloomCrew(s) + (h.kept ? HEIRLOOM_STEP.loyal : 0) + (h.fedBonus ?? 0) + HIRELING_LEVEL_RATE * (hirelingLevel(h, hirelingGrowth(s)) - 1)) * (1 + riteEffect(s, 'crew'));
 /** The hireling rate before the soft cap (so per-hireling bonuses stack before it's applied once). */
 const rawHirelingRate = (s: GameState): number =>
   0.2 + 0.001 * leadershipLevel(s) + WORKSHOP_STEP * s.workshop.mentors + researchAmount(s, 'hireRate') + diaryHireRate(s);

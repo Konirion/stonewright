@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { addXp, gatherTime, itemCap, nodeById } from '../src/core/engine';
+import { addXp, gatherTime, itemCap, level, nodeById } from '../src/core/engine';
 import { buildStrongroom, buyHeirloom, keepBook, keepBookCost, legacyBonus, legacyXp, retire, retireLock, retirePoints, strongroomKeeps } from '../src/core/legacy';
 import { hireFee } from '../src/core/hirelings';
 import { storageCap, xpForLevel } from '../src/core/formulas';
-import { newGame as freshGame } from '../src/core/state';
+import { deserialize, newGame as freshGame, serialize } from '../src/core/state';
 import { ALL_DISCOVERIES } from '../src/core/explore';
 /** These tests aren't about exploring: start with every spot already found. */
 const newGame = (now = 0) => { const g = freshGame(now); g.discovered = [...ALL_DISCOVERIES]; return g; };
@@ -40,6 +40,17 @@ describe('Retirement', () => {
     expect(retirePoints(s).ages).toBe(38); // a long run: later ages are worth much more
     expect(p.diaries).toBe(1);
     expect(p.achievements).toBe(1);
+  });
+
+  it('pays a run the same after its save is converted to the new last levels (2026-12-19)', () => {
+    const s = midRun();
+    s.xp.mining = 10e6; s.xp.smithing = 1.1e6; // 99 and 88 on the old curve
+    const sum = Object.values(s.xp).reduce((a, x) => a + x, 0);
+    const raw = JSON.parse(serialize(s)); delete raw.xpV;
+    const back = deserialize(JSON.stringify(raw))!;
+    expect([level(back, 'mining'), level(back, 'smithing')]).toEqual([99, 88]);
+    expect(retirePoints(back).xp).toBe(Math.floor(Math.sqrt(sum / 5000)));
+    expect(deserialize(serialize(back))!.xp).toEqual(back.xp); // only once
   });
 
   it('resets the run but keeps Legacy, diaries, secrets, achievements and the calendar', () => {

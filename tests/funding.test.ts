@@ -62,13 +62,6 @@ describe('Converting older saves (2026-12-06)', () => {
     expect(old((x) => { x.crowns = 500; }).stores?.treasury ?? 0).toBe(0); // a new purse already holds it
   });
 
-  it('keeps roads at least as good as before', async () => {
-    const { roadMult } = await import('../src/core/engine');
-    const s = old((x) => { x.roads = 25; });
-    expect(s.roads).toBe(29);
-    expect(roadMult(s)).toBeLessThanOrEqual(0.75);
-  });
-
   it('waives the new raw part of the age project you were already working on', () => {
     const s = old((x) => { x.trials = ['bronze', 'iron']; x.projects = ['smithy', 'blastFurnace']; });
     expect(stillNeeded(s, 'proj:bridge', 2000, PROJECTS.find((p) => p.id === 'bridge')!.items).items.stone).toBe(200);
@@ -79,7 +72,7 @@ describe('Converting older saves (2026-12-06)', () => {
   });
 
   it('runs once', () => {
-    const s = old((x) => { x.roads = 25; });
-    expect(deserialize(serialize(s))!.roads).toBe(29);
+    const s = old((x) => { x.crowns = 40_000; });
+    expect(deserialize(serialize(s))!.stores?.treasury).toBe(s.stores?.treasury);
   });
 });

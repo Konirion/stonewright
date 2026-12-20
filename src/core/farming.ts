@@ -1,6 +1,7 @@
 // Plots: sowing, picking, who tends what, fertilised beds and irrigation. No DOM. (Split out of engine.ts, 2026-12-16.)
 import { fail, tackleInfo } from './builds';
 import { cookLock } from './cooking';
+import { hallCrops } from './halls';
 import { Cost, DISHES, FERTILE_FARMING, FERTILE_MAX, FERTILE_STEP, FOOD_CROP_PER_PICK, IRRIGATION_FARMING, IRRIGATION_MAX, IRRIGATION_STEP, ItemId, METALS, TOOL_TIERS, bedCost, fertileCost, irrigationCost, maxBeds } from './data';
 import { accessTier, buildingLevel, canAfford, have, itemCap, level, log, overflow, pay, recipeById, withArticle } from './engine';
 import { areaOpen, areaTo, exploreLock, exploredCount } from './explore';
@@ -190,7 +191,7 @@ export function buyBed(s: GameState): string | null {
 // ---------- Fertilised beds (2026-12-03) ----------
 
 /** How fast the farm's clock runs: Bonemeal Beds research, Fertilised beds and Irrigation levels, added together. */
-export const growthRate = (s: GameState): number => 1 + researchAmount(s, 'growth') + FERTILE_STEP * (s.fertile ?? 0) + IRRIGATION_STEP * (s.irrigation ?? 0);
+export const growthRate = (s: GameState): number => 1 + researchAmount(s, 'growth') + FERTILE_STEP * (s.fertile ?? 0) + IRRIGATION_STEP * (s.irrigation ?? 0) + hallCrops(s);
 
 export function fertileLock(s: GameState): string | null {
   const n = s.fertile ?? 0;

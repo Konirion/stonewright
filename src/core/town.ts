@@ -2,7 +2,7 @@
 // Design doc: "Town: calendar, commissions and crowns".
 import { findCrop, findDish, findMetal, findNode, findRecipe, nodeOf, recipesFor } from './lookup';
 import { perk } from './perks';
-import { type Cost, MONUMENT, MONUMENTS_MAX, monumentBonus, ageProjectName, monumentCost, monumentMetal, PRICE_RATIO, STORE_OWN_GROWTH, YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, ROADS_CONSTRUCTION, ROADS_MAX, roadCost, BED_YIELD,  GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS,  PROJECTS, ProjectDef, ProjectId, projectRef, projectThing,  TROPHY_CROWNS, gearItem, innCost, ITEMS, PARTS } from './data';
+import { type Cost, MONUMENT, MONUMENTS_MAX, monumentBonus, ageProjectName, monumentCost, monumentMetal, PRICE_RATIO, STORE_OWN_GROWTH, YARD_MAX_LEVEL, yardCost, INN_MAX_LEVEL, INN_OFFLINE_S, BED_YIELD,  GEAR_PIECES, innSlots, PLANT_SECONDS, itemName, ItemId, METALS,  PROJECTS, ProjectDef, ProjectId, projectRef, projectThing,  TROPHY_CROWNS, gearItem, innCost, ITEMS, PARTS } from './data';
 import { orderHooks } from './hooks';
 import { headedFor, beforeRaise, addLeadership, addToStorehouse, addXp, canAfford, growthRate, have, held, holders, hint, hirelingCarry, itemCap, leadershipLevel, level, log, pay, roomLock, setWorkerJob, tick, addCrowns, purseCap, payRite } from './engine';
 import { active } from './makecrops';
@@ -17,6 +17,7 @@ import { areaLoot, enemyByArea, fightLock, hitChance, maxHit, RESPAWN, SWING } f
 import { ENEMIES } from './data';
 import { areaName } from './explore';
 import { clearFund, projectKey, savingFor } from './funding';
+import { hallLock, hallRestored } from './halls';
 import { STAGES, costWords, projectLeft, projectNeed, raisedOf, stageNow, underWay, workShare, workWords } from './staged';
 import { noteMilestone } from './runlog';
 import { keptBack } from './nudges';
@@ -477,6 +478,7 @@ export function projectLock(s: GameState, id: ProjectId): string | null {
     if (level(s, 'cooking') < 5) return 'Needs Cooking 5';
     if (!s.equip.Weapon && !METALS.some((m) => have(s, gearItem(m.id, 'Weapon')) >= 1)) return 'Needs a weapon to train with';
   }
+  if (p.hall && !underWay(s, id)) { const why = hallLock(s, p); if (why) return why; }
   if (p.smithing && level(s, 'smithing') < p.smithing) return `Needs Smithing ${p.smithing}`;
   if (p.leadership && leadershipLevel(s) < p.leadership) return `Needs Leadership ${p.leadership}`;
   if (level(s, 'construction') < p.construction) return `Needs Construction ${p.construction}`;
@@ -553,31 +555,12 @@ function finishProject(s: GameState, id: ProjectId): void {
   s.projects.push(id);
   noteMilestone(s, `Built ${projectRef(p)}`); // "Built the river bridge", the same wording as the rest of the game
   checkChallenge(s, id);
-  log(s, `The town finished ${projectRef(p)}. ${p.desc}`);
+  log(s, p.hall ? `You restored ${projectRef(p)}.` : `The town finished ${projectRef(p)}. ${p.desc}`);
+  if (p.hall) hallRestored(s, p);
   if (p.gate) checkQuests(s); // finishes the quest and opens the next age
   checkAchievements(s);
 }
 
-/** Roads: a levelled town build (Cobalt age), -1% trip time per level for you and your hirelings. */
-export function roadLock(s: GameState): string | null {
-  if (s.roads >= ROADS_MAX) return 'Top level';
-  if (!s.trials.includes('titanium')) return 'Needs the island ferry (roads need cobalt bearings)';
-  if (level(s, 'construction') < ROADS_CONSTRUCTION) return `Needs Construction ${ROADS_CONSTRUCTION}`;
-  return null;
-}
-
-export function buildRoad(s: GameState): string | null {
-  const lock = roadLock(s);
-  if (lock) return lock;
-  const c = roadCost_(s);
-  if (s.crowns < c.crowns || !canAfford(s, c.items)) return 'Not enough crowns or materials';
-  s.crowns -= c.crowns;
-  pay(s, c.items);
-  s.roads += 1;
-  addXp(s, 'construction', (5 + s.roads) * xpPerAction(5));
-  log(s, s.roads === 1 ? 'The first stretch of road is laid. Trips are a little shorter.' : `Road level ${s.roads}.`);
-  return null;
-}
 
 /** Town monuments (2026-12-15; data.ts MONUMENT): 0.2% more work speed, XP and commission pay each, built from bars two ages behind you. */
 export const monumentShown = (s: GameState): boolean => s.trials.includes(METALS[1].id) || !!s.monuments;
@@ -654,8 +637,7 @@ export function upgradeYard(s: GameState): string | null {
   return null;
 }
 
-/** Road and Inn costs for this save, with Family know-how taken off (legacy.ts). */
-export const roadCost_ = (s: GameState): ReturnType<typeof roadCost> => { const c = roadCost(s.roads); return { crowns: cutCrowns(s, c.crowns, s.roads), items: cutCost(s, c.items, s.roads) }; };
+/** Inn costs for this save, with Family know-how taken off (legacy.ts). */
 export const innCost_ = (s: GameState): ReturnType<typeof innCost> => { const c = innCost(s.inn); return { ...c, crowns: cutCrowns(s, c.crowns, s.inn), items: cutCost(s, c.items, s.inn) }; };
 
 /**

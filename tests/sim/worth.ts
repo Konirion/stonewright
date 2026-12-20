@@ -15,6 +15,7 @@ import { nextLevel } from '../../src/core/levels';
 import { SECONDS_PER_CROWN, TAPROOM_PER_LEVEL, boardSlots } from '../../src/core/town';
 import { worksOpen, WORKS, worksParts } from '../../src/core/works';
 import { OUTPOSTS, campRate, crewWage, harbourPay, lodgePlanks, pickRich, richPicks, richSpots } from '../../src/core/outposts';
+import { pavedMult } from '../../src/core/outposts';
 import type { GameState, Job } from '../../src/core/state';
 import { candidates, worth, type Buy, type Shopper } from '../players';
 
@@ -59,7 +60,7 @@ export function parts(s: GameState, r: Recent): { own: number; all: number } {
 
   // The crew: half of it fetching, half making, at their rate. What they rest for a full store is less with bigger stores.
   const n = bestNode(s, 'mining');
-  const carry = n ? (c: number) => { const walk = tripFor(s, n.rung), dig = c * 6; return dig / (dig + walk); } : () => 1;
+  const carry = n ? (c: number) => { const walk = tripFor(s, n.rung) * pavedMult(s) * (1 - riteEffect(s, 'road')), dig = c * 6; return dig / (dig + walk); } : () => 1;
   const each = ((raw.mining + raw.woodcutting) / 2) * 0.5 * (s.hirelings.length ? s.hirelings.reduce((a, h) => a + carry(hirelingCarryNow(s, h)), 0) / s.hirelings.length : 1) + ((made.smithing + made.construction) / 2) * 0.5;
   const bigger = (p: PoolId) => r.caps[p] / Math.max(1, itemCap(s, RAW[p]) ?? 1); // under 1 once a store has grown
   const rest = r.crewRest * ((bigger('ore') + bigger('timber')) / 2);
@@ -152,10 +153,11 @@ export class Appraiser {
     const best = this.rites().filter((x) => x.adds > cost).sort((a, b) => b.adds - a.adds)[0];
     return best && s.crowns >= riteCost(s) ? best.id : null;
   }
-  rites(): { id: (typeof RITES)[number]['id']; adds: number; cost: number }[] {
+  /** `every`: the ones out of reach too, for the report (they're counted at the Magic level you have). */
+  rites(every = false): { id: (typeof RITES)[number]['id']; adds: number; cost: number }[] {
     const s = this.s;
     const none = this.adds((c) => { setRite(c, null); });
-    return RITES.filter((x) => !riteLock(s, x.id)).map((x) => ({ id: x.id, cost: 3 * riteCost(s) * SECONDS_PER_CROWN, adds: this.adds((c) => { c.rite = x.id; c.riteOk = true; c.riteDays = 5; }) - none }));
+    return RITES.filter((x) => every || !riteLock(s, x.id)).map((x) => ({ id: x.id, cost: 3 * riteCost(s) * SECONDS_PER_CROWN, adds: this.adds((c) => { c.rite = x.id; c.riteOk = true; c.riteDays = 5; }) - none }));
   }
   /** Best ring of those made, for the work in hand. */
   ring(): RingId | null {
@@ -192,7 +194,7 @@ export class Appraiser {
   report(): Line[] {
     const s = this.s, base = output(s, this.recent());
     const out: Line[] = this.weigh(true).map(({ buy: _, ...x }) => x);
-    for (const x of this.rites()) out.push({ kind: 'rite', label: x.id, gain: x.adds / base, hours: x.cost / 3600, payback: x.cost / x.adds });
+    for (const x of this.rites(true)) out.push({ kind: 'rite', label: x.id, gain: x.adds / base, hours: x.cost / 3600, payback: x.cost / x.adds });
     for (const b of BUFFS) { const p = this.potions().find((x) => x.buff === b.id); if (p && Number.isFinite(p.ratio)) out.push({ kind: 'potion', label: b.id, gain: (p.net / base), hours: p.cost / 3600, payback: 1 / p.ratio }); }
     return out;
   }

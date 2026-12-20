@@ -10,11 +10,12 @@ import { GameState } from './state';
 // ---------- Rites ----------
 
 /** What a rite gives at your Magic level: 3% to 5%. */
-export const riteSize = (s: GameState): number => RITE_BASE + ((RITE_TOP - RITE_BASE) * (level(s, 'magic') - 1)) / 98;
+const riteTimes = (id: RiteId): number => RITES.find((x) => x.id === id)!.times ?? 1;
+export const riteSize = (s: GameState, id: RiteId): number => riteTimes(id) * (RITE_BASE + ((RITE_TOP - RITE_BASE) * (level(s, 'magic') - 1)) / 98);
 /** What the rite you hold has grown by, from the mornings you've paid for it. */
-export const riteStreak = (s: GameState): number => RITE_STREAK * Math.min(RITE_STREAK_DAYS, s.riteDays ?? 0);
+export const riteStreak = (s: GameState): number => (s.rite ? riteTimes(s.rite) : 1) * RITE_STREAK * Math.min(RITE_STREAK_DAYS, s.riteDays ?? 0);
 /** The rite's effect while it's held and paid for. */
-export const riteEffect = (s: GameState, id: RiteId): number => (s.rite === id && s.riteOk ? riteSize(s) + riteStreak(s) : 0);
+export const riteEffect = (s: GameState, id: RiteId): number => (s.rite === id && s.riteOk ? riteSize(s, id) + riteStreak(s) : 0);
 /** Crowns a day: more with each age after the Sanctum's. */
 export const riteCost = (s: GameState): number => Math.round(RITE_COST * RITE_COST_STEP ** Math.max(0, s.trials.length - 3));
 export function riteLock(s: GameState, id: RiteId): string | null {

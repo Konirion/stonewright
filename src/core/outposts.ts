@@ -76,6 +76,8 @@ export const OUTPOST_MAX = 5;
 /** Each level: the walk is this much shorter, and hirelings gathering there gain this much work rate (half a point). */
 export const WALK_STEP = 0.1;
 export const CAMP_RATE = 0.005;
+/** ...and the road there is paved: every trip anywhere is this much shorter, of what's left (2026-12-19; it was the Roads upgrade). */
+export const PAVED_STEP = 0.01;
 /** From this level, food heals this much more in fights in the area. */
 export const CAMP_FOOD = { level: 2, heal: 0.1 };
 /** A rich spot gives this much more. One pick at level 3 and one at 5; picking the same spot twice doubles it. */
@@ -88,6 +90,8 @@ export const outpostLevel = (s: GameState, area: number): number => s.outposts?.
 const perkLevel = (s: GameState, area: number): number => (outpostAt(s, area) ? outpostLevel(s, area) : 0);
 /** The walk to an outpost, as a share of the valley head's round trip. */
 export const outpostWalk = (s: GameState, area: number): number => 1 - WALK_STEP * outpostLevel(s, area);
+/** Every trip, for you and your hirelings: 1% shorter for each level of each outpost. 35 levels make them about 30% shorter. */
+export const pavedMult = (s: GameState): number => (1 - PAVED_STEP) ** OUTPOSTS.reduce((a, o) => a + perkLevel(s, o.area), 0);
 /** Work rate a hireling gains for gathering in this area. */
 export const campRate = (s: GameState, area: number): number => CAMP_RATE * perkLevel(s, area);
 /** How much more food heals in fights in this area. */
@@ -308,4 +312,19 @@ export function migrateOutposts(s: GameState): void {
   if (gone(s.order?.act)) s.order = undefined;
   s.hirelings = s.hirelings.map((h) => (gone(h.make?.act) ? { ...h, make: undefined, step: undefined } : h));
   if (any) s.log = [{ at: s.lastTick, msg: `Outposts have changed: the outpost and its building are one upgrade now, at the higher of your two levels.${crowns || Object.keys(back).length ? ` What you spent on the other${crowns ? `, ${crowns} crowns` : ''}, is back.` : ''}` }, ...s.log];
+}
+
+/** Roads went into the outposts (2026-12-19): the crowns and bearings a save put into them come back, purse limit or not. */
+export function refundRoads(s: GameState): void {
+  const old = s as GameState & { roads?: number };
+  const n = old.roads ?? 0;
+  delete old.roads;
+  if (s.order?.act === 'road') s.order = undefined;
+  s.hirelings = s.hirelings.map((h) => (h.make?.act === 'road' ? { ...h, make: undefined, step: undefined } : h));
+  if (!n) return;
+  let crowns = 0, bearings = 0;
+  for (let i = 0; i < n; i++) { crowns += Math.round(300 * 1.1 ** i); bearings += 5 + i; } // the old price
+  s.crowns += crowns;
+  s.bank.bearings = have(s, 'bearings') + bearings;
+  s.log = [{ at: s.lastTick, msg: `Roads are part of your outposts now: every outpost level makes every trip 1% shorter. The ${crowns} crowns and ${bearings} bearings you put into roads are back.` }, ...s.log];
 }

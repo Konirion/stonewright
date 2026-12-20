@@ -15,7 +15,7 @@ import { type BuffId, type RiteId, type EnchantTarget, PROJECTS, RingId, Worksho
 import '../core/goals';
 import { stopOrder, dropGoal, setStorePlank, setBuff, setRite, smeltThen, stopCrewGoal, assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, upgradeIrrigation, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
-import { buildMonument, buildRoad, DAY_S, advance, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn, upgradeTreasury, upgradeYard, toggleTradeCat, type TradeCat } from '../core/town';
+import { buildMonument, DAY_S, advance, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn, upgradeTreasury, upgradeYard, toggleTradeCat, type TradeCat } from '../core/town';
 import { assign, hire, payAll, payNow, turnAway } from '../core/hirelings';
 import { GameState, deserialize, newGame, serialize } from '../core/state';
 import { askToKeepStorage, damagedSave, deleteSave, keepUndo, loadKept, onSaveProblem, saveGame, setReadOnly, timeAgo } from './save';
@@ -272,7 +272,6 @@ function act(a: string): void {
       break;
     }
     case 'dropmode': state.dropMode = !state.dropMode; break;
-    case 'road': err = buildRoad(state); break;
     case 'scale': ui.enchScale = !ui.enchScale; break;
     case 'pearl': ui.enchPearl = !ui.enchPearl; break;
     case 'bonemeal': state.useBonemeal = !state.useBonemeal; break;

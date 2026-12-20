@@ -6,8 +6,25 @@ export const RUNG_LEVELS = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90] as const;
 /** The level cap: 99, like RuneScape (changed 2026-12-01 from 100). XP keeps counting past it. */
 export const MAX_LEVEL = 99;
 
-/** Levels and XP: levelCost(L) = 150 × 1.075^(L−1), the XP to go from L to L+1. */
-export const levelCost = (L: number): number => 150 * 1.075 ** (L - 1);
+/** The curve up to LATE_FROM, and what an action's XP is set by at every tier: 150 × 1.075^(L−1). */
+const baseCost = (L: number): number => 150 * 1.075 ** (L - 1);
+/**
+ * The last levels (2026-12-19): from 80 on, each level takes 12% more XP than the one before, not 7.5%, so 99 takes 3.5
+ * million instead of 2.4. With LATE_XP below, simulated players finish with two to four skills at 99 (it was about six),
+ * and can get most others there in 40 to 100 hours during the last area. What an action teaches isn't changed by this.
+ */
+export const LATE_FROM = 80;
+export const LATE_GROWTH = 1.12;
+/**
+ * Past LATE_FROM, what each skill's work teaches (engine.ts addXp). The slowest to train teach twice as much, or a 99 took
+ * hundreds of hours. Woodcutting and Fishing teach half, or they reach 99 on the wood and fish the game asks for anyway.
+ * Metals have their own (star.ts LATE_METAL_XP).
+ */
+export const LATE_XP: Partial<Record<string, number>> = { woodcutting: 0.5, fishing: 0.5, cooking: 2, farming: 2, herblore: 2 };
+/** The same for enchanting you do yourself. The altar and spells teach Magic by themselves, so they don't get it. */
+export const LATE_ENCHANT_XP = 2;
+/** Levels and XP: levelCost(L), the XP to go from L to L+1. */
+export const levelCost = (L: number): number => (L <= LATE_FROM ? baseCost(L) : baseCost(LATE_FROM) * LATE_GROWTH ** (L - LATE_FROM));
 
 /** Total XP needed to reach `level` from level 1. */
 export function xpForLevel(level: number): number {
@@ -25,6 +42,13 @@ export function levelFromXp(xp: number): number {
   return lo;
 }
 
+/** XP from a save made before the last levels took more: the same level, and as far through it (state.ts). */
+export function toLateCurve(xp: number): number {
+  let lv = 1, at = 0;
+  while (lv < MAX_LEVEL && xp >= at + baseCost(lv)) at += baseCost(lv++);
+  return lv < LATE_FROM ? xp : lv >= MAX_LEVEL ? Math.max(xp, XP_TABLE[MAX_LEVEL]) : XP_TABLE[lv] + ((xp - at) / baseCost(lv)) * levelCost(lv);
+}
+
 /** Progress (0..1) through the current level. */
 export function levelProgress(xp: number): number {
   const lv = levelFromXp(xp);
@@ -39,7 +63,7 @@ export function rungForLevel(L: number): number {
 }
 
 /** Levels and XP: xpPerAction(tier) = levelCost(tierUnlockLevel) / 80. */
-export const xpPerAction = (rung: number): number => levelCost(RUNG_LEVELS[rung - 1]) / 80;
+export const xpPerAction = (rung: number): number => baseCost(RUNG_LEVELS[rung - 1]) / 80;
 
 /** Action time per item = base × 1.2^(tier−1). */
 export const actionTime = (base: number, rung: number): number => base * 1.2 ** (rung - 1);

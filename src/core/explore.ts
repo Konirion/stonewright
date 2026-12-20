@@ -54,7 +54,10 @@ export const DISCOVERIES: Record<number, Discovery[]> = {
   ],
   5: [{ id: 'cobaltOre', label: 'a black-rock cobalt seam' }, { id: 'exotic', label: 'a teak forest' }, { id: 'tuna', label: 'the tuna grounds' }, { id: 'enemy:5', label: 'lurkers on the reef' }],
   8: [{ id: 'ironwood', label: 'an ironwood stand' }, { id: 'enemy:8', label: 'moss trolls under the roots' }],
-  9: [{ id: 'orichalcumOre', label: 'orichalcum scrap in the ruined forge halls' }, { id: 'shark', label: 'sharks in the old harbour' }, { id: 'enemy:9', label: 'guardians on watch in the ruins' }],
+  9: [{ id: 'orichalcumOre', label: 'orichalcum scrap in the ruined forge halls' }, { id: 'shark', label: 'sharks in the old harbour' }, { id: 'enemy:9', label: 'guardians on watch in the ruins' },
+    // The halls (2026-12-19): one every stretch, once everything else here is found.
+    { id: 'hall:cook', label: 'a ruined cook hall' }, { id: 'hall:guard', label: 'a guard room' }, { id: 'hall:net', label: 'a net loft over the harbour' },
+    { id: 'hall:herb', label: 'a walled herb court' }, { id: 'hall:slag', label: 'a slag yard' }, { id: 'hall:rune', label: 'a room covered in runes' }],
   7: [{ id: 'adamantineOre', label: 'an adamantine seam in the obsidian' }, { id: 'cinderSeam', label: 'a cinder seam of hot black coal' }, { id: 'crayfish', label: 'crayfish in the hot springs' }, { id: 'enemy:7', label: 'magma elementals at the vents' }],
   10: [{ id: 'seamOre', label: 'the seam the old smiths never finished' }, { id: 'enemy:10', label: 'something moving in the deep shaft' }],
   6: [{ id: 'mithrilOre', label: 'a pale mithril lode above the lake' }, { id: 'lakeChar', label: 'char rising in the lake' }, { id: 'yew', label: 'a yew wood on the far shore' }, { id: 'enemy:6', label: 'fell bear tracks' }],
@@ -220,10 +223,11 @@ export function finishStretch(s: GameState, area: number, roll: () => number, ad
   addAgility(s, EXPLORE.agilityActions * xpPerAction(Math.max(1, area)));
   s.explorePity[area] = (s.explorePity[area] ?? 0) + 1;
   // Copper and tin always turn up on your first stretch: it's the tutorial's find.
-  if (d.id === 'bronzeOre' || s.explorePity[area] >= EXPLORE.pity || roll() < EXPLORE.chance) {
+  if (d.id === 'bronzeOre' || d.id.startsWith('hall:') || s.explorePity[area] >= EXPLORE.pity || roll() < EXPLORE.chance) {
     s.explorePity[area] = 0;
     s.discovered.push(d.id);
     hint(s, `Exploring ${areaPlace(area)}, you find ${d.label}.`);
+    if (d.id.startsWith('hall:')) log(s, 'The old smiths left it as it was. You could restore it: see Projects in Town.');
     if (d.id === 'crossing') log(s, 'You find a place to cross the river. The town could build a bridge there.');
     if (d.id === 'island') log(s, 'You can see an island out past the reef. A ferry could reach it.');
   }

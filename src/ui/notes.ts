@@ -6,6 +6,16 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.22', date: '19 December 2026', title: 'The halls of Emberfall', lines: [
+      ['Emberfall', 'Six ruined halls stand round the old forge. Explore Emberfall to find them, then restore them from Projects in Town, in any order. Each asks for a different skill, has two orichalcum bars under the rubble, and gives a bonus until you retire.'],
+      ['Skills', 'Levels 80 to 99 take more XP, so fewer skills reach 99 just from playing. Past level 80, metal ore teaches a fifth as much, metal bars and forging three quarters, and Woodcutting and Fishing half. Cooking, Farming, Herblore and enchanting by hand teach twice as much. Sharks teach less, and cloudberries, starfennel and dragonroot teach twice as much at any level. You keep every level you have.'],
+      ['Rites', 'Rites now cost 8 crowns a day in the Titanium age, down from 40, and the price rises more slowly with each age. Each one also does at least twice as much. The Rite of the Road now shortens your hirelings\' trips and your fighting trips too.'],
+      ['Roads', 'Roads are part of your outposts now. Every outpost level makes every trip 1% shorter, for you and your hirelings. The crowns and bearings you spent on roads are back in your purse and Storehouse.'],
+      ['Farm', 'Irrigation makes crops grow 2% faster a level, up from 1%. Irrigation and Fertilised beds both cost less, most of all at the higher levels.'],
+      ['Storage', 'The Log shed, Granary and Warehouse take fewer planks and fittings.'],
+    ],
+  },
+  {
     version: '1.0.21', date: '19 December 2026', title: 'New outposts', lines: [
       ['Crews', 'An outpost\'s crew now carries home everything you and your hirelings gather there, straight away. Nothing waits at an outpost any more. You pay the crew only after a day somebody gathered there.'],
       ['Levels', 'Each outpost now has one upgrade with five levels, in place of its levels, its building and the pelt linings. Every level shortens the walk, helps hirelings there and makes the building\'s bonus bigger. From Mistmere on, levels also take fell bear pelts.'],

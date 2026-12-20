@@ -24,7 +24,7 @@ import {
   enchantBonus, enchantLock, magicTier, rawOfTier, ringLock, setRite, setAltar, setBuff, upgradeAltar, upgradeRing,
 } from '../src/core/engine';
 import { RINGS, type RingId, altarCost } from '../src/core/data';
-import { BUILDINGS, DISHES, ITEMS, ItemId, NODES, type NodeDef, METALS, TOOL_HANDLE_PLANKS, TOOL_WOOD, PROJECTS, ProjectId, RECIPES, bedCost, innCost, maxBeds, roadCost, storehouseCost } from '../src/core/data';
+import { BUILDINGS, DISHES, ITEMS, ItemId, NODES, type NodeDef, METALS, TOOL_HANDLE_PLANKS, TOOL_WOOD, PROJECTS, ProjectId, RECIPES, bedCost, innCost, maxBeds, storehouseCost } from '../src/core/data';
 import { SLOTS, assign, hire, slotGates } from '../src/core/hirelings';
 import { GameState, newGame } from '../src/core/state';
 import { areaMetal, armourShort, bossReadyLevel, combatLevel, equip, fightJob, fightLock, strengthLevel } from '../src/core/combat';
@@ -36,7 +36,7 @@ import { CREW_XP, purseCap } from '../src/core/engine';
 import { PERSONAS, type Persona, type Shopper, seeded, shop, wander } from './players';
 import { currentQuest } from '../src/core/journal';
 import { discovered, discoveryArea, expedition, exploreLock, foraging, rationFor } from '../src/core/explore';
-import { advance, buildProject, buildRoad, deliver, displayTrophy, innCost_, innLock, projectLock, roadLock, upgradeInn } from '../src/core/town';
+import { advance, buildProject, deliver, displayTrophy, innCost_, innLock, projectLock, upgradeInn } from '../src/core/town';
 import { OUTPOSTS, buildOutpost } from '../src/core/outposts';
 
 const STEP = 30;
@@ -659,8 +659,6 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
     mark('Crafting 30', level(s, 'crafting') >= 30);
     mark('Cobalt pickaxe', s.tools.pickaxe.tier >= 5);
     mark('Cobalt trial', s.trials.includes('cobalt'));
-    mark('Roads 5', s.roads >= 5);
-    mark('Roads 15', s.roads >= 15);
     mark('Found the crossing', discovered(s, 'crossing'));
     mark('Found the island', discovered(s, 'island'));
     mark('Ferry', s.projects.includes('ferry'));
@@ -846,16 +844,6 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
       if (have(s, 'bearings') < 30 && have(s, 'cobaltBar') >= 1) craft(s, 'forge-bearings', () => have(s, 'bearings') >= 30, 600);
       buildProject(s, 'bunkhouse2');
     }
-    // Roads: spend spare crowns on paving (keep a reserve for wages).
-    // Save for the high pass before paving; the reserve has to fit in the purse (2026-12-06).
-    const reserve = Math.min(s.trials.includes('cobalt') ? 1500 : 9500, 0.5 * purseCap(s));
-    for (let g = 0; g < 25 && s.projects.includes('bunkhouse') && !roadLock(s) && s.crowns > roadCost(s.roads).crowns + reserve; g++) { // the Bunkhouse first
-      if (have(s, 'bearings') < roadCost(s.roads).items.bearings!) {
-        if (have(s, 'cobaltBar') >= 1) craft(s, 'forge-bearings', () => have(s, 'bearings') >= 40, 300); else break;
-      }
-      if (buildRoad(s) !== null) break;
-    }
-
     // Food (food runs only): farm potatoes and flax, spin cord, build the Dock and a net, fish shrimp, then cook.
     if (food && (s.trials.includes('steel') || FOOD_EARLY)) {
       if (!s.buildings.plot && level(s, 'smithing') >= 10 && have(s, 'nails') < 60) craft(s, 'forge-nails', () => have(s, 'nails') >= 60, 600);
@@ -995,7 +983,7 @@ function play(seed: number, trader = false, maxHours = 200, food = false, combat
   if ((globalThis as any).QDBG) { const q = currentQuest(s); console.log('QDBG', seed, q?.name, q?.steps.map((st) => st.label + ' ' + st.progress(s).join('/')).join(' | ')); }
   const spent = PROJECTS.filter((p) => s.projects.includes(p.id)).reduce((a, p) => a + p.crowns, 0) + 1000 * s.trophies.length;
   const foodNote = food ? ` · Farming ${level(s, 'farming')} Fishing ${level(s, 'fishing')} Cooking ${level(s, 'cooking')} · ${s.stats.meals ?? 0} meals saved ${Math.round(s.stats.mealSavings ?? 0)} crowns` : '';
-  const end = `${trader ? 'Trader ' : food ? 'Food   ' : '       '}${H(s)} h${foodNote} · Ironbristle took ${((s.stats as unknown as { bossHours?: number }).bossHours ?? 0).toFixed(1)} h of prep and fighting (Attack ${level(s, 'attack')}) · Strength ${strengthLevel(s)} · Agility ${agilityLevel(s)} (${s.stats.shortcuts ?? 0} shortcuts in ${s.stats.trips} trips) · lost to full storehouses ${Math.round(s.lostToCap)} · Construction ${level(s, 'construction')} Crafting ${level(s, 'crafting')} · spent ${spent} on projects · Mining ${level(s, 'mining')} Smithing ${level(s, 'smithing')} · roads ${s.roads} · lost by pool ${JSON.stringify(Object.fromEntries(Object.entries(s.stats.lostByPool ?? {}).map(([k, v]) => [k, Math.round(v as number)])))} · storehouse ${JSON.stringify(s.storehouse)} · storage buildings ${JSON.stringify(s.stores ?? {})} · storage walls ${JSON.stringify((s.stats as unknown as { capWalls?: string[] }).capWalls ?? [])} · skills at 50: ${SKILLS_AT(s)} · Leadership ${leadershipLevel(s)} · ${Math.floor(s.crowns)} crowns · earned ${Math.round(s.stats.crownsEarned + (s.stats.traderCrowns ?? 0))} (stall ${Math.round(s.stats.traderCrowns ?? 0)}) from ${s.stats.commissions} commissions · Inn ${s.inn} · Construction ${level(s, 'construction')}`;
+  const end = `${trader ? 'Trader ' : food ? 'Food   ' : '       '}${H(s)} h${foodNote} · Ironbristle took ${((s.stats as unknown as { bossHours?: number }).bossHours ?? 0).toFixed(1)} h of prep and fighting (Attack ${level(s, 'attack')}) · Strength ${strengthLevel(s)} · Agility ${agilityLevel(s)} (${s.stats.shortcuts ?? 0} shortcuts in ${s.stats.trips} trips) · lost to full storehouses ${Math.round(s.lostToCap)} · Construction ${level(s, 'construction')} Crafting ${level(s, 'crafting')} · spent ${spent} on projects · Mining ${level(s, 'mining')} Smithing ${level(s, 'smithing')} · lost by pool ${JSON.stringify(Object.fromEntries(Object.entries(s.stats.lostByPool ?? {}).map(([k, v]) => [k, Math.round(v as number)])))} · storehouse ${JSON.stringify(s.storehouse)} · storage buildings ${JSON.stringify(s.stores ?? {})} · storage walls ${JSON.stringify((s.stats as unknown as { capWalls?: string[] }).capWalls ?? [])} · skills at 50: ${SKILLS_AT(s)} · Leadership ${leadershipLevel(s)} · ${Math.floor(s.crowns)} crowns · earned ${Math.round(s.stats.crownsEarned + (s.stats.traderCrowns ?? 0))} (stall ${Math.round(s.stats.traderCrowns ?? 0)}) from ${s.stats.commissions} commissions · Inn ${s.inn} · Construction ${level(s, 'construction')}`;
   const combatNote = combat ? `
         combat: Attack ${level(s, 'attack')} Defence ${level(s, 'defence')} Strength ${strengthLevel(s)} (combat level ${combatLevel(s)}) · ${s.stats.kills ?? 0} kills · ${s.stats.eaten ?? 0} eaten · ${s.stats.knockouts ?? 0} knockouts · bosses met ${s.stats.bossesMet ?? 0}, beaten ${Object.values(s.bosses).reduce((a, b) => a + b, 0)} · crops ${s.stats.crops} dishes ${s.stats.dishes} meals ${s.stats.meals ?? 0} beds ${s.beds.length} farmTime ${(s.farmTime / 3600).toFixed(0)} h · fought ${(FIGHT_S / 3600).toFixed(1)} h, cooked ${(COOK_S / 3600).toFixed(1)} h · drops ${['bones', 'boarHide', 'wolfFang', 'goblinEar'].map((k) => `${k} ${Math.floor(have(s, k as ItemId))}`).join(', ')}` : '';
   return { seed, trader, food, times, end: end + combatNote, state: s, persona: persona?.name, bought: me.bought };

@@ -579,7 +579,7 @@ function renderRites(): string {
   const rows = RITES.filter((x) => m >= x.magic).map((x) => {
     const on = state.rite === x.id;
     const unpaid = on && !state.riteOk;
-    return `<div class="row slim${on && !unpaid ? ' active' : ''}"><div><div class="name">${gi('candle')} ${x.name}</div><div class="meta io">+${+((riteSize(state) + (on ? riteStreak(state) : 0)) * 100).toFixed(1)}% ${x.effect}${on && (state.riteDays ?? 0) > 0 ? ` · day ${state.riteDays}${state.riteDays! >= RITE_STREAK_DAYS ? ', fully grown' : ` of ${RITE_STREAK_DAYS}`}` : ''}</div>${unpaid ? '<div class="lock">Not paid this morning</div>' : ''}</div>
+    return `<div class="row slim${on && !unpaid ? ' active' : ''}"><div><div class="name">${gi('candle')} ${x.name}</div><div class="meta io">+${+((riteSize(state, x.id) + (on ? riteStreak(state) : 0)) * 100).toFixed(1)}% ${x.effect}${on && (state.riteDays ?? 0) > 0 ? ` · day ${state.riteDays}${state.riteDays! >= RITE_STREAK_DAYS ? ', fully grown' : ` of ${RITE_STREAK_DAYS}`}` : ''}</div>${unpaid ? '<div class="lock">Not paid this morning</div>' : ''}</div>
       <div class="job-btns">${unpaid ? btn(`rite:${x.id}`, 'Pay', { disabled: state.crowns < cost }) : ''}${on ? btn('rite:', 'Stop') : btn(`rite:${x.id}`, 'Hold', { disabled: state.crowns < cost })}</div></div>`;
   }).join('');
   const next = RITES.find((x) => m < x.magic);
@@ -587,7 +587,7 @@ function renderRites(): string {
   const net = l ? Math.round(l.taproom + (l.traderOrders ?? 0) + (l.overflow ?? 0) + l.other - l.wages - l.crews) : null;
   const made = net === null ? '' : net >= 0 ? ` This morning you made ${fmt(net)} after wages, before orders you deliver yourself.` : ` This morning you spent ${fmt(-net)} more than you made, before orders you deliver yourself.`;
   return `<p class="hint">Hold one rite at a time. It costs <b>${fmt(cost)} crowns</b> now and again each morning, after wages.${made}</p>
-    <p class="hint">A rite grows by 0.1% each morning you pay for it, up to 1%. Changing to another starts again.</p>${rows}${next ? moreToLearn([['magic', next.magic]]) ?? '' : ''}`;
+    <p class="hint">A rite grows a little each morning you pay for it, for up to ${RITE_STREAK_DAYS} mornings. Changing to another starts again.</p>${rows}${next ? moreToLearn([['magic', next.magic]]) ?? '' : ''}`;
 }
 
 /** Exploring: each known area, how much of it you've found, and a button to explore it. */

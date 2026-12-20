@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   actionTime, coalPerBar, haulEfficiency, levelCost, levelFromXp, orePerBar, rungForLevel,
-  smeltActionTime, smeltSlicesPerBar, storageCap, toolPower, xpForLevel, xpPerAction,
+  smeltActionTime, smeltSlicesPerBar, storageCap, toLateCurve, toolPower, xpForLevel, xpPerAction,
 } from '../src/core/formulas';
 
 // Same model as sim/sim2.py hours(): sum over levels of actions × action time, at 85% efficiency.
@@ -16,19 +16,27 @@ function hours(level: number, base: number, e = 0.85): number {
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
 describe('Levels and XP (matches sim2.py)', () => {
-  it('total XP to 100 is about 2.57 million', () => {
-    expect(Math.round(xpForLevel(100) / 10000) / 100).toBe(2.57);
-    expect(Math.round(xpForLevel(99) / 10000) / 100).toBe(2.39); // the cap: 99
+  it('total XP to 80 is 0.60 million as ever, and to 99 about 3.5 million (2026-12-19)', () => {
+    expect(Math.round(xpForLevel(80) / 10000) / 100).toBe(0.6);
+    expect(Math.round(xpForLevel(99) / 1e5) / 10).toBe(3.5);
+  });
+  it('a save from before keeps its levels, and how far through each it was', () => {
+    const old = (lv: number) => { let x = 0; for (let l = 1; l < lv; l++) x += 150 * 1.075 ** (l - 1); return x; };
+    for (const lv of [1, 40, 79, 80, 89, 98, 99]) {
+      expect(levelFromXp(toLateCurve(old(lv) + 1)), `${lv}`).toBe(lv);
+      expect(levelFromXp(toLateCurve(old(lv + 1) - 1)), `${lv}`).toBe(Math.min(99, lv));
+    }
+    const half = toLateCurve((old(89) + old(90)) / 2);
+    expect((half - xpForLevel(89)) / levelCost(89)).toBeCloseTo(0.5, 6);
+    expect(toLateCurve(123_456)).toBe(123_456);
+    expect(toLateCurve(47e6)).toBe(47e6); // what's past 99 stays
   });
   it('a new tier starts at 80 actions per level', () => {
-    for (const L of [1, 10, 20, 50, 90]) expect(Math.round(levelCost(L) / xpPerAction(rungForLevel(L)))).toBe(80);
+    for (const L of [1, 10, 20, 50, 80]) expect(Math.round(levelCost(L) / xpPerAction(rungForLevel(L)))).toBe(80);
     expect(Math.round(levelCost(9) / xpPerAction(1))).toBe(143);
   });
   it('hours-to-level table', () => {
-    expect([10, 20, 30, 50, 100].map((l) => Math.round(hours(l, 6) * 10) / 10)).toEqual([1.9, 4.6, 7.8, 16.2, 57.3]);
-    expect(Math.round(hours(100, 12))).toBe(115);
-    expect(Math.round(hours(100, 15))).toBe(143);
-    expect(Math.round(hours(100, 10))).toBe(96);
+    expect([10, 20, 30, 50, 80].map((l) => Math.round(hours(l, 6) * 10) / 10)).toEqual([1.9, 4.6, 7.8, 16.2, 36.3]);
   });
   it('levelFromXp inverts xpForLevel', () => {
     expect(levelFromXp(0)).toBe(1);

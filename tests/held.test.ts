@@ -126,7 +126,7 @@ describe('Held for a Make', () => {
 
 describe('Hand to… on every upgrade', () => {
   it('knows how to finish each kind', () => {
-    for (const a of ['upg:axe', 'fishtool:rod', 'tackle', 'store:ore', 'storeb:oreYard', 'fit:furnace', 'works:crew-1', 'study:x', 'ring:x', 'ringup:x', 'strap', 'altarup', 'treasury', 'inn', 'road']) expect(goalAct(a), a).toBe(true);
+    for (const a of ['upg:axe', 'fishtool:rod', 'tackle', 'store:ore', 'storeb:oreYard', 'fit:furnace', 'works:crew-1', 'study:x', 'ring:x', 'ringup:x', 'strap', 'altarup', 'treasury', 'inn']) expect(goalAct(a), a).toBe(true);
   });
   it('a hireling gathers for a Storehouse level and raises it', () => {
     const s = camp();

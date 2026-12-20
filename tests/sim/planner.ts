@@ -3,12 +3,13 @@
 // the save as it is: work back from the quest's next step to one job that can start now, set it, and return. Nothing
 // here moves the clock. Builds go through the game's own Make (startGoal), the way a player taps it.
 import {
-  buildingLock, buyBed, CROP_AREA, canAfford, cookLock, cropFound, cropLock, craftFishTool, craftPack, fishToolLock, gatherRate, goalLock, have, inputsOf, itemCap, leadershipLevel, level,
+  buildingLock, buyBed, CROP_AREA, canAfford, cookLock, cropFound, hoeLock, cropLock, craftFishTool, craftPack, fishToolLock, gatherRate, goalLock, have, inputsOf, itemCap, leadershipLevel, level,
   neededToolTier, nodeLock, packLock, purseCap, recipeLock, setBedCrop, setJob, startCrewGoal, startGoal, startOrder, makeLock, storehouseCost_,
   toolCraftCost, toolCraftLock, upgradeStorehouse,
   altarLock, altarReady, buffOpen, craftRing, enchantLock, magicTier, potionSeconds, rawOfTier, ringLock, setAltar, setBuff, setRite, riteCost, riteLock, spareOf, upgradeAltar, wearRing,
 } from '../../src/core/engine';
 import { BODY_LEATHER, BUFFS, ENCHANT_ITEMS, RINGS, type EnchantTarget, type PoolId, type RingId,
+  HALLS,
   BUILDINGS, CROPS, DISHES, ENEMIES, FISH_TOOLS, ITEMS, METALS, NODES, PACKS, PROJECTS, RECIPES,
   TROPHY_CROWNS,   type BuildingId, type Cost, type ItemId, type NodeDef, type ProjectId, type RecipeDef, type SkillId,
 } from '../../src/core/data';
@@ -16,6 +17,7 @@ import { DIARIES, currentQuest, stepDone, type Step } from '../../src/core/journ
 import { areaOpen, discovered, discoveryArea, exploreLock, expedition, nextDiscovery, rationFor } from '../../src/core/explore';
 import { deliverLock, innCost_, displayTrophy, projectLock, treasuryCost, treasuryLock } from '../../src/core/town';
 import { outpostDef, outpostLock } from '../../src/core/outposts';
+import { hallLock } from '../../src/core/halls';
 import { SLOTS, hiddenSlotProject } from '../../src/core/hirelings';
 import { areaMetal, areaLoot, autoEquip, bossReadyLevel, combatLevel, fightJob, fightLock, foods, strengthLevel } from '../../src/core/combat';
 import { GEAR_PIECES, gearItem } from '../../src/core/data';
@@ -30,6 +32,9 @@ import type { Appraiser } from './worth';
 const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
 const entries = (c: Cost): [ItemId, number][] => Object.entries(c) as [ItemId, number][];
 
+const SIM_HALLS = (globalThis as unknown as { process: { env: Record<string, string> } }).process.env.HALLS; // HALLS=off leaves the halls alone
+/** FOCUS=cooking npm run sim: work on one skill alone until it's 99 and end there, to see how long a 99 takes. */
+export const FOCUS = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env.FOCUS as SkillId | undefined;
 export class Planner {
   /** What this look is working toward, outermost first: for the report. */
   why: string[] = [];
@@ -52,10 +57,28 @@ export class Planner {
   next(): boolean {
     const s = this.s;
     this.why = []; this.depth = 0;
+    if (FOCUS && this.train(FOCUS, 99)) return true;
     const st = currentQuest(s)?.steps.find((x) => !stepDone(s, x));
     if (this.rnd() < 0.5 && this.deeper('a hireling', () => this.nextHireling())) return true;
+    if (this.rnd() < 0.5 && this.deeper('the halls', () => this.halls() && (!!s.job || !!s.order))) return true; // not to stand about while hemp grows
     if (st && this.deeper(st.label, () => this.step(st))) return true;
     return this.deeper('filling in', () => this.fillIn());
+  }
+
+  /** The halls of Emberfall (2026-12-19), from the Orichalcum age on: one you can restore, the next to find, then the nearest level. */
+  private halls(): boolean {
+    const s = this.s;
+    if (SIM_HALLS === 'off' || currentQuest(s)?.metal !== 'orichalcum') return false;
+    const left = HALLS.filter((p) => !s.projects.includes(p.id)), open = left.filter((p) => s.discovered.includes(p.discovery!));
+    const on = open.find((p) => underWay(s, p.id)) ?? open.find((p) => !hallLock(s, p) && level(s, 'construction') >= p.construction);
+    if (on) return this.project(on.id);
+    if (left.length > open.length && s.discovered.includes('orichalcumOre') && s.discovered.includes('enemy:9')) return this.find(left.find((p) => !open.includes(p))!.discovery!);
+    const xpTo = (k: SkillId, lv: number): number => Math.max(0, 1.075 ** (lv - 1) - 1.075 ** (level(s, k) - 1)); // in XP, not levels: Magic 1 to 40 is less than Farming 60 to 65
+    const gap = (p: (typeof HALLS)[number]): number => (p.hall!.skill ? xpTo(...p.hall!.skill) : 0) + xpTo('construction', p.construction) + (p.hall!.kills ? 5 : 0);
+    const next = [...open].sort((a, b) => gap(a) - gap(b))[0];
+    if (!next) return false;
+    if (next.hall!.kills) return this.boss(9);
+    return next.hall!.skill && level(s, next.hall!.skill[0]) < next.hall!.skill[1] ? this.train(...next.hall!.skill) : this.train('construction', next.construction);
   }
 
   step(st: Step): boolean {
@@ -220,15 +243,21 @@ export class Planner {
       if (skill === 'herblore') return this.brew();
       if (skill === 'cooking') {
         const ds = DISHES.filter((d) => !cookLock(s, d)).sort((a, b) => b.level - a.level);
-        for (const d of ds) if (!goalLock(s, { [d.id]: have(s, d.id) + 40 })) return this.get({ [d.id]: have(s, d.id) + 40 }, 'cooking practice');
+        const lot = FOCUS ? 400 : 40;
+        for (const d of ds) if (!goalLock(s, { [d.id]: have(s, d.id) + lot })) return this.get({ [d.id]: have(s, d.id) + lot }, 'cooking practice');
         if (!s.buildings.firepit) return this.building('firepit');
         return ds.length ? this.open(ds[0].id, 40) : this.no('nothing to cook');
       }
       // Making skills: the highest recipe whose inputs are within reach. A batch big enough to last until the next look.
       const rs = RECIPES.filter((r) => r.skill === skill && !r.potion && !recipeLock(s, r) && r.group !== 'gear' && !r.id.endsWith('-rough')).sort((a, b) => b.level - a.level);
+      if (FOCUS === 'construction' && rs[0]?.station === 'masons') { // a Make cuts plain stone, so stand at the yard yourself
+        const r = rs[0], short = entries(inputsOf(s, r)).filter(([k, v]) => have(s, k) < v * 40);
+        if (!short.length) return this.job({ kind: 'craft', recipe: r.id, t: 0 });
+        return this.get(Object.fromEntries(short.map(([k, v]) => [k, Math.min(v * 400, itemCap(s, k) ?? Infinity)])), 'stone to cut');
+      }
       for (const r of rs) {
         const k = Object.keys(r.outputs)[0] as ItemId;
-        const batch = Math.max(1, Math.round((3600 / (r.base * 1.2 ** (r.rung - 1))) * r.outputs[k]!));
+        const batch = Math.max(1, Math.round(((FOCUS ? 4 : 1) * 3600 / (r.base * 1.2 ** (r.rung - 1))) * r.outputs[k]!));
         for (const size of [batch, Math.min(batch, 20)]) { // an hour's worth, or what's to hand (a few boar hides)
           const n = Math.min(have(s, k) + size, itemCap(s, k) ?? Infinity);
           if (n > have(s, k) + 0.5 && !goalLock(s, { [k]: n })) return this.get({ [k]: n }, `${skill} practice`);
@@ -258,6 +287,11 @@ export class Planner {
   private farm(crop?: ItemId): boolean {
     const s = this.s;
     if (!s.buildings.plot) return this.building('plot');
+    if (FOCUS === 'farming' || FOCUS === 'herblore') { // the hoe for the best crop their level allows, and every plot they can pay for
+      const best = CROPS.filter((c) => level(s, 'farming') >= c.level && cropFound(s, c.id) && (FOCUS === 'farming' || c.use === 'Potions')).sort((a, b) => b.level - a.level)[0];
+      if (best && hoeLock(s, best.id) && this.tool('hoe', s.tools.hoe.tier + 1)) return true;
+      while (buyBed(s) === null);
+    }
     const want = crop ? CROPS.find((c) => c.id === crop)! : CROPS.filter((c) => level(s, 'farming') >= c.level).sort((a, b) => b.level - a.level).find((c) => setBedCrop(s, 0, c.id) === null);
     if (!want) return this.no('no crop');
     if (level(s, 'farming') < want.level) return this.train('farming', want.level);
@@ -267,8 +301,9 @@ export class Planner {
       if (expedition(s, area) && !rationFor(s)) return this.eat(20);
       return nextDiscovery(s, area) ? this.job({ kind: 'explore', area, t: 0 }) : this.no(`${crop}: nothing to find in ${area}`);
     }
+    if (hoeLock(s, want.id)) return this.tool('hoe', s.tools.hoe.tier + 1);
     // Herbs take every other plot, so there are still crops for meals and cord.
-    s.beds.forEach((b, i) => { if (b.owner === undefined && (want.use !== 'Potions' || i % 2 === 0)) setBedCrop(s, i, want.id); });
+    s.beds.forEach((b, i) => { if (b.owner === undefined && (want.use !== 'Potions' || i % 2 === 0 || FOCUS === 'herblore')) setBedCrop(s, i, want.id); });
     buyBed(s);
     return this.job({ kind: 'farm', t: 0 });
   }
@@ -442,7 +477,7 @@ export class Planner {
     if (sum(foods().map((f) => Math.floor(have(s, f)))) < 30 && s.buildings.firepit) return this.eat(60);
     if (!s.buildings.firepit) return this.building('firepit');
     const [a, d, st] = [level(s, 'attack'), level(s, 'defence'), strengthLevel(s)];
-    s.style = d <= a && d <= st ? 'defensive' : a <= st ? 'accurate' : 'aggressive';
+    s.style = FOCUS === 'attack' ? 'accurate' : FOCUS === 'defence' ? 'defensive' : d <= a && d <= st ? 'defensive' : a <= st ? 'accurate' : 'aggressive';
     return this.job(fightJob(area));
   }
 
@@ -605,16 +640,18 @@ export class Planner {
     if (!s.buildings.sanctum) return s.rings.hauler ? this.building('sanctum') : this.ring('hauler');
     const targets: EnchantTarget[] = ['tool:pickaxe', 'tool:axe', 'tackle', 'pack', 'weapon', 'armour'];
     const target = targets.sort((a, b) => (s.enchant[a] ?? 0) - (s.enchant[b] ?? 0));
-    for (let tier = magicTier(s); tier > 0; tier--) {
+    const top = NODES.filter((n) => ITEMS[n.item].pool && !nodeLock(s, n) && n.rung <= magicTier(s)).sort((a, b) => b.rung - a.rung || (a.time ?? 1) - (b.time ?? 1))[0];
+    for (let tier = magicTier(s); tier > (FOCUS === 'magic' ? top.rung - 1 : 0); tier--) {
       let best: { pool: PoolId; n: number } | null = null;
       for (const pool of ['ore', 'timber', 'fish', 'farm'] as PoolId[]) {
         const n = sum(rawOfTier(s, pool, tier).filter((x) => !this.hold[x.item]).map((x) => x.have));
-        if (n >= 10 * ENCHANT_ITEMS && n > (best?.n ?? 0) && rawOfTier(s, pool, tier).some((x) => x.have >= 0.6 * (itemCap(s, x.item) ?? Infinity))) best = { pool, n }; // only from a store that's filling up
+        if (n >= 10 * ENCHANT_ITEMS && n > (best?.n ?? 0) && (FOCUS === 'magic' || rawOfTier(s, pool, tier).some((x) => x.have >= 0.6 * (itemCap(s, x.item) ?? Infinity)))) best = { pool, n }; // only from a store that's filling up
       }
       if (!best) continue;
       const t = target.find((x) => !enchantLock(s, x, best!.pool, tier));
       if (t) return this.job({ kind: 'enchant', target: t, pool: best.pool, tier, t: 0 });
     }
+    if (FOCUS === 'magic') return this.gather(top);
     return this.no('nothing to enchant with');
   }
 

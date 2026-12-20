@@ -24,8 +24,9 @@ function atBridge(stock: Cost = proj('bridge').items): GameState {
 
 describe('Age projects in stages', () => {
   it("adds up to each project's price", () => {
-    expect(Object.keys(STAGES)).toHaveLength(9);
-    for (const [id, all] of Object.entries(STAGES) as [ProjectId, (typeof STAGES)['smithy']][]) {
+    const ages = (Object.entries(STAGES) as [ProjectId, (typeof STAGES)['smithy']][]).filter(([id]) => !id.startsWith('hall')); // the halls have one stage each
+    expect(ages).toHaveLength(9);
+    for (const [id, all] of ages) {
       const p = proj(id), sum: Cost = {};
       for (const x of all!) for (const [k, n] of Object.entries(x.items) as [ItemId, number][]) { expect(ITEMS[k]).toBeDefined(); sum[k] = (sum[k] ?? 0) + n; }
       expect(all, id).toHaveLength(5);

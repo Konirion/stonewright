@@ -14,7 +14,7 @@ import { QUESTS, currentQuest, stepDone } from '../../src/core/journal';
 import { autoEquip, combatLevel } from '../../src/core/combat';
 import { tradeOf, type TradeId } from '../../src/core/trades';
 import { seeded, shop, type Shopper } from '../players';
-import { Planner } from './planner';
+import { FOCUS, Planner } from './planner';
 import { Appraiser, shopByWorth, type Line } from './worth';
 import type { Profile } from './profiles';
 
@@ -42,7 +42,7 @@ export interface Mark { what: string; h: number; day: number }
 export interface RunResult {
   profile: string; seed: number; marks: Mark[]; stuck: string | null; hours: number; realDays: number;
   looks: number; alerts: number; presentH: number; lostH: number; idleShare: number;
-  curve: { h: number; total: number; lv: Record<string, number>; crowns: number; delivered: number; crew: number }[];
+  curve: { h: number; total: number; lv: Record<string, number>; /** Raw XP, which keeps counting past 99. */ xp: Record<string, number>; /** The part hirelings taught. */ taught: Record<string, number>; crowns: number; delivered: number; crew: number }[];
   bought: Record<string, number>; crew: number; cpuMs: number; dead: [string, number][];
   jobs: Record<string, number>; doing: Record<string, number>;
   /** What every bonus was worth as each age ended (--worth). */
@@ -117,6 +117,7 @@ export function play(p: Profile, seed: number, o: RunOpts = {}): RunResult {
     note();
     if (r.stuck) break;
     if (retireAt.length && s.trials.includes(retireAt[0])) { retireAt.shift(); startOver(); continue; }
+    if (FOCUS && level(s, FOCUS) >= 99) { mark(`AGE ${FOCUS} 99`); break; }
     if (!currentQuest(s)) break;
     // Only the Masterwork is left (star.ts), and that fills over later runs: this run has seen everything else.
     if (!retireAt.length && starOnly(s)) { mark('only the Masterwork left'); break; }
@@ -190,7 +191,7 @@ export function play(p: Profile, seed: number, o: RunOpts = {}): RunResult {
     if (h() >= nextCurve) {
       nextCurve = h() + 12;
       const lv = Object.fromEntries((Object.keys(s.xp) as SkillId[]).map((k) => [k, level(s, k)]));
-      r.curve.push({ h: +h().toFixed(1), total: Object.values(lv).reduce((a, b) => a + b, 0), lv, crowns: s.stats.crownsEarned, delivered: s.stats.commissions, crew: s.hirelings.length });
+      r.curve.push({ h: +h().toFixed(1), total: Object.values(lv).reduce((a, b) => a + b, 0), lv, xp: Object.fromEntries(Object.entries(s.xp).map(([k, v]) => [k, Math.round(v)])), taught: s.hirelings.reduce<Record<string, number>>((a, x) => { for (const [k, v] of Object.entries(x.taught ?? {})) a[k] = (a[k] ?? 0) + Math.round(v); return a; }, {}), crowns: s.stats.crownsEarned, delivered: s.stats.commissions, crew: s.hirelings.length });
       o.trace?.(`${h().toFixed(0).padStart(5)} h  total ${r.curve[r.curve.length - 1].total}  ${currentQuest(s)?.name}: ${plan.why.slice(0, 7).join(' > ')} [${JSON.stringify(s.order?.need ?? s.job).slice(0, 110)}] cb ${combatLevel(s)} crowns ${Math.round(s.crowns)}/${purseCap(s)}`);
     }
     // Moving: a quest step's count, a level that the build needs, a new build. Total levels count too: slow isn't stuck.

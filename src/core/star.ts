@@ -194,4 +194,10 @@ export const wallXp = (s: GameState, rung: number): number => {
   const perSec = (r: number): number => xpPerAction(r) / actionTime(1, r) / wallMult(s, r);
   return Math.max(1, (WALL_XP_STEP * perSec(prev) * wallXp(s, prev)) / perSec(rung));
 };
+/**
+ * Past level 80, the metals you work all game anyway teach less (2026-12-19): metal ore a fifth, smelting and forging
+ * 0.75. Otherwise Mining and Smithing reach 99 by themselves. Coal, gems, silver and gold teach as much as ever.
+ */
+export const LATE_METAL_XP = { ore: 0.2, bars: 0.75 };
+export const metalOre = (n: { item: ItemId }): boolean => WALL_ORES.has(n.item);
 export const oreXp = (s: GameState, n: { item: ItemId; rung: number }): number => (WALL_ORES.has(n.item) ? wallXp(s, n.rung) : 1);

@@ -8,7 +8,7 @@ import {
   packCapacity, packLock, setBuff, setJob, stepDuration, tick, upgradeRing, upgradeWorkshop, wearRing,
 } from '../src/core/engine';
 import { ringUpgradeCost, workshopCost } from '../src/core/data';
-import { earlyXpBoost, tripTime, xpPerAction } from '../src/core/formulas';
+import { earlyXpBoost, tripTime, xpForLevel, xpPerAction } from '../src/core/formulas';
 import { GameState, newGame as freshGame } from '../src/core/state';
 import { ALL_DISCOVERIES } from '../src/core/explore';
 /** These tests aren't about exploring: start with every spot already found. */
@@ -142,7 +142,7 @@ describe('Herblore', () => {
 
   it('a save from before potions keeps its doses at the strength its buffs ran at', () => {
     const s = herbalist();
-    s.xp.herblore = 1e6;
+    s.xp.herblore = xpForLevel(87);
     s.bank.doses = 70;
     s.buffs = { haste: 3, harvest: 2 };
     const raw = JSON.parse(serialize(s)); delete raw.potions;
