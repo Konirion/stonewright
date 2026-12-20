@@ -6,7 +6,7 @@ import { perk } from '../src/core/perks';
 import { assign, hirelingJobs } from '../src/core/hirelings';
 import { TRADES, defaultKeep, goalOf, keepOf, reserveOf, setKeep, setPriority, tradeItems, shareOf, tradeOf, tradeQueue, tradeStep } from '../src/core/trades';
 import { deserialize, newGame, serialize, type GameState } from '../src/core/state';
-import { advance, runTraders } from '../src/core/town';
+import { advance, advanceAway, runTraders } from '../src/core/town';
 import { statSnapshot } from '../src/core/stats';
 import { projectHolds } from '../src/core/nudges';
 import { ALL_DISCOVERIES } from '../src/core/explore';
@@ -443,6 +443,35 @@ it('counts each trade\'s working and resting time for the stats (2026-12-16)', (
   const snap = statSnapshot(s);
   expect(snap.crewJobs.gatherRest).toBeCloseTo(1, 0);
   expect(Object.keys(snap.crewJobs).every((k) => /^[a-zA-Z0-9]{1,30}$/.test(k))).toBe(true); // the server drops any other key
+});
+
+it('counts what traders fill, sell and miss for the stats (2026-12-20)', () => {
+  const away = (change: (s: GameState) => void = () => {}) => {
+    const s = base();
+    s.hirelings[0].job = { kind: 'trade', t: 0 } as never;
+    s.board.unlocked = true; s.made = ['ironHelm'] as never; s.board.refreshIdx = 0; s.wageDay = 0; s.crowns = 100; s.job = null;
+    s.bank.ironHelm = 3;
+    s.board.list = [{ id: 900, item: 'ironHelm', qty: 3, reward: 50, until: 9 } as never];
+    change(s);
+    advanceAway(s, 1800); // evening, morning, evening
+    return { s, t: s.stats.trader!, snap: statSnapshot(s).trader };
+  };
+  const full = away((s) => { s.bank.bronzeOre = itemCap(s, 'bronzeOre')!; });
+  expect(full.snap.orders).toBe(1);
+  expect(full.t.orderCrowns).toBeGreaterThanOrEqual(50);
+  expect(full.t.turns).toBe(3);
+  expect(full.t.loads).toBe(1); // after one load the store isn't full any more
+  expect(full.t.goods).toBeGreaterThan(0);
+  expect(full.snap.saleCrowns).toBe(Math.round(full.s.stats.traderCrowns!));
+  expect(Object.keys(full.snap).every((k) => /^[a-zA-Z0-9]{1,30}$/.test(k))).toBe(true); // the server drops any other key
+  const down = (more: object) => (s: GameState) => { Object.assign(s.board.list[0], { until: 0.1, rush: true }, more); }; // comes down at the first evening
+  expect(away(down({ special: true })).t.missSpecial).toBe(1);
+  expect(away((s) => { down({})(s); s.tradeFill = ['food']; }).t.missKind).toBe(1);
+  expect(away(down({})).t.missLate).toBe(1);
+  const playing = base();
+  playing.hirelings[0].job = null;
+  advance(playing, 1800);
+  expect(playing.stats.trader).toBeUndefined(); // nothing without a trader
 });
 
 it('a smith with no leather leaves the platebodies and makes something else (2026-12-16)', () => {

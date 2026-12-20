@@ -6,6 +6,11 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.23', date: '20 December 2026', title: 'Plots on hireling cards', lines: [
+      ['Fixed', 'The − and + for plots on a hireling\'s card work again. They had done nothing since 1.0.17.'],
+    ],
+  },
+  {
     version: '1.0.22', date: '19 December 2026', title: 'The halls of Emberfall', lines: [
       ['Emberfall', 'Six ruined halls stand round the old forge. Explore Emberfall to find them, then restore them from Projects in Town, in any order. Each asks for a different skill, has two orichalcum bars under the rubble, and gives a bonus until you retire.'],
       ['Skills', 'Levels 80 to 99 take more XP, so fewer skills reach 99 just from playing. Past level 80, metal ore teaches a fifth as much, metal bars and forging three quarters, and Woodcutting and Fishing half. Cooking, Farming, Herblore and enchanting by hand teach twice as much. Sharks teach less, and cloudberries, starfennel and dragonroot teach twice as much at any level. You keep every level you have.'],

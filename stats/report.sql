@@ -114,3 +114,13 @@ c AS (SELECT s.pid, j AS job, COALESCE(json_extract(s.data, '$.crewJobs.' || j |
   FROM snapshots s JOIN (SELECT pid, MAX(day) AS day FROM snapshots GROUP BY pid) l ON l.pid = s.pid AND l.day = s.day CROSS JOIN jobs)
 SELECT pid, job, work AS hours_working, rest AS hours_resting, printf('%.0f%%', 100.0 * rest / (work + rest)) AS resting, lost
 FROM c WHERE work + rest > 0 ORDER BY pid, work + rest DESC;
+
+-- Traders (from 1.0.23; orders and sale_crowns count from the start of the run): what they brought in, and orders you had the goods for that came down while you were away.
+SELECT s.pid, json_extract(s.data, '$.crewJobs.traderWork') AS hours, json_extract(s.data, '$.trader.turns') AS turns,
+  json_extract(s.data, '$.trader.orders') AS orders, json_extract(s.data, '$.trader.orderCrowns') AS order_crowns,
+  json_extract(s.data, '$.trader.outposts') AS outpost_orders, json_extract(s.data, '$.trader.outpostCrowns') AS outpost_crowns,
+  json_extract(s.data, '$.trader.loads') AS loads_sold, json_extract(s.data, '$.trader.goods') AS goods_sold, json_extract(s.data, '$.trader.saleCrowns') AS sale_crowns,
+  json_extract(s.data, '$.trader.missKind') AS miss_not_ticked, json_extract(s.data, '$.trader.missSpecial') AS miss_special,
+  json_extract(s.data, '$.trader.missHeld') AS miss_held, json_extract(s.data, '$.trader.missPurse') AS miss_purse_full, json_extract(s.data, '$.trader.missLate') AS miss_too_late
+FROM snapshots s JOIN (SELECT pid, MAX(day) AS day FROM snapshots GROUP BY pid) l ON l.pid = s.pid AND l.day = s.day
+WHERE json_extract(s.data, '$.trader') IS NOT NULL ORDER BY s.hours DESC;

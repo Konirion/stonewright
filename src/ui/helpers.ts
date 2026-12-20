@@ -140,7 +140,7 @@ function growHtml(need: Cost, end = Infinity): string {
   const full = cropPlans(state, need, false), plans = ui.plots ? cropPlans(state, need, false, undefined, undefined, ui.plots) : full;
   if (!full.length) return '';
   const max = full.reduce((n, p) => n + p.plots, 0), n = plans.reduce((a, p) => a + p.plots, 0), least = full.length;
-  const step = max > least ? `<div class="stk-step"><button data-act="plots:${n - 1}"${n <= least ? ' disabled' : ''} aria-label="One plot fewer">−</button><b>${n} ${n === 1 ? 'plot' : 'plots'}<small>their own or unassigned</small></b><button data-act="plots:${n + 1}"${n >= max ? ' disabled' : ''} aria-label="One plot more">+</button></div>` : '';
+  const step = max > least ? `<div class="stk-step"><button data-act="growplots:${n - 1}"${n <= least ? ' disabled' : ''} aria-label="One plot fewer">−</button><b>${n} ${n === 1 ? 'plot' : 'plots'}<small>their own or unassigned</small></b><button data-act="growplots:${n + 1}"${n >= max ? ' disabled' : ''} aria-label="One plot more">+</button></div>` : '';
   const lines = plans.map((p) => `<span>${ic(p.crop)} ${fmt(Math.ceil(p.qty))} ${itemName(p.crop, 2).toLowerCase()} to grow${p.plots ? ` on ${p.plots} ${p.plots === 1 ? 'plot' : 'plots'}` : ''}${Number.isFinite(p.s) ? `, ${p.s < 1 ? 'ready now' : `ready in about ${hrs(p.s)}`}` : ''}</span>`).join('');
   const late = plans.some((p) => p.s > end) ? `<p class="short">The order comes down in ${hrs(end)}, before that.</p>` : '';
   return `${step}<div class="made-grow">${lines}</div>${late}<p class="meta">They do their own job while it grows. Each plot then goes back to the crop you picked.</p>`;

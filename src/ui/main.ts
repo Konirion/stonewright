@@ -297,7 +297,7 @@ function act(a: string): void {
     case 'helpgo': { closePicker(); const rest = a.slice('helpgo:'.length); if (rest === 'mypick') openMyPicker(); else { const [c2, x2] = rest.split(':'); if (c2 === 'atab') { ui.actionsTab = x2; ui.mobileStore = false; } else if (c2 === 'skill') { ui.explorePage = false; ui.skill = x2 as SkillId; ui.actionsTab = 'work'; ui.mobileStore = false; } } break; }
     case 'mypick': openMyPicker(); break;
     case 'choose': openChoice(a.slice('choose:'.length)); break;
-    case 'plots': ui.plots = Math.max(1, Number(x)); break;
+    case 'growplots': ui.plots = Math.max(1, Number(x)); break;
     case 'makestop': stopOrder(state); break;
     case 'levels': ui.plots = undefined; ui.levels = Math.max(1, Number(x)); break;
     case 'choosepick': if (pickChoice(Number(x))) closePicker(); break;

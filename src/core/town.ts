@@ -12,7 +12,7 @@ import { tally, QUESTS, checkDiaries, checkQuests, currentQuest, eventOn, resear
 import { cutCost, cutCrowns, heirloomOffline, heirloomOrders, legacyOffline } from './legacy';
 import { runWorks } from './works';
 import { BASE_ACTION, OFFLINE_LIMIT_S, actionTime, cookBaseTime, foodPerFish, gatherBaseTime, rungForLevel, xpPerAction } from './formulas';
-import { Commission, GameState } from './state';
+import { Commission, GameState, type TraderStat } from './state';
 import { areaLoot, enemyByArea, fightLock, hitChance, maxHit, RESPAWN, SWING } from './combat';
 import { ENEMIES } from './data';
 import { areaName } from './explore';
@@ -175,6 +175,10 @@ export function refreshBoard(s: GameState, idx: number): void {
   // The ones you could have filled: you held enough when it came down (2026-12-04). Most lapses are the board turning
   // over with orders you never had the goods for; these are the ones that cost you.
   s.stats.missedHad = (s.stats.missedHad ?? 0) + s.board.list.filter((c) => !list.includes(c) && !c.bounty && have(s, c.item) >= c.qty).length;
+  if (catchingUp && tradersOnDuty(s).length) for (const c of s.board.list) { // what a trader could have filled but didn't
+    if (list.includes(c) || c.bounty || have(s, c.item) < c.qty) continue;
+    traderStat(s, c.special ? 'missSpecial' : !tradeFill(s).includes(tradeCat(c.item)) ? 'missKind' : s.crowns >= purseCap(s) ? 'missPurse' : deliverLock(s, c, true) ? 'missHeld' : 'missLate');
+  }
   const fresh: Commission[] = [];
   // Gear first: weight the newest items a little higher so the board follows your progress. Nothing a build you're
   // paying into still needs (funding.ts): the town doesn't ask for what you're saving up.
@@ -397,6 +401,9 @@ export function toggleTradeCat(s: GameState, c: TradeCat): void {
 
 export const tradersOnDuty = (s: GameState) => s.hirelings.filter((h) => !h.unpaid && h.job?.kind === 'trade');
 
+/** Count how traders do, for the anonymous stats (2026-12-20). */
+const traderStat = (s: GameState, k: TraderStat, n = 1): void => { const t = (s.stats.trader ??= {}); t[k] = (t[k] ?? 0) + n; };
+
 /** The fullest full raw store with more than the age project still takes (`holds`), or null. */
 function fullStore(s: GameState, kept: (k: ItemId) => number): ItemId | null {
   let best: ItemId | null = null, bestN = 0;
@@ -413,12 +420,14 @@ export function runTraders(s: GameState, away: boolean): void {
   const ts = tradersOnDuty(s);
   if (!ts.length) return;
   const today = (s.tradeToday ??= { orders: 0, overflow: 0, sold: {} });
+  traderStat(s, 'turns', ts.length);
   if (away) {
     const fill = tradeFill(s);
     for (const c of [...s.board.list]) {
       if (c.bounty || c.special || !fill.includes(tradeCat(c.item)) || deliverLock(s, c, true)) continue;
       const paid = settle(s, c, 1 + perk(s, 'trade'));
       today.orders += paid;
+      traderStat(s, 'orderCrowns', paid);
       s.stats.traderOrders = (s.stats.traderOrders ?? 0) + 1; // the crowns are in crownsEarned, like any commission
       log(s, `${ts[0].name.split(' ')[0]} filled an order for ${c.qty} ${itemName(c.item, c.qty).toLowerCase()} while you were away: ${paid} crowns.`);
     }
@@ -426,7 +435,7 @@ export function runTraders(s: GameState, away: boolean): void {
   // The outposts' orders, at any time: they ask for a little of something old (outposts.ts, 2026-12-19).
   for (const o of OUTPOSTS) {
     const want = s.outposts[o.area]?.order, was = s.crowns;
-    if (want && have(s, want.item) - keptBack(s)(want.item) >= want.qty && !fillOutpostOrder(s, o.area, true)) today.orders += s.crowns - was;
+    if (want && have(s, want.item) - keptBack(s)(want.item) >= want.qty && !fillOutpostOrder(s, o.area, true)) { today.orders += s.crowns - was; traderStat(s, 'outposts'); traderStat(s, 'outpostCrowns', s.crowns - was); }
   }
   for (const h of ts) {
     void h;
@@ -441,6 +450,7 @@ export function runTraders(s: GameState, away: boolean): void {
     today.overflow += crowns;
     today.sold[k] = (today.sold[k] ?? 0) + n;
     s.stats.traderCrowns = (s.stats.traderCrowns ?? 0) + crowns;
+    traderStat(s, 'loads'); traderStat(s, 'goods', n);
   }
 }
 

@@ -109,6 +109,7 @@ export interface StockPick { keep?: number | 'full'; pri?: 1 | 0 | -1 }
 
 export interface Applicant { name: string; story: string; slot: number; /** You've been told you can afford to hire them. */ told?: boolean }
 
+export type TraderStat = 'turns' | 'orderCrowns' | 'outposts' | 'outpostCrowns' | 'loads' | 'goods' | 'missKind' | 'missSpecial' | 'missHeld' | 'missPurse' | 'missLate';
 export interface Stats {
   commissions: number; crownsEarned: number; planks: number; trips: number; traderCrowns?: number; traderOrders?: number; /** Crowns past the purse (2026-12-06). */ crownsLost?: number;
   crops: number; fish: number; dishes: number;
@@ -139,6 +140,13 @@ export interface Stats {
   missed?: number; missedAway?: number;
   /** Of the missed orders, the ones you held enough to fill when they came down (2026-12-04), and those while away. */
   missedHad?: number; missedHadAway?: number;
+  /**
+   * How traders do (2026-12-20, town.ts traderStat). turns: mornings and evenings each worked. orderCrowns, outposts,
+   * outpostCrowns: what orders paid (traderOrders counts the Board's). loads, goods: sold from full stores (traderCrowns
+   * is what they paid). Orders you held the goods for that came down while you were away with a trader at work, by why:
+   * missKind (not ticked), missSpecial, missHeld (kept for something), missPurse (full), missLate (the goods came too late).
+   */
+  trader?: Partial<Record<TraderStat, number>>;
 }
 
 export interface LogEntry { at: number; msg: string; count?: number; /** A one-time in-world hint, styled apart from plain events. */ hint?: boolean }
