@@ -6,6 +6,11 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.24', date: '22 December 2026', title: 'The Crew tab for a loyal hand', lines: [
+      ['Fixed', 'A hireling kept by A loyal hand now has the Crew tab from the first day of a run. Before, the tab stayed hidden until the Town opened.'],
+    ],
+  },
+  {
     version: '1.0.23', date: '20 December 2026', title: 'Plots on hireling cards', lines: [
       ['Fixed', 'The − and + for plots on a hireling\'s card work again. They had done nothing since 1.0.17.'],
     ],

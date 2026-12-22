@@ -55,6 +55,8 @@ export function play(p: Profile, seed: number, o: RunOpts = {}): RunResult {
   let s: GameState = o.from ? deserialize(o.from)! : newGame(0);
   if (!o.from) s.seed = seed;
   if (o.held) { s.legacy.held = o.held; s.legacy.retirements = 1; }
+  // A game that starts with Legacy and never retires buys its heirlooms now (a loyal hand has no one to keep).
+  if (o.held && !o.retireAt?.length) for (const id of o.spend ?? []) buyHeirloom(s, id);
   const retireAt = [...(o.retireAt ?? [])];
   let run = 1;
   const rnd = seeded(seed * 7919 + 17);

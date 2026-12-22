@@ -20,6 +20,8 @@ import { renderWork } from './tab-work';
 import { renderNudges } from './job';
 import { renderTip } from './tips';
 /** Phones only (CSS hides it on wider screens): the current job in one line, then the bottom bar. */
+/** The Crew tab opens with the Town, or at once when a loyal hand kept a hireling through retirement. */
+const crewTabShown = (): boolean => state.board.unlocked || state.hirelings.length > 0;
 export function renderMobileNav(): string {
   const active = ui.mobileStore ? 'store' : ui.actionsTab === 'journal' ? 'more' : ui.actionsTab;
   const dot = (on: boolean) => (on ? '<b class="mdot" aria-label="needs you"></b>' : '');
@@ -29,8 +31,8 @@ export function renderMobileNav(): string {
     ['skills', gi('skills'), 'Skills', false],
     ...(state.board.unlocked ? [
       ['town', gi('tabTown'), 'Town', state.board.list.some((c) => !deliverLock(state, c))] as [string, string, string, boolean],
-      ['crew', gi('tabCrew'), 'Crew', applicantShown(state)] as [string, string, string, boolean],
     ] : []),
+    ...(crewTabShown() ? [['crew', gi('tabCrew'), 'Crew', applicantShown(state)] as [string, string, string, boolean]] : []),
     ['store', gi('tabStore'), 'Storage', false],
     ['more', gi('tabMore'), 'Journal', false], // 'Journal' everywhere (2026-12-06; was 'More' on phones)
   ];
@@ -43,10 +45,8 @@ export function renderMobileNav(): string {
 export function renderActions(): string {
   // 'Work' on every screen size (2026-12-06; the desktop tab used to take the current skill's name).
   const tabs: [string, string][] = [['work', 'Work'], ['build', 'Camp']];
-  if (state.board.unlocked) {
-    tabs.push(['town', `Town${state.board.list.some((c) => !deliverLock(state, c)) ? ' •' : ''}`]);
-    tabs.push(['crew', `Crew${applicantShown(state) ? ' •' : ''}`]);
-  }
+  if (state.board.unlocked) tabs.push(['town', `Town${state.board.list.some((c) => !deliverLock(state, c)) ? ' •' : ''}`]);
+  if (crewTabShown()) tabs.push(['crew', `Crew${applicantShown(state) ? ' •' : ''}`]);
   tabs.push(['journal', 'Journal']);
   if (!tabs.some(([id]) => id === ui.actionsTab) && ui.actionsTab !== 'skills') ui.actionsTab = 'work';
   const tabHtml = `<div class="tabs" role="tablist">${tabs.map(([id, l]) => `<button role="tab" aria-selected="${ui.actionsTab === id}" class="${ui.actionsTab === id ? 'on' : ''}" data-act="atab:${id}">${l}${id === 'work' ? '' : ndot(hasNew((v) => viewIs(v, id)))}</button>`).join('')}</div>`;
