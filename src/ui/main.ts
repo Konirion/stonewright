@@ -13,7 +13,7 @@ import { OUTPOSTS, buildOutpost, fillOutpostOrder, pickRich, upgradeOutpost } fr
 import { type AttrId } from '../core/skillinfo';
 import { type BuffId, type RiteId, type EnchantTarget, PROJECTS, RingId, WorkshopTrack, BuildingId, FishToolId, ProjectId, ItemId, PoolId, SkillId, ToolSlot } from '../core/data';
 import '../core/goals';
-import { stopOrder, dropGoal, setStorePlank, setBuff, setRite, smeltThen, stopCrewGoal, assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, upgradeIrrigation, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle } from '../core/engine';
+import { stopOrder, dropGoal, setStorePlank, setBuff, setRite, smeltThen, stopCrewGoal, assignCart, buildCart, upgradeAltar, addStrap, found, craftRing, upgradeRing, upgradeWorkshop, upgradeBuildingLevel, upgradeFertile, upgradeIrrigation, wearRing, bedReadyAt, buyBed, craftFishTool, build, craftPack, craftTool, setPlots, headHome, log, setJob, stepDuration, upgradeStorehouse, upgradeTool, buildOxcart, upgradeTackle, tendFarm } from '../core/engine';
 import { OFFLINE_LIMIT_S, levelProgress } from '../core/formulas';
 import { buildMonument, DAY_S, advance, buildProject, displayTrophy, deliver, secondsToRefresh, upgradeInn, upgradeTreasury, upgradeYard, toggleTradeCat, type TradeCat } from '../core/town';
 import { assign, hire, payAll, payNow, turnAway } from '../core/hirelings';
@@ -223,7 +223,7 @@ function act(a: string): void {
   switch (cmd) {
     case 'gather': setJob(state, { kind: 'gather', node: x, phase: 'out', t: 0 }); break;
     case 'craft': setJob(state, { kind: 'craft', recipe: x, t: 0 }); break;
-    case 'farm': setJob(state, { kind: 'farm', t: 0 }); break;
+    case 'farm': tendFarm(state); break;
     case 'brewherb': ui.brew.herb = x as ItemId; break;
     case 'brewkind': ui.brew.potion = (x || undefined) as BuffId | undefined; break;
     case 'potion': err = setBuff(state, x as BuffId, y === '1'); break;
@@ -307,7 +307,7 @@ function act(a: string): void {
       break;
     case 'myjob': {
       const row = ui.myPicker?.rows[Number(x)];
-      if (row) { setJob(state, row.job); ui.mobileStore = false; }
+      if (row) { if (row.job.kind === 'farm') tendFarm(state); else setJob(state, row.job); ui.mobileStore = false; }
       closePicker();
       break;
     }

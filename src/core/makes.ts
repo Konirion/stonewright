@@ -2,7 +2,7 @@
 import { makeable, planMake, type Step } from './chains';
 import { fightJob } from './combat';
 import { Cost, ItemId, type ProjectId, itemName } from './data';
-import { type Worker, type WorkerRules, have, hirelingRules, itemCap, log, nodeById, playerRules, runWorker, setWorkerJob, startJob } from './engine';
+import { type Worker, type WorkerRules, have, setJob, hirelingRules, itemCap, log, nodeById, playerRules, runWorker, setWorkerJob, startJob } from './engine';
 import { orderHooks } from './hooks';
 import { active, cropPlans, type CropPlan, growWhy, makeKey, makeTask } from './makecrops';
 import { STAGES } from './staged';
@@ -116,6 +116,11 @@ export function headedFor(s: GameState): Job | null {
   const j = s.job;
   if (j && (j.kind === 'gather' || j.kind === 'explore' || j.kind === 'fight') && j.then !== undefined) return j.then && { ...j.then };
   return j && (j.kind === 'fight' ? fightJob(j.area) : { ...j });
+}
+/** Tend the farm yourself (2026-12-25): once nothing is left to sow or pick, you go back to what you were doing, as after a Make. */
+export function tendFarm(s: GameState): void {
+  const before = s.job?.kind === 'farm' ? s.job.then ?? null : active(s.order) && !s.order.wait ? s.order.prev : headedFor(s);
+  setJob(s, { kind: 'farm', t: 0, then: before && before.kind !== 'farm' ? before : undefined });
 }
 function beginGoal(s: GameState, o: GoalSpec): void {
   const prev = active(s.order) ? s.order.prev : headedFor(s);

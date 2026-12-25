@@ -6,6 +6,11 @@ import { state, ui } from './store';
 interface Note { version: string; date: string; title: string; lines: [string, string][] }
 export const NOTES: Note[] = [
   {
+    version: '1.0.25', date: '25 December 2026', title: 'Back to work after the farm', lines: [
+      ['Farm', 'When you tend the farm yourself, you go back to the job you had once nothing is left to sow or pick, as you do after an Assign. If you had no job before, you stop as before.'],
+    ],
+  },
+  {
     version: '1.0.24', date: '22 December 2026', title: 'The Crew tab for a loyal hand', lines: [
       ['Fixed', 'A hireling kept by A loyal hand now has the Crew tab from the first day of a run. Before, the tab stayed hidden until the Town opened.'],
     ],

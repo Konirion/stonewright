@@ -18,7 +18,8 @@ export type Job =
   /** Hirelings only: sell goods from your sell list at a market stall. */
   | { kind: 'trade'; t: number }
   /** Tend the farm: harvest ready beds, then replant empty ones. */
-  | { kind: 'farm'; t: number; bed?: number; task?: 'plant' | 'harvest'; /** For a Make: only the plots it needs (makecrops.ts). */ make?: boolean; /** A hireling waiting for a crop. */ resting?: boolean }
+  | { kind: 'farm'; t: number; bed?: number; task?: 'plant' | 'harvest'; /** For a Make: only the plots it needs (makecrops.ts). */ make?: boolean; /** A hireling waiting for a crop. */ resting?: boolean;
+      /** You: the job to go back to once nothing is left to sow or pick (2026-12-25), as after a Make. */ then?: Job | null }
   /** Enchant one target, spending 20 raw items of one tier from one pool each action. */
   | { kind: 'enchant'; target: EnchantTarget; pool: PoolId; tier: number; t: number; /** Set a lurker scale into each enchant (+50%). */ scale?: boolean; /** Set a moonpearl into each enchant (it counts as five). Pearls go before scales. */ pearl?: boolean }
   /** Cook one dish over and over at the Kitchen. */

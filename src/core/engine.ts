@@ -810,6 +810,11 @@ export function runWorker(s: GameState, w: Worker, rules: WorkerRules, dt: numbe
         const goal = j.make ? (rules.player ? s.order : s.hirelings.find((h) => h.id === rules.id)?.make) : undefined;
         const pick = j.make ? goal && makeTask(s, goal, rules.id) : pickFarmTask(s, rules.id, !!rules.quiet);
         if (!pick && !rules.player && !rules.quiet) { dt = 0; break; } // a farmhand waits (farmWaits)
+        if (!pick && rules.player && !j.make && j.then) { // tended: back to what you were doing (2026-12-25)
+          if (!rules.quiet) log(s, 'Nothing left to sow or pick, so you go back to what you were doing.');
+          w.job = startJob(j.then);
+          continue;
+        }
         if (!pick) { stop(s, w, rules, 'Nothing to tend right now: the next crop is still growing.'); break; }
         j.bed = pick.bed; j.task = pick.task; j.t = 0;
       }
